@@ -9,8 +9,6 @@
 canvas{position:fixed;top:40px;left:0;width:100vw;height:calc(100vh - 40px);cursor:grab;touch-action:none}canvas.drag{cursor:grabbing}
 .panel{position:fixed;background:rgba(246,240,227,.96);border:1px solid #6b5636;border-radius:4px;box-shadow:0 3px 14px rgba(0,0,0,.35);padding:8px 12px;z-index:2}
 #weather{top:50px;left:10px;text-align:center;font-size:12px;padding:6px 10px}#weather .t{font-size:18px;font-weight:bold}
-#legend{bottom:10px;left:10px;font-size:12px;max-width:230px}
-#legend div{display:flex;align-items:center;gap:6px;margin:1px 0}#legend i{display:inline-block;width:13px;height:13px;border:1px solid #0004;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 #info{top:50px;right:10px;width:290px;max-height:calc(100vh - 120px);overflow:auto;font-size:13px;display:none;padding:0}
 #info section{padding:8px 12px;border-bottom:1px solid #d8cbb0}#info h3{margin:0;font-size:15px}#info .sub{font-size:12px;opacity:.75}
 #info table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}#info td{padding:1px 0}#info td:last-child{text-align:right;font-weight:bold}
@@ -18,12 +16,11 @@ canvas{position:fixed;top:40px;left:0;width:100vw;height:calc(100vh - 40px);curs
 #tools{bottom:10px;right:10px;font-size:12px;display:flex;flex-direction:column;gap:4px}
 #tools button{font:inherit;padding:3px 8px;border:1px solid #6b5636;background:#fff8e8;border-radius:3px;cursor:pointer}
 .muted{opacity:.7;font-size:12px}
-@media (max-width:640px){#legend{display:none}#info{left:10px;right:10px;width:auto;top:auto;bottom:60px;max-height:45vh}#top a{display:none}}
+@media (max-width:640px){#info{left:10px;right:10px;width:auto;top:auto;bottom:60px;max-height:45vh}#top a{display:none}}
 </style></head><body>
 <div id="top"><b>World of Rulers</b><a href="./">← дизайн-документ</a><span id="coord">—</span></div>
 <canvas id="c"></canvas>
 <div class="panel" id="weather"></div>
-<div class="panel" id="legend"></div>
 <div class="panel" id="info"></div>
 <div class="panel" id="tools"><button id="tGrid">Гексы: авто</button><button id="tReg">Регионы: вкл</button><button id="tDom">Владения: вкл</button><button id="tFit">Весь мир</button></div>
 <script>
@@ -286,12 +283,6 @@ document.getElementById('tReg').onclick = e => { showReg = !showReg; e.target.te
 document.getElementById('tDom').onclick = e => { showDom = !showDom; e.target.textContent = 'Владения: ' + (showDom ? 'вкл' : 'выкл'); draw(); };
 document.getElementById('tFit').onclick = fit;
 
-const counts = {}; for (const row of GRID) for (const k of row) counts[k] = (counts[k] || 0) + 1;
-const landTotal = Object.keys(counts).filter(k => B[k].land).reduce((s, k) => s + counts[k], 0);
-document.getElementById('legend').innerHTML = '<b>Биомы</b>' + Object.keys(B).map(k => `<div><i style="background:${B[k].c}"></i>${B[k].n} <span class="muted">· ${counts[k] || 0}</span></div>`).join('') +
-  `<div style="margin-top:4px"><span style="border-top:2px dashed #7a5a30;width:14px;display:inline-block"></span> граница региона (${REGIONS.length})</div>` +
-  `<div><span style="border-top:3px solid #a8322d;width:14px;display:inline-block"></span> владение игрока (пример)</div>` +
-  `<div class="muted">Суши ${landTotal} гексов ≈ ${Math.floor(landTotal / 37)} поселений по 37. Сетка гексов проявляется при приближении.</div>`;
 window.showInfo = showInfo;
 build(); addEventListener('resize', () => { resize(); hud(); }); resize(); fit();
 </script>
