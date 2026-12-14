@@ -22,7 +22,7 @@ canvas{position:fixed;top:40px;left:0;width:100vw;height:calc(100vh - 40px);curs
 <canvas id="c"></canvas>
 <div class="panel" id="weather"></div>
 <div class="panel" id="info"></div>
-<div class="panel" id="tools"><button id="tGrid">Гексы: авто</button><button id="tReg">Регионы: вкл</button><button id="tDom">Владения: вкл</button><button id="tFit">Весь мир</button></div>
+<div class="panel" id="tools"><button id="tGrid">Гексы: авто</button><button id="tReg">Регионы: вкл</button><button id="tFit">Весь мир</button></div>
 <script>
 const GRID = `__GRID__`.trim().split('\n');
 const ROWS = GRID.length, COLS = GRID[0].length, R = 13, W = Math.sqrt(3) * R;
@@ -49,7 +49,7 @@ const RIVERS = [
   [[750,1022],[765,1060],[778,1075]],
 ];
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-let view = {x:0, y:0, s:1}, gridMode = 0, showReg = true, showDom = true, sel = null, dpr = 1;
+let view = {x:0, y:0, s:1}, gridMode = 0, showReg = true, sel = null, dpr = 1;
 const center = (q, r) => [W * (q + 0.5 * (r & 1)) + W / 2, 1.5 * R * r + R];
 const hash = (q, r, k = 0) => { const x = Math.sin(q * 127.1 + r * 311.7 + k * 74.7) * 43758.5453; return x - Math.floor(x); };
 const toCube = (q, r) => { const x = q - (r - (r & 1)) / 2; return [x, r, -x - r]; };
@@ -75,7 +75,6 @@ const CLIMATES = [
   { n:'средиземноморский', t:11, until:99 },
 ];
 const climateOf = r => CLIMATES.find(c => r < c.until);
-const REGION_NAMES = ['Студёный Берег','Каменный Предел','Ольховый Дол','Вересковые Холмы','Озёрный Край','Срединные Земли','Ковыльное Поле','Дубовый Угол','Лесная Глушь','Медовый Луг','Тихая Заводь','Сухой Кряж','Янтарный Берег','Гранитная Гряда','Тёплая Гавань','Белые Пики','Ясная Гладь','Дальние Острова'];
 const regionOf = new Int16Array(ROWS * COLS).fill(-1);
 const REGIONS = [];
 (function makeRegions() {
@@ -90,24 +89,9 @@ const REGIONS = [];
   seeds.forEach((s, i) => REGIONS.push({ id: i, hexes: 0, sx: 0, sy: 0, rows: 0, biomes: {} }));
   for (const [q, r] of land) { const g = REGIONS[regionOf[r * COLS + q]]; const [cx, cy] = center(q, r); g.hexes++; g.sx += cx; g.sy += cy; g.rows += r; const k = at(q, r); g.biomes[k] = (g.biomes[k] || 0) + 1; }
   REGIONS.forEach(g => { g.cx = g.sx / g.hexes; g.cy = g.sy / g.hexes; g.climate = climateOf(Math.round(g.rows / g.hexes)); });
-  // имена: по порядку с севера на юг, чтобы «Северная…» была на севере
-  [...REGIONS].sort((a, b) => a.cy - b.cy || a.cx - b.cx).forEach((g, i) => g.name = REGION_NAMES[i % REGION_NAMES.length]);
 })();
 const regionAt = (q, r) => isLand(q, r) ? REGIONS[regionOf[r * COLS + q]] : null;
 
-// ---------- примеры владений игроков ----------
-const DOMAINS = [];
-(function makeDomains() {
-  const specs = [['Вельград', '#a8322d', 4, 1], ['Ольшанка', '#2f5fa8', 3, 0], ['Каменец', '#e9e4d6', 3, 0], ['Бродовое', '#3b8a3a', 3, 0], ['Заречье', '#c8932e', 3, 0], ['Светлый Яр', '#6b3a8a', 3, 0]];
-  const picks = [...REGIONS].sort((a, b) => b.hexes - a.hexes).slice(0, specs.length);
-  picks.forEach((g, i) => { // ближайший к центру региона гекс равнины/лугов
-    let best = null, bd = 1e9; for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (regionAt(q, r) !== g || !'PM'.includes(at(q, r))) continue; const [cx, cy] = center(q, r); const d = (cx - g.cx) ** 2 + (cy - g.cy) ** 2; if (d < bd) { bd = d; best = [q, r]; } }
-    if (!best) return; const [name, color, rad, crown] = specs[i];
-    const hexes = new Set(disk(best[0], best[1], rad).filter(([q, r]) => isLand(q, r)).map(([q, r]) => r * COLS + q));
-    DOMAINS.push({ name, color, q: best[0], r: best[1], hexes, crown, region: g });
-  });
-})();
-const domainAt = (q, r) => DOMAINS.find(d => d.hexes.has(r * COLS + q));
 
 // ---------- описание локации (как в ориентире: растительность, грунт, геология, погода, регион) ----------
 const VEG = {
@@ -192,27 +176,9 @@ function build() {
     for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r), me = regionOf[r * COLS + q];
       neighbors(q, r).forEach(([nq, nr], i) => { if (inMap(nq, nr) && isLand(nq, nr) && regionOf[nr * COLS + nq] !== me && (nr * COLS + nq) > (r * COLS + q)) edge(g, cx, cy, SIDE[i]); }); }
     g.stroke(); });
-  // 4) владения: цветная кайма по границе, как у ориентира
-  const domains = layer(sc, g => { for (const d of DOMAINS) { g.beginPath();
-    for (const id of d.hexes) { const q = id % COLS, r = (id / COLS) | 0, [cx, cy] = center(q, r); neighbors(q, r).forEach(([nq, nr], i) => { if (!d.hexes.has(nr * COLS + nq)) edge(g, cx, cy, SIDE[i]); }); }
-    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 5; g.stroke(); g.strokeStyle = d.color === '#e9e4d6' ? '#b9b2a0' : d.color; g.lineWidth = 2.6; g.stroke();
-    g.fillStyle = d.color + '22'; for (const id of d.hexes) { const q = id % COLS, r = (id / COLS) | 0, [cx, cy] = center(q, r); hexPath(g, cx, cy, R + .5); g.fill(); } } });
-  L = { base, relief, grid, regions, domains };
+  L = { base, relief, grid, regions };
 }
 
-function shield(g, x, y, s, d) {
-  g.save(); g.translate(x, y); g.scale(s, s);
-  if (d.crown) { g.fillStyle = '#d4a52a'; g.strokeStyle = '#6b4c10'; g.lineWidth = .8; g.beginPath(); g.moveTo(-8, -13); g.lineTo(-8, -18); g.lineTo(-4, -15); g.lineTo(0, -20); g.lineTo(4, -15); g.lineTo(8, -18); g.lineTo(8, -13); g.closePath(); g.fill(); g.stroke(); }
-  g.beginPath(); g.moveTo(-10, -12); g.lineTo(10, -12); g.lineTo(10, 2); g.quadraticCurveTo(10, 11, 0, 15); g.quadraticCurveTo(-10, 11, -10, 2); g.closePath();
-  g.fillStyle = d.color; g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(255,255,255,.75)';
-  const t = d.name.length % 3; if (t === 0) g.fillRect(-10, -3, 20, 5); else if (t === 1) { g.beginPath(); g.moveTo(-10, 6); g.lineTo(0, -4); g.lineTo(10, 6); g.lineTo(10, 11); g.lineTo(0, 1); g.lineTo(-10, 11); g.fill(); } else g.fillRect(-2.5, -12, 5, 27);
-  g.restore(); g.strokeStyle = '#3b2a14'; g.lineWidth = 1.2; g.stroke();
-  g.restore();
-}
-function label(text, x, y, size, color = '#2b2118', bg = 'rgba(246,240,227,.85)') {
-  ctx.font = `${size}px Georgia, serif`; const w = ctx.measureText(text).width;
-  ctx.fillStyle = bg; ctx.fillRect(x - w / 2 - 3, y - size + 1, w + 6, size + 3); ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(text, x, y);
-}
 function draw() {
   const w = cv.width, h = cv.height; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#7d7f68'; ctx.fillRect(0, 0, w, h);
   const T = [view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr]; ctx.setTransform(...T); ctx.imageSmoothingQuality = 'high';
@@ -221,13 +187,8 @@ function draw() {
   const gridOn = gridMode === 1 || (gridMode === 0 && view.s > 2.2);
   if (gridOn) { ctx.globalAlpha = gridMode === 1 ? 1 : Math.min(1, (view.s - 2.2) * 1.5); ctx.drawImage(L.grid, 0, 0, WORLD_W, WORLD_H); ctx.globalAlpha = 1; }
   if (showReg) ctx.drawImage(L.regions, 0, 0, WORLD_W, WORLD_H);
-  if (showDom) ctx.drawImage(L.domains, 0, 0, WORLD_W, WORLD_H);
   if (sel) { if (sel.area) { ctx.fillStyle = 'rgba(142,42,38,.18)'; for (const [q, r] of disk(sel.q, sel.r, 3)) { const [cx, cy] = center(q, r); hexPath(ctx, cx, cy); ctx.fill(); } }
     const [cx, cy] = center(sel.q, sel.r); hexPath(ctx, cx, cy); ctx.strokeStyle = '#8e2a26'; ctx.lineWidth = 2.5 / Math.max(1, view.s * .6); ctx.stroke(); }
-  // подписи в экранных координатах (не масштабируются)
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); const sx = x => x * view.s + view.x, sy = y => y * view.s + view.y;
-  if (showReg && view.s > .45 && view.s < 3) for (const g of REGIONS) { if (g.hexes < 25) continue; ctx.font = 'italic 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(70,45,20,.85)'; ctx.fillText(g.name.toUpperCase(), sx(g.cx), sy(g.cy) - 34); }
-  if (showDom) for (const d of DOMAINS) { const [cx, cy] = center(d.q, d.r); const s = Math.max(.7, Math.min(1.6, view.s * .9)); shield(ctx, sx(cx), sy(cy), s, d); if (view.s > .55) label(d.name.toUpperCase(), sx(cx), sy(cy) + 26 * s, 10); }
 }
 function resize() { dpr = window.devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = (innerHeight - 40) * dpr; draw(); }
 function fit() { const H = innerHeight - 40, s = Math.min(innerWidth / WORLD_W, H / WORLD_H) * 0.98; view = { s, x: (innerWidth - WORLD_W * s) / 2, y: (H - WORLD_H * s) / 2 }; draw(); hud(); }
@@ -249,7 +210,7 @@ function hud() { const h = pick(innerWidth / 2, (innerHeight - 40) / 2); if (!h)
 const info = document.getElementById('info');
 function showInfo(h) {
   if (!h) { sel = null; info.style.display = 'none'; draw(); return; }
-  const loc = locationInfo(h.q, h.r), b = B[loc.k], g = regionAt(h.q, h.r), dom = domainAt(h.q, h.r);
+  const loc = locationInfo(h.q, h.r), b = B[loc.k], g = regionAt(h.q, h.r);
   sel = { ...h, area: b.land };
   let html = `<section><span class="close" onclick="showInfo(null)">✕</span>`;
   if (b.land) {
@@ -258,9 +219,8 @@ function showInfo(h) {
     html += `<section><h3>${loc.rock}</h3><div class="sub">геология: влияет на работы на этом гексе</div><table>${loc.mods.map(([n, v]) => `<tr><td>${n}</td><td class="${v > 0 ? 'pos' : 'neg'}">${v > 0 ? '+' : '−'}${Math.abs(v)}%</td></tr>`).join('')}</table></section>`;
   } else html += `<h3>${b.n}</h3><div class="sub">${loc.cl.n} пояс · гекс ${code(h.q, h.r)}</div><p class="muted">Вода: рыба, морской путь. Поселение здесь не основать.</p></section>`;
   html += `<section><h3>${wIcon(loc.w)} ${loc.w}, ${fmtT(loc.temp)}</h3><div class="sub">погода сейчас</div></section>`;
-  if (g) { const ds = DOMAINS.filter(d => d.region === g).length;
-    html += `<section><h3>${g.name}</h3><div class="sub">${g.climate.n} климат</div><table><tr><td>Площадь</td><td>${g.hexes} гексов</td></tr><tr><td>Хватит на</td><td>~${Math.floor(g.hexes / 37)} поселений</td></tr><tr><td>Владений (пример)</td><td>${ds}</td></tr></table></section>`; }
-  if (dom) html += `<section><h3>Владение «${dom.name}»</h3><div class="sub">пример: территория игрока, ${dom.hexes.size} гексов${dom.crown ? ', центр региона' : ''}</div></section>`;
+  if (g) {
+    html += `<section><h3>Регион</h3><div class="sub">${g.climate.n} климат</div><table><tr><td>Площадь</td><td>${g.hexes} гексов</td></tr><tr><td>Хватит на</td><td>~${Math.floor(g.hexes / 37)} поселений</td></tr></table></section>`; }
   if (b.land) { let land = 0; for (const [q, r] of disk(h.q, h.r, 3)) if (isLand(q, r)) land++;
     html += `<section><b>Основать поселение здесь:</b> суши ${land} из 37 гексов (радиус 3).</section>`; }
   info.innerHTML = html; info.style.display = 'block'; draw();
@@ -280,7 +240,6 @@ cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.delta
 const GM = ['авто', 'вкл', 'выкл'];
 document.getElementById('tGrid').onclick = e => { gridMode = (gridMode + 1) % 3; e.target.textContent = 'Гексы: ' + GM[gridMode]; draw(); };
 document.getElementById('tReg').onclick = e => { showReg = !showReg; e.target.textContent = 'Регионы: ' + (showReg ? 'вкл' : 'выкл'); draw(); };
-document.getElementById('tDom').onclick = e => { showDom = !showDom; e.target.textContent = 'Владения: ' + (showDom ? 'вкл' : 'выкл'); draw(); };
 document.getElementById('tFit').onclick = fit;
 
 window.showInfo = showInfo;
