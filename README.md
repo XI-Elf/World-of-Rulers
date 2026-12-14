@@ -1,6 +1,6 @@
 # World of Rulers
 
-MMO RTS в средневековом азиатском сеттинге на гексовой карте.
+MMO RTS в условном феодальном средневековье на гексовой карте.
 
 - Дизайн-документ: [docs/GDD.md](docs/GDD.md)
 - Исходный концепт: [docs/concept-original.md](docs/concept-original.md)

@@ -8,7 +8,7 @@ const body = marked.parse(md);
 
 // Демо: стартовое поселение — гекс радиуса 3 (37 клеток), биом + надстройка
 const biomes = { plain: '#c9d58a', valley: '#8fc7a6', hills: '#c2a878', mount: '#9b9289', water: '#6fa5d8' };
-const overlays = { forest: '🌲', bamboo: '🎋', rice: '🌾', house: '🏠', smith: '⚒️', shrine: '⛩️', store: '📦', wall: '🧱', orch: '🍊' };
+const overlays = { forest: '🌲', bamboo: '🌳', rice: '🌾', house: '🏠', smith: '⚒️', shrine: '🕯️', store: '📦', wall: '🧱', orch: '🍊' };
 function rnd(s) { let x = Math.sin(s) * 10000; return x - Math.floor(x); }
 const R = 3, size = 30, cells = [];
 for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
@@ -55,8 +55,8 @@ blockquote{margin:1em 0;padding:10px 16px;background:#fff8e8;border-left:4px sol
 hr{border:0;border-top:1px solid var(--line);margin:2em 0}a{color:var(--red)}code{background:#ece2cc;padding:1px 4px;border-radius:3px}
 footer{text-align:center;font-size:13px;opacity:.6;padding:20px}
 </style></head><body>
-<header><h1>World of Rulers</h1><p>MMO-стратегия в феодальной Азии · дизайн-документ v0.1</p></header>
-<section class="hero">${svg}<div class="cap"><b>Стартовое поселение — 37 гексов</b> (гекс радиуса 3). Каждая клетка — биом (цвет) плюс надстройка: лес 🌲, бамбук 🎋, рисовое поле 🌾, сад 🍊, жильё 🏠, склад 📦, кузница ⚒️, укрепление 🧱, святилище ⛩️. Карта сгенерирована для иллюстрации.</div></section>
+<header><h1>World of Rulers</h1><p>MMO-стратегия в феодальном мире · дизайн-документ v0.2</p></header>
+<section class="hero">${svg}<div class="cap"><b>Стартовое поселение — 37 гексов</b> (гекс радиуса 3). Каждая клетка — биом (цвет) плюс надстройка: лес 🌲, роща 🌳, поле 🌾, сад 🍊, жильё 🏠, склад 📦, кузница ⚒️, укрепление 🧱, святилище 🕯️. Карта сгенерирована для иллюстрации.</div></section>
 <main>${body}</main>
 <footer>Черновик для обсуждения · <a href="concept.html">исходный концепт</a></footer>
 </body></html>`;
