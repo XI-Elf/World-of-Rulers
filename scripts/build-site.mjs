@@ -55,7 +55,7 @@ blockquote{margin:1em 0;padding:10px 16px;background:#fff8e8;border-left:4px sol
 hr{border:0;border-top:1px solid var(--line);margin:2em 0}a{color:var(--red)}code{background:#ece2cc;padding:1px 4px;border-radius:3px}
 footer{text-align:center;font-size:13px;opacity:.6;padding:20px}
 </style></head><body>
-<header><h1>World of Rulers</h1><p>MMO-стратегия в феодальном мире · дизайн-документ v0.2 · <a href="map.html" style="color:#f3c27a">карта мира →</a></p></header>
+<header><h1>World of Rulers</h1><p>MMO-стратегия в феодальном мире · дизайн-документ v0.3 · <a href="map.html" style="color:#f3c27a">карта мира →</a></p></header>
 <section class="hero">${svg}<div class="cap"><b>Стартовое поселение — 37 гексов</b> (гекс радиуса 3). Каждая клетка — биом (цвет) плюс надстройка: лес 🌲, роща 🌳, поле 🌾, сад 🍊, жильё 🏠, склад 📦, кузница ⚒️, укрепление 🧱, святилище 🕯️. Карта сгенерирована для иллюстрации.</div></section>
 <main>${body}</main>
 <footer>Черновик для обсуждения · <a href="concept.html">исходный концепт</a></footer>

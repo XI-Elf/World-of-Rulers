@@ -2,37 +2,43 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>World of Rulers — карта мира</title>
 <style>
-:root{--ink:#2b2118;--paper:#f6f0e3;--red:#a8322d}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#22313a;color:var(--ink);font:15px/1.45 Georgia,"PT Serif",serif;overflow:hidden}
-canvas{display:block;width:100vw;height:100vh;cursor:grab;touch-action:none}canvas.drag{cursor:grabbing}
-.panel{position:fixed;background:rgba(246,240,227,.95);border:2px solid #6b5636;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.35);padding:10px 14px}
-#title{top:12px;left:12px}#title h1{margin:0;font-size:20px}#title a{color:var(--red);font-size:13px}
-#legend{bottom:12px;left:12px;font-size:13px;max-width:240px}
-#legend div{display:flex;align-items:center;gap:6px;margin:2px 0}#legend i{display:inline-block;width:14px;height:14px;border:1px solid #0004;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-#info{top:12px;right:12px;width:270px;font-size:14px;display:none}#info h2{margin:0 0 4px;font-size:17px}#info p{margin:4px 0}
-#tools{bottom:12px;right:12px;font-size:13px;display:flex;flex-direction:column;gap:4px}
-#tools button{font:inherit;padding:3px 8px;border:1px solid #6b5636;background:#fff8e8;border-radius:4px;cursor:pointer}
+:root{--ink:#2b2118;--paper:#f6f0e3;--red:#8e2a26;--bar:#7a2420}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#7d7f68;color:var(--ink);font:14px/1.4 Georgia,"PT Serif",serif;overflow:hidden}
+#top{position:fixed;top:0;left:0;right:0;height:40px;background:linear-gradient(#9b3a33,#6f201c);color:#f6e7c8;display:flex;align-items:center;gap:12px;padding:0 12px;z-index:3;box-shadow:0 2px 6px #0006}
+#top b{font-size:17px;letter-spacing:.05em}#top a{color:#f3c27a;font-size:13px}#coord{margin-left:auto;font:12px monospace;opacity:.9}
+canvas{position:fixed;top:40px;left:0;width:100vw;height:calc(100vh - 40px);cursor:grab;touch-action:none}canvas.drag{cursor:grabbing}
+.panel{position:fixed;background:rgba(246,240,227,.96);border:1px solid #6b5636;border-radius:4px;box-shadow:0 3px 14px rgba(0,0,0,.35);padding:8px 12px;z-index:2}
+#weather{top:50px;left:10px;text-align:center;font-size:12px;padding:6px 10px}#weather .t{font-size:18px;font-weight:bold}
+#legend{bottom:10px;left:10px;font-size:12px;max-width:230px}
+#legend div{display:flex;align-items:center;gap:6px;margin:1px 0}#legend i{display:inline-block;width:13px;height:13px;border:1px solid #0004;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+#info{top:50px;right:10px;width:290px;max-height:calc(100vh - 120px);overflow:auto;font-size:13px;display:none;padding:0}
+#info section{padding:8px 12px;border-bottom:1px solid #d8cbb0}#info h3{margin:0;font-size:15px}#info .sub{font-size:12px;opacity:.75}
+#info table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}#info td{padding:1px 0}#info td:last-child{text-align:right;font-weight:bold}
+.pos{color:#2f6b2a}.neg{color:#9b2a22}.stars{color:#b8860b;letter-spacing:1px}.close{float:right;cursor:pointer;opacity:.6;font-size:16px;line-height:1}
+#tools{bottom:10px;right:10px;font-size:12px;display:flex;flex-direction:column;gap:4px}
+#tools button{font:inherit;padding:3px 8px;border:1px solid #6b5636;background:#fff8e8;border-radius:3px;cursor:pointer}
 .muted{opacity:.7;font-size:12px}
-@media (max-width:640px){#legend{display:none}#info{left:12px;right:12px;width:auto;top:auto;bottom:70px}}
+@media (max-width:640px){#legend{display:none}#info{left:10px;right:10px;width:auto;top:auto;bottom:60px;max-height:45vh}#top a{display:none}}
 </style></head><body>
+<div id="top"><b>World of Rulers</b><a href="./">← дизайн-документ</a><span id="coord">—</span></div>
 <canvas id="c"></canvas>
-<div class="panel" id="title"><h1>World of Rulers · карта мира</h1><a href="./">← дизайн-документ</a> <span class="muted">· тяни — двигать, колесо/щипок — масштаб, клик — гекс</span></div>
+<div class="panel" id="weather"></div>
 <div class="panel" id="legend"></div>
 <div class="panel" id="info"></div>
-<div class="panel" id="tools"><button id="tGrid">Сетка: вкл</button><button id="tIcons">Значки: вкл</button><button id="tFit">Весь мир</button></div>
+<div class="panel" id="tools"><button id="tGrid">Гексы: авто</button><button id="tReg">Регионы: вкл</button><button id="tDom">Владения: вкл</button><button id="tFit">Весь мир</button></div>
 <script>
 const GRID = `__GRID__`.trim().split('\n');
 const ROWS = GRID.length, COLS = GRID[0].length, R = 13, W = Math.sqrt(3) * R;
 const B = {
-  D:{n:'Открытое море',c:'#3f7a8c',g:'Рыба (с флотом), морской транспорт',land:0},
-  S:{n:'Прибрежные воды',c:'#6aa7ad',g:'Рыба, соль; порты на соседней суше',land:0},
-  P:{n:'Равнина',c:'#c9cf86',g:'Поля, жильё, любые здания',land:1},
-  M:{n:'Луга',c:'#9fb874',g:'Пастбища, поля, сады',land:1},
-  Y:{n:'Сухая степь',c:'#d9a45e',g:'Камень, глина; поля хуже',land:1},
-  F:{n:'Лес',c:'#5f8a4c',g:'Древесина: устойчивая заготовка или вырубка',land:1},
-  H:{n:'Холмы',c:'#a8906c',g:'Камень, глина; бонус обороны',land:1},
-  G:{n:'Горы',c:'#857767',g:'Руда, камень; только шахты; медленный проход',land:1},
-  N:{n:'Снежные вершины',c:'#ece8dc',g:'Непроходимы',land:1},
+  D:{n:'Открытое море',c:'#5f9cb0',land:0},
+  S:{n:'Прибрежные воды',c:'#86b9c2',land:0},
+  P:{n:'Равнина',c:'#d8d29a',land:1},
+  M:{n:'Луга',c:'#b6c486',land:1},
+  Y:{n:'Сухая степь',c:'#ddc48e',land:1},
+  F:{n:'Лес',c:'#6f8a52',land:1},
+  H:{n:'Холмы',c:'#b8a882',land:1},
+  G:{n:'Горы',c:'#a49c90',land:1},
+  N:{n:'Снежные вершины',c:'#eeebe4',land:1},
 };
 // Реки — полилинии в координатах исходной карты (1800×1560 px)
 const RIVERS = [
@@ -46,112 +52,247 @@ const RIVERS = [
   [[750,1022],[765,1060],[778,1075]],
 ];
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-let view = {x:0, y:0, s:1}, showGrid = true, showIcons = true, sel = null, dpr = 1;
+let view = {x:0, y:0, s:1}, gridMode = 0, showReg = true, showDom = true, sel = null, dpr = 1;
 const center = (q, r) => [W * (q + 0.5 * (r & 1)) + W / 2, 1.5 * R * r + R];
 const hash = (q, r, k = 0) => { const x = Math.sin(q * 127.1 + r * 311.7 + k * 74.7) * 43758.5453; return x - Math.floor(x); };
 const toCube = (q, r) => { const x = q - (r - (r & 1)) / 2; return [x, r, -x - r]; };
 const fromCube = (x, z) => [x + (z - (z & 1)) / 2, z];
-const at = (q, r) => (r >= 0 && r < ROWS && q >= 0 && q < COLS) ? GRID[r][q] : 'D';
-const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]]; // кубические (dx,dz)
-const SIDE = [0, 5, 4, 3, 2, 1]; // какая грань гекса смотрит на соседа
+const inMap = (q, r) => r >= 0 && r < ROWS && q >= 0 && q < COLS;
+const at = (q, r) => inMap(q, r) ? GRID[r][q] : 'D';
+const isLand = (q, r) => B[at(q, r)].land === 1;
+const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const SIDE = [0, 5, 4, 3, 2, 1];
 const neighbors = (q, r) => { const [x, z] = toCube(q, r); return DIRS.map(([dx, dz]) => fromCube(x + dx, z + dz)); };
-function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.min(255, Math.max(0, v * f)) | 0); return `rgb(${c})`; }
+const hexDist = (a, b) => { const [ax, az] = toCube(a[0], a[1]), [bx, bz] = toCube(b[0], b[1]); const ay = -ax - az, by = -bx - bz; return Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz)); };
+const disk = (q0, r0, n) => { const [x0, z0] = toCube(q0, r0), out = []; for (let dx = -n; dx <= n; dx++) for (let dz = Math.max(-n, -dx - n); dz <= Math.min(n, -dx + n); dz++) out.push(fromCube(x0 + dx, z0 + dz)); return out; };
+function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
+function shade(hex, f) { return `rgb(${rgb(hex).map(v => Math.min(255, Math.max(0, v * f)) | 0)})`; }
 function hexPath(g, cx, cy, rr = R) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); const x = cx + rr * Math.cos(a), y = cy + rr * Math.sin(a); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); }
+function edge(g, cx, cy, s) { const a1 = Math.PI / 180 * (60 * s - 30), a2 = Math.PI / 180 * (60 * s + 30); g.moveTo(cx + R * Math.cos(a1), cy + R * Math.sin(a1)); g.lineTo(cx + R * Math.cos(a2), cy + R * Math.sin(a2)); }
 
-function icon(g, k, cx, cy, q, r) {
-  g.lineWidth = 0.8;
-  if (k === 'F') { for (let i = 0; i < 3; i++) { const ox = (i - 1) * 4.5 + (hash(q, r, i) - .5) * 2, oy = (i === 1 ? -3 : 2) + (hash(q, r, i + 9) - .5) * 2;
-      g.fillStyle = '#5b3d22'; g.fillRect(cx + ox - .5, cy + oy + 2, 1, 3);
-      g.fillStyle = shade('#3f6b35', .9 + hash(q, r, i + 3) * .25); g.beginPath(); g.arc(cx + ox, cy + oy, 3.6, 0, 7); g.fill(); g.strokeStyle = '#24401f'; g.stroke(); } }
-  else if (k === 'G' || k === 'N') { const sn = k === 'N';
-    for (const [ox, h, sw] of [[-4, 9, 6], [4, 7, 5]]) { g.fillStyle = sn ? '#fbfaf5' : '#6f6254'; g.strokeStyle = '#3b3128';
-      g.beginPath(); g.moveTo(cx + ox - sw, cy + 5); g.lineTo(cx + ox, cy + 5 - h); g.lineTo(cx + ox + sw, cy + 5); g.closePath(); g.fill(); g.stroke();
-      if (!sn) { g.fillStyle = '#f4f1e8'; g.beginPath(); g.moveTo(cx + ox - sw * .35, cy + 5 - h * .65); g.lineTo(cx + ox, cy + 5 - h); g.lineTo(cx + ox + sw * .35, cy + 5 - h * .65); g.closePath(); g.fill(); } } }
-  else if (k === 'H') { g.strokeStyle = '#6b5236'; g.lineWidth = 1.1; for (const [ox, oy] of [[-4, 2], [4, 3]]) { g.beginPath(); g.arc(cx + ox, cy + oy + 3, 4.5, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } }
-  else if (k === 'P' || k === 'M') { g.strokeStyle = k === 'M' ? '#5f7a3e' : '#8f944f'; for (let i = 0; i < 2; i++) { const ox = (hash(q, r, i) - .5) * 12, oy = (hash(q, r, i + 5) - .5) * 10;
-      g.beginPath(); g.moveTo(cx + ox - 2, cy + oy - 2); g.lineTo(cx + ox, cy + oy + 1); g.lineTo(cx + ox + 2, cy + oy - 2); g.stroke(); } }
-  else if (k === 'Y') { g.fillStyle = '#a7753a'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(cx + (hash(q, r, i) - .5) * 14, cy + (hash(q, r, i + 7) - .5) * 12, .9, 0, 7); g.fill(); } }
-  else if (k === 'D' && hash(q, r, 2) < .18) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(cx - 5, cy); g.quadraticCurveTo(cx - 2.5, cy - 2.5, cx, cy); g.quadraticCurveTo(cx + 2.5, cy + 2.5, cx + 5, cy); g.stroke(); }
+// ---------- климат и регионы ----------
+const CLIMATES = [
+  { n:'субарктический', t:-7, until:28 },
+  { n:'умеренный', t:0, until:48 },
+  { n:'тёплый умеренный', t:6, until:62 },
+  { n:'средиземноморский', t:11, until:99 },
+];
+const climateOf = r => CLIMATES.find(c => r < c.until);
+const REGION_NAMES = ['Студёный Берег','Каменный Предел','Ольховый Дол','Вересковые Холмы','Озёрный Край','Срединные Земли','Ковыльное Поле','Дубовый Угол','Лесная Глушь','Медовый Луг','Тихая Заводь','Сухой Кряж','Янтарный Берег','Гранитная Гряда','Тёплая Гавань','Белые Пики','Ясная Гладь','Дальние Острова'];
+const regionOf = new Int16Array(ROWS * COLS).fill(-1);
+const REGIONS = [];
+(function makeRegions() {
+  const land = []; for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) if (isLand(q, r)) land.push([q, r]);
+  // семена: самые удалённые друг от друга точки суши (детерминированно)
+  const seeds = [land[Math.floor(land.length / 2)]];
+  while (seeds.length < 16) { let best = null, bd = -1; for (let i = 0; i < land.length; i += 3) { const d = Math.min(...seeds.map(s => hexDist(s, land[i]))); if (d > bd) { bd = d; best = land[i]; } } seeds.push(best); }
+  const queue = []; seeds.forEach(([q, r], i) => { regionOf[r * COLS + q] = i; queue.push([q, r]); });
+  for (let h = 0; h < queue.length; h++) { const [q, r] = queue[h]; const id = regionOf[r * COLS + q];
+    for (const [nq, nr] of neighbors(q, r)) if (inMap(nq, nr) && isLand(nq, nr) && regionOf[nr * COLS + nq] < 0) { regionOf[nr * COLS + nq] = id; queue.push([nq, nr]); } }
+  for (const [q, r] of land) if (regionOf[r * COLS + q] < 0) { let bi = 0, bd = 1e9; seeds.forEach((s, i) => { const d = hexDist(s, [q, r]); if (d < bd) { bd = d; bi = i; } }); regionOf[r * COLS + q] = bi; }
+  seeds.forEach((s, i) => REGIONS.push({ id: i, hexes: 0, sx: 0, sy: 0, rows: 0, biomes: {} }));
+  for (const [q, r] of land) { const g = REGIONS[regionOf[r * COLS + q]]; const [cx, cy] = center(q, r); g.hexes++; g.sx += cx; g.sy += cy; g.rows += r; const k = at(q, r); g.biomes[k] = (g.biomes[k] || 0) + 1; }
+  REGIONS.forEach(g => { g.cx = g.sx / g.hexes; g.cy = g.sy / g.hexes; g.climate = climateOf(Math.round(g.rows / g.hexes)); });
+  // имена: по порядку с севера на юг, чтобы «Северная…» была на севере
+  [...REGIONS].sort((a, b) => a.cy - b.cy || a.cx - b.cx).forEach((g, i) => g.name = REGION_NAMES[i % REGION_NAMES.length]);
+})();
+const regionAt = (q, r) => isLand(q, r) ? REGIONS[regionOf[r * COLS + q]] : null;
+
+// ---------- примеры владений игроков ----------
+const DOMAINS = [];
+(function makeDomains() {
+  const specs = [['Вельград', '#a8322d', 4, 1], ['Ольшанка', '#2f5fa8', 3, 0], ['Каменец', '#e9e4d6', 3, 0], ['Бродовое', '#3b8a3a', 3, 0], ['Заречье', '#c8932e', 3, 0], ['Светлый Яр', '#6b3a8a', 3, 0]];
+  const picks = [...REGIONS].sort((a, b) => b.hexes - a.hexes).slice(0, specs.length);
+  picks.forEach((g, i) => { // ближайший к центру региона гекс равнины/лугов
+    let best = null, bd = 1e9; for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (regionAt(q, r) !== g || !'PM'.includes(at(q, r))) continue; const [cx, cy] = center(q, r); const d = (cx - g.cx) ** 2 + (cy - g.cy) ** 2; if (d < bd) { bd = d; best = [q, r]; } }
+    if (!best) return; const [name, color, rad, crown] = specs[i];
+    const hexes = new Set(disk(best[0], best[1], rad).filter(([q, r]) => isLand(q, r)).map(([q, r]) => r * COLS + q));
+    DOMAINS.push({ name, color, q: best[0], r: best[1], hexes, crown, region: g });
+  });
+})();
+const domainAt = (q, r) => DOMAINS.find(d => d.hexes.has(r * COLS + q));
+
+// ---------- описание локации (как в ориентире: растительность, грунт, геология, погода, регион) ----------
+const VEG = {
+  F: ['Еловая тайга', 'Смешанный лес', 'Дубрава', 'Сосновый бор'],
+  P: ['Тундровая равнина', 'Разнотравье', 'Ковыльная равнина', 'Выжженная равнина'],
+  M: ['Мшистый луг', 'Заливной луг', 'Цветущий луг', 'Сухой луг'],
+  Y: ['Каменистая пустошь', 'Полынная степь', 'Сухая степь', 'Солончак'],
+  H: ['Голые холмы', 'Холмы с перелесками', 'Виноградные склоны', 'Холмы с маквисом'],
+  G: ['Скалы', 'Скалистый склон', 'Горный склон', 'Горный склон'],
+  N: ['Вечные снега', 'Вечные снега', 'Снежная шапка', 'Снежная шапка'],
+};
+const ROCKS = {
+  G: ['Гранит', 'Сланец', 'Базальт'], N: ['Гранит', 'Базальт'], H: ['Известняк', 'Песчаник', 'Мергель'],
+  P: ['Суглинок', 'Чернозём', 'Глина'], M: ['Суглинок', 'Аллювий', 'Чернозём'], Y: ['Песчаник', 'Лёсс', 'Глина'], F: ['Подзол', 'Суглинок', 'Известняк'],
+};
+const ROCK_MOD = { // добыча камня, кладка, вырубка, посадка, урожай, строительство, передвижение
+  'Гранит':[40,20,0,-30,-40,-10,-30],'Сланец':[25,10,0,-25,-35,-5,-25],'Базальт':[35,15,0,-30,-40,-10,-30],
+  'Известняк':[30,15,0,-5,-10,0,-10],'Песчаник':[20,10,0,-10,-15,0,-5],'Мергель':[10,5,0,5,5,0,-5],
+  'Суглинок':[0,0,0,10,10,5,0],'Чернозём':[-10,-5,0,25,30,0,0],'Глина':[5,15,0,0,0,10,-5],'Аллювий':[-10,-5,0,20,25,-5,0],
+  'Лёсс':[-5,0,0,5,5,5,0],'Подзол':[0,0,10,-5,-10,0,-5],
+};
+const BIOME_MOD = { F:[0,0,40,10,-10,-15,-20], G:[20,0,-20,-30,-40,-30,-50], N:[0,0,-50,-50,-50,-60,-90], H:[10,5,0,-5,-10,-5,-15], P:[0,0,0,5,10,10,0], M:[0,0,0,10,10,5,0], Y:[5,0,-10,-20,-25,5,0] };
+const MOD_NAMES = ['Добыча камня','Кладка','Вырубка','Посадка','Сбор урожая','Строительство','Передвижение'];
+const WEATHER = ['Ясно','Облачно','Пасмурно','Морось','Туман','Снег'];
+function locationInfo(q, r) {
+  const k = at(q, r), cl = climateOf(r), ci = CLIMATES.indexOf(cl);
+  const temp = Math.round(cl.t + (hash(q, r, 5) - .5) * 4 - (k === 'G' ? 6 : k === 'N' ? 12 : k === 'H' ? 2 : 0));
+  let w = WEATHER[Math.floor(hash(q >> 2, r >> 2, 9) * 5)]; if (temp <= 0 && (w === 'Морось' || w === 'Пасмурно')) w = 'Снег';
+  if (!B[k].land) return { k, cl, temp, w };
+  const veg = VEG[k][ci], rocks = ROCKS[k], rock = rocks[Math.floor(hash(q >> 1, r >> 1, 3) * rocks.length)];
+  const mods = MOD_NAMES.map((n, i) => [n, ROCK_MOD[rock][i] + BIOME_MOD[k][i]]).filter(([, v]) => v);
+  const stars = 1 + Math.floor(hash(q, r, 7) * 5);
+  return { k, cl, temp, w, veg, rock, mods, stars };
 }
 
+// ---------- отрисовка: рисованный рельеф вместо плоских шестиугольников ----------
 const WORLD_W = (COLS + 0.5) * W, WORLD_H = (ROWS * 1.5 + 0.5) * R;
 function layer(sc, fn) { const c = document.createElement('canvas'); c.width = Math.ceil(WORLD_W * sc); c.height = Math.ceil(WORLD_H * sc);
-  const g = c.getContext('2d'); g.scale(sc, sc); g.lineJoin = 'round'; g.lineCap = 'round'; fn(g); return c; }
+  const g = c.getContext('2d'); g.scale(sc, sc); g.lineJoin = 'round'; g.lineCap = 'round'; fn(g, c); return c; }
+function tree(g, x, y, s, conifer, tone) {
+  g.fillStyle = '#4a3420'; g.fillRect(x - .35, y, .7, s * .5);
+  g.fillStyle = tone; g.strokeStyle = 'rgba(20,40,15,.7)'; g.lineWidth = .4;
+  g.beginPath(); if (conifer) { g.moveTo(x, y - s * 1.4); g.lineTo(x + s * .7, y + s * .2); g.lineTo(x - s * .7, y + s * .2); g.closePath(); } else g.arc(x, y - s * .5, s * .75, 0, 7);
+  g.fill(); g.stroke();
+}
+function rock(g, x, y, s, snow) {
+  g.fillStyle = snow ? '#fbfaf6' : '#9a9184'; g.strokeStyle = '#4b4136'; g.lineWidth = .5;
+  g.beginPath(); g.moveTo(x - s, y + s * .5); g.lineTo(x - s * .3, y - s); g.lineTo(x + s * .2, y - s * .4); g.lineTo(x + s * .5, y - s * .8); g.lineTo(x + s, y + s * .5); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = snow ? '#d9dde3' : '#6e665b'; g.beginPath(); g.moveTo(x - s * .3, y - s); g.lineTo(x + s * .2, y - s * .4); g.lineTo(x + s * .05, y + s * .5); g.lineTo(x - s * .6, y + s * .5); g.closePath(); g.fill();
+}
 let L = null;
 function build() {
-  const sc = Math.min(3, 8000 / WORLD_W);
-  const base = layer(sc, g => {
-    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const k = GRID[r][q], [cx, cy] = center(q, r);
-      hexPath(g, cx, cy, R + .5); g.fillStyle = shade(B[k].c, .94 + hash(q, r) * .12); g.fill(); }
-    g.strokeStyle = '#3d3020'; g.lineWidth = 1.4; // береговая линия
-    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (!B[GRID[r][q]].land) continue; const [cx, cy] = center(q, r);
-      neighbors(q, r).forEach(([nq, nr], i) => { if (B[at(nq, nr)].land) return; const s = SIDE[i];
-        const a1 = Math.PI / 180 * (60 * s - 30), a2 = Math.PI / 180 * (60 * s + 30);
-        g.beginPath(); g.moveTo(cx + R * Math.cos(a1), cy + R * Math.sin(a1)); g.lineTo(cx + R * Math.cos(a2), cy + R * Math.sin(a2)); g.stroke(); }); }
-    for (const line of RIVERS) { g.beginPath(); line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-      g.strokeStyle = '#2f6f9a'; g.lineWidth = 2.6; g.stroke(); g.strokeStyle = '#86c6e4'; g.lineWidth = 1; g.stroke(); }
+  const sc = Math.min(3, 7000 / WORLD_W);
+  // 1) цвета биомов, размытые, чтобы переходы были мягкими, как на рисованной карте
+  const fills = layer(sc, g => { for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const k = GRID[r][q], [cx, cy] = center(q, r);
+    hexPath(g, cx, cy, R + .6); g.fillStyle = B[k].land ? shade(B[k].c, .97 + hash(q, r) * .06) : B[k].c; g.fill(); } });
+  const base = layer(sc, (g, c) => {
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${Math.round(7 * sc)}px)`; g.drawImage(fills, 0, 0); g.filter = 'none'; g.restore();
+    // бумажное зерно
+    for (let i = 0; i < 26000; i++) { const x = hash(i, 1, 1) * WORLD_W, y = hash(i, 2, 2) * WORLD_H; g.fillStyle = hash(i, 3) < .5 ? 'rgba(60,40,20,.06)' : 'rgba(255,255,240,.08)'; g.fillRect(x, y, 1.6, 1.6); }
+    // мягкая береговая кромка
+    g.strokeStyle = 'rgba(250,245,225,.55)'; g.lineWidth = 3; g.beginPath();
+    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r); neighbors(q, r).forEach(([nq, nr], i) => { if (!isLand(nq, nr)) edge(g, cx, cy, SIDE[i]); }); }
+    g.stroke(); g.strokeStyle = 'rgba(70,60,40,.45)'; g.lineWidth = .8; g.stroke();
+    for (const line of RIVERS) { g.beginPath(); line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = '#4f8fb0'; g.lineWidth = 2.4; g.stroke(); g.strokeStyle = '#9fd0e6'; g.lineWidth = .9; g.stroke(); }
   });
-  const icons = layer(sc, g => { for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const [cx, cy] = center(q, r); icon(g, GRID[r][q], cx, cy, q, r); } });
-  const grid = layer(sc, g => { g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = .6; for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const [cx, cy] = center(q, r); hexPath(g, cx, cy); g.stroke(); } });
-  L = { base, icons, grid };
+  // 2) рельеф: густой лес, скалы, холмы, трава
+  const relief = layer(sc, g => {
+    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const k = GRID[r][q], [cx, cy] = center(q, r), ci = CLIMATES.indexOf(climateOf(r));
+      if (k === 'F') { const n = 13; for (let i = 0; i < n; i++) { const x = cx + (hash(q, r, i) - .5) * 23, y = cy + (hash(q, r, i + 20) - .5) * 21; const conifer = ci === 0 || hash(q, r, i + 40) < (ci === 1 ? .5 : .15);
+          tree(g, x, y, 1.8 + hash(q, r, i + 60) * 1.1, conifer, shade(conifer ? '#3d6334' : '#5d7f3c', .85 + hash(q, r, i + 80) * .3)); } }
+      else if (k === 'G' || k === 'N') { for (let i = 0; i < 3; i++) rock(g, cx + (i - 1) * 6 + (hash(q, r, i) - .5) * 3, cy + (i === 1 ? -2 : 3), 4.5 + hash(q, r, i + 5) * 2, k === 'N' || (i === 1 && hash(q, r, 9) < .5)); }
+      else if (k === 'H') { g.strokeStyle = 'rgba(95,75,50,.75)'; g.lineWidth = 1; for (let i = 0; i < 2; i++) { const x = cx + (i ? 5 : -4), y = cy + (i ? 4 : -1); g.beginPath(); g.arc(x, y + 4, 5, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); } if (hash(q, r, 4) < .4) tree(g, cx + 2, cy - 4, 2, ci === 0, '#56753a'); }
+      else if (k === 'P' || k === 'M' || k === 'Y') { g.strokeStyle = k === 'M' ? 'rgba(80,110,50,.6)' : k === 'Y' ? 'rgba(150,110,60,.55)' : 'rgba(130,135,70,.55)'; g.lineWidth = .6;
+        for (let i = 0; i < 4; i++) { const x = cx + (hash(q, r, i) - .5) * 18, y = cy + (hash(q, r, i + 5) - .5) * 16; g.beginPath(); g.moveTo(x - 1.5, y - 1.5); g.lineTo(x, y + .8); g.lineTo(x + 1.5, y - 1.5); g.stroke(); }
+        if (k === 'M' && hash(q, r, 11) < .25) tree(g, cx + (hash(q, r, 12) - .5) * 12, cy, 2, ci === 0, '#5d7f3c'); }
+      else if (k === 'D' && hash(q, r, 2) < .12) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = .7; g.beginPath(); g.moveTo(cx - 5, cy); g.quadraticCurveTo(cx - 2.5, cy - 2.5, cx, cy); g.quadraticCurveTo(cx + 2.5, cy + 2.5, cx + 5, cy); g.stroke(); } }
+  });
+  const grid = layer(sc, g => { g.strokeStyle = 'rgba(60,45,25,.35)'; g.lineWidth = .5; for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r); hexPath(g, cx, cy); g.stroke(); } });
+  // 3) границы регионов: пунктир между гексами разных регионов
+  const regions = layer(sc, g => { g.strokeStyle = 'rgba(90,60,30,.7)'; g.lineWidth = 1.1; g.setLineDash([3, 3]); g.beginPath();
+    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r), me = regionOf[r * COLS + q];
+      neighbors(q, r).forEach(([nq, nr], i) => { if (inMap(nq, nr) && isLand(nq, nr) && regionOf[nr * COLS + nq] !== me && (nr * COLS + nq) > (r * COLS + q)) edge(g, cx, cy, SIDE[i]); }); }
+    g.stroke(); });
+  // 4) владения: цветная кайма по границе, как у ориентира
+  const domains = layer(sc, g => { for (const d of DOMAINS) { g.beginPath();
+    for (const id of d.hexes) { const q = id % COLS, r = (id / COLS) | 0, [cx, cy] = center(q, r); neighbors(q, r).forEach(([nq, nr], i) => { if (!d.hexes.has(nr * COLS + nq)) edge(g, cx, cy, SIDE[i]); }); }
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 5; g.stroke(); g.strokeStyle = d.color === '#e9e4d6' ? '#b9b2a0' : d.color; g.lineWidth = 2.6; g.stroke();
+    g.fillStyle = d.color + '22'; for (const id of d.hexes) { const q = id % COLS, r = (id / COLS) | 0, [cx, cy] = center(q, r); hexPath(g, cx, cy, R + .5); g.fill(); } } });
+  L = { base, relief, grid, regions, domains };
 }
 
-function draw() {
-  const w = cv.width, h = cv.height; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#22313a'; ctx.fillRect(0, 0, w, h);
-  ctx.setTransform(view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr);
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(L.base, 0, 0, WORLD_W, WORLD_H);
-  if (showIcons) ctx.drawImage(L.icons, 0, 0, WORLD_W, WORLD_H);
-  if (showGrid && view.s > 0.9) { ctx.globalAlpha = Math.min(1, (view.s - .9) * 2); ctx.drawImage(L.grid, 0, 0, WORLD_W, WORLD_H); ctx.globalAlpha = 1; }
-  if (sel) {
-    const [x0, z0] = toCube(sel.q, sel.r);
-    if (sel.area) { ctx.fillStyle = 'rgba(168,50,45,.22)';
-      for (let dx = -3; dx <= 3; dx++) for (let dz = Math.max(-3, -dx - 3); dz <= Math.min(3, -dx + 3); dz++) { const [q, r] = fromCube(x0 + dx, z0 + dz); const [cx, cy] = center(q, r); hexPath(ctx, cx, cy); ctx.fill(); } }
-    const [cx, cy] = center(sel.q, sel.r); hexPath(ctx, cx, cy); ctx.strokeStyle = '#a8322d'; ctx.lineWidth = 2.5 / Math.max(1, view.s * .6); ctx.stroke();
-  }
+function shield(g, x, y, s, d) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  if (d.crown) { g.fillStyle = '#d4a52a'; g.strokeStyle = '#6b4c10'; g.lineWidth = .8; g.beginPath(); g.moveTo(-8, -13); g.lineTo(-8, -18); g.lineTo(-4, -15); g.lineTo(0, -20); g.lineTo(4, -15); g.lineTo(8, -18); g.lineTo(8, -13); g.closePath(); g.fill(); g.stroke(); }
+  g.beginPath(); g.moveTo(-10, -12); g.lineTo(10, -12); g.lineTo(10, 2); g.quadraticCurveTo(10, 11, 0, 15); g.quadraticCurveTo(-10, 11, -10, 2); g.closePath();
+  g.fillStyle = d.color; g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(255,255,255,.75)';
+  const t = d.name.length % 3; if (t === 0) g.fillRect(-10, -3, 20, 5); else if (t === 1) { g.beginPath(); g.moveTo(-10, 6); g.lineTo(0, -4); g.lineTo(10, 6); g.lineTo(10, 11); g.lineTo(0, 1); g.lineTo(-10, 11); g.fill(); } else g.fillRect(-2.5, -12, 5, 27);
+  g.restore(); g.strokeStyle = '#3b2a14'; g.lineWidth = 1.2; g.stroke();
+  g.restore();
 }
-function resize() { dpr = window.devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; draw(); }
-function fit() { const s = Math.min(innerWidth / WORLD_W, innerHeight / WORLD_H) * 0.98; view = { s, x: (innerWidth - WORLD_W * s) / 2, y: (innerHeight - WORLD_H * s) / 2 }; draw(); }
-function zoomAt(f, px, py) { const s = Math.min(8, Math.max(0.2, view.s * f)); f = s / view.s; view.x = px - (px - view.x) * f; view.y = py - (py - view.y) * f; view.s = s; draw(); }
+function label(text, x, y, size, color = '#2b2118', bg = 'rgba(246,240,227,.85)') {
+  ctx.font = `${size}px Georgia, serif`; const w = ctx.measureText(text).width;
+  ctx.fillStyle = bg; ctx.fillRect(x - w / 2 - 3, y - size + 1, w + 6, size + 3); ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(text, x, y);
+}
+function draw() {
+  const w = cv.width, h = cv.height; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#7d7f68'; ctx.fillRect(0, 0, w, h);
+  const T = [view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr]; ctx.setTransform(...T); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(L.base, 0, 0, WORLD_W, WORLD_H);
+  ctx.drawImage(L.relief, 0, 0, WORLD_W, WORLD_H);
+  const gridOn = gridMode === 1 || (gridMode === 0 && view.s > 2.2);
+  if (gridOn) { ctx.globalAlpha = gridMode === 1 ? 1 : Math.min(1, (view.s - 2.2) * 1.5); ctx.drawImage(L.grid, 0, 0, WORLD_W, WORLD_H); ctx.globalAlpha = 1; }
+  if (showReg) ctx.drawImage(L.regions, 0, 0, WORLD_W, WORLD_H);
+  if (showDom) ctx.drawImage(L.domains, 0, 0, WORLD_W, WORLD_H);
+  if (sel) { if (sel.area) { ctx.fillStyle = 'rgba(142,42,38,.18)'; for (const [q, r] of disk(sel.q, sel.r, 3)) { const [cx, cy] = center(q, r); hexPath(ctx, cx, cy); ctx.fill(); } }
+    const [cx, cy] = center(sel.q, sel.r); hexPath(ctx, cx, cy); ctx.strokeStyle = '#8e2a26'; ctx.lineWidth = 2.5 / Math.max(1, view.s * .6); ctx.stroke(); }
+  // подписи в экранных координатах (не масштабируются)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); const sx = x => x * view.s + view.x, sy = y => y * view.s + view.y;
+  if (showReg && view.s > .45 && view.s < 3) for (const g of REGIONS) { if (g.hexes < 25) continue; ctx.font = 'italic 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(70,45,20,.85)'; ctx.fillText(g.name.toUpperCase(), sx(g.cx), sy(g.cy) - 34); }
+  if (showDom) for (const d of DOMAINS) { const [cx, cy] = center(d.q, d.r); const s = Math.max(.7, Math.min(1.6, view.s * .9)); shield(ctx, sx(cx), sy(cy), s, d); if (view.s > .55) label(d.name.toUpperCase(), sx(cx), sy(cy) + 26 * s, 10); }
+}
+function resize() { dpr = window.devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = (innerHeight - 40) * dpr; draw(); }
+function fit() { const H = innerHeight - 40, s = Math.min(innerWidth / WORLD_W, H / WORLD_H) * 0.98; view = { s, x: (innerWidth - WORLD_W * s) / 2, y: (H - WORLD_H * s) / 2 }; draw(); hud(); }
+function zoomAt(f, px, py) { const s = Math.min(8, Math.max(0.2, view.s * f)); f = s / view.s; view.x = px - (px - view.x) * f; view.y = py - (py - view.y) * f; view.s = s; draw(); hud(); }
 
 function pick(px, py) {
   const wx = (px - view.x) / view.s, wy = (py - view.y) / view.s;
   let best = null, bd = 1e9; const r0 = Math.round((wy - R) / (1.5 * R));
   for (let r = r0 - 1; r <= r0 + 1; r++) { const q0 = Math.round((wx - W / 2) / W - .5 * (r & 1));
-    for (let q = q0 - 1; q <= q0 + 1; q++) { if (r < 0 || r >= ROWS || q < 0 || q >= COLS) continue; const [cx, cy] = center(q, r); const d = (cx - wx) ** 2 + (cy - wy) ** 2; if (d < bd) { bd = d; best = { q, r }; } } }
+    for (let q = q0 - 1; q <= q0 + 1; q++) { if (!inMap(q, r)) continue; const [cx, cy] = center(q, r); const d = (cx - wx) ** 2 + (cy - wy) ** 2; if (d < bd) { bd = d; best = { q, r }; } } }
   return best;
 }
+const code = (q, r) => `${String(q).padStart(3, '0')}·${String(r).padStart(3, '0')}`;
+const wIcon = w => ({ 'Ясно':'☀', 'Облачно':'⛅', 'Пасмурно':'☁', 'Морось':'☂', 'Туман':'≋', 'Снег':'❄' })[w];
+const fmtT = t => (t > 0 ? '+' : t < 0 ? '−' : '') + Math.abs(t) + ' °C';
+function hud() { const h = pick(innerWidth / 2, (innerHeight - 40) / 2); if (!h) return; const L0 = locationInfo(h.q, h.r);
+  document.getElementById('weather').innerHTML = `<div style="font-size:20px">${wIcon(L0.w)}</div><div class="t">${fmtT(L0.temp)}</div><div class="muted">декабрь</div>`;
+  document.getElementById('coord').textContent = 'центр ' + code(h.q, h.r); }
 const info = document.getElementById('info');
 function showInfo(h) {
   if (!h) { sel = null; info.style.display = 'none'; draw(); return; }
-  const k = GRID[h.r][h.q], b = B[k];
-  let land = 0, counts = {}; const [x0, z0] = toCube(h.q, h.r);
-  for (let dx = -3; dx <= 3; dx++) for (let dz = Math.max(-3, -dx - 3); dz <= Math.min(3, -dx + 3); dz++) { const [q, r] = fromCube(x0 + dx, z0 + dz); const kk = at(q, r); counts[kk] = (counts[kk] || 0) + 1; if (B[kk].land) land++; }
+  const loc = locationInfo(h.q, h.r), b = B[loc.k], g = regionAt(h.q, h.r), dom = domainAt(h.q, h.r);
   sel = { ...h, area: b.land };
-  const mix = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([kk, n]) => `${B[kk].n} — ${n}`).join(', ');
-  info.innerHTML = `<h2>${b.n}</h2><p class="muted">Гекс ${String(h.q).padStart(2, '0')}${String(h.r).padStart(2, '0')}</p><p><b>Даёт:</b> ${b.g}</p>` +
-    (b.land ? `<p><b>Если основать здесь поселение</b> (радиус 3, 37 гексов): суши ${land} из 37.</p><p class="muted">${mix}</p>` : `<p class="muted">Вода: поселение здесь не основать.</p>`);
-  info.style.display = 'block'; draw();
+  let html = `<section><span class="close" onclick="showInfo(null)">✕</span>`;
+  if (b.land) {
+    html += `<h3>${loc.veg}</h3><div class="stars">${'★'.repeat(loc.stars)}${'☆'.repeat(5 - loc.stars)}</div><div class="sub">богатство угодья</div></section>`;
+    html += `<section><h3>${b.n}</h3><div class="sub">${loc.cl.n} пояс · гекс ${code(h.q, h.r)}</div></section>`;
+    html += `<section><h3>${loc.rock}</h3><div class="sub">геология: влияет на работы на этом гексе</div><table>${loc.mods.map(([n, v]) => `<tr><td>${n}</td><td class="${v > 0 ? 'pos' : 'neg'}">${v > 0 ? '+' : '−'}${Math.abs(v)}%</td></tr>`).join('')}</table></section>`;
+  } else html += `<h3>${b.n}</h3><div class="sub">${loc.cl.n} пояс · гекс ${code(h.q, h.r)}</div><p class="muted">Вода: рыба, морской путь. Поселение здесь не основать.</p></section>`;
+  html += `<section><h3>${wIcon(loc.w)} ${loc.w}, ${fmtT(loc.temp)}</h3><div class="sub">погода сейчас</div></section>`;
+  if (g) { const ds = DOMAINS.filter(d => d.region === g).length;
+    html += `<section><h3>${g.name}</h3><div class="sub">${g.climate.n} климат</div><table><tr><td>Площадь</td><td>${g.hexes} гексов</td></tr><tr><td>Хватит на</td><td>~${Math.floor(g.hexes / 37)} поселений</td></tr><tr><td>Владений (пример)</td><td>${ds}</td></tr></table></section>`; }
+  if (dom) html += `<section><h3>Владение «${dom.name}»</h3><div class="sub">пример: территория игрока, ${dom.hexes.size} гексов${dom.crown ? ', центр региона' : ''}</div></section>`;
+  if (b.land) { let land = 0; for (const [q, r] of disk(h.q, h.r, 3)) if (isLand(q, r)) land++;
+    html += `<section><b>Основать поселение здесь:</b> суши ${land} из 37 гексов (радиус 3).</section>`; }
+  info.innerHTML = html; info.style.display = 'block'; draw();
 }
 
 // управление: мышь, колесо, касания
-let drag = null, moved = false; const pts = new Map();
-cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY }; moved = false; cv.classList.add('drag'); });
-cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+let drag = null, moved = false; const pts = new Map(); const off = e => [e.clientX, e.clientY - 40];
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, off(e)); drag = off(e); moved = false; cv.classList.add('drag'); });
+cv.addEventListener('pointermove', e => { const p = off(e); if (!pts.has(e.pointerId)) { const h = pick(...p); if (h) document.getElementById('coord').textContent = 'гекс ' + code(h.q, h.r); return; }
+  const prev = pts.get(e.pointerId); pts.set(e.pointerId, p);
   if (pts.size === 2) { const [a, b] = [...pts.values()]; const other = [...pts.entries()].find(([id]) => id !== e.pointerId)[1];
     const d0 = Math.hypot(prev[0] - other[0], prev[1] - other[1]), d1 = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d0 > 0) zoomAt(d1 / d0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = true; return; }
-  const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) moved = true; view.x += dx; view.y += dy; draw(); });
-const up = e => { pts.delete(e.pointerId); cv.classList.remove('drag'); if (!moved && pts.size === 0 && e.type === 'pointerup') showInfo(pick(e.clientX, e.clientY)); };
+  if (Math.abs(p[0] - drag[0]) + Math.abs(p[1] - drag[1]) > 4) moved = true; view.x += p[0] - prev[0]; view.y += p[1] - prev[1]; draw(); });
+const up = e => { pts.delete(e.pointerId); cv.classList.remove('drag'); if (moved) hud(); if (!moved && pts.size === 0 && e.type === 'pointerup') showInfo(pick(...off(e))); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-document.getElementById('tGrid').onclick = e => { showGrid = !showGrid; e.target.textContent = 'Сетка: ' + (showGrid ? 'вкл' : 'выкл'); draw(); };
-document.getElementById('tIcons').onclick = e => { showIcons = !showIcons; e.target.textContent = 'Значки: ' + (showIcons ? 'вкл' : 'выкл'); draw(); };
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), ...off(e)); }, { passive: false });
+const GM = ['авто', 'вкл', 'выкл'];
+document.getElementById('tGrid').onclick = e => { gridMode = (gridMode + 1) % 3; e.target.textContent = 'Гексы: ' + GM[gridMode]; draw(); };
+document.getElementById('tReg').onclick = e => { showReg = !showReg; e.target.textContent = 'Регионы: ' + (showReg ? 'вкл' : 'выкл'); draw(); };
+document.getElementById('tDom').onclick = e => { showDom = !showDom; e.target.textContent = 'Владения: ' + (showDom ? 'вкл' : 'выкл'); draw(); };
 document.getElementById('tFit').onclick = fit;
 
 const counts = {}; for (const row of GRID) for (const k of row) counts[k] = (counts[k] || 0) + 1;
 const landTotal = Object.keys(counts).filter(k => B[k].land).reduce((s, k) => s + counts[k], 0);
 document.getElementById('legend').innerHTML = '<b>Биомы</b>' + Object.keys(B).map(k => `<div><i style="background:${B[k].c}"></i>${B[k].n} <span class="muted">· ${counts[k] || 0}</span></div>`).join('') +
-  `<div class="muted">Всего ${ROWS * COLS} гексов, суши ${landTotal} — это ~${Math.floor(landTotal / 37)} стартовых поселений по 37 гексов без зазоров.</div>`;
-build(); addEventListener('resize', () => { resize(); }); resize(); fit();
+  `<div style="margin-top:4px"><span style="border-top:2px dashed #7a5a30;width:14px;display:inline-block"></span> граница региона (${REGIONS.length})</div>` +
+  `<div><span style="border-top:3px solid #a8322d;width:14px;display:inline-block"></span> владение игрока (пример)</div>` +
+  `<div class="muted">Суши ${landTotal} гексов ≈ ${Math.floor(landTotal / 37)} поселений по 37. Сетка гексов проявляется при приближении.</div>`;
+window.showInfo = showInfo;
+build(); addEventListener('resize', () => { resize(); hud(); }); resize(); fit();
 </script>
 </body></html>
