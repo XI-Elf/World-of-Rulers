@@ -1,25 +1,11 @@
 {
   "name": "world-of-rulers",
-  "version": "1.0.0",
   "description": "World of Rulers — MMO RTS; design document site",
-  "directories": {
-    "doc": "docs"
-  },
   "scripts": {
     "build": "node scripts/build-site.mjs"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/XI-Elf/World-of-Rulers.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/XI-Elf/World-of-Rulers/issues"
-  },
-  "homepage": "https://github.com/XI-Elf/World-of-Rulers#readme",
   "devDependencies": {
     "marked": "^18.4.1"
-  }
+  },
+  "private": true
 }

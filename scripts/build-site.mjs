@@ -48,7 +48,7 @@ header h1{margin:0;font-size:clamp(32px,6vw,56px);letter-spacing:.04em}header p{
 .hero{max-width:900px;margin:-10px auto 0;display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:center;padding:24px 20px}
 .hero svg{width:min(380px,90vw);height:auto}.hero .cap{max-width:380px;font-size:15px}
 main{max-width:900px;margin:0 auto;padding:0 20px 80px}
-main>main>h1:first-child{display:none}h2{border-bottom:2px solid var(--red);padding-bottom:4px;margin-top:2.2em}
+main>h1:first-child{display:none}h2{border-bottom:2px solid var(--red);padding-bottom:4px;margin-top:2.2em}
 table{border-collapse:collapse;width:100%;margin:1em 0;font-size:15px;display:block;overflow-x:auto}
 th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:#ece2cc}
 blockquote{margin:1em 0;padding:10px 16px;background:#fff8e8;border-left:4px solid var(--red)}
