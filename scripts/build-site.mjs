@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { marked } from 'marked';
 
 const md = readFileSync(new URL('../docs/GDD.md', import.meta.url), 'utf8')
-  .replace('[concept-original.md](concept-original.md)', '[исходный концепт](concept.html)');
+  .replace('[concept-original.md](concept-original.md)', '[исходный концепт](concept.html)').replace('[карта мира](map.html)', '[карта мира](map.html)');
 const body = marked.parse(md);
 
 // Демо: стартовое поселение — гекс радиуса 3 (37 клеток), биом + надстройка
@@ -55,7 +55,7 @@ blockquote{margin:1em 0;padding:10px 16px;background:#fff8e8;border-left:4px sol
 hr{border:0;border-top:1px solid var(--line);margin:2em 0}a{color:var(--red)}code{background:#ece2cc;padding:1px 4px;border-radius:3px}
 footer{text-align:center;font-size:13px;opacity:.6;padding:20px}
 </style></head><body>
-<header><h1>World of Rulers</h1><p>MMO-стратегия в феодальном мире · дизайн-документ v0.2</p></header>
+<header><h1>World of Rulers</h1><p>MMO-стратегия в феодальном мире · дизайн-документ v0.2 · <a href="map.html" style="color:#f3c27a">карта мира →</a></p></header>
 <section class="hero">${svg}<div class="cap"><b>Стартовое поселение — 37 гексов</b> (гекс радиуса 3). Каждая клетка — биом (цвет) плюс надстройка: лес 🌲, роща 🌳, поле 🌾, сад 🍊, жильё 🏠, склад 📦, кузница ⚒️, укрепление 🧱, святилище 🕯️. Карта сгенерирована для иллюстрации.</div></section>
 <main>${body}</main>
 <footer>Черновик для обсуждения · <a href="concept.html">исходный концепт</a></footer>
@@ -64,4 +64,6 @@ mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../public/index.html', import.meta.url), html);
 const concept = marked.parse(readFileSync(new URL('../docs/concept-original.md', import.meta.url), 'utf8').replace('[GDD.md](GDD.md)', '[дизайн-документа](./)'));
 writeFileSync(new URL('../public/concept.html', import.meta.url), html.replace(/<section class="hero">[\s\S]*?<\/section>/, '').replace(/<main>[\s\S]*<\/main>/, () => `<main>${concept}</main>`));
+const grid = readFileSync(new URL('../data/world-map.txt', import.meta.url), 'utf8').trim();
+writeFileSync(new URL('../public/map.html', import.meta.url), readFileSync(new URL('../site/map.html', import.meta.url), 'utf8').replace('__GRID__', grid));
 console.log('public/index.html', html.length, 'bytes,', cells.length, 'cells');
