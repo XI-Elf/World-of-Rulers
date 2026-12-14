@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { marked } from 'marked';
 
 const md = readFileSync(new URL('../docs/GDD.md', import.meta.url), 'utf8')
-  .replace('[concept-original.md](concept-original.md)', '[исходный концепт](concept.html)').replace('[карта мира](map.html)', '[карта мира](map.html)');
+  .replace('[concept-original.md](concept-original.md)', '[исходный концепт](concept.html)');
 const body = marked.parse(md);
 
 // Демо: стартовое поселение — гекс радиуса 3 (37 клеток), биом + надстройка
