@@ -1,0 +1,24 @@
+{
+  "width": 1000,
+  "height": 1000,
+  "tiles": 1000000,
+  "seed": 96142026,
+  "land": 245392,
+  "largestLandComponent": 245391,
+  "landComponents": 2,
+  "biomes": {
+    "Abyss": 489718,
+    "Open sea": 219833,
+    "Shelf sea": 45057,
+    "Coast": 21566,
+    "Grassland": 39634,
+    "Woodland": 58851,
+    "Hills": 62582,
+    "Mountains": 41709,
+    "Alpine": 402,
+    "Drylands": 11100,
+    "Wetlands": 8308,
+    "Cold steppe": 1240
+  },
+  "encodedCharacters": 283395
+}
