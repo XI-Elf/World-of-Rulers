@@ -64,6 +64,6 @@ mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../public/index.html', import.meta.url), html);
 const concept = marked.parse(readFileSync(new URL('../docs/concept-original.md', import.meta.url), 'utf8').replace('[GDD.md](GDD.md)', '[дизайн-документа](./)'));
 writeFileSync(new URL('../public/concept.html', import.meta.url), html.replace(/<section class="hero">[\s\S]*?<\/section>/, '').replace(/<main>[\s\S]*<\/main>/, () => `<main>${concept}</main>`));
-const grid = readFileSync(new URL('../data/world-map.txt', import.meta.url), 'utf8').trim();
+const grid = readFileSync(new URL('../data/world-map.rle', import.meta.url), 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => l.replace(/(\d+)(\D)/g, (m, n, c) => c.repeat(+n))).join('\n');
 writeFileSync(new URL('../public/map.html', import.meta.url), readFileSync(new URL('../site/map.html', import.meta.url), 'utf8').replace('__GRID__', grid));
 console.log('public/index.html', html.length, 'bytes,', cells.length, 'cells');
