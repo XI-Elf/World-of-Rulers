@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { marked } from 'marked';
 
 const md = readFileSync(new URL('../docs/GDD.md', import.meta.url), 'utf8')
-  .replace('[concept-original.md](concept-original.md)', '[concept-original.md](https://github.com/XI-Elf/World-of-Rulers/blob/main/docs/concept-original.md)');
+  .replace('[concept-original.md](concept-original.md)', '[исходный концепт](concept.html)');
 const body = marked.parse(md);
 
 // Демо: стартовое поселение — гекс радиуса 3 (37 клеток), биом + надстройка
@@ -58,8 +58,10 @@ footer{text-align:center;font-size:13px;opacity:.6;padding:20px}
 <header><h1>World of Rulers</h1><p>MMO-стратегия в феодальной Азии · дизайн-документ v0.1</p></header>
 <section class="hero">${svg}<div class="cap"><b>Стартовое поселение — 37 гексов</b> (гекс радиуса 3). Каждая клетка — биом (цвет) плюс надстройка: лес 🌲, бамбук 🎋, рисовое поле 🌾, сад 🍊, жильё 🏠, склад 📦, кузница ⚒️, укрепление 🧱, святилище ⛩️. Карта сгенерирована для иллюстрации.</div></section>
 <main>${body}</main>
-<footer>Черновик для обсуждения · источник: <a href="https://github.com/XI-Elf/World-of-Rulers">GitHub</a></footer>
+<footer>Черновик для обсуждения · <a href="concept.html">исходный концепт</a></footer>
 </body></html>`;
 mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../public/index.html', import.meta.url), html);
+const concept = marked.parse(readFileSync(new URL('../docs/concept-original.md', import.meta.url), 'utf8').replace('[GDD.md](GDD.md)', '[дизайн-документа](./)'));
+writeFileSync(new URL('../public/concept.html', import.meta.url), html.replace(/<section class="hero">[\s\S]*?<\/section>/, '').replace(/<main>[\s\S]*<\/main>/, () => `<main>${concept}</main>`));
 console.log('public/index.html', html.length, 'bytes,', cells.length, 'cells');
