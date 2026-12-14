@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>World of Rulers — карта мира</title>
 <style>
-:root{--ink:#2b2118;--paper:#f6f0e3;--red:#8e2a26;--bar:#7a2420}
+:root{--ink:#2b2118;--paper:#f6f0e3;--red:#8e2a26}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#7d7f68;color:var(--ink);font:14px/1.4 Georgia,"PT Serif",serif;overflow:hidden}
 #top{position:fixed;top:0;left:0;right:0;height:40px;background:linear-gradient(#9b3a33,#6f201c);color:#f6e7c8;display:flex;align-items:center;gap:12px;padding:0 12px;z-index:3;box-shadow:0 2px 6px #0006}
 #top b{font-size:17px;letter-spacing:.05em}#top a{color:#f3c27a;font-size:13px}#coord{margin-left:auto;font:12px monospace;opacity:.9}
@@ -13,186 +13,89 @@ canvas{position:fixed;top:40px;left:0;width:100vw;height:calc(100vh - 40px);curs
 #info section{padding:8px 12px;border-bottom:1px solid #d8cbb0}#info h3{margin:0;font-size:15px}#info .sub{font-size:12px;opacity:.75}
 #info table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}#info td{padding:1px 0}#info td:last-child{text-align:right;font-weight:bold}
 .pos{color:#2f6b2a}.neg{color:#9b2a22}.stars{color:#b8860b;letter-spacing:1px}.close{float:right;cursor:pointer;opacity:.6;font-size:16px;line-height:1}
+.open{display:block;text-align:center;background:var(--red);color:#fff;text-decoration:none;padding:7px;border-radius:3px;font-weight:bold}
 #tools{bottom:10px;right:10px;font-size:12px;display:flex;flex-direction:column;gap:4px}
 #tools button{font:inherit;padding:3px 8px;border:1px solid #6b5636;background:#fff8e8;border-radius:3px;cursor:pointer}
+#wait{position:fixed;inset:40px 0 0 0;display:flex;align-items:center;justify-content:center;color:#f6e7c8;font-size:18px;z-index:1}
 .muted{opacity:.7;font-size:12px}
 @media (max-width:640px){#info{left:10px;right:10px;width:auto;top:auto;bottom:60px;max-height:45vh}#top a{display:none}}
 </style></head><body>
 <div id="top"><b>World of Rulers</b><a href="./">← дизайн-документ</a><span id="coord">—</span></div>
+<div id="wait">Рисую карту…</div>
 <canvas id="c"></canvas>
 <div class="panel" id="weather"></div>
 <div class="panel" id="info"></div>
 <div class="panel" id="tools"><button id="tGrid">Гексы: авто</button><button id="tReg">Регионы: вкл</button><button id="tFit">Весь мир</button></div>
+<script src="world.js"></script>
 <script>
-const GRID = `__GRID__`.trim().split('\n');
-const ROWS = GRID.length, COLS = GRID[0].length, R = 13, W = Math.sqrt(3) * R;
-const B = {
-  D:{n:'Открытое море',c:'#5f9cb0',land:0},
-  S:{n:'Прибрежные воды',c:'#86b9c2',land:0},
-  P:{n:'Равнина',c:'#d8d29a',land:1},
-  M:{n:'Луга',c:'#b6c486',land:1},
-  Y:{n:'Сухая степь',c:'#ddc48e',land:1},
-  F:{n:'Лес',c:'#6f8a52',land:1},
-  H:{n:'Холмы',c:'#b8a882',land:1},
-  G:{n:'Горы',c:'#a49c90',land:1},
-  N:{n:'Снежные вершины',c:'#eeebe4',land:1},
-};
-// Реки — полилинии в координатах исходной карты (1800×1560 px)
-const RIVERS = [
-  [[1055,690],[1058,620],[1046,560],[1040,470]],
-  [[950,615],[1005,565],[1030,515],[1040,470]],
-  [[1125,600],[1115,510],[1085,475],[1040,470]],
-  [[1280,660],[1330,625],[1360,612],[1420,628],[1475,630]],
-  [[1255,775],[1340,770],[1400,822]],
-  [[530,1010],[470,965],[350,955],[322,972]],
-  [[890,960],[840,978],[800,985],[790,1050],[778,1075],[760,1140]],
-  [[750,1022],[765,1060],[778,1075]],
-];
+const { ROWS, COLS, R, W, B, WORLD_W, WORLD_H, center, inMap, isLand, disk, hexPath, code, slug, regionAt, locationInfo, relief, coastAndRivers, coast, rivers, regionEdges, baseLayer } = WORLD;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-let view = {x:0, y:0, s:1}, gridMode = 0, showReg = true, sel = null, dpr = 1;
-const center = (q, r) => [W * (q + 0.5 * (r & 1)) + W / 2, 1.5 * R * r + R];
-const hash = (q, r, k = 0) => { const x = Math.sin(q * 127.1 + r * 311.7 + k * 74.7) * 43758.5453; return x - Math.floor(x); };
-const toCube = (q, r) => { const x = q - (r - (r & 1)) / 2; return [x, r, -x - r]; };
-const fromCube = (x, z) => [x + (z - (z & 1)) / 2, z];
-const inMap = (q, r) => r >= 0 && r < ROWS && q >= 0 && q < COLS;
-const at = (q, r) => inMap(q, r) ? GRID[r][q] : 'D';
-const isLand = (q, r) => B[at(q, r)].land === 1;
-const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
-const SIDE = [0, 5, 4, 3, 2, 1];
-const neighbors = (q, r) => { const [x, z] = toCube(q, r); return DIRS.map(([dx, dz]) => fromCube(x + dx, z + dz)); };
-const hexDist = (a, b) => { const [ax, az] = toCube(a[0], a[1]), [bx, bz] = toCube(b[0], b[1]); const ay = -ax - az, by = -bx - bz; return Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz)); };
-const disk = (q0, r0, n) => { const [x0, z0] = toCube(q0, r0), out = []; for (let dx = -n; dx <= n; dx++) for (let dz = Math.max(-n, -dx - n); dz <= Math.min(n, -dx + n); dz++) out.push(fromCube(x0 + dx, z0 + dz)); return out; };
-function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
-function shade(hex, f) { return `rgb(${rgb(hex).map(v => Math.min(255, Math.max(0, v * f)) | 0)})`; }
-function hexPath(g, cx, cy, rr = R) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); const x = cx + rr * Math.cos(a), y = cy + rr * Math.sin(a); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); }
-function edge(g, cx, cy, s) { const a1 = Math.PI / 180 * (60 * s - 30), a2 = Math.PI / 180 * (60 * s + 30); g.moveTo(cx + R * Math.cos(a1), cy + R * Math.sin(a1)); g.lineTo(cx + R * Math.cos(a2), cy + R * Math.sin(a2)); }
+let view = { x: 0, y: 0, s: 1 }, gridMode = 0, showReg = true, sel = null, dpr = 1;
 
-// ---------- климат и регионы ----------
-const CLIMATES = [
-  { n:'субарктический', t:-7, until:28 },
-  { n:'умеренный', t:0, until:48 },
-  { n:'тёплый умеренный', t:6, until:62 },
-  { n:'средиземноморский', t:11, until:99 },
-];
-const climateOf = r => CLIMATES.find(c => r < c.until);
-const regionOf = new Int16Array(ROWS * COLS).fill(-1);
-const REGIONS = [];
-(function makeRegions() {
-  const land = []; for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) if (isLand(q, r)) land.push([q, r]);
-  // семена: самые удалённые друг от друга точки суши (детерминированно)
-  const seeds = [land[Math.floor(land.length / 2)]];
-  while (seeds.length < 16) { let best = null, bd = -1; for (let i = 0; i < land.length; i += 3) { const d = Math.min(...seeds.map(s => hexDist(s, land[i]))); if (d > bd) { bd = d; best = land[i]; } } seeds.push(best); }
-  const queue = []; seeds.forEach(([q, r], i) => { regionOf[r * COLS + q] = i; queue.push([q, r]); });
-  for (let h = 0; h < queue.length; h++) { const [q, r] = queue[h]; const id = regionOf[r * COLS + q];
-    for (const [nq, nr] of neighbors(q, r)) if (inMap(nq, nr) && isLand(nq, nr) && regionOf[nr * COLS + nq] < 0) { regionOf[nr * COLS + nq] = id; queue.push([nq, nr]); } }
-  for (const [q, r] of land) if (regionOf[r * COLS + q] < 0) { let bi = 0, bd = 1e9; seeds.forEach((s, i) => { const d = hexDist(s, [q, r]); if (d < bd) { bd = d; bi = i; } }); regionOf[r * COLS + q] = bi; }
-  seeds.forEach((s, i) => REGIONS.push({ id: i, hexes: 0, sx: 0, sy: 0, rows: 0, biomes: {} }));
-  for (const [q, r] of land) { const g = REGIONS[regionOf[r * COLS + q]]; const [cx, cy] = center(q, r); g.hexes++; g.sx += cx; g.sy += cy; g.rows += r; const k = at(q, r); g.biomes[k] = (g.biomes[k] || 0) + 1; }
-  REGIONS.forEach(g => { g.cx = g.sx / g.hexes; g.cy = g.sy / g.hexes; g.climate = climateOf(Math.round(g.rows / g.hexes)); });
-})();
-const regionAt = (q, r) => isLand(q, r) ? REGIONS[regionOf[r * COLS + q]] : null;
-
-
-// ---------- описание локации (как в ориентире: растительность, грунт, геология, погода, регион) ----------
-const VEG = {
-  F: ['Еловая тайга', 'Смешанный лес', 'Дубрава', 'Сосновый бор'],
-  P: ['Тундровая равнина', 'Разнотравье', 'Ковыльная равнина', 'Выжженная равнина'],
-  M: ['Мшистый луг', 'Заливной луг', 'Цветущий луг', 'Сухой луг'],
-  Y: ['Каменистая пустошь', 'Полынная степь', 'Сухая степь', 'Солончак'],
-  H: ['Голые холмы', 'Холмы с перелесками', 'Виноградные склоны', 'Холмы с маквисом'],
-  G: ['Скалы', 'Скалистый склон', 'Горный склон', 'Горный склон'],
-  N: ['Вечные снега', 'Вечные снега', 'Снежная шапка', 'Снежная шапка'],
-};
-const ROCKS = {
-  G: ['Гранит', 'Сланец', 'Базальт'], N: ['Гранит', 'Базальт'], H: ['Известняк', 'Песчаник', 'Мергель'],
-  P: ['Суглинок', 'Чернозём', 'Глина'], M: ['Суглинок', 'Аллювий', 'Чернозём'], Y: ['Песчаник', 'Лёсс', 'Глина'], F: ['Подзол', 'Суглинок', 'Известняк'],
-};
-const ROCK_MOD = { // добыча камня, кладка, вырубка, посадка, урожай, строительство, передвижение
-  'Гранит':[40,20,0,-30,-40,-10,-30],'Сланец':[25,10,0,-25,-35,-5,-25],'Базальт':[35,15,0,-30,-40,-10,-30],
-  'Известняк':[30,15,0,-5,-10,0,-10],'Песчаник':[20,10,0,-10,-15,0,-5],'Мергель':[10,5,0,5,5,0,-5],
-  'Суглинок':[0,0,0,10,10,5,0],'Чернозём':[-10,-5,0,25,30,0,0],'Глина':[5,15,0,0,0,10,-5],'Аллювий':[-10,-5,0,20,25,-5,0],
-  'Лёсс':[-5,0,0,5,5,5,0],'Подзол':[0,0,10,-5,-10,0,-5],
-};
-const BIOME_MOD = { F:[0,0,40,10,-10,-15,-20], G:[20,0,-20,-30,-40,-30,-50], N:[0,0,-50,-50,-50,-60,-90], H:[10,5,0,-5,-10,-5,-15], P:[0,0,0,5,10,10,0], M:[0,0,0,10,10,5,0], Y:[5,0,-10,-20,-25,5,0] };
-const MOD_NAMES = ['Добыча камня','Кладка','Вырубка','Посадка','Сбор урожая','Строительство','Передвижение'];
-const WEATHER = ['Ясно','Облачно','Пасмурно','Морось','Туман','Снег'];
-function locationInfo(q, r) {
-  const k = at(q, r), cl = climateOf(r), ci = CLIMATES.indexOf(cl);
-  const temp = Math.round(cl.t + (hash(q, r, 5) - .5) * 4 - (k === 'G' ? 6 : k === 'N' ? 12 : k === 'H' ? 2 : 0));
-  let w = WEATHER[Math.floor(hash(q >> 2, r >> 2, 9) * 5)]; if (temp <= 0 && (w === 'Морось' || w === 'Пасмурно')) w = 'Снег';
-  if (!B[k].land) return { k, cl, temp, w };
-  const veg = VEG[k][ci], rocks = ROCKS[k], rock = rocks[Math.floor(hash(q >> 1, r >> 1, 3) * rocks.length)];
-  const mods = MOD_NAMES.map((n, i) => [n, ROCK_MOD[rock][i] + BIOME_MOD[k][i]]).filter(([, v]) => v);
-  const stars = 1 + Math.floor(hash(q, r, 7) * 5);
-  return { k, cl, temp, w, veg, rock, mods, stars };
+// ---------- слои: обзорный (весь мир) и плитки 16×16 гексов для приближения ----------
+const SC0 = Math.min(.5, 2200 / WORLD_W);
+let BASE = null, OVER = null, OREG = null;
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
+function buildOverview() {
+  BASE = baseLayer(SC0);
+  OVER = canvasOf(WORLD_W * SC0, WORLD_H * SC0); const g = OVER.getContext('2d'); g.scale(SC0, SC0); g.lineJoin = g.lineCap = 'round';
+  coastAndRivers(g, 0, 0, COLS, ROWS, 1.6);
+  for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) relief(g, q, r, 0);
+  OREG = canvasOf(WORLD_W * SC0, WORLD_H * SC0); const h = OREG.getContext('2d'); h.scale(SC0, SC0); regionEdges(h, 0, 0, COLS, ROWS, 2.2);
 }
-
-// ---------- отрисовка: рисованный рельеф вместо плоских шестиугольников ----------
-const WORLD_W = (COLS + 0.5) * W, WORLD_H = (ROWS * 1.5 + 0.5) * R;
-function layer(sc, fn) { const c = document.createElement('canvas'); c.width = Math.ceil(WORLD_W * sc); c.height = Math.ceil(WORLD_H * sc);
-  const g = c.getContext('2d'); g.scale(sc, sc); g.lineJoin = 'round'; g.lineCap = 'round'; fn(g, c); return c; }
-function tree(g, x, y, s, conifer, tone) {
-  g.fillStyle = '#4a3420'; g.fillRect(x - .35, y, .7, s * .5);
-  g.fillStyle = tone; g.strokeStyle = 'rgba(20,40,15,.7)'; g.lineWidth = .4;
-  g.beginPath(); if (conifer) { g.moveTo(x, y - s * 1.4); g.lineTo(x + s * .7, y + s * .2); g.lineTo(x - s * .7, y + s * .2); g.closePath(); } else g.arc(x, y - s * .5, s * .75, 0, 7);
-  g.fill(); g.stroke();
+const CH = 16, MARGIN = 26, tiles = new Map();
+function tile(cq, cr, b) {
+  const key = `${cq},${cr},${b},${showReg}`; let t = tiles.get(key);
+  if (t) { tiles.delete(key); tiles.set(key, t); return t; }
+  const q0 = cq * CH, r0 = cr * CH, x0 = W * q0 - MARGIN, y0 = 1.5 * R * r0 - MARGIN;
+  const w = W * (CH + .5) + 2 * MARGIN, h = 1.5 * R * CH + R * .5 + 2 * MARGIN;
+  const c = canvasOf(w * b, h * b), g = c.getContext('2d'); g.scale(b, b); g.translate(-x0, -y0); g.lineJoin = g.lineCap = 'round';
+  g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+  coast(g, q0, r0, q0 + CH - 1, r0 + CH - 1);
+  if (showReg) regionEdges(g, q0, r0, q0 + CH - 1, r0 + CH - 1);
+  g.save(); g.beginPath(); g.rect(W * q0, 1.5 * R * r0, W * CH, 1.5 * R * CH); g.clip(); rivers(g); g.restore();
+  for (let r = r0; r < Math.min(ROWS, r0 + CH); r++) for (let q = q0; q < Math.min(COLS, q0 + CH); q++) relief(g, q, r, 1);
+  t = { c, x0, y0, w, h }; tiles.set(key, t);
+  while (tiles.size > 60) tiles.delete(tiles.keys().next().value);
+  return t;
 }
-function rock(g, x, y, s, snow) {
-  g.fillStyle = snow ? '#fbfaf6' : '#9a9184'; g.strokeStyle = '#4b4136'; g.lineWidth = .5;
-  g.beginPath(); g.moveTo(x - s, y + s * .5); g.lineTo(x - s * .3, y - s); g.lineTo(x + s * .2, y - s * .4); g.lineTo(x + s * .5, y - s * .8); g.lineTo(x + s, y + s * .5); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = snow ? '#d9dde3' : '#6e665b'; g.beginPath(); g.moveTo(x - s * .3, y - s); g.lineTo(x + s * .2, y - s * .4); g.lineTo(x + s * .05, y + s * .5); g.lineTo(x - s * .6, y + s * .5); g.closePath(); g.fill();
-}
-let L = null;
-function build() {
-  const sc = Math.min(3, 7000 / WORLD_W);
-  // 1) цвета биомов, размытые, чтобы переходы были мягкими, как на рисованной карте
-  const fills = layer(sc, g => { for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const k = GRID[r][q], [cx, cy] = center(q, r);
-    hexPath(g, cx, cy, R + .6); g.fillStyle = B[k].land ? shade(B[k].c, .97 + hash(q, r) * .06) : B[k].c; g.fill(); } });
-  const base = layer(sc, (g, c) => {
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${Math.round(7 * sc)}px)`; g.drawImage(fills, 0, 0); g.filter = 'none'; g.restore();
-    // бумажное зерно
-    for (let i = 0; i < 26000; i++) { const x = hash(i, 1, 1) * WORLD_W, y = hash(i, 2, 2) * WORLD_H; g.fillStyle = hash(i, 3) < .5 ? 'rgba(60,40,20,.06)' : 'rgba(255,255,240,.08)'; g.fillRect(x, y, 1.6, 1.6); }
-    // мягкая береговая кромка
-    g.strokeStyle = 'rgba(250,245,225,.55)'; g.lineWidth = 3; g.beginPath();
-    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r); neighbors(q, r).forEach(([nq, nr], i) => { if (!isLand(nq, nr)) edge(g, cx, cy, SIDE[i]); }); }
-    g.stroke(); g.strokeStyle = 'rgba(70,60,40,.45)'; g.lineWidth = .8; g.stroke();
-    for (const line of RIVERS) { g.beginPath(); line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = '#4f8fb0'; g.lineWidth = 2.4; g.stroke(); g.strokeStyle = '#9fd0e6'; g.lineWidth = .9; g.stroke(); }
-  });
-  // 2) рельеф: густой лес, скалы, холмы, трава
-  const relief = layer(sc, g => {
-    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const k = GRID[r][q], [cx, cy] = center(q, r), ci = CLIMATES.indexOf(climateOf(r));
-      if (k === 'F') { const n = 13; for (let i = 0; i < n; i++) { const x = cx + (hash(q, r, i) - .5) * 23, y = cy + (hash(q, r, i + 20) - .5) * 21; const conifer = ci === 0 || hash(q, r, i + 40) < (ci === 1 ? .5 : .15);
-          tree(g, x, y, 1.8 + hash(q, r, i + 60) * 1.1, conifer, shade(conifer ? '#3d6334' : '#5d7f3c', .85 + hash(q, r, i + 80) * .3)); } }
-      else if (k === 'G' || k === 'N') { for (let i = 0; i < 3; i++) rock(g, cx + (i - 1) * 6 + (hash(q, r, i) - .5) * 3, cy + (i === 1 ? -2 : 3), 4.5 + hash(q, r, i + 5) * 2, k === 'N' || (i === 1 && hash(q, r, 9) < .5)); }
-      else if (k === 'H') { g.strokeStyle = 'rgba(95,75,50,.75)'; g.lineWidth = 1; for (let i = 0; i < 2; i++) { const x = cx + (i ? 5 : -4), y = cy + (i ? 4 : -1); g.beginPath(); g.arc(x, y + 4, 5, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); } if (hash(q, r, 4) < .4) tree(g, cx + 2, cy - 4, 2, ci === 0, '#56753a'); }
-      else if (k === 'P' || k === 'M' || k === 'Y') { g.strokeStyle = k === 'M' ? 'rgba(80,110,50,.6)' : k === 'Y' ? 'rgba(150,110,60,.55)' : 'rgba(130,135,70,.55)'; g.lineWidth = .6;
-        for (let i = 0; i < 4; i++) { const x = cx + (hash(q, r, i) - .5) * 18, y = cy + (hash(q, r, i + 5) - .5) * 16; g.beginPath(); g.moveTo(x - 1.5, y - 1.5); g.lineTo(x, y + .8); g.lineTo(x + 1.5, y - 1.5); g.stroke(); }
-        if (k === 'M' && hash(q, r, 11) < .25) tree(g, cx + (hash(q, r, 12) - .5) * 12, cy, 2, ci === 0, '#5d7f3c'); }
-      else if (k === 'D' && hash(q, r, 2) < .12) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = .7; g.beginPath(); g.moveTo(cx - 5, cy); g.quadraticCurveTo(cx - 2.5, cy - 2.5, cx, cy); g.quadraticCurveTo(cx + 2.5, cy + 2.5, cx + 5, cy); g.stroke(); } }
-  });
-  const grid = layer(sc, g => { g.strokeStyle = 'rgba(60,45,25,.35)'; g.lineWidth = .5; for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r); hexPath(g, cx, cy); g.stroke(); } });
-  // 3) границы регионов: пунктир между гексами разных регионов
-  const regions = layer(sc, g => { g.strokeStyle = 'rgba(90,60,30,.7)'; g.lineWidth = 1.1; g.setLineDash([3, 3]); g.beginPath();
-    for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r), me = regionOf[r * COLS + q];
-      neighbors(q, r).forEach(([nq, nr], i) => { if (inMap(nq, nr) && isLand(nq, nr) && regionOf[nr * COLS + nq] !== me && (nr * COLS + nq) > (r * COLS + q)) edge(g, cx, cy, SIDE[i]); }); }
-    g.stroke(); });
-  L = { base, relief, grid, regions };
+function visibleRange() {
+  const wx0 = -view.x / view.s, wy0 = -view.y / view.s, wx1 = wx0 + innerWidth / view.s, wy1 = wy0 + (innerHeight - 40) / view.s;
+  return { q0: Math.floor(wx0 / W) - 1, q1: Math.ceil(wx1 / W) + 1, r0: Math.floor(wy0 / (1.5 * R)) - 1, r1: Math.ceil(wy1 / (1.5 * R)) + 1, wx0, wy0, wx1, wy1 };
 }
 
 function draw() {
-  const w = cv.width, h = cv.height; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#7d7f68'; ctx.fillRect(0, 0, w, h);
-  const T = [view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr]; ctx.setTransform(...T); ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(L.base, 0, 0, WORLD_W, WORLD_H);
-  ctx.drawImage(L.relief, 0, 0, WORLD_W, WORLD_H);
-  const gridOn = gridMode === 1 || (gridMode === 0 && view.s > 2.2);
-  if (gridOn) { ctx.globalAlpha = gridMode === 1 ? 1 : Math.min(1, (view.s - 2.2) * 1.5); ctx.drawImage(L.grid, 0, 0, WORLD_W, WORLD_H); ctx.globalAlpha = 1; }
-  if (showReg) ctx.drawImage(L.regions, 0, 0, WORLD_W, WORLD_H);
+  if (!BASE) return;
+  const ds = view.s * dpr;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#5f9cb0'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(ds, 0, 0, ds, view.x * dpr, view.y * dpr); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(BASE, 0, 0, WORLD_W, WORLD_H);
+  const v = visibleRange(), n = (v.q1 - v.q0) * (v.r1 - v.r0);
+  if (ds <= SC0 * 1.6) { ctx.drawImage(OVER, 0, 0, WORLD_W, WORLD_H); if (showReg) ctx.drawImage(OREG, 0, 0, WORLD_W, WORLD_H); }
+  else if (n > 1800) { // плитки
+    const b = ds <= 1.1 ? 1 : 2;
+    for (let cr = Math.max(0, Math.floor(v.r0 / CH)); cr <= Math.min(Math.floor((ROWS - 1) / CH), Math.floor(v.r1 / CH)); cr++)
+      for (let cq = Math.max(0, Math.floor(v.q0 / CH)); cq <= Math.min(Math.floor((COLS - 1) / CH), Math.floor(v.q1 / CH)); cq++) { const t = tile(cq, cr, b); ctx.drawImage(t.c, t.x0, t.y0, t.w, t.h); }
+  } else { // близко: рисуем видимые клетки напрямую
+    ctx.lineJoin = ctx.lineCap = 'round';
+    coastAndRivers(ctx, v.q0 - 1, v.r0 - 1, v.q1 + 1, v.r1 + 1);
+    if (showReg) regionEdges(ctx, v.q0, v.r0, v.q1, v.r1);
+    for (let r = Math.max(0, v.r0); r <= Math.min(ROWS - 1, v.r1); r++) for (let q = Math.max(0, v.q0); q <= Math.min(COLS - 1, v.q1); q++) relief(ctx, q, r, 1);
+  }
+  // сетка: проявляется, когда гекс на экране крупнее ~12 px
+  const px = W * view.s, a = gridMode === 1 ? 1 : gridMode === 2 ? 0 : Math.max(0, Math.min(1, (px - 12) / 10));
+  if (a > 0 && n < 12000) { ctx.globalAlpha = a; ctx.strokeStyle = 'rgba(60,45,25,.35)'; ctx.lineWidth = Math.max(.5, 1 / view.s); ctx.beginPath();
+    for (let r = Math.max(0, v.r0); r <= Math.min(ROWS - 1, v.r1); r++) for (let q = Math.max(0, v.q0); q <= Math.min(COLS - 1, v.q1); q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r);
+      for (let i = 0; i < 6; i++) { const an = Math.PI / 180 * (60 * i - 30); const x = cx + R * Math.cos(an), y = cy + R * Math.sin(an); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); }
+    ctx.stroke(); ctx.globalAlpha = 1; }
   if (sel) { if (sel.area) { ctx.fillStyle = 'rgba(142,42,38,.18)'; for (const [q, r] of disk(sel.q, sel.r, 3)) { const [cx, cy] = center(q, r); hexPath(ctx, cx, cy); ctx.fill(); } }
-    const [cx, cy] = center(sel.q, sel.r); hexPath(ctx, cx, cy); ctx.strokeStyle = '#8e2a26'; ctx.lineWidth = 2.5 / Math.max(1, view.s * .6); ctx.stroke(); }
+    const [cx, cy] = center(sel.q, sel.r); hexPath(ctx, cx, cy); ctx.strokeStyle = '#8e2a26'; ctx.lineWidth = 3 / view.s; ctx.stroke(); }
 }
-function resize() { dpr = window.devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = (innerHeight - 40) * dpr; draw(); }
-function fit() { const H = innerHeight - 40, s = Math.min(innerWidth / WORLD_W, H / WORLD_H) * 0.98; view = { s, x: (innerWidth - WORLD_W * s) / 2, y: (H - WORLD_H * s) / 2 }; draw(); hud(); }
-function zoomAt(f, px, py) { const s = Math.min(8, Math.max(0.2, view.s * f)); f = s / view.s; view.x = px - (px - view.x) * f; view.y = py - (py - view.y) * f; view.s = s; draw(); hud(); }
+let raf = 0; const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = (innerHeight - 40) * dpr; draw(); }
+function fit() { const H = innerHeight - 40, s = Math.min(innerWidth / WORLD_W, H / WORLD_H) * 0.98; view = { s, x: (innerWidth - WORLD_W * s) / 2, y: (H - WORLD_H * s) / 2 }; redraw(); hud(); }
+function focus(q, r, s = 3) { const [cx, cy] = center(q, r); view = { s, x: innerWidth / 2 - cx * s, y: (innerHeight - 40) / 2 - cy * s }; redraw(); hud(); }
+function zoomAt(f, px, py) { const s = Math.min(6, Math.max(0.05, view.s * f)); f = s / view.s; view.x = px - (px - view.x) * f; view.y = py - (py - view.y) * f; view.s = s; redraw(); hud(); }
 
 function pick(px, py) {
   const wx = (px - view.x) / view.s, wy = (py - view.y) / view.s;
@@ -201,7 +104,6 @@ function pick(px, py) {
     for (let q = q0 - 1; q <= q0 + 1; q++) { if (!inMap(q, r)) continue; const [cx, cy] = center(q, r); const d = (cx - wx) ** 2 + (cy - wy) ** 2; if (d < bd) { bd = d; best = { q, r }; } } }
   return best;
 }
-const code = (q, r) => `${String(q).padStart(3, '0')}·${String(r).padStart(3, '0')}`;
 const wIcon = w => ({ 'Ясно':'☀', 'Облачно':'⛅', 'Пасмурно':'☁', 'Морось':'☂', 'Туман':'≋', 'Снег':'❄' })[w];
 const fmtT = t => (t > 0 ? '+' : t < 0 ? '−' : '') + Math.abs(t) + ' °C';
 function hud() { const h = pick(innerWidth / 2, (innerHeight - 40) / 2); if (!h) return; const L0 = locationInfo(h.q, h.r);
@@ -209,40 +111,44 @@ function hud() { const h = pick(innerWidth / 2, (innerHeight - 40) / 2); if (!h)
   document.getElementById('coord').textContent = 'центр ' + code(h.q, h.r); }
 const info = document.getElementById('info');
 function showInfo(h) {
-  if (!h) { sel = null; info.style.display = 'none'; draw(); return; }
+  if (!h) { sel = null; info.style.display = 'none'; history.replaceState(null, '', location.pathname); redraw(); return; }
   const loc = locationInfo(h.q, h.r), b = B[loc.k], g = regionAt(h.q, h.r);
-  sel = { ...h, area: b.land };
+  sel = { ...h, area: b.land }; history.replaceState(null, '', '#' + slug(h.q, h.r));
   let html = `<section><span class="close" onclick="showInfo(null)">✕</span>`;
   if (b.land) {
     html += `<h3>${loc.veg}</h3><div class="stars">${'★'.repeat(loc.stars)}${'☆'.repeat(5 - loc.stars)}</div><div class="sub">богатство угодья</div></section>`;
-    html += `<section><h3>${b.n}</h3><div class="sub">${loc.cl.n} пояс · гекс ${code(h.q, h.r)}</div></section>`;
+    html += `<section><h3>${b.n}</h3><div class="sub">${loc.cl.n} пояс · ${loc.coast ? 'побережье' : 'внутренние земли'} · гекс ${code(h.q, h.r)}</div></section>`;
     html += `<section><h3>${loc.rock}</h3><div class="sub">геология: влияет на работы на этом гексе</div><table>${loc.mods.map(([n, v]) => `<tr><td>${n}</td><td class="${v > 0 ? 'pos' : 'neg'}">${v > 0 ? '+' : '−'}${Math.abs(v)}%</td></tr>`).join('')}</table></section>`;
   } else html += `<h3>${b.n}</h3><div class="sub">${loc.cl.n} пояс · гекс ${code(h.q, h.r)}</div><p class="muted">Вода: рыба, морской путь. Поселение здесь не основать.</p></section>`;
   html += `<section><h3>${wIcon(loc.w)} ${loc.w}, ${fmtT(loc.temp)}</h3><div class="sub">погода сейчас</div></section>`;
-  if (g) {
-    html += `<section><h3>Регион</h3><div class="sub">${g.climate.n} климат</div><table><tr><td>Площадь</td><td>${g.hexes} гексов</td></tr><tr><td>Хватит на</td><td>~${Math.floor(g.hexes / 37)} поселений</td></tr></table></section>`; }
-  if (b.land) { let land = 0; for (const [q, r] of disk(h.q, h.r, 3)) if (isLand(q, r)) land++;
-    html += `<section><b>Основать поселение здесь:</b> суши ${land} из 37 гексов (радиус 3).</section>`; }
-  info.innerHTML = html; info.style.display = 'block'; draw();
+  if (g) html += `<section><h3>Регион</h3><div class="sub">${g.climate.n} климат</div><table><tr><td>Площадь</td><td>${g.hexes} гексов</td></tr><tr><td>Хватит на</td><td>~${Math.floor(g.hexes / 37)} поселений</td></tr></table></section>`;
+  html += `<section><a class="open" href="hex/${slug(h.q, h.r)}">Открыть клетку →</a></section>`;
+  info.innerHTML = html; info.style.display = 'block'; redraw();
 }
 
-// управление: мышь, колесо, касания
+// управление: мышь, колесо, касания; двойной клик — открыть клетку
 let drag = null, moved = false; const pts = new Map(); const off = e => [e.clientX, e.clientY - 40];
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, off(e)); drag = off(e); moved = false; cv.classList.add('drag'); });
 cv.addEventListener('pointermove', e => { const p = off(e); if (!pts.has(e.pointerId)) { const h = pick(...p); if (h) document.getElementById('coord').textContent = 'гекс ' + code(h.q, h.r); return; }
   const prev = pts.get(e.pointerId); pts.set(e.pointerId, p);
   if (pts.size === 2) { const [a, b] = [...pts.values()]; const other = [...pts.entries()].find(([id]) => id !== e.pointerId)[1];
     const d0 = Math.hypot(prev[0] - other[0], prev[1] - other[1]), d1 = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d0 > 0) zoomAt(d1 / d0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = true; return; }
-  if (Math.abs(p[0] - drag[0]) + Math.abs(p[1] - drag[1]) > 4) moved = true; view.x += p[0] - prev[0]; view.y += p[1] - prev[1]; draw(); });
+  if (Math.abs(p[0] - drag[0]) + Math.abs(p[1] - drag[1]) > 4) moved = true; view.x += p[0] - prev[0]; view.y += p[1] - prev[1]; redraw(); });
 const up = e => { pts.delete(e.pointerId); cv.classList.remove('drag'); if (moved) hud(); if (!moved && pts.size === 0 && e.type === 'pointerup') showInfo(pick(...off(e))); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('dblclick', e => { const h = pick(...off(e)); if (h) location.href = 'hex/' + slug(h.q, h.r); });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), ...off(e)); }, { passive: false });
 const GM = ['авто', 'вкл', 'выкл'];
-document.getElementById('tGrid').onclick = e => { gridMode = (gridMode + 1) % 3; e.target.textContent = 'Гексы: ' + GM[gridMode]; draw(); };
-document.getElementById('tReg').onclick = e => { showReg = !showReg; e.target.textContent = 'Регионы: ' + (showReg ? 'вкл' : 'выкл'); draw(); };
+document.getElementById('tGrid').onclick = e => { gridMode = (gridMode + 1) % 3; e.target.textContent = 'Гексы: ' + GM[gridMode]; redraw(); };
+document.getElementById('tReg').onclick = e => { showReg = !showReg; e.target.textContent = 'Регионы: ' + (showReg ? 'вкл' : 'выкл'); redraw(); };
 document.getElementById('tFit').onclick = fit;
-
 window.showInfo = showInfo;
-build(); addEventListener('resize', () => { resize(); hud(); }); resize(); fit();
+
+setTimeout(() => {
+  buildOverview(); document.getElementById('wait').remove();
+  addEventListener('resize', () => { resize(); hud(); }); resize();
+  const m = location.hash.match(/^#(\d+)-(\d+)$/);
+  if (m && inMap(+m[1], +m[2])) { focus(+m[1], +m[2]); showInfo({ q: +m[1], r: +m[2] }); } else fit();
+}, 30);
 </script>
 </body></html>
