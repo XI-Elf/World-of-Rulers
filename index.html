@@ -14,9 +14,8 @@
     <button type="submit">До гекса</button>
     <span id="search-error" role="alert" hidden>Введи два числа від 0 до 999: 500:500.</span>
   </form>
-  <nav aria-label="Масштаб і шари карти">
+  <nav aria-label="Масштаб карти">
     <button type="button" id="overview" title="Увесь світ (Home)">Увесь світ</button>
-    <button type="button" id="layers" aria-expanded="false" aria-controls="legend">Шари</button>
   </nav>
 </header>
 <main id="map-view">
@@ -27,23 +26,15 @@
     <button id="plus" aria-label="Наблизити">+</button>
     <button id="minus" aria-label="Віддалити">−</button>
   </div>
-  <section id="legend" class="panel legend" hidden aria-label="Шари карти">
-    <h2>Шари карти</h2>
-    <fieldset><legend class="sr">Вигляд місцевості</legend>
-      <label><input type="radio" name="layer" value="terrain" checked> Мальована місцевість</label>
-      <label><input type="radio" name="layer" value="relief"> Висоти й глибини</label>
-    </fieldset>
-    <ul id="palette" aria-label="Умовні позначення"></ul>
-    <button id="export" type="button">Зберегти огляд PNG</button>
-  </section>
   <section id="inspector" class="panel inspector" hidden aria-labelledby="tile-title">
     <div class="inspect-header"><span class="eyebrow">ВИБРАНИЙ ГЕКС</span><button id="close" aria-label="Закрити картку">×</button></div>
     <h1 id="tile-title"></h1><p id="tile-coords" class="coord"></p>
-    <dl><div><dt id="elev-label">Висота</dt><dd id="elev"></dd></div><div><dt>Вологість</dt><dd id="moisture"></dd></div></dl>
+    <dl><div><dt id="elev-label">Висота</dt><dd id="elev"></dd></div><div><dt>Вологість</dt><dd id="moisture"></dd></div><div><dt>Володіння</dt><dd id="owner"></dd></div><div id="plant-line"><dt>Рослинність</dt><dd id="plants"></dd></div></dl>
     <details><summary>Сусідні гекси</summary><div id="neighbors"></div></details>
-    <div class="tile-actions"><button id="detail">Наблизити</button><button id="share">Посилання</button></div>
+    <div class="tile-actions"><button id="detail">Крупний план</button><button id="toggle-canopy" type="button" aria-pressed="false">Приховати крони</button><button id="share">Посилання</button></div>
     <p class="sr" id="announce" role="status"></p>
   </section>
+  <section id="title-page" class="panel title-page" hidden aria-labelledby="title-name" tabindex="-1"></section>
   <button id="mini" type="button" aria-label="Мінікарта: натисни, щоб перемістити огляд"><canvas width="174" height="150" aria-hidden="true"></canvas></button>
   <div class="map-status"><span id="center-code">1000 × 1000</span><span id="scale-text"></span></div>
 </main>
@@ -61,6 +52,9 @@
 <script src="./data/part-8.js"></script>
 <script src="./data/part-9.js"></script>
 <script src="./data/rivers.js"></script>
+<script src="./data/titles.js"></script>
+<script src="./titles.js"></script>
 <script src="./paint.js"></script>
+<script src="./surface.js"></script>
 <script src="./atlas.js"></script>
 </body></html>
