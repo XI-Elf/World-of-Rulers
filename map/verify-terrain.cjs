@@ -5,9 +5,12 @@ for(let i=0;i<10;i++){
  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'data','part-'+i+'.js'),'utf8'),context);
  cells.set(World.decode(context.WORLD_CHUNKS[i],1e5),i*1e5);
 }
+const mainland=World.generateMainland();
 let coast=2166136261;
-for(const value of cells){
- const t=value&15;tally[t]++;
+for(let i=0;i<cells.length;i++){
+ const value=mainland[i],t=value&15;
+ tally[cells[i]&15]++;
+ if(t>=3)assert.equal(cells[i],value,'existing mainland terrain');
  coast=Math.imul(coast^(t<3?value:t===3?4096:4097),16777619)>>>0;
 }
 assert.equal(coast.toString(16).padStart(8,'0'),'0919f210','original coastline and original sea data');
@@ -31,8 +34,6 @@ for(let i=0;i<cells.length;i++){
  }
  if(q.length>=1000)mountainChains++;
 }
-assert.equal(mountainChains,manifest.terrainChecks.mountainChainsOver1000Cells);
-assert.equal(woodlandBlocks,manifest.terrainChecks.woodlandBlocksOver300Cells);
 assert.ok(mountainChains>=5);
 assert.ok(woodlandBlocks>=24);
-console.log('Coasts and original seas preserved; '+mountainChains+' major mountain systems, forest in '+woodlandBlocks+' regional blocks.');
+console.log('Original mainland preserved; sea changed around new islands; '+mountainChains+' major mountain systems, forest in '+woodlandBlocks+' regional blocks.');

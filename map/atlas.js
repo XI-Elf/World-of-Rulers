@@ -10,7 +10,7 @@
   const palettes={terrain,relief}, rgb={};
   for(const [id, colors] of Object.entries(palettes)) rgb[id]=colors.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)));
   const cv=$('map'), ctx=cv.getContext('2d',{alpha:false}), mini=$('mini').firstElementChild, mc=mini.getContext('2d');
-  const tiles=new Uint16Array(W*H), pictures={}, symbols={};
+  const tiles=new Uint16Array(W*H), stream=new Uint8Array(W*H), bed=new Int16Array(W*H), pictures={}, symbols={};
   let layer='terrain',selected=null,scale=1,ox=0,oy=0,vw=0,vh=0,px=1,frame=0,ready=false;
   let showGrid=true;
   const bounds=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -30,6 +30,21 @@
     const tone=b<3?(z-8)*.78+grain*.42:bounds(slope*4.5,-28,26)+(z-21)*.46+grain;
     return [rgb[mode][band],tone];
   }
+  function rivers(g,width) {
+    g.lineJoin='round';g.lineCap='round';
+    for(const branch of WORLD_RIVERS){
+      g.beginPath();
+      branch.cells.forEach((i,k)=>{
+        const [x,y]=center(i%W,Math.floor(i/W));
+        g[k?'lineTo':'moveTo'](x,y);
+        if(k===branch.cells.length-1&&branch.kind==='main'){
+          const mouth=World.neighbors(i%W,Math.floor(i/W)).find(([c,r])=>(cell(c,r)&15)<3);
+          if(mouth){const [sx,sy]=center(...mouth);g.lineTo((x+sx)/2,(y+sy)/2)}
+        }
+      });
+      g.lineWidth=width*(branch.kind==='main'?1:.69);g.strokeStyle='#3b748d';g.stroke();
+    }
+  }
   function overview(mode) {
     if(pictures[mode])return pictures[mode];
     const art=document.createElement('canvas'); art.width=1250; art.height=Math.round(1250*MY/MX);
@@ -39,7 +54,7 @@
       const [base,tone]=pigment(c,r,mode), j=(y*art.width+x)*4;
       im.data[j]=base[0]+tone; im.data[j+1]=base[1]+tone; im.data[j+2]=base[2]+tone; im.data[j+3]=255;
     }
-    ac.putImageData(im,0,0);return (pictures[mode]=art);
+    ac.putImageData(im,0,0);ac.scale(art.width/MX,art.height/MY);rivers(ac,1.07);return (pictures[mode]=art);
   }
   const vertices=Array.from({length:6},(_,i)=>{const a=Math.PI*(i/3-.5);return [Math.cos(a),Math.sin(a)]});
   function hex(g,x,y,r=1) {
@@ -102,7 +117,7 @@
       }
       for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
         const [x,y]=center(c,r), b=cell(c,r)&15;
-        if(layer==='terrain'&&scale>=12){
+        if(layer==='terrain'&&scale>=12&&!stream[r*W+c]){
           ctx.globalAlpha=b<3?.66:.87;
           ctx.drawImage(symbol(b,Math.min(31,Math.floor(World.hash(c,r,60)*32))),x-1.02,y-1.02,2.04,2.04);
           ctx.globalAlpha=1;
@@ -110,6 +125,7 @@
         if(showGrid){hex(ctx,x,y);ctx.strokeStyle=b<3?'#2035454c':'#332b224f';ctx.lineWidth=.8/scale;ctx.stroke()}
       }
     }
+    if(scale>=5) rivers(ctx,.72);
     if(selected) {
       const [x,y]=center(...selected);
       ctx.lineWidth=2.5/scale;ctx.strokeStyle='#fff2b0';
@@ -155,12 +171,13 @@
   function select(c,r,{detail=false,record=true}={}){
     const data=World.tile(tiles,c,r);if(!data)return false;
     selected=[c,r];$('coords').value=code(c,r);$('search-error').hidden=true;$('coords').removeAttribute('aria-invalid');
-    $('tile-title').textContent=names[data.biome];
+    const index=r*W+c,fresh=!!stream[index];
+    $('tile-title').textContent=fresh?'Річкове русло · '+names[data.biome].toLowerCase():names[data.biome];
     $('tile-coords').textContent=code(c,r);
-    $('elev-label').textContent=data.biome<3?'Глибина':'Висота';
-    $('elev').textContent=(data.biome<3?Math.abs(data.elevation):data.elevation).toLocaleString('uk-UA')+' м';
+    $('elev-label').textContent=fresh?'Висота русла':data.biome<3?'Глибина':'Висота';
+    $('elev').textContent=(fresh?bed[index]:data.biome<3?Math.abs(data.elevation):data.elevation).toLocaleString('uk-UA')+' м';
     $('moisture').textContent=data.biome<3?'—':moistureNames[data.moisture];
-    const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=names[cell(x,y)&15];button.onclick=()=>{select(x,y,{detail:scale>=5});$('detail').focus()};return button});
+    const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=stream[y*W+x]?'Річкове русло':names[cell(x,y)&15];button.onclick=()=>{select(x,y,{detail:scale>=5});$('detail').focus()};return button});
     $('neighbors').replaceChildren(...items);$('inspector').hidden=false;$('share').textContent='Посилання';
     if(record)history.replaceState(null,'',url(selected));
     if(detail)focus(...center(c,r),Math.max(scale,20),matchMedia('(max-width:690px)').matches?.32:.5);
@@ -233,6 +250,7 @@
   $('layers').onclick=()=>{legend.hidden=!legend.hidden;$('layers').setAttribute('aria-expanded',String(!legend.hidden))};
   function updateLegend(){
     const rows=layer==='terrain'?names.map((n,i)=>[n,terrain[i]]):[['Глибоке море',relief[0]],['Мілководдя',relief[2]],['Низовини',relief[4]],['Пагорби',relief[6]],['Гори',relief[7]],['Високогір’я',relief[8]]];
+    rows.push(['Річкове русло','#3b748d']);
     $('palette').replaceChildren(...rows.map(([n,color])=>{const li=document.createElement('li'),chip=document.createElement('i');chip.style.background=color;li.append(chip,n);return li}));
   }
   document.querySelectorAll('input[name=layer]').forEach(i=>i.onchange=()=>{
@@ -248,6 +266,7 @@
     try{
       if(WORLD_CHUNKS.length!==10)throw Error('Missing atlas data');
       WORLD_CHUNKS.forEach((s,i)=>tiles.set(World.decode(s,100000),i*100000));
+      for(const river of WORLD_RIVERS) river.cells.forEach((i,k)=>{stream[i]=1;bed[i]=river.bed[k]});
       overview(layer);ready=true;resize();updateLegend();
       const target=parse(new URL(location.href).searchParams.get('hex'));
       if(target)select(...target,{detail:true,record:false});

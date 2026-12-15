@@ -105,11 +105,140 @@ const World = (function world() {
   for(const [x,y] of neighbors(c,r)){sum+=Math.abs(meters[y*W+x]-z);n++}
   return sum/n;
  }
- function generate(){return rebuildTerrain(generateCoast())}
+
+ // Different silhouettes and environments for islands in the existing sea.
+ // [column,row,x-radius,y-radius,rotation,peak m,form,seed]
+ const islandSpecs=[
+  [194,111,31,19,-.24,720,'green',312],[236,126,12,8,.4,135,'low',313],
+  [393,95,21,12,-.35,370,'green',321],[420,115,10,7,.1,148,'low',322],
+  [553,140,48,26,-.35,1780,'crag',331],[609,143,14,10,.55,425,'green',332],
+  [708,192,29,16,.82,920,'green',341],[741,220,10,7,.1,220,'low',342],
+  [841,225,29,17,.4,1140,'crag',351],[869,257,14,9,.64,710,'crag',352],
+  [909,384,42,26,.86,1540,'crag',361],[934,445,18,11,1.1,680,'green',362],
+  [919,622,21,12,-.62,310,'dry',371],[881,659,11,8,-.05,155,'low',372],
+  [871,749,48,35,-.32,1460,'crag',381],[823,789,14,9,.8,365,'green',382],
+  [615,803,21,11,-.15,520,'dry',391],[566,787,13,8,.3,246,'dry',392],
+  [505,784,37,22,.25,880,'green',393],[364,785,22,14,1.25,480,'dry',394],
+  [220,729,22,11,.47,560,'green',401],[145,651,38,19,.38,1130,'green',402],
+  [117,695,13,8,-.3,165,'low',403]
+ ];
+ function appendIslands(mainland){
+  const out=mainland.slice();
+  for(const [cx,cy,rx,ry,angle,peak,form,salt] of islandSpecs){
+   const ca=Math.cos(angle),sa=Math.sin(angle),size=Math.ceil(Math.max(rx,ry)*1.40+21);
+   for(let r=cy-size;r<=cy+size;r++)for(let c=cx-size;c<=cx+size;c++){
+    if(c<0||r<0||c>=W||r>=H)continue;
+    const i=r*W+c;if((mainland[i]&15)>=3)continue;
+    const x=c+.5*(r&1)-cx,y=r-cy,u=(x*ca+y*sa)/rx,v=(-x*sa+y*ca)/ry,th=Math.atan2(v,u);
+    const rad=Math.hypot(u,v);
+    const edge=1+.15*Math.sin(3*th+salt)+.08*Math.sin(7*th+salt*.41)+.18*(noise(c/9,r/9,salt)-.5);
+    const d=(edge-rad)*Math.min(rx,ry), old=out[i], t=old&15;
+    const damp=noise(c/16,r/16,salt+1), grass=noise(c/7,r/7,salt+3);
+    if(d<=0){
+     if(t<3&&d>-18){
+      const b=d>-(form==='low'?10:6)?2:1, h=b===2?15:13;
+      if(t<b)out[i]=(old&3072)|(h<<4)|b;
+     }
+     continue;
+    }
+    const z=peak*Math.pow(clamp(d/(Math.min(rx,ry)*.85),0,1),1.24)*(.70+.34*noise(c/13,r/13,salt+8));
+    const b=d<1.5?3:z>1120?7:z>710?6:form==='dry'&&damp<.62?9:
+      form==='low'&&damp>.65?10:form!=='dry'&&damp*.72+grass*.28>.49?5:4;
+    const h=clamp(16+Math.round(z/95),16,63);
+    out[i]=(Math.floor(clamp(damp,0,.99)*4)<<10)|(h<<4)|b;
+   }
+  }
+  return out;
+ }
+ function drainage(mainland){
+  // Priority flood on the actual six-neighbour grid. Every visited cell
+  // points to an already settled downstream neighbour; no cycles or jumps.
+  const parent=new Int32Array(mainland.length).fill(-2), grade=new Float32Array(mainland.length);
+  const heap=[];
+  function push(i){
+   let k=heap.length;heap.push(i);
+   while(k>0){const p=(k-1)>>1;if(grade[heap[p]]<=grade[i])break;heap[k]=heap[p];k=p}heap[k]=i
+  }
+  function pop(){
+   const i=heap[0],j=heap.pop();if(!heap.length)return i;
+   let k=0;
+   while(k*2+1<heap.length){let p=k*2+1;if(p+1<heap.length&&grade[heap[p+1]]<grade[heap[p]])p++;if(grade[j]<=grade[heap[p]])break;heap[k]=heap[p];k=p}
+   heap[k]=j;return i;
+  }
+  const elevation=i=>((mainland[i]>>4)&63)-16;
+  for(let i=0;i<mainland.length;i++)if((mainland[i]&15)>=3){
+   const c=i%W,r=Math.floor(i/W);
+   if(neighbors(c,r).some(([x,y])=>(mainland[y*W+x]&15)<3)){
+    parent[i]=-1;grade[i]=elevation(i)+hash(c,r,490)*.22;push(i);
+   }
+  }
+  while(heap.length){
+   const i=pop(), c=i%W,r=Math.floor(i/W);
+   for(const [x,y] of neighbors(c,r)){
+    const j=y*W+x;if((mainland[j]&15)<3||parent[j]!==-2)continue;
+    parent[j]=i;grade[j]=Math.max(grade[i]+.009,elevation(j)+hash(x,y,491)*.22);push(j);
+   }
+  }
+  const toSea=i=>{const path=[];while(i>=0){path.push(i);i=parent[i]}return i===-1?path:[]};
+  const distance=(a,b)=>{
+   const ar=Math.floor(a/W),br=Math.floor(b/W),dr=ar-br;
+   const dq=a%W-Math.floor(ar/2)-(b%W-Math.floor(br/2));
+   return Math.max(Math.abs(dr),Math.abs(dq),Math.abs(dq+dr));
+  };
+  const candidates=[];
+  for(let r=1;r<H-1;r+=4)for(let c=1;c<W-1;c+=4){
+   const i=r*W+c,e=elevation(i);if(e<7||e>22||parent[i]<0)continue;
+   const path=toSea(i);
+   if(path.length>=38)candidates.push({i,path,mouth:path.at(-1),score:path.length*.64+e*1.25+hash(c,r,492)*8});
+  }
+  candidates.sort((a,b)=>b.score-a.score||a.i-b.i);
+  const trunks=[], traces=[], flow=new Map(), root=new Map();
+  for(const candidate of candidates){
+   const {i,path,mouth}=candidate;
+   if(trunks.some(t=>distance(t.i,i)<54||distance(t.mouth,mouth)<38))continue;
+   trunks.push(candidate);traces.push({kind:'main',cells:path});
+   path.forEach((p,k)=>{flow.set(p,path[k+1]??null);root.set(p,trunks.length-1)});
+   if(trunks.length===9)break;
+  }
+  const tributaries=new Map();
+  for(const {i,path} of candidates){
+   if(flow.has(i)||trunks.some(t=>distance(t.i,i)<31))continue;
+   const k=path.findIndex(p=>flow.has(p));if(k<23||k>98)continue;
+   const junction=path[k], t=root.get(junction);
+   if(tributaries.has(t))continue;
+   const prefix=path.slice(0,k+1);
+   if(distance(prefix[0],junction)<16||prefix.some(p=>Array.from(tributaries.values()).some(v=>distance(p,v[0])<17)))continue;
+   prefix.slice(0,-1).forEach((p,z)=>{flow.set(p,prefix[z+1]);root.set(p,t)});
+   tributaries.set(t,prefix);traces.push({kind:'tributary',cells:prefix});if(tributaries.size===5)break;
+  }
+  // Carve into the surrounding elevation rather than raising cells.
+  // Grade descends toward the outlet, including at shared confluences.
+  const bed=new Map();
+  const pending=new Map();
+  for(const [i,j] of flow){if(j!==null)pending.set(j,(pending.get(j)||0)+1)}
+  const queue=[...flow.keys()].filter(i=>!pending.has(i));
+  for(const i of queue)bed.set(i,Math.max(0,elevation(i)*95));
+  for(let k=0;k<queue.length;k++){
+   const i=queue[k],j=flow.get(i);
+   if(j===null)continue;
+   const h=Math.min(bed.get(j)??Math.max(0,elevation(j)*95),bed.get(i));
+   bed.set(j,h);
+   const n=pending.get(j)-1;pending.set(j,n);if(n===0)queue.push(j);
+  }
+  if(queue.length!==flow.size)throw Error('Cyclic river');
+  return traces.map(({kind,cells})=>({kind,cells,bed:cells.map(i=>bed.get(i))}));
+ }
+ function generateMainland(){return rebuildTerrain(generateCoast())}
+ function generateAll(){
+   const mainland=generateMainland();
+   return {tiles:appendIslands(mainland),rivers:drainage(mainland)};
+ }
+ function generate(){return generateAll().tiles}
+
  function encode(a){let s="";for(let i=0;i<a.length;){let v=a[i],n=1;while(n<64&&i+n<a.length&&a[i+n]===v)n++;s+=ABC[n-1]+ABC[v>>6]+ABC[v&63];i+=n}return s}
  function decode(s,n){if(s.length%3)throw Error("Bad RLE");let a=new Uint16Array(n),k=0;for(let i=0;i<s.length;i+=3){let count=ABC.indexOf(s[i])+1,hi=ABC.indexOf(s[i+1]),lo=ABC.indexOf(s[i+2]);if(count<1||hi<0||lo<0||k+count>n)throw Error("Bad RLE");a.fill((hi<<6)|lo,k,k+count);k+=count}if(k!==n)throw Error("Bad tile count");return a}
  function tile(a,c,r){if(c<0||r<0||c>=W||r>=H||!Number.isInteger(c)||!Number.isInteger(r))return null;let v=a[r*W+c],h=(v>>4)&63;return {col:c,row:r,biome:v&15,terrain:names[v&15],elevation:h<16?(h-16)*350:(h-16)*95,moisture:v>>10}}
  function neighbors(c,r){let o=r&1;return [[c-1,r],[c+1,r],[c+o-1,r-1],[c+o,r-1],[c+o-1,r+1],[c+o,r+1]].filter(([x,y])=>x>=0&&x<W&&y>=0&&y<H)}
- return {W,H,SEED,names,colors,generate,rebuildTerrain,encode,decode,tile,neighbors,hash};
+ return {W,H,SEED,names,colors,generate,generateAll,generateMainland,rebuildTerrain,appendIslands,drainage,encode,decode,tile,neighbors,hash};
 })();
 if(typeof module!=='undefined')module.exports=World;
