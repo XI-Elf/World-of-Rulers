@@ -12,7 +12,7 @@
   const cv=$('map'), ctx=cv.getContext('2d',{alpha:false}), mini=$('mini').firstElementChild, mc=mini.getContext('2d');
   const tiles=new Uint16Array(W*H), stream=new Uint8Array(W*H), bed=new Int16Array(W*H), pictures={};
   let layer='terrain',selected=null,scale=1,ox=0,oy=0,vw=0,vh=0,px=1,frame=0,ready=false;
-  let showGrid=false, painter=null, pendingPaint=[], paintTimer=0;
+  let showGrid=false, showTrees=true, ground=null, material=null, painter=null, pendingPaint=[], paintTimer=0;
   const painted=new Image(), detailCache=new Map(), BLOCK=30, PIXELS=156, LIMIT=54;
   painted.onload=()=>queue();
   painted.src='./painted.png';
@@ -124,6 +124,11 @@
     ctx.translate(ox,oy);ctx.scale(scale,scale);
     const img=overview(layer);ctx.imageSmoothingEnabled=true;ctx.drawImage(img,0,0,MX,MY);
     detailedLayer();
+    if(layer==='terrain'&&scale>=23&&material){
+      const quality=material.draw(ctx,ox,oy,vw,vh,scale,showTrees);
+      cv.dataset.texturedHexes=quality.surfaces;
+      cv.dataset.canopies=quality.crowns;
+    }else{delete cv.dataset.texturedHexes;delete cv.dataset.canopies;}
     if(scale>=5&&(layer==='relief'||showGrid)) {
       const c0=Math.max(0,Math.floor(-ox/(scale*SQ))-2), c1=Math.min(W-1,Math.ceil((vw-ox)/(scale*SQ))+1);
       const r0=Math.max(0,Math.floor(-oy/(scale*1.5))-2), r1=Math.min(H-1,Math.ceil((vh-oy)/(scale*1.5))+1);
@@ -179,19 +184,23 @@
   }
   function url(select){
     const u=new URL(location.href);
-    if(select){u.searchParams.set('hex',code(...select));}else u.searchParams.delete('hex');
+    if(select){u.searchParams.set('hex',code(...select));}else {u.searchParams.delete('hex');u.searchParams.delete('zoom');}
     return u;
   }
   function select(c,r,{detail=false,record=true}={}){
     const data=World.tile(tiles,c,r);if(!data)return false;
     selected=[c,r];$('coords').value=code(c,r);$('search-error').hidden=true;$('coords').removeAttribute('aria-invalid');
     const index=r*W+c,fresh=!!stream[index];
-    $('tile-title').textContent=fresh?'Річкове русло · '+names[data.biome].toLowerCase():names[data.biome];
+    const specimen=ground?.read(c,r);
+    $('tile-title').textContent=(fresh?'Річкове русло · ':'')+(specimen?(fresh?specimen.label.toLowerCase():specimen.label):names[data.biome]);
+    $('plant-line').hidden=!specimen;
+    $('toggle-canopy').hidden=!specimen;
+    $('plants').textContent=specimen?.vegetation??'—';
     $('tile-coords').textContent=code(c,r);
     $('elev-label').textContent=fresh?'Висота русла':data.biome<3?'Глибина':'Висота';
     $('elev').textContent=(fresh?bed[index]:data.biome<3?Math.abs(data.elevation):data.elevation).toLocaleString('uk-UA')+' м';
     $('moisture').textContent=data.biome<3?'—':moistureNames[data.moisture];
-    const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=stream[y*W+x]?'Річкове русло':names[cell(x,y)&15];button.onclick=()=>{select(x,y,{detail:scale>=5});$('detail').focus()};return button});
+    const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=stream[y*W+x]?'Річкове русло':(ground?.read(x,y)?.label??names[cell(x,y)&15]);button.onclick=()=>{select(x,y,{detail:scale>=5});$('detail').focus()};return button});
     $('neighbors').replaceChildren(...items);
     const own=db?Titles.at(db,c,r):-1;setOwner(own);setDomain(own>=0?own:pageIndex);
     $('inspector').hidden=false;$('share').textContent='Посилання';
@@ -369,7 +378,17 @@
   };
   $('coords').oninput=()=>{$('search-error').hidden=true;$('coords').removeAttribute('aria-invalid')};
   $('overview').onclick=fit;$('plus').onclick=()=>zoom(vw/2,vh/2,1.6);$('minus').onclick=()=>zoom(vw/2,vh/2,1/1.6);
-  $('detail').onclick=()=>selected&&select(...selected,{detail:true,record:false});
+  $('detail').onclick=()=>{
+    if(!selected)return;
+    focus(...center(...selected),96,matchMedia('(max-width:690px)').matches?.32:.5);
+    const u=url(selected);u.searchParams.set('zoom','96');history.replaceState(null,'',u);
+  };
+  $('toggle-canopy').onclick=()=>{
+    showTrees=!showTrees;
+    const button=$('toggle-canopy');
+    button.setAttribute('aria-pressed',String(!showTrees));
+    button.textContent=showTrees?'Приховати крони':'Показати крони';queue();
+  };
   $('close').onclick=()=>{clear();cv.focus({preventScroll:true})};
   $('share').onclick=async()=>{
     if(!selected)return;
@@ -383,9 +402,15 @@
       WORLD_CHUNKS.forEach((s,i)=>tiles.set(World.decode(s,100000),i*100000));
       for(const river of WORLD_RIVERS) river.cells.forEach((i,k)=>{stream[i]=1;bed[i]=river.bed[k]});
       if(typeof Titles!=='undefined'){db=Titles.load(typeof WORLD_TITLES!=='undefined'?WORLD_TITLES:null,tiles);if(db.errors.length)console.warn('World of Rulers titles:',db.errors)}
+      ground=Ground.create(World,tiles,stream);
+      material=Ground.renderer(World,Hex,ground,queue);
       overview(layer);ready=true;resize();
-      const target=parse(new URL(location.href).searchParams.get('hex'));
-      if(target)select(...target,{detail:true,record:false});
+      const query=new URL(location.href).searchParams,target=parse(query.get('hex'));
+      if(target){
+        select(...target,{detail:true,record:false});
+        const zoomParam=Number(query.get('zoom'));
+        if(zoomParam>=9&&zoomParam<=96)focus(...center(...target),zoomParam,matchMedia('(max-width:690px)').matches?.32:.5);
+      }
       else focus(...center(406,475),Math.max(14,fitScale()));
       const owned=db&&db.byId.get(new URL(location.href).searchParams.get('title')||'');
       if(owned!=null)openTitle(owned,!target);

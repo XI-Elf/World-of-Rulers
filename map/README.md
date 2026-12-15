@@ -56,3 +56,14 @@ Three medium islands form an uneven group southwest of the mainland. One large, 
 ## Painted satellite style
 
 The default terrain layer draws shaded relief, canopy and rock textures from the unchanged hex samples. The world overview is pre-rendered in `painted.png`; regional paint is generated on demand from the same surface. Land, islands, river courses and sea colors are unchanged. The layers panel (relief overlay, hex borders, legend and PNG export) was removed from the page.
+
+## Ground textures and canopy
+
+The nine land materials have seven deterministic 384 × 384 WebP textures each, arranged as seven horizontal swatches per file in `textures/`. The source generator is `tools/paint-ground-textures.py`. See the [texture sheet](../docs/surface-textures.jpg). A land hex has a **surface** and a separate tree **density**. Surface selection uses elevation, moisture, relief and geology; it does not assign “forest” as a ground material. The canonical packed biome is retained for compatibility and regional rendering. At large zoom, translucent hex-edge transitions merge the material textures with the underlying shaded relief. Canopies render above the surface and can be hidden using «Приховати крони» in the hex inspector. No ocean, river, coordinate or elevation data changes. Try a forest test hex by opening `?hex=416:337&zoom=96`.
+
+```sh
+python tools/paint-ground-textures.py  # Python + NumPy + Pillow
+node map/verify-surfaces.cjs
+```
+
+All seven variants form a stable hex cycle. Each material has a shared periodic edge stencil; the lossless WebP test verifies exact horizontal and vertical joins for every pair, including 7 → 1. Interiors retain their distinct grains, contrasts and brush marks. A cell keeps its variant when zooming or reloading.

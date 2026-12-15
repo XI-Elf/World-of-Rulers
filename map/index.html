@@ -29,9 +29,9 @@
   <section id="inspector" class="panel inspector" hidden aria-labelledby="tile-title">
     <div class="inspect-header"><span class="eyebrow">ВИБРАНИЙ ГЕКС</span><button id="close" aria-label="Закрити картку">×</button></div>
     <h1 id="tile-title"></h1><p id="tile-coords" class="coord"></p>
-    <dl><div><dt id="elev-label">Висота</dt><dd id="elev"></dd></div><div><dt>Вологість</dt><dd id="moisture"></dd></div><div><dt>Володіння</dt><dd id="owner"></dd></div></dl>
+    <dl><div><dt id="elev-label">Висота</dt><dd id="elev"></dd></div><div><dt>Вологість</dt><dd id="moisture"></dd></div><div><dt>Володіння</dt><dd id="owner"></dd></div><div id="plant-line"><dt>Рослинність</dt><dd id="plants"></dd></div></dl>
     <details><summary>Сусідні гекси</summary><div id="neighbors"></div></details>
-    <div class="tile-actions"><button id="detail">Наблизити</button><button id="share">Посилання</button></div>
+    <div class="tile-actions"><button id="detail">Крупний план</button><button id="toggle-canopy" type="button" aria-pressed="false">Приховати крони</button><button id="share">Посилання</button></div>
     <p class="sr" id="announce" role="status"></p>
   </section>
   <section id="title-page" class="panel title-page" hidden aria-labelledby="title-name" tabindex="-1"></section>
@@ -55,5 +55,6 @@
 <script src="./data/titles.js"></script>
 <script src="./titles.js"></script>
 <script src="./paint.js"></script>
+<script src="./surface.js"></script>
 <script src="./atlas.js"></script>
 </body></html>
