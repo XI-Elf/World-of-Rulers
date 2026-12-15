@@ -37,7 +37,7 @@ python -m http.server 8089
 
 ## Terrain revision: Regional relief (v2)
 
-The shoreline, ocean depth, grid and coordinate contract are unchanged. Inland elevation now comes from six separate mountain axes with variable slopes and valleys. Woodlands follow moisture and elevation but break into multiple stands and clearings. Rain shadows and local drainage shape the distribution of dry land and wetlands; these are procedural geography, not a simulated river network. Terrain marks continue to be derived from the actual hex data.
+The shoreline, ocean depth, grid and coordinate contract are unchanged. Inland elevation now comes from six separate mountain axes with variable slopes and valleys. Earlier revisions included vegetation classes; the current atlas ships without trees or forest terrain. Rain shadows and local drainage shape the distribution of dry land and wetlands; these are procedural geography, not a simulated river network. Terrain marks continue to be derived from the actual hex data.
 
 Run `node map/verify-terrain.cjs` to guard the original coast and check geographic spread. `node map/regenerate.cjs` rebuilds the checked-in terrain chunks from the seed.
 
@@ -55,15 +55,19 @@ Three medium islands form an uneven group southwest of the mainland. One large, 
 
 ## Painted satellite style
 
-The default terrain layer draws shaded relief, canopy and rock textures from the unchanged hex samples. The world overview is pre-rendered in `painted.png`; regional paint is generated on demand from the same surface. Land, islands, river courses and sea colors are unchanged. The layers panel (relief overlay, hex borders, legend and PNG export) was removed from the page.
+The default terrain layer draws shaded relief and material textures from the unchanged hex samples. The world overview is pre-rendered in `painted.png`; regional paint is generated on demand from the same surface. Land, islands, river courses and sea colors are unchanged. The layers panel (relief overlay, hex borders, legend and PNG export) was removed from the page.
 
-## Ground textures and canopy
+## Surface-only map and close-up textures
 
-The nine land materials have seven deterministic 384 × 384 WebP textures each, arranged as seven horizontal swatches per file in `textures/`. The source generator is `tools/paint-ground-textures.py`. See the [texture sheet](../docs/surface-textures.jpg). A land hex has a **surface** and a separate tree **density**. Surface selection uses elevation, moisture, relief and geology; it does not assign “forest” as a ground material. The canonical packed biome is retained for compatibility and regional rendering. At large zoom, translucent hex-edge transitions merge the material textures with the underlying shaded relief. Canopies render above the surface and can be hidden using «Приховати крони» in the hex inspector. No ocean, river, coordinate or elevation data changes. Try a forest test hex by opening `?hex=416:337&zoom=96`.
+The current atlas contains **no authored trees, forest terrain, or baked forest patches**. The legacy Woodland ID is reserved for compatibility but is not generated. Regional and global land color use the underlying material, height shading and grain. If vegetation is added later, it belongs in a separate object layer, not in these images.
+
+There are 13 materials: nine land surfaces, three marine depth surfaces, and river water. Each has seven distinct 384 × 384 WebP swatches, with an exact edge cycle including 7 → 1. Rivers retain their original channels and get a texture only within their water stroke. High-zoom sea textures keep the old ocean palette; coastlines, river paths, hex coordinates and elevations are unchanged.
+
+The atlas interface offers Ukrainian, English and Russian. The language is remembered locally and can be included in a shared map link. The separate GDD remains in its source language. Use the [texture contact sheet](../docs/surface-textures.jpg).
 
 ```sh
 python tools/paint-ground-textures.py  # Python + NumPy + Pillow
+node tools/bake-ground-atlas.cjs
 node map/verify-surfaces.cjs
+node map/verify-languages.cjs
 ```
-
-All seven variants form a stable hex cycle. Each material has a shared periodic edge stencil; the lossless WebP test verifies exact horizontal and vertical joins for every pair, including 7 → 1. Interiors retain their distinct grains, contrasts and brush marks. A cell keeps its variant when zooming or reloading.

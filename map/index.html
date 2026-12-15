@@ -2,40 +2,46 @@
 <html lang="uk"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Інтерактивна гексова карта світу World of Rulers.">
-<title>World of Rulers · Карта світу</title>
+<meta name="description" data-i18n-content content="Інтерактивна гексова карта світу World of Rulers.">
+<title data-i18n>World of Rulers · Карта світу</title>
 <link rel="stylesheet" href="./atlas.css">
 </head><body>
 <header class="bar">
-  <a class="brand" href="./index.html" aria-label="World of Rulers: карта світу"><span class="sigil" aria-hidden="true">✦</span><span>World of Rulers<small>КАРТОГРАФІЧНА ПАЛАТА</small></span></a>
+  <a class="brand" href="./index.html" data-i18n-aria-label aria-label="World of Rulers: карта світу"><span class="sigil" aria-hidden="true">✦</span><span>World of Rulers<small data-i18n>КАРТОГРАФІЧНА ПАЛАТА</small></span></a>
   <form id="search" role="search">
-    <label for="coords" class="sr">Стовпець і рядок</label>
-    <input id="coords" placeholder="стовпець:рядок" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="search-error">
-    <button type="submit">До гекса</button>
-    <span id="search-error" role="alert" hidden>Введи два числа від 0 до 999: 500:500.</span>
+    <label for="coords" class="sr" data-i18n>Стовпець і рядок</label>
+    <input id="coords" data-i18n-placeholder placeholder="стовпець:рядок" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="search-error">
+    <button type="submit" data-i18n>До гекса</button>
+    <span id="search-error" role="alert" hidden data-i18n>Введи два числа від 0 до 999: 500:500.</span>
   </form>
-  <nav aria-label="Масштаб карти">
-    <button type="button" id="overview" title="Увесь світ (Home)">Увесь світ</button>
+  <nav data-i18n-aria-label aria-label="Масштаб карти">
+    <button type="button" id="overview" data-i18n-title title="Увесь світ (Home)" data-i18n>Увесь світ</button>
+    <label for="atlas-language" class="sr" data-i18n>Мова</label>
+    <select id="atlas-language" hidden>
+      <option value="uk" lang="uk">Українська</option>
+      <option value="en" lang="en">English</option>
+      <option value="ru" lang="ru">Русский</option>
+    </select>
   </nav>
 </header>
 <main id="map-view">
-  <canvas id="map" tabindex="0" aria-label="Гексова карта. Стрілки рухають карту, Enter вибирає центральний гекс, плюс і мінус змінюють масштаб."></canvas>
-  <p id="loading" role="status">Відкриваємо атлас…</p>
-  <div class="compass" aria-hidden="true">Пн<span>↑</span></div>
+  <canvas id="map" tabindex="0" data-i18n-aria-label aria-label="Гексова карта. Стрілки рухають карту, Enter вибирає центральний гекс, плюс і мінус змінюють масштаб."></canvas>
+  <p id="loading" role="status" data-i18n>Відкриваємо атлас…</p>
+  <div class="compass" aria-hidden="true"><b data-i18n>Пн</b><span>↑</span></div>
   <div class="zoom">
-    <button id="plus" aria-label="Наблизити">+</button>
-    <button id="minus" aria-label="Віддалити">−</button>
+    <button id="plus" data-i18n-aria-label aria-label="Наблизити">+</button>
+    <button id="minus" data-i18n-aria-label aria-label="Віддалити">−</button>
   </div>
   <section id="inspector" class="panel inspector" hidden aria-labelledby="tile-title">
-    <div class="inspect-header"><span class="eyebrow">ВИБРАНИЙ ГЕКС</span><button id="close" aria-label="Закрити картку">×</button></div>
+    <div class="inspect-header"><span class="eyebrow" data-i18n>ВИБРАНИЙ ГЕКС</span><button id="close" data-i18n-aria-label aria-label="Закрити картку">×</button></div>
     <h1 id="tile-title"></h1><p id="tile-coords" class="coord"></p>
-    <dl><div><dt id="elev-label">Висота</dt><dd id="elev"></dd></div><div><dt>Вологість</dt><dd id="moisture"></dd></div><div><dt>Володіння</dt><dd id="owner"></dd></div><div id="plant-line"><dt>Рослинність</dt><dd id="plants"></dd></div></dl>
-    <details><summary>Сусідні гекси</summary><div id="neighbors"></div></details>
-    <div class="tile-actions"><button id="detail">Крупний план</button><button id="toggle-canopy" type="button" aria-pressed="false">Приховати крони</button><button id="share">Посилання</button></div>
+    <dl><div><dt id="elev-label" data-i18n>Висота</dt><dd id="elev"></dd></div><div><dt data-i18n>Вологість</dt><dd id="moisture"></dd></div><div><dt data-i18n>Володіння</dt><dd id="owner"></dd></div></dl>
+    <details><summary data-i18n>Сусідні гекси</summary><div id="neighbors"></div></details>
+    <div class="tile-actions"><button id="detail" data-i18n>Крупний план</button><button id="share" data-i18n>Посилання</button></div>
     <p class="sr" id="announce" role="status"></p>
   </section>
   <section id="title-page" class="panel title-page" hidden aria-labelledby="title-name" tabindex="-1"></section>
-  <button id="mini" type="button" aria-label="Мінікарта: натисни, щоб перемістити огляд"><canvas width="174" height="150" aria-hidden="true"></canvas></button>
+  <button id="mini" type="button" data-i18n-aria-label aria-label="Мінікарта: натисни, щоб перемістити огляд"><canvas width="174" height="150" aria-hidden="true"></canvas></button>
   <div class="map-status"><span id="center-code">1000 × 1000</span><span id="scale-text"></span></div>
 </main>
 <noscript>Для інтерактивної карти потрібен JavaScript.</noscript>
@@ -56,5 +62,5 @@
 <script src="./titles.js"></script>
 <script src="./paint.js"></script>
 <script src="./surface.js"></script>
-<script src="./atlas.js"></script>
+<script src="./i18n.js"></script><script src="./atlas.js"></script>
 </body></html>

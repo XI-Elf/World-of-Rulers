@@ -1,10 +1,11 @@
 'use strict';
 (() => {
   const $=id=>document.getElementById(id);
+  const {t,locale,language,switchLanguage,materialLabel}=AtlasI18n;
   const {W,H}=World, {SQ,center,pick,inside,code,parse}=Hex;
   const MX=SQ*(W+.5), MY=(H-1)*1.5+2;
-  const names=['Океанічна безодня','Відкрите море','Мілководдя','Узбережжя','Рівнина','Ліс','Пагорби','Гори','Високогір’я','Посушливі землі','Болота','Холодний степ'];
-  const moistureNames=['суха','помірна','волога','дуже волога'];
+  const names=[t('Океанічна безодня'),t('Відкрите море'),t('Мілководдя'),t('Узбережжя'),t('Рівнина'),t('Ліс'),t('Пагорби'),t('Гори'),t('Високогір’я'),t('Посушливі землі'),t('Болота'),t('Холодний степ')];
+  const moistureNames=[t('суха'),t('помірна'),t('волога'),t('дуже волога')];
   const terrain=['#304e61','#497386','#759d9e','#c8ba89','#afb286','#687950','#aa9976','#86776a','#dad6bc','#baa274','#718978','#a3ad9f'];
   const relief=['#273e58','#416581','#678f9d','#ddd5a0','#c4c795','#b3bb8c','#a69469','#887465','#e6e0cf','#c4c795','#c4c795','#b3bb8c'];
   const palettes={terrain,relief}, rgb={};
@@ -12,7 +13,7 @@
   const cv=$('map'), ctx=cv.getContext('2d',{alpha:false}), mini=$('mini').firstElementChild, mc=mini.getContext('2d');
   const tiles=new Uint16Array(W*H), stream=new Uint8Array(W*H), bed=new Int16Array(W*H), pictures={};
   let layer='terrain',selected=null,scale=1,ox=0,oy=0,vw=0,vh=0,px=1,frame=0,ready=false;
-  let showGrid=false, showTrees=true, ground=null, material=null, painter=null, pendingPaint=[], paintTimer=0;
+  let showGrid=false, ground=null, material=null, painter=null, pendingPaint=[], paintTimer=0;
   const painted=new Image(), detailCache=new Map(), BLOCK=30, PIXELS=156, LIMIT=54;
   painted.onload=()=>queue();
   painted.src='./painted.png';
@@ -36,7 +37,7 @@
       paintTimer=0;
       const next=pendingPaint.shift();
       if(layer==='terrain'&&scale>=8&&next&&!detailCache.has(next[0])){
-        if(!painter)painter=Cartography.create(World,Hex,tiles);
+        if(!painter)painter=Cartography.create(World,Hex,tiles,ground,Ground.pigments);
         paintDetail(...next);
       }
       if(pendingPaint.length) schedulePaint();
@@ -125,10 +126,10 @@
     const img=overview(layer);ctx.imageSmoothingEnabled=true;ctx.drawImage(img,0,0,MX,MY);
     detailedLayer();
     if(layer==='terrain'&&scale>=23&&material){
-      const quality=material.draw(ctx,ox,oy,vw,vh,scale,showTrees);
+      const quality=material.draw(ctx,ox,oy,vw,vh,scale);
       cv.dataset.texturedHexes=quality.surfaces;
-      cv.dataset.canopies=quality.crowns;
-    }else{delete cv.dataset.texturedHexes;delete cv.dataset.canopies;}
+      cv.dataset.texturedWater=quality.water;
+    }else{delete cv.dataset.texturedHexes;delete cv.dataset.texturedWater;}
     if(scale>=5&&(layer==='relief'||showGrid)) {
       const c0=Math.max(0,Math.floor(-ox/(scale*SQ))-2), c1=Math.min(W-1,Math.ceil((vw-ox)/(scale*SQ))+1);
       const r0=Math.max(0,Math.floor(-oy/(scale*1.5))-2), r1=Math.min(H-1,Math.ceil((vh-oy)/(scale*1.5))+1);
@@ -144,6 +145,8 @@
     }
     if(scale>=5) rivers(ctx,.72);
     else if(layer==='terrain'&&paintedReady())rivers(ctx,Math.max(1.0,.62/scale));
+    if(layer==='terrain'&&material&&scale>=28)cv.dataset.texturedRiver=material.drawRivers(ctx,WORLD_RIVERS,ox,oy,vw,vh,scale);
+    else delete cv.dataset.texturedRiver;
     drawDomain();
     if(selected) {
       const [x,y]=center(...selected);
@@ -153,8 +156,8 @@
     }
     drawMini(img);
     const loc=pick((vw/2-ox)/scale,(vh/2-oy)/scale);
-    $('center-code').textContent=inside(...loc)?'Центр '+code(...loc):'1000 × 1000';
-    $('scale-text').textContent=Math.round(vw/(scale*SQ))+' гексів завширшки';
+    $('center-code').textContent=inside(...loc)?t('Центр ')+code(...loc):'1000 × 1000';
+    $('scale-text').textContent=Math.round(vw/(scale*SQ))+t(' гексів завширшки');
     cv.dataset.scale=String(scale);
   }
   function drawMini(img){
@@ -185,25 +188,26 @@
   function url(select){
     const u=new URL(location.href);
     if(select){u.searchParams.set('hex',code(...select));}else {u.searchParams.delete('hex');u.searchParams.delete('zoom');}
+    u.searchParams.set('lang',language);
     return u;
+  }
+  function surfaceAt(c,r){
+    const specimen=ground?.read(c,r);
+    return specimen?materialLabel(specimen.surface):names[cell(c,r)&15];
   }
   function select(c,r,{detail=false,record=true}={}){
     const data=World.tile(tiles,c,r);if(!data)return false;
     selected=[c,r];$('coords').value=code(c,r);$('search-error').hidden=true;$('coords').removeAttribute('aria-invalid');
     const index=r*W+c,fresh=!!stream[index];
-    const specimen=ground?.read(c,r);
-    $('tile-title').textContent=(fresh?'Річкове русло · ':'')+(specimen?(fresh?specimen.label.toLowerCase():specimen.label):names[data.biome]);
-    $('plant-line').hidden=!specimen;
-    $('toggle-canopy').hidden=!specimen;
-    $('plants').textContent=specimen?.vegetation??'—';
+    $('tile-title').textContent=fresh?materialLabel('river'):surfaceAt(c,r);
     $('tile-coords').textContent=code(c,r);
-    $('elev-label').textContent=fresh?'Висота русла':data.biome<3?'Глибина':'Висота';
-    $('elev').textContent=(fresh?bed[index]:data.biome<3?Math.abs(data.elevation):data.elevation).toLocaleString('uk-UA')+' м';
+    $('elev-label').textContent=fresh?t('Висота русла'):data.biome<3?t('Глибина'):t('Висота');
+    $('elev').textContent=(fresh?bed[index]:data.biome<3?Math.abs(data.elevation):data.elevation).toLocaleString(locale)+t(' м');
     $('moisture').textContent=data.biome<3?'—':moistureNames[data.moisture];
-    const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=stream[y*W+x]?'Річкове русло':(ground?.read(x,y)?.label??names[cell(x,y)&15]);button.onclick=()=>{select(x,y,{detail:scale>=5});$('detail').focus()};return button});
+    const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=stream[y*W+x]?materialLabel('river'):surfaceAt(x,y);button.onclick=()=>{select(x,y,{detail:scale>=5});$('detail').focus()};return button});
     $('neighbors').replaceChildren(...items);
     const own=db?Titles.at(db,c,r):-1;setOwner(own);setDomain(own>=0?own:pageIndex);
-    $('inspector').hidden=false;$('share').textContent='Посилання';
+    $('inspector').hidden=false;$('share').textContent=t('Посилання');
     if(record)history.replaceState(null,'',url(selected));
     if(detail)focus(...center(c,r),Math.max(scale,20),matchMedia('(max-width:690px)').matches?.32:.5);
     queue();return true;
@@ -212,7 +216,7 @@
   // Ownership. Titles are created by players and come from data/titles.js, which ships empty,
   // so every hex shows "нічия земля" until that data exists. A title opens its own page.
   let db=null, domain=null, pageIndex=-1;
-  const page=$('title-page'), fmt=n=>Number(n).toLocaleString('uk-UA');
+  const page=$('title-page'), fmt=n=>Number(n).toLocaleString(locale);
   const SIDES=[[3,4],[0,1],[4,5],[5,0],[2,3],[1,2]];
   const corner=(x,y,i)=>{const a=Math.PI/180*(60*i-30);return [x+Math.cos(a),y+Math.sin(a)]};
   function edgePath(list,p=new Path2D(),k=1,dx=0,dy=0){
@@ -266,7 +270,7 @@
     const b=T.stats.box,pc=Math.max(2,Math.round((b.c1-b.c0)*.12)),pr=Math.max(2,Math.round((b.r1-b.r0)*.12));
     const x0=SQ*(b.c0-pc),x1=SQ*(b.c1+pc+1.5),y0=1.5*(b.r0-pr),y1=1.5*(b.r1+pr)+2,w=320;
     const ht=Math.max(110,Math.min(240,Math.round(w*(y1-y0)/(x1-x0)))),k=Math.min(w/(x1-x0),ht/(y1-y0)),cx0=(x0+x1)/2-w/2/k,cy0=(y0+y1)/2-ht/2/k;
-    const c=el('canvas',{title:'Показати на карті'});c.width=w;c.height=ht;
+    const c=el('canvas',{title:t('Показати на карті')});c.width=w;c.height=ht;
     const g=c.getContext('2d'),img=g.createImageData(w,ht),realm=new Set(Titles.realm(db,T.index));
     for(let y=0;y<ht;y++)for(let x=0;x<w;x++){
       const [cc,rr]=pick(cx0+(x+.5)/k,cy0+(y+.5)/k),ok=inside(cc,rr),p=rgb.terrain[ok?cell(cc,rr)&15:0]||rgb.terrain[0];
@@ -278,29 +282,29 @@
   }
   function renderTitle(i){
     const T=db.list[i],s=T.stats,up=Titles.chain(db,i),vas=Titles.descendants(db,i),realm=vas.length?Titles.stats(db,Titles.realm(db,i)):null,n=db.list.length;
-    const head=el('div',{class:'inspect-header'},el('span',{class:'eyebrow'},'ТИТУЛ'),el('span',{class:'nav'},
-      n>1?[el('button',{type:'button',title:'Попередній титул','aria-label':'Попередній титул',on:()=>openTitle((i+n-1)%n,true)},'‹'),el('button',{type:'button',title:'Наступний титул','aria-label':'Наступний титул',on:()=>openTitle((i+1)%n,true)},'›')]:null,
-      el('button',{type:'button',class:'close','aria-label':'Закрити сторінку титулу',on:()=>{closeTitle();cv.focus({preventScroll:true})}},'×')));
+    const head=el('div',{class:'inspect-header'},el('span',{class:'eyebrow'},t('ТИТУЛ')),el('span',{class:'nav'},
+      n>1?[el('button',{type:'button',title:t('Попередній титул'),'aria-label':t('Попередній титул'),on:()=>openTitle((i+n-1)%n,true)},'‹'),el('button',{type:'button',title:t('Наступний титул'),'aria-label':t('Наступний титул'),on:()=>openTitle((i+1)%n,true)},'›')]:null,
+      el('button',{type:'button',class:'close','aria-label':t('Закрити сторінку титулу'),on:()=>{closeTitle();cv.focus({preventScroll:true})}},'×')));
     const parts=[head,el('h2',{id:'title-name'},T.name)];
-    if(T.rank||T.founded)parts.push(el('p',{class:'sub'},[T.rank,T.founded?'заснований '+T.founded:null].filter(Boolean).join(' · ')));
+    if(T.rank||T.founded)parts.push(el('p',{class:'sub'},[T.rank,T.founded?t('заснований ')+T.founded:null].filter(Boolean).join(' · ')));
     if(up.length)parts.push(el('p',{class:'sub'},up.flatMap((j,k)=>k?[' › ',titleLink(j)]:[titleLink(j)])));
-    parts.push(facts([['Площа',s.count?fmt(s.count)+' гекс.'+(s.water?' ('+fmt(s.land)+' суходолу)':''):'без землі'],['Разом з васалами',realm?fmt(realm.count)+' гекс.':null],
-      ['Населення',T.population!=null?fmt(T.population):null],['Скарбниця',T.treasury!=null?fmt(T.treasury):null],['Власник',person(T.holder)],
-      ['Сюзерен',up.length?titleLink(up[0]):null],['Союзники',joined(refs(T.allies).map(titleLink))],['Торгівля з',joined(refs(T.trade).map(titleLink))],['Межує з',joined(s.neighbours.map(titleLink))]]));
-    if(s.count)parts.push(el('h3',null,'Володіння'),domainCanvas(T),
-      el('div',{class:'tile-actions'},el('button',{type:'button',on:()=>showOnMap(i)},'Показати на карті'),T.seat?el('button',{type:'button',on:()=>select(T.seat[0],T.seat[1],{detail:true})},'Осідок '+code(T.seat[0],T.seat[1])):null),
-      facts([['Висоти',s.elevation.min===s.elevation.max?fmt(s.elevation.min)+' м':fmt(s.elevation.min)+' … '+fmt(s.elevation.max)+' м'],['Середня висота',s.elevation.min===s.elevation.max?null:fmt(s.elevation.mean)+' м'],['Узбережжя',s.coast?fmt(s.coast)+' гекс.':null]]),
-      el('h3',null,'Місцевість'),makeup(s));
-    if(up.length||vas.length)parts.push(el('h3',null,'Ієрархія'),el('ul',{class:'tree'},tree(Titles.tree(db,i),i)));
+    parts.push(facts([[t('Площа'),s.count?fmt(s.count)+t(' гекс.')+(s.water?' ('+fmt(s.land)+t(' суходолу)'):''):t('без землі')],[t('Разом з васалами'),realm?fmt(realm.count)+t(' гекс.'):null],
+      [t('Населення'),T.population!=null?fmt(T.population):null],[t('Скарбниця'),T.treasury!=null?fmt(T.treasury):null],[t('Власник'),person(T.holder)],
+      [t('Сюзерен'),up.length?titleLink(up[0]):null],[t('Союзники'),joined(refs(T.allies).map(titleLink))],[t('Торгівля з'),joined(refs(T.trade).map(titleLink))],[t('Межує з'),joined(s.neighbours.map(titleLink))]]));
+    if(s.count)parts.push(el('h3',null,t('Володіння')),domainCanvas(T),
+      el('div',{class:'tile-actions'},el('button',{type:'button',on:()=>showOnMap(i)},t('Показати на карті')),T.seat?el('button',{type:'button',on:()=>select(T.seat[0],T.seat[1],{detail:true})},t('Осідок ')+code(T.seat[0],T.seat[1])):null),
+      facts([[t('Висоти'),s.elevation.min===s.elevation.max?fmt(s.elevation.min)+t(' м'):fmt(s.elevation.min)+' … '+fmt(s.elevation.max)+t(' м')],[t('Середня висота'),s.elevation.min===s.elevation.max?null:fmt(s.elevation.mean)+t(' м')],[t('Узбережжя'),s.coast?fmt(s.coast)+t(' гекс.'):null]]),
+      el('h3',null,t('Місцевість')),makeup(s));
+    if(up.length||vas.length)parts.push(el('h3',null,t('Ієрархія')),el('ul',{class:'tree'},tree(Titles.tree(db,i),i)));
     const mem=(Array.isArray(T.members)?T.members:[]).map(person).filter(Boolean);
-    if(mem.length)parts.push(el('h3',null,'Люди'),el('ul',null,mem.map(m=>el('li',null,m))));
-    parts.push(table('Ремесла',T.workers),table('Будівлі й угіддя',T.buildings),table('Запаси',T.stocks));
+    if(mem.length)parts.push(el('h3',null,t('Люди')),el('ul',null,mem.map(m=>el('li',null,m))));
+    parts.push(table(t('Ремесла'),T.workers),table(t('Будівлі й угіддя'),T.buildings),table(t('Запаси'),T.stocks));
     const ch=Array.isArray(T.chronicle)?T.chronicle:[];
-    if(ch.length)parts.push(el('h3',null,'Літопис'),el('table',null,ch.map(e=>el('tr',null,el('td',{class:'muted'},e.date||''),el('td',null,e.text||String(e))))));
+    if(ch.length)parts.push(el('h3',null,t('Літопис')),el('table',null,ch.map(e=>el('tr',null,el('td',{class:'muted'},e.date||''),el('td',null,e.text||String(e))))));
     page.replaceChildren(...parts.flat(Infinity).filter(Boolean));
   }
   function setOwner(i){
-    $('owner').replaceChildren(db&&i>=0?titleLink(i):'нічия земля');
+    $('owner').replaceChildren(db&&i>=0?titleLink(i):t('нічия земля'));
   }
   function titleUrl(i){const u=new URL(location.href);if(i>=0)u.searchParams.set('title',String(db.list[i].id));else u.searchParams.delete('title');return u}
   function openTitle(i,locate){
@@ -377,23 +381,18 @@
     else {$('search-error').hidden=false;$('coords').setAttribute('aria-invalid','true');$('coords').focus()}
   };
   $('coords').oninput=()=>{$('search-error').hidden=true;$('coords').removeAttribute('aria-invalid')};
+  $('atlas-language').onchange=e=>switchLanguage(e.target.value);
   $('overview').onclick=fit;$('plus').onclick=()=>zoom(vw/2,vh/2,1.6);$('minus').onclick=()=>zoom(vw/2,vh/2,1/1.6);
   $('detail').onclick=()=>{
     if(!selected)return;
     focus(...center(...selected),96,matchMedia('(max-width:690px)').matches?.32:.5);
     const u=url(selected);u.searchParams.set('zoom','96');history.replaceState(null,'',u);
   };
-  $('toggle-canopy').onclick=()=>{
-    showTrees=!showTrees;
-    const button=$('toggle-canopy');
-    button.setAttribute('aria-pressed',String(!showTrees));
-    button.textContent=showTrees?'Приховати крони':'Показати крони';queue();
-  };
   $('close').onclick=()=>{clear();cv.focus({preventScroll:true})};
   $('share').onclick=async()=>{
     if(!selected)return;
     const link=url(selected).href;
-    try{await navigator.clipboard.writeText(link);$('share').textContent='Скопійовано';$('announce').textContent='Посилання скопійовано.'}
+    try{await navigator.clipboard.writeText(link);$('share').textContent=t('Скопійовано');$('announce').textContent=t('Посилання скопійовано.')}
     catch{window.prompt('Посилання на гекс',link)}
   };
   function start(){
@@ -415,7 +414,7 @@
       const owned=db&&db.byId.get(new URL(location.href).searchParams.get('title')||'');
       if(owned!=null)openTitle(owned,!target);
       $('loading').hidden=true;document.body.dataset.atlas='ready';
-    }catch(e){console.error(e);$('loading').textContent='Не вдалося завантажити карту. Спробуй оновити сторінку.'}
+    }catch(e){console.error(e);$('loading').textContent=t('Не вдалося завантажити карту. Спробуй оновити сторінку.')}
   }
   new ResizeObserver(resize).observe(cv);requestAnimationFrame(()=>setTimeout(start,0));
 })();

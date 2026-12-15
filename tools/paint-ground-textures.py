@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paint 7 deterministic 384 px surface swatches per ground type. No vegetation."""
+"""Paint 7 deterministic 384 px swatches per surface type. No vegetation."""
 from pathlib import Path
 import hashlib, json, math
 import numpy as np
@@ -18,6 +18,10 @@ MATERIALS = [
     ('rock', 'Скельна порода', (138,124,107), 'rock'),
     ('snow', 'Сніг і мерзлий ґрунт', (209,215,206), 'snow'),
     ('chalk', 'Вапняковий ґрунт', (176,151,107), 'chalk'),
+    ('abyss', 'Океанічна безодня', (48,78,97), 'abyss'),
+    ('sea', 'Відкрите море', (73,115,134), 'sea'),
+    ('shelf', 'Морське мілководдя', (117,157,158), 'shelf'),
+    ('river', 'Річкова вода', (59,116,141), 'river'),
 ]
 Y,X = np.mgrid[0:N,0:N] / N
 
@@ -54,7 +58,17 @@ def swatch(mat, idx, v):
     veins=field(rng,6, u+primary*.14, vv*2.1+mids*.055)
     wet=np.maximum(0,.55-primary); shadow=(-dx*.74-dy*.61)*29
     hue_shift=np.array([4,-2,-5], dtype=np.float32)
-    if kind=='sand':
+    if kind in ('abyss','sea','shelf','river'):
+        bent=field(rng,9,u*.66,vv*3.2+primary*.23)
+        wave=np.sin((u*(6+v*.7)+vv*3.0+primary*1.32+bent*.43)*2*np.pi)
+        spark=np.maximum(wave,0)**8
+        amplitude={'abyss':2.1,'sea':4.2,'shelf':6.3,'river':4.7}[kind]
+        mat_noise=(primary-.5)*6+(bent-.5)*(5+amplitude)+(fine-.5)*4+(wave*.25+spark*.70)*amplitude
+        shadow*=.20
+        hue_shift=np.array([1.,3.0,4.0])
+        if kind=='shelf':
+            mat_noise+=np.exp(-((bent-.44)/.04)**2)*4*(.3+.7*primary)
+    elif kind=='sand':
         phase=(u*(12+v)+vv*2+primary*1.9+veins*.75)*2*np.pi
         ripples=np.sin(phase)*.57+np.sin(phase*1.9)*.13
         mat_noise+=ripples*(6+8*primary+4*veins) + (fine-.5)*12
@@ -86,11 +100,11 @@ def swatch(mat, idx, v):
     else:
         mat_noise+=(mids-.5)*12+(fine-.5)*16
     spread=np.array([1.0,.94,.82])
-    shade_variation=[-7,4,-4,9,0,6,-2][v]
+    shade_variation=([-3,2,-2,3,0,2,-1] if kind in ('abyss','sea','shelf','river') else [-7,4,-4,9,0,6,-2])[v]
     rgb=np.array(base)+shade_variation+(mat_noise+shadow)[:,:,None]*spread+hue[:,:,None]*hue_shift/6
     im=Image.fromarray(np.clip(rgb,0,255).astype(np.uint8),'RGB')
     draw=ImageDraw.Draw(im,'RGBA')
-    density={'sand':190,'clay':370,'silt':210,'peat':235,'crumb':355,'gravel':620,'rock':315,'snow':110,'chalk':350}[kind]
+    density={'sand':190,'clay':370,'silt':210,'peat':235,'crumb':355,'gravel':620,'rock':315,'snow':110,'chalk':350,'abyss':0,'sea':0,'shelf':0,'river':0}[kind]
     density=int(density*[.58,.76,.92,1.,1.14,1.36,1.57][v])
     for k in range(density):
         x,y=rng.integers(0,N,2)
@@ -136,7 +150,7 @@ def validate_edges(filename):
 
 def main():
     dest=ROOT/'map'/'textures';dest.mkdir(parents=True,exist_ok=True)
-    legend=Image.new('RGB',(1480,1360),'#292c26')
+    legend=Image.new('RGB',(1480,118+len(MATERIALS)*135),'#292c26')
     pen=ImageDraw.Draw(legend)
     fontdir=Path('/usr/share/fonts/truetype/dejavu')
     large=ImageFont.truetype(str(fontdir/'DejaVuSerif-Bold.ttf'),30)
@@ -159,6 +173,6 @@ def main():
     (dest/'manifest.json').write_text(json.dumps(records,ensure_ascii=False,indent=2)+'\n')
     (ROOT/'docs').mkdir(exist_ok=True)
     legend.save(ROOT/'docs'/'surface-textures.jpg','JPEG',quality=91,optimize=True)
-    print('63 distinct textures; 882 exact pairwise decoded edge checks passed.')
+    print('91 distinct textures; 1,274 exact pairwise decoded edge checks passed.')
 
 if __name__=='__main__': main()
