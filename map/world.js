@@ -133,7 +133,11 @@ const World = (function world() {
   [160,552,2.1,1.5,0.75,297,"crag",570],
   [157,566,3.2,2.2,0.92,410,"green",571],
   [187,634,9.3,4.4,-0.64,810,"crag",580],
-  [949,739,16.5,9.2,-0.53,963,"crag",590]];
+  [949,739,16.5,9.2,-0.53,963,"crag",590],
+  [210,763,22,14,0.52,1000,"green",611],
+  [261,750,17,11,-0.54,680,"dry",612],
+  [246,808,18,12,0.92,1340,"crag",613],
+  [746,162,63,43,-0.56,1850,"large",621]];
 
  function appendIslands(mainland){
   const out=mainland.slice();
@@ -144,7 +148,8 @@ const World = (function world() {
     const i=r*W+c;if((mainland[i]&15)>=3)continue;
     const x=c+.5*(r&1)-cx,y=r-cy,u=(x*ca+y*sa)/rx,v=(-x*sa+y*ca)/ry,th=Math.atan2(v,u);
     const rad=Math.hypot(u,v);
-    const edge=1+.15*Math.sin(3*th+salt)+.08*Math.sin(7*th+salt*.41)+.18*(noise(c/9,r/9,salt)-.5);
+    const extraShape=form==='large'?.16*Math.cos(2*th+.8)+.12*Math.cos(5*th-.31)-.19*Math.max(0,Math.cos(th+1.7))**10:0;
+    const edge=1+extraShape+.15*Math.sin(3*th+salt)+.08*Math.sin(7*th+salt*.41)+.18*(noise(c/9,r/9,salt)-.5);
     const d=(edge-rad)*Math.min(rx,ry), old=out[i], t=old&15;
     const damp=noise(c/16,r/16,salt+1), grass=noise(c/7,r/7,salt+3);
     if(d<=0){

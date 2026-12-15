@@ -44,3 +44,7 @@ The existing mainland and its hex IDs are unchanged. Islands and their shallow s
 ## Island placement revision (v4)
 
 Nearshore skerries are intentionally concentrated in a few uneven clusters and separated by open stretches of water. The far eastern island is isolated in the open sea. Only the island and shelf generator changed; mainland hex data and the river network are unchanged. Run `node map/verify-islands.cjs` to check the new component sizes and separation.
+
+## Outer islands (v5)
+
+Three medium islands form an uneven group southwest of the mainland. One large, irregular island sits on its own in the northeastern sea. All previously existing land cells and river paths are unchanged.
