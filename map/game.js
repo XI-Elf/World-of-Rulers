@@ -10,9 +10,9 @@ function mountGame(api) {
   const code=k=>Hex.code(...r.coords(k)), date=time=>new Date(time).toLocaleString(lang,{dateStyle:'short',timeStyle:'short'});
   const btn=(label,fn,cls='')=>el('button',{type:'button',class:cls,on:fn},label);
   const row=(...kids)=>el('div',{class:'row'},...kids);
-  const line=(...kids)=>el('div',{class:'line'},...kids);
+  const line=(...kids)=>el('div',{class:'line'},kids.map(text=>el('span',null,text)));
   const note=txt=>el('p',null,txt), small=txt=>el('small',null,txt), heading=txt=>el('h3',null,txt);
-  const bundle=b=>Object.entries(b).map(([id,n])=>n+' '+t(id)).join(' · ');
+  const bundle=b=>Object.entries(b).map(([id,n])=>t(id)+' × '+n).join(' · ');
   const coord=k=>btn(code(k),()=>jump(k),'loc');
   const draft={name:'',holder:'',color:0,item:'wood',amount:1,price:2};
   const candidates=[327394,475406,367358,487259,578499,404610,313381,427695,337202,567744,572304,234361,303228,419583];
@@ -161,8 +161,8 @@ function mountGame(api) {
     if(tool)bill.tools=1;
     const bonus={house:'+4 '+t('homes'),barn:'+160 '+t('capacity'),gather:'+3 '+t('wood')+' · +2 '+t('stone')+' · +3 '+t('food'),
       fell:'+'+Math.ceil(r.trees(me,k)*16)+' '+t('wood'),market:t('exchange'),shrine:t('rank3')};
-    const action=btn([row(el('b',null,t(type)),(tool?Math.ceil(spec.seconds*.6):spec.seconds)+' s'),
-      small(bundle(bill)),small(production(type,k)||bonus[type]||''),error?small(t(error)):null],
+    const action=btn([row(el('b',null,t(type)),(tool?Math.ceil(spec.seconds*.6):spec.seconds)+(lang==='en'?' s':' с')),
+      small(bundle(bill)),small(production(type,k)?'⏱ '+production(type,k):bonus[type]||''),error?small(t(error)):null],
       ()=>sync({op:'build',k,type}),'order');
     action.dataset.type=type;action.disabled=!!error;return action;
   }
@@ -180,7 +180,7 @@ function mountGame(api) {
       const hall=site.type==='hall';
       return [report&&hall?row(note(t('away')+' · '+report),btn('×',()=>{report='';render();})):null,
         hall?row(el('strong',null,me.holder),btn(t('rank'+me.rank),()=>api.title('estate-'+me.id),'loc')):heading(t(site.type)),
-        hall?note(t(!r.count(me,'bakery')?'first':'roadHint')):null,
+        hall?note(t(!r.count(me,'bakery')&&!me.queue.some(j=>j.type==='bakery')?'first':'roadHint')):null,
         !hall&&production(site.type,k)?staffing(k,site):null,
         btn(t('freeSite'),freeSite,'primary wide'),
         hall?line(t('land')+' '+me.land.length+'/'+(37+me.people),t('homes')+' '+me.people+'/'+r.beds(me)):null,
@@ -247,7 +247,7 @@ function mountGame(api) {
     ledger.hidden=!me;
     if(me)ledger.replaceChildren(btn('⌂ '+me.name,()=>jump(me.seat)),...['food','wood','stone','coin'].map(id=>el('span',null,t(id)+' ',el('b',null,me.stock[id]))),
       el('span',null,t('idle')+' '+r.free(me)+'/'+me.people),el('span',null,t('season'+r.season(w.time))),
-      el('span',null,t('next')+' ',timer(w.time-w.time%r.tick+r.tick)),me.queue[0]?btn([t(me.queue[0].type)+' ',timer(me.queue[0].end)],()=>open('tasks')):null);
+      el('span',null,t('next')+' ',timer(w.time-w.time%r.tick+r.tick)),...(me.queue[0]?[btn([t(me.queue[0].type)+' ',timer(me.queue[0].end)],()=>open('tasks'))]:[]));
     if(panel.hidden||k==null)return;
     const title=tab==='estate'?(me?.name||t('site')):t(tab);
     const content=tab==='guide'?guide():!me?founding():({tasks,estate,market,court})[tab]();
