@@ -1,6 +1,6 @@
 'use strict';
 // Draw in world coordinates. Settlement layers never change the underlying tile data.
-function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null) {
+function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null,city=null) {
   const position=k=>Hex.center(...r.coords(k));
   function border(land,color,ghost) {
     const outline=edgePath(Titles.edges(null,new Set(land)));
@@ -11,6 +11,10 @@ function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null) {
   }
   function structure(k,type,color) {
     const [x,y]=position(k);
+    if(type==='hall'&&s>=45&&city?.naturalWidth){
+      g.save();g.imageSmoothingQuality='high';
+      g.drawImage(city,x-.75,y-.75,1.5,1.5);g.restore();return;
+    }
     g.save();g.translate(x,y);g.scale(.01,.01);
     const poly=(color,...v)=>{
       g.beginPath();for(let i=0;i<v.length;i+=2)g[i?'lineTo':'moveTo'](v[i],v[i+1]);
@@ -131,16 +135,25 @@ function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null) {
     for(const k of preview.land){hex(g,...position(k));g.fill();}
     border(preview.land,preview.error?'#f08773':'#ffe299',true);
   }
+  if(preview?.center!=null&&!preview.error&&s>=45){
+    const [x,y]=position(preview.center);
+    structure(preview.center,'hall','#872e29');
+    g.save();g.translate(x,y+.76);g.scale(1/s,1/s);
+    g.font='bold 15px Georgia';g.textAlign='center';
+    const title=Words.t('plan'),width=g.measureText(title).width+24;
+    g.fillStyle='#241e18e8';g.fillRect(-width/2,-10,width,26);
+    g.fillStyle='#ffeba5';g.fillText(title,0,8);g.restore();
+  }
   for(const p of w.players) {
     const color=r.colors[p.color], [x,y]=position(p.seat);
     if(s<6) {
       g.beginPath();g.arc(x,y,5/s,0,7);g.fillStyle=color;g.fill();
       g.lineWidth=1.5/s;g.strokeStyle='#ffedb5';g.stroke();continue;
     }
-    if(p.id===w.me) for(const k of p.land){
+    if(p.id===w.me&&s<100) for(const k of p.land){
       hex(g,...position(k));g.lineWidth=.75/s;g.strokeStyle='#ffffd04d';g.stroke();
     }
-    border(p.land,color,false);
+    if(s<190)border(p.land,color,false);
     if(s>=16)for(const k of p.land) {
       const density=r.trees(p,k);
       if(!density)continue;
@@ -178,7 +191,7 @@ function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null) {
       hex(g,...position(job.k),.8);g.strokeStyle='#ffe8a0';g.lineWidth=2/s;
       g.setLineDash([4/s,3/s]);g.stroke();g.setLineDash([]);g.fillStyle='#39251362';g.fill();
     }
-    g.save();g.translate(x,y+.61);g.scale(1/s,1/s);g.textAlign='center';g.font='bold '+(s>=40?14:11)+'px Georgia';
+    g.save();g.translate(x,y+(s>=45?.79:.61));g.scale(1/s,1/s);g.textAlign='center';g.font='bold '+(s>=40?14:11)+'px Georgia';
     const label=p.name.length>13?p.name.slice(0,12)+'…':p.name;
     const width=g.measureText(label).width+12;
     g.fillStyle='#231e17e6';g.fillRect(-width/2,-16,width,23);
