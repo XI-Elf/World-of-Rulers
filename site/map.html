@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>World of Rulers — карта мира</title>
+<style>
+:root{--ink:#2b2118;--paper:#f6f0e3;--red:#8e2a26}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#7d7f68;color:var(--ink);font:14px/1.4 Georgia,"PT Serif",serif;overflow:hidden}
+#top{position:fixed;top:0;left:0;right:0;height:40px;background:linear-gradient(#9b3a33,#6f201c);color:#f6e7c8;display:flex;align-items:center;gap:12px;padding:0 12px;z-index:3;box-shadow:0 2px 6px #0006}
+#top b{font-size:17px;letter-spacing:.05em}#top a{color:#f3c27a;font-size:13px}#coord{margin-left:auto;font:12px monospace;opacity:.9}
+canvas{position:fixed;top:40px;left:0;width:100vw;height:calc(100vh - 40px);cursor:grab;touch-action:none}canvas.drag{cursor:grabbing}
+.panel{position:fixed;background:rgba(246,240,227,.96);border:1px solid #6b5636;border-radius:4px;box-shadow:0 3px 14px rgba(0,0,0,.35);padding:8px 12px;z-index:2}
+#weather{top:50px;left:10px;text-align:center;font-size:12px;padding:6px 10px}#weather .t{font-size:18px;font-weight:bold}
+#info{top:50px;right:10px;width:290px;max-height:calc(100vh - 120px);overflow:auto;font-size:13px;display:none;padding:0}
+#info section{padding:8px 12px;border-bottom:1px solid #d8cbb0}#info h3{margin:0;font-size:15px}#info .sub{font-size:12px;opacity:.75}
+#info table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}#info td{padding:1px 0}#info td:last-child{text-align:right;font-weight:bold}
+.pos{color:#2f6b2a}.neg{color:#9b2a22}.stars{color:#b8860b;letter-spacing:1px}.close{float:right;cursor:pointer;opacity:.6;font-size:16px;line-height:1}
+.open{display:block;text-align:center;background:var(--red);color:#fff;text-decoration:none;padding:7px;border-radius:3px;font-weight:bold}
+#tools{bottom:10px;right:10px;font-size:12px;display:flex;flex-direction:column;gap:4px}
+#tools button{font:inherit;padding:3px 8px;border:1px solid #6b5636;background:#fff8e8;border-radius:3px;cursor:pointer}
+#wait{position:fixed;inset:40px 0 0 0;display:flex;align-items:center;justify-content:center;color:#f6e7c8;font-size:18px;z-index:1}
+.muted{opacity:.7;font-size:12px}
+@media (max-width:640px){#info{left:10px;right:10px;width:auto;top:auto;bottom:60px;max-height:45vh}#top a{display:none}}
+</style></head><body>
+<div id="top"><b>World of Rulers</b><a href="./">← дизайн-документ</a><span id="coord">—</span></div>
+<div id="wait">Рисую карту…</div>
+<canvas id="c"></canvas>
+<div class="panel" id="weather"></div>
+<div class="panel" id="info"></div>
+<div class="panel" id="tools"><button id="tGrid">Гексы: авто</button><button id="tReg">Регионы: вкл</button><button id="tFit">Весь мир</button></div>
+<script src="world.js"></script>
+<script>
+const { ROWS, COLS, R, W, B, WORLD_W, WORLD_H, center, inMap, isLand, disk, hexPath, code, slug, regionAt, locationInfo, relief, coastAndRivers, coast, rivers, regionEdges, baseLayer } = WORLD;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let view = { x: 0, y: 0, s: 1 }, gridMode = 0, showReg = true, sel = null, dpr = 1;
+
+// ---------- слои: обзорный (весь мир) и плитки 16×16 гексов для приближения ----------
+const SC0 = Math.min(.5, 2200 / WORLD_W);
+let BASE = null, OVER = null, OREG = null;
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
+function buildOverview() {
+  BASE = baseLayer(SC0);
+  OVER = canvasOf(WORLD_W * SC0, WORLD_H * SC0); const g = OVER.getContext('2d'); g.scale(SC0, SC0); g.lineJoin = g.lineCap = 'round';
+  coastAndRivers(g, 0, 0, COLS, ROWS, 1.6);
+  for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) relief(g, q, r, 0);
+  OREG = canvasOf(WORLD_W * SC0, WORLD_H * SC0); const h = OREG.getContext('2d'); h.scale(SC0, SC0); regionEdges(h, 0, 0, COLS, ROWS, 2.2);
+}
+const CH = 16, MARGIN = 26, tiles = new Map();
+function tile(cq, cr, b) {
+  const key = `${cq},${cr},${b},${showReg}`; let t = tiles.get(key);
+  if (t) { tiles.delete(key); tiles.set(key, t); return t; }
+  const q0 = cq * CH, r0 = cr * CH, x0 = W * q0 - MARGIN, y0 = 1.5 * R * r0 - MARGIN;
+  const w = W * (CH + .5) + 2 * MARGIN, h = 1.5 * R * CH + R * .5 + 2 * MARGIN;
+  const c = canvasOf(w * b, h * b), g = c.getContext('2d'); g.scale(b, b); g.translate(-x0, -y0); g.lineJoin = g.lineCap = 'round';
+  g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+  coast(g, q0, r0, q0 + CH - 1, r0 + CH - 1);
+  if (showReg) regionEdges(g, q0, r0, q0 + CH - 1, r0 + CH - 1);
+  g.save(); g.beginPath(); g.rect(W * q0, 1.5 * R * r0, W * CH, 1.5 * R * CH); g.clip(); rivers(g); g.restore();
+  for (let r = r0; r < Math.min(ROWS, r0 + CH); r++) for (let q = q0; q < Math.min(COLS, q0 + CH); q++) relief(g, q, r, 1);
+  t = { c, x0, y0, w, h }; tiles.set(key, t);
+  while (tiles.size > 60) tiles.delete(tiles.keys().next().value);
+  return t;
+}
+function visibleRange() {
+  const wx0 = -view.x / view.s, wy0 = -view.y / view.s, wx1 = wx0 + innerWidth / view.s, wy1 = wy0 + (innerHeight - 40) / view.s;
+  return { q0: Math.floor(wx0 / W) - 1, q1: Math.ceil(wx1 / W) + 1, r0: Math.floor(wy0 / (1.5 * R)) - 1, r1: Math.ceil(wy1 / (1.5 * R)) + 1, wx0, wy0, wx1, wy1 };
+}
+
+function draw() {
+  if (!BASE) return;
+  const ds = view.s * dpr;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#5f9cb0'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(ds, 0, 0, ds, view.x * dpr, view.y * dpr); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(BASE, 0, 0, WORLD_W, WORLD_H);
+  const v = visibleRange(), n = (v.q1 - v.q0) * (v.r1 - v.r0);
+  if (ds <= SC0 * 1.6) { ctx.drawImage(OVER, 0, 0, WORLD_W, WORLD_H); if (showReg) ctx.drawImage(OREG, 0, 0, WORLD_W, WORLD_H); }
+  else if (n > 1800) { // плитки
+    const b = ds <= 1.1 ? 1 : 2;
+    for (let cr = Math.max(0, Math.floor(v.r0 / CH)); cr <= Math.min(Math.floor((ROWS - 1) / CH), Math.floor(v.r1 / CH)); cr++)
+      for (let cq = Math.max(0, Math.floor(v.q0 / CH)); cq <= Math.min(Math.floor((COLS - 1) / CH), Math.floor(v.q1 / CH)); cq++) { const t = tile(cq, cr, b); ctx.drawImage(t.c, t.x0, t.y0, t.w, t.h); }
+  } else { // близко: рисуем видимые клетки напрямую
+    ctx.lineJoin = ctx.lineCap = 'round';
+    coastAndRivers(ctx, v.q0 - 1, v.r0 - 1, v.q1 + 1, v.r1 + 1);
+    if (showReg) regionEdges(ctx, v.q0, v.r0, v.q1, v.r1);
+    for (let r = Math.max(0, v.r0); r <= Math.min(ROWS - 1, v.r1); r++) for (let q = Math.max(0, v.q0); q <= Math.min(COLS - 1, v.q1); q++) relief(ctx, q, r, 1);
+  }
+  // сетка: проявляется, когда гекс на экране крупнее ~12 px
+  const px = W * view.s, a = gridMode === 1 ? 1 : gridMode === 2 ? 0 : Math.max(0, Math.min(1, (px - 12) / 10));
+  if (a > 0 && n < 12000) { ctx.globalAlpha = a; ctx.strokeStyle = 'rgba(60,45,25,.35)'; ctx.lineWidth = Math.max(.5, 1 / view.s); ctx.beginPath();
+    for (let r = Math.max(0, v.r0); r <= Math.min(ROWS - 1, v.r1); r++) for (let q = Math.max(0, v.q0); q <= Math.min(COLS - 1, v.q1); q++) { if (!isLand(q, r)) continue; const [cx, cy] = center(q, r);
+      for (let i = 0; i < 6; i++) { const an = Math.PI / 180 * (60 * i - 30); const x = cx + R * Math.cos(an), y = cy + R * Math.sin(an); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); }
+    ctx.stroke(); ctx.globalAlpha = 1; }
+  if (sel) { if (sel.area) { ctx.fillStyle = 'rgba(142,42,38,.18)'; for (const [q, r] of disk(sel.q, sel.r, 3)) { const [cx, cy] = center(q, r); hexPath(ctx, cx, cy); ctx.fill(); } }
+    const [cx, cy] = center(sel.q, sel.r); hexPath(ctx, cx, cy); ctx.strokeStyle = '#8e2a26'; ctx.lineWidth = 3 / view.s; ctx.stroke(); }
+}
+let raf = 0; const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = (innerHeight - 40) * dpr; draw(); }
+function fit() { const H = innerHeight - 40, s = Math.min(innerWidth / WORLD_W, H / WORLD_H) * 0.98; view = { s, x: (innerWidth - WORLD_W * s) / 2, y: (H - WORLD_H * s) / 2 }; redraw(); hud(); }
+function focus(q, r, s = 3) { const [cx, cy] = center(q, r); view = { s, x: innerWidth / 2 - cx * s, y: (innerHeight - 40) / 2 - cy * s }; redraw(); hud(); }
+function zoomAt(f, px, py) { const s = Math.min(6, Math.max(0.05, view.s * f)); f = s / view.s; view.x = px - (px - view.x) * f; view.y = py - (py - view.y) * f; view.s = s; redraw(); hud(); }
+
+function pick(px, py) {
+  const wx = (px - view.x) / view.s, wy = (py - view.y) / view.s;
+  let best = null, bd = 1e9; const r0 = Math.round((wy - R) / (1.5 * R));
+  for (let r = r0 - 1; r <= r0 + 1; r++) { const q0 = Math.round((wx - W / 2) / W - .5 * (r & 1));
+    for (let q = q0 - 1; q <= q0 + 1; q++) { if (!inMap(q, r)) continue; const [cx, cy] = center(q, r); const d = (cx - wx) ** 2 + (cy - wy) ** 2; if (d < bd) { bd = d; best = { q, r }; } } }
+  return best;
+}
+const wIcon = w => ({ 'Ясно':'☀', 'Облачно':'⛅', 'Пасмурно':'☁', 'Морось':'☂', 'Туман':'≋', 'Снег':'❄' })[w];
+const fmtT = t => (t > 0 ? '+' : t < 0 ? '−' : '') + Math.abs(t) + ' °C';
+function hud() { const h = pick(innerWidth / 2, (innerHeight - 40) / 2); if (!h) return; const L0 = locationInfo(h.q, h.r);
+  document.getElementById('weather').innerHTML = `<div style="font-size:20px">${wIcon(L0.w)}</div><div class="t">${fmtT(L0.temp)}</div><div class="muted">декабрь</div>`;
+  document.getElementById('coord').textContent = 'центр ' + code(h.q, h.r); }
+const info = document.getElementById('info');
+function showInfo(h) {
+  if (!h) { sel = null; info.style.display = 'none'; history.replaceState(null, '', location.pathname); redraw(); return; }
+  const loc = locationInfo(h.q, h.r), b = B[loc.k], g = regionAt(h.q, h.r);
+  sel = { ...h, area: b.land }; history.replaceState(null, '', '#' + slug(h.q, h.r));
+  let html = `<section><span class="close" onclick="showInfo(null)">✕</span>`;
+  if (b.land) {
+    html += `<h3>${loc.veg}</h3><div class="stars">${'★'.repeat(loc.stars)}${'☆'.repeat(5 - loc.stars)}</div><div class="sub">богатство угодья</div></section>`;
+    html += `<section><h3>${b.n}</h3><div class="sub">${loc.cl.n} пояс · ${loc.coast ? 'побережье' : 'внутренние земли'} · гекс ${code(h.q, h.r)}</div></section>`;
+    html += `<section><h3>${loc.rock}</h3><div class="sub">геология: влияет на работы на этом гексе</div><table>${loc.mods.map(([n, v]) => `<tr><td>${n}</td><td class="${v > 0 ? 'pos' : 'neg'}">${v > 0 ? '+' : '−'}${Math.abs(v)}%</td></tr>`).join('')}</table></section>`;
+  } else html += `<h3>${b.n}</h3><div class="sub">${loc.cl.n} пояс · гекс ${code(h.q, h.r)}</div><p class="muted">Вода: рыба, морской путь. Поселение здесь не основать.</p></section>`;
+  html += `<section><h3>${wIcon(loc.w)} ${loc.w}, ${fmtT(loc.temp)}</h3><div class="sub">погода сейчас</div></section>`;
+  if (g) html += `<section><h3>Регион</h3><div class="sub">${g.climate.n} климат</div><table><tr><td>Площадь</td><td>${g.hexes} гексов</td></tr><tr><td>Хватит на</td><td>~${Math.floor(g.hexes / 37)} поселений</td></tr></table></section>`;
+  html += `<section><a class="open" href="hex/${slug(h.q, h.r)}">Открыть клетку →</a></section>`;
+  info.innerHTML = html; info.style.display = 'block'; redraw();
+}
+
+// управление: мышь, колесо, касания; двойной клик — открыть клетку
+let drag = null, moved = false; const pts = new Map(); const off = e => [e.clientX, e.clientY - 40];
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, off(e)); drag = off(e); moved = false; cv.classList.add('drag'); });
+cv.addEventListener('pointermove', e => { const p = off(e); if (!pts.has(e.pointerId)) { const h = pick(...p); if (h) document.getElementById('coord').textContent = 'гекс ' + code(h.q, h.r); return; }
+  const prev = pts.get(e.pointerId); pts.set(e.pointerId, p);
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; const other = [...pts.entries()].find(([id]) => id !== e.pointerId)[1];
+    const d0 = Math.hypot(prev[0] - other[0], prev[1] - other[1]), d1 = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d0 > 0) zoomAt(d1 / d0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = true; return; }
+  if (Math.abs(p[0] - drag[0]) + Math.abs(p[1] - drag[1]) > 4) moved = true; view.x += p[0] - prev[0]; view.y += p[1] - prev[1]; redraw(); });
+const up = e => { pts.delete(e.pointerId); cv.classList.remove('drag'); if (moved) hud(); if (!moved && pts.size === 0 && e.type === 'pointerup') showInfo(pick(...off(e))); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('dblclick', e => { const h = pick(...off(e)); if (h) location.href = 'hex/' + slug(h.q, h.r); });
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), ...off(e)); }, { passive: false });
+const GM = ['авто', 'вкл', 'выкл'];
+document.getElementById('tGrid').onclick = e => { gridMode = (gridMode + 1) % 3; e.target.textContent = 'Гексы: ' + GM[gridMode]; redraw(); };
+document.getElementById('tReg').onclick = e => { showReg = !showReg; e.target.textContent = 'Регионы: ' + (showReg ? 'вкл' : 'выкл'); redraw(); };
+document.getElementById('tFit').onclick = fit;
+window.showInfo = showInfo;
+
+setTimeout(() => {
+  buildOverview(); document.getElementById('wait').remove();
+  addEventListener('resize', () => { resize(); hud(); }); resize();
+  const m = location.hash.match(/^#(\d+)-(\d+)$/);
+  if (m && inMap(+m[1], +m[2])) { focus(+m[1], +m[2]); showInfo({ q: +m[1], r: +m[2] }); } else fit();
+}, 30);
+</script>
+</body></html>
