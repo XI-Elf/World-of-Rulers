@@ -1,11 +1,20 @@
 # World of Rulers
 
-Interactive atlas: 1,000,000 hex tiles, stored in map/data. Selecting a tile opens its details and, once players' titles exist in map/data/titles.js, the page of the title that holds it. Open map/index.html locally or deploy the repository as a static site.
+MMO RTS в условном феодальном средневековье на гексовой карте.
 
-## Vercel
-Import XI-Elf/World-of-Rulers with the repository root as Root Directory. The checked-in vercel.json selects map as Output Directory. No build or install command is required.
+- Атлас мира на 1 000 000 гексов: `map/` (формат данных и проверка в [map/README.md](map/README.md)).
+- Дизайн-документ: [docs/GDD.md](docs/GDD.md)
+- Исходный концепт: [docs/concept-original.md](docs/concept-original.md)
 
-## GitHub Pages (alternative)
-In Settings > Pages, select Deploy from a branch, main, / (root). The root index opens the atlas. Pages must be enabled by a repository administrator.
+## Сборка и деплой
 
-See map/README.md for the data format and verification command.
+`npm run build` собирает сайт в `public/`:
+
+- корень: атлас из `map/` на 1000×1000 гексов с островами и речной сетью. В карточке гекса есть строка «Володіння»: «нічия земля», пока игроки не создали титулов (`map/data/titles.js`), иначе ссылка на страницу титула; [Полный обзор атласа](docs/world-map-overview.png);
+- `/gdd/`: дизайн-документ, карта 237×240 (`/gdd/map.html`) и страница каждой клетки `/gdd/hex/QQQ-RRR`.
+
+На Vercel `vercel.json` задаёт команду сборки и папку `public`.
+
+## GitHub Pages (альтернатива)
+
+Settings > Pages, Deploy from a branch, main, / (root). Корневой `index.html` открывает атлас. GDD на Pages не собирается.

@@ -3,22 +3,39 @@
   "height": 1000,
   "tiles": 1000000,
   "seed": 96142026,
-  "land": 245392,
+  "land": 257243,
   "largestLandComponent": 245391,
-  "landComponents": 2,
+  "landComponents": 31,
   "biomes": {
-    "Abyss": 489718,
-    "Open sea": 219833,
-    "Shelf sea": 45057,
-    "Coast": 21566,
-    "Grassland": 39634,
-    "Woodland": 58851,
-    "Hills": 62582,
-    "Mountains": 41709,
-    "Alpine": 402,
-    "Drylands": 11100,
-    "Wetlands": 8308,
-    "Cold steppe": 1240
+    "Abyss": 465547,
+    "Open sea": 223881,
+    "Shelf sea": 53329,
+    "Coast": 23117,
+    "Grassland": 27571,
+    "Woodland": 94647,
+    "Hills": 38092,
+    "Mountains": 55545,
+    "Alpine": 1429,
+    "Drylands": 8978,
+    "Wetlands": 6879,
+    "Cold steppe": 985
   },
-  "encodedCharacters": 283395
+  "encodedCharacters": 376446,
+  "terrainRevision": "outer-islands-v5",
+  "terrainChecks": {
+    "baselineCoastAndWaterFNV32": "0919f210",
+    "mainlandLandCells": 245392,
+    "newIslandLandCells": 11851,
+    "mainRivers": 9,
+    "tributaries": 5,
+    "riverHexes": 1979,
+    "newIslandCount": 29,
+    "islandsBelow100Cells": 22,
+    "outerIslandAreas": [
+      8330,
+      963,
+      700,
+      587
+    ]
+  }
 }
