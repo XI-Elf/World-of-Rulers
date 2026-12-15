@@ -10,9 +10,65 @@
   const palettes={terrain,relief}, rgb={};
   for(const [id, colors] of Object.entries(palettes)) rgb[id]=colors.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)));
   const cv=$('map'), ctx=cv.getContext('2d',{alpha:false}), mini=$('mini').firstElementChild, mc=mini.getContext('2d');
-  const tiles=new Uint16Array(W*H), stream=new Uint8Array(W*H), bed=new Int16Array(W*H), pictures={}, symbols={};
+  const tiles=new Uint16Array(W*H), stream=new Uint8Array(W*H), bed=new Int16Array(W*H), pictures={};
   let layer='terrain',selected=null,scale=1,ox=0,oy=0,vw=0,vh=0,px=1,frame=0,ready=false;
-  let showGrid=true;
+  let showGrid=false, painter=null, pendingPaint=[], paintTimer=0;
+  const painted=new Image(), detailCache=new Map(), BLOCK=30, PIXELS=156, LIMIT=54;
+  painted.onload=()=>queue();
+  painted.src='./painted.png';
+  function paintedReady(){return painted.complete&&painted.naturalWidth>0}
+  function paintDetail(key, bx, by){
+    const art=document.createElement('canvas');art.width=art.height=PIXELS;
+    const d=art.getContext('2d'), img=d.createImageData(PIXELS,PIXELS);
+    for(let y=0;y<PIXELS;y++)for(let x=0;x<PIXELS;x++){
+      const i=(y*PIXELS+x)*4, wx=bx*BLOCK+(x+.5)*BLOCK/PIXELS, wy=by*BLOCK+(y+.5)*BLOCK/PIXELS;
+      if((cell(...pick(wx,wy))&15)<3)continue;
+      const rgb=painter.sample(wx,wy,true);
+      img.data[i]=rgb>>16;img.data[i+1]=rgb>>8&255;img.data[i+2]=rgb&255;img.data[i+3]=255;
+    }
+    d.putImageData(img,0,0);
+    if(detailCache.size>=LIMIT)detailCache.delete(detailCache.keys().next().value);
+    detailCache.set(key,art);queue();
+  }
+  function schedulePaint(){
+    if(paintTimer||!pendingPaint.length)return;
+    paintTimer=setTimeout(()=>{
+      paintTimer=0;
+      const next=pendingPaint.shift();
+      if(layer==='terrain'&&scale>=8&&next&&!detailCache.has(next[0])){
+        if(!painter)painter=Cartography.create(World,Hex,tiles);
+        paintDetail(...next);
+      }
+      if(pendingPaint.length) schedulePaint();
+    },16);
+  }
+  function detailedLayer(){
+    pendingPaint=[];
+    if(layer!=='terrain'||scale<Math.max(8,Math.sqrt(vw*vh/(BLOCK*BLOCK*30))))return;
+    const left=Math.max(0,Math.floor(-ox/(scale*BLOCK)));
+    const right=Math.min(Math.ceil(MX/BLOCK)-1,Math.floor((vw-ox)/(scale*BLOCK)));
+    const top=Math.max(0,Math.floor(-oy/(scale*BLOCK)));
+    const bottom=Math.min(Math.ceil(MY/BLOCK)-1,Math.floor((vh-oy)/(scale*BLOCK)));
+    // Render only blocks that touch dry land. Ocean keeps the existing paint.
+    for(let by=top;by<=bottom;by++)for(let bx=left;bx<=right;bx++){
+      if(!blockHasLand(bx,by))continue;
+      const key=by*100+bx, picture=detailCache.get(key);
+      if(picture){detailCache.delete(key);detailCache.set(key,picture);ctx.drawImage(picture,bx*BLOCK,by*BLOCK,BLOCK,BLOCK)}
+      else pendingPaint.push([key,bx,by]);
+    }
+    const x=(vw/2-ox)/(scale*BLOCK),y=(vh/2-oy)/(scale*BLOCK);
+    pendingPaint.sort((a,b)=>(a[1]+.5-x)**2+(a[2]+.5-y)**2-((b[1]+.5-x)**2+(b[2]+.5-y)**2));
+    schedulePaint();
+  }
+  const groundBlocks=new Map();
+  function blockHasLand(bx,by){
+    const key=by*100+bx;
+    if(groundBlocks.has(key))return groundBlocks.get(key);
+    const c0=Math.max(0,Math.floor(bx*BLOCK/SQ)-2),c1=Math.min(W-1,Math.ceil((bx+1)*BLOCK/SQ)+1);
+    const r0=Math.max(0,Math.floor(by*BLOCK/1.5)-2),r1=Math.min(H-1,Math.ceil((by+1)*BLOCK/1.5)+1);
+    for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++)if((cell(c,r)&15)>=3){groundBlocks.set(key,true);return true}
+    groundBlocks.set(key,false);return false;
+  }
   const bounds=(n,a,b)=>Math.max(a,Math.min(b,n));
   const cell=(c,r)=>inside(c,r)?tiles[r*W+c]:0;
   const h=(v)=>(v>>4)&63;
@@ -46,6 +102,7 @@
     }
   }
   function overview(mode) {
+    if(mode==='terrain'&&paintedReady())return painted;
     if(pictures[mode])return pictures[mode];
     const art=document.createElement('canvas'); art.width=1250; art.height=Math.round(1250*MY/MX);
     const ac=art.getContext('2d'), im=ac.createImageData(art.width,art.height);
@@ -60,72 +117,28 @@
   function hex(g,x,y,r=1) {
     g.beginPath(); for(let i=0;i<6;i++){const [dx,dy]=vertices[i];g[i?'lineTo':'moveTo'](x+dx*r,y+dy*r)}g.closePath();
   }
-  function symbol(b,variant) {
-    const key=b*32+variant;if(symbols[key])return symbols[key];
-    const stamp=document.createElement('canvas');stamp.width=stamp.height=100;
-    const p=stamp.getContext('2d');p.translate(50,50);p.scale(49,49);
-    hex(p,0,0);p.clip();
-    for(let j=0;j<105;j++){
-      const x=World.hash(j,variant,91)*1.7-.85,y=World.hash(variant,j,43)*2-1;
-      p.fillStyle=j&1?'#f5efc828':'#352a212a';p.fillRect(x,y,.025+(j%5)*.014,.016);
-    }
-    const line=(pts,color,w)=>{p.strokeStyle=color;p.lineWidth=w;p.beginPath();pts.forEach(([x,y],i)=>p[i?'lineTo':'moveTo'](x,y));p.stroke()};
-    if(b===5) {
-      for(let j=0;j<2+(variant%6);j++){
-        const x=World.hash(variant,j,19)*1.53-.765,y=World.hash(j,variant,12)*1.45-.65, a=.10+.1*World.hash(variant,j,104);
-        line([[x+.17,y+.15],[x,y+.09]],'#31433680',.045);
-        line([[x,y+.17],[x,y-.28]],'#383b27',.033);
-        p.fillStyle=j%2?'#465c3e':'#5b6d43';p.strokeStyle='#364333';p.lineWidth=.018;
-        p.beginPath();p.ellipse(x,y-.07,a,a*1.27,0,0,Math.PI*2);p.fill();p.stroke();
-        line([[x-a*.64,y-.1],[x,y-a*1.2],[x+a*.66,y-.12]],'#b0b07675',.024);
-      }
-    } else if([6,7,8].includes(b)){
-      for(let j=0;j<1+(variant%3);j++){
-        const x=World.hash(variant,j,61)*1.25-.625,y=World.hash(j,variant,32)*1.25-.58,a=(b===6?.18:.28)+.11*World.hash(j,variant,21);
-        p.fillStyle=b===8?'#f3edd3b9':'#d2c39b8d';p.beginPath();p.moveTo(x-a,y+a*.61);p.lineTo(x,y-a);p.lineTo(x+a*.7,y+a*.6);p.closePath();p.fill();
-        p.fillStyle=b===8?'#77776d93':'#4d463b85';p.beginPath();p.moveTo(x,y-a);p.lineTo(x+a*.26,y+a*.4);p.lineTo(x+a*.82,y+a*.69);p.closePath();p.fill();
-        line([[x-a,y+a*.61],[x,y-a],[x+a*.82,y+a*.69]],'#514b3e88',.026);
-        if(b>6)line([[x+.045,y-a*.54],[x-a*.19,y-a*.14],[x-a*.23,y+a*.17]],'#faf1d371',.023);
-      }
-    } else if(b<3 || b===10){
-      for(let j=0;j<(b===10?9:3);j++){
-        const x=World.hash(j,variant,19)*1.3-.65,y=World.hash(variant,j,53)*1.5-.75;
-        line([[x-.13,y+.018],[x,y],[x+.14,y+.012]],b===10?'#344b3b84':'#e1e8cc66',.025);
-        if(b===10)line([[x,y],[x-.04,y-.1],[x,y-.052],[x+.06,y-.13]],'#3c5948a0',.022);
-      }
-    } else {
-      for(let j=0;j<10;j++){
-        const x=World.hash(variant,j,89)*1.54-.77,y=World.hash(j,variant,10)*1.72-.86;
-        line([[x-.048,y+.04],[x-.06,y],[x,y+.04],[x+.031,y-.052]],'#66643c52',.020);
-      }
-    }
-    return (symbols[key]=stamp);
-  }
   function draw(){
     frame=0;
     if(!ready||!vw||!vh) return;
     ctx.setTransform(px,0,0,px,0,0);ctx.fillStyle='#263c47';ctx.fillRect(0,0,vw,vh);
     ctx.translate(ox,oy);ctx.scale(scale,scale);
     const img=overview(layer);ctx.imageSmoothingEnabled=true;ctx.drawImage(img,0,0,MX,MY);
-    if(scale>=5) {
+    detailedLayer();
+    if(scale>=5&&(layer==='relief'||showGrid)) {
       const c0=Math.max(0,Math.floor(-ox/(scale*SQ))-2), c1=Math.min(W-1,Math.ceil((vw-ox)/(scale*SQ))+1);
       const r0=Math.max(0,Math.floor(-oy/(scale*1.5))-2), r1=Math.min(H-1,Math.ceil((vh-oy)/(scale*1.5))+1);
-      for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
+      if(layer==='relief')for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
         const [x,y]=center(c,r), [color,tone]=pigment(c,r,layer);
         ctx.fillStyle='rgb('+color.map(a=>bounds(Math.round(a+tone),0,255)).join(',')+')';
         hex(ctx,x,y,1.014);ctx.fill();
       }
       for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
         const [x,y]=center(c,r), b=cell(c,r)&15;
-        if(layer==='terrain'&&scale>=12&&!stream[r*W+c]){
-          ctx.globalAlpha=b<3?.66:.87;
-          ctx.drawImage(symbol(b,Math.min(31,Math.floor(World.hash(c,r,60)*32))),x-1.02,y-1.02,2.04,2.04);
-          ctx.globalAlpha=1;
-        }
         if(showGrid){hex(ctx,x,y);ctx.strokeStyle=b<3?'#2035454c':'#332b224f';ctx.lineWidth=.8/scale;ctx.stroke()}
       }
     }
     if(scale>=5) rivers(ctx,.72);
+    else if(layer==='terrain'&&paintedReady())rivers(ctx,Math.max(1.0,.62/scale));
     if(selected) {
       const [x,y]=center(...selected);
       ctx.lineWidth=2.5/scale;ctx.strokeStyle='#fff2b0';
@@ -256,9 +269,13 @@
   document.querySelectorAll('input[name=layer]').forEach(i=>i.onchange=()=>{
     if(!ready)return;layer=i.value;updateLegend();queue();
   });
-  const grid=document.createElement('label'), check=document.createElement('input');check.type='checkbox';check.checked=true;check.onchange=()=>{showGrid=check.checked;queue()};grid.append(check,' Межі гексів');legend.querySelector('fieldset').append(grid);
+  const grid=document.createElement('label'), check=document.createElement('input');check.type='checkbox';check.checked=showGrid;check.onchange=()=>{showGrid=check.checked;queue()};grid.append(check,' Межі гексів');legend.querySelector('fieldset').append(grid);
   $('export').onclick=()=>{
-    if(!ready)return;overview(layer).toBlob(blob=>{
+    if(!ready)return;const source=overview(layer), file=document.createElement('canvas');
+    file.width=source.naturalWidth||source.width;file.height=source.naturalHeight||source.height;
+    const out=file.getContext('2d');out.drawImage(source,0,0);
+    if(layer==='terrain'&&paintedReady()){out.scale(file.width/MX,file.height/MY);rivers(out,1.1)}
+    file.toBlob(blob=>{
       if(!blob)return;const a=document.createElement('a');const address=URL.createObjectURL(blob);a.href=address;a.download='world-of-rulers-'+layer+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(address),2000);
     });
   };

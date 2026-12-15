@@ -48,3 +48,7 @@ Nearshore skerries are intentionally concentrated in a few uneven clusters and s
 ## Outer islands (v5)
 
 Three medium islands form an uneven group southwest of the mainland. One large, irregular island sits on its own in the northeastern sea. All previously existing land cells and river paths are unchanged.
+
+## Painted satellite style
+
+The default terrain layer draws shaded relief, canopy and rock textures from the unchanged hex samples. The world overview is pre-rendered in `painted.png`; regional paint is generated on demand from the same surface. The `Висоти й глибини` overlay still uses the exact elevation data. Hex borders remain available under `Шари`; land, islands, river courses and sea colors are unchanged.
