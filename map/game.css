@@ -105,7 +105,7 @@ header.bar{background:linear-gradient(110deg,#111b2a,#263954 54%,#101c2c);border
 .expanded dl{border-color:#776747;padding:9px 0}
 .expanded dl div,.expanded #survey-stats .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;font-size:13px;padding:6px 0;color:#c7d4e1}
 .expanded dt{color:inherit}
-.expanded dd,.expanded b,.expanded .panel button.link{color:#f6dcad}
+.expanded dd,.expanded .facts b,.expanded .facts button.link{color:#f6dcad}
 .expanded .landscape{grid-area:picture}
 .expanded #plot{display:block;width:min(100%,max(270px,100dvh - 370px));margin:0 auto;border:1px solid #d7b67d;box-shadow:0 0 0 4px #080f1e;aspect-ratio:1}
 .expanded details{margin-top:16px;color:#f2d194;font:16px Georgia,serif}
