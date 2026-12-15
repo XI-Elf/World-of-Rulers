@@ -30,3 +30,9 @@ node map/verify.cjs       # dataset parity with the generator (one million cells
 node map/verify-hex.cjs   # hit-testing, coordinate links and topology
 python -m http.server 8089
 ```
+
+## Terrain revision: Regional relief (v2)
+
+The shoreline, ocean depth, grid and coordinate contract are unchanged. Inland elevation now comes from six separate mountain axes with variable slopes and valleys. Woodlands follow moisture and elevation but break into multiple stands and clearings. Rain shadows and local drainage shape the distribution of dry land and wetlands; these are procedural geography, not a simulated river network. Terrain marks continue to be derived from the actual hex data.
+
+Run `node map/verify-terrain.cjs` to guard the original coast and check geographic spread. `node map/regenerate.cjs` rebuilds the checked-in terrain chunks from the seed.
