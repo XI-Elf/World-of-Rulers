@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+  let game;
   const $=id=>document.getElementById(id);
   const {t,locale,language,switchLanguage,materialLabel}=AtlasI18n;
   const {W,H}=World, {SQ,center,pick,inside,code,parse}=Hex;
@@ -148,6 +149,7 @@
     if(layer==='terrain'&&material&&scale>=28)cv.dataset.texturedRiver=material.drawRivers(ctx,WORLD_RIVERS,ox,oy,vw,vh,scale);
     else delete cv.dataset.texturedRiver;
     drawDomain();
+    game?.draw(ctx,scale);
     if(selected) {
       const [x,y]=center(...selected);
       ctx.lineWidth=2.5/scale;ctx.strokeStyle='#fff2b0';
@@ -185,6 +187,9 @@
     cv.width=Math.round(vw*px);cv.height=Math.round(vh*px);
     if(!oldW||wasFit)fit();else focus(x,y,Math.max(scale,fitScale()));
   }
+  function remember(next){
+    if(location.protocol!=='file:')history.replaceState(null,'',next);
+  }
   function url(select){
     const u=new URL(location.href);
     if(select){u.searchParams.set('hex',code(...select));}else {u.searchParams.delete('hex');u.searchParams.delete('zoom');}
@@ -208,13 +213,13 @@
     $('neighbors').replaceChildren(...items);
     const own=db?Titles.at(db,c,r):-1;setOwner(own);setDomain(own>=0?own:pageIndex);
     $('inspector').hidden=false;$('share').textContent=t('Посилання');
-    if(record)history.replaceState(null,'',url(selected));
+    if(game)game.selected(index);
+    if(record){const u=url(selected);u.searchParams.delete('zoom');remember(u);}
     if(detail)focus(...center(c,r),Math.max(scale,20),matchMedia('(max-width:690px)').matches?.32:.5);
     queue();return true;
   }
-  function clear(){selected=null;$('inspector').hidden=true;$('coords').value='';setDomain(pageIndex);history.replaceState(null,'',url(null));queue()}
-  // Ownership. Titles are created by players and come from data/titles.js, which ships empty,
-  // so every hex shows "нічия земля" until that data exists. A title opens its own page.
+  function clear(){selected=null;game?.clear();$('inspector').hidden=true;$('coords').value='';setDomain(pageIndex);remember(url(null));queue()}
+  // Merge the static atlas registry with the player's current realm.
   let db=null, domain=null, pageIndex=-1;
   const page=$('title-page'), fmt=n=>Number(n).toLocaleString(locale);
   const SIDES=[[3,4],[0,1],[4,5],[5,0],[2,3],[1,2]];
@@ -309,14 +314,14 @@
   function titleUrl(i){const u=new URL(location.href);if(i>=0)u.searchParams.set('title',String(db.list[i].id));else u.searchParams.delete('title');return u}
   function openTitle(i,locate){
     if(!db||!db.list[i])return;
-    pageIndex=i;renderTitle(i);page.hidden=false;page.scrollTop=0;
-    setDomain(i);history.replaceState(null,'',titleUrl(i));
+    game?.hide();pageIndex=i;renderTitle(i);page.hidden=false;page.scrollTop=0;
+    setDomain(i);remember(titleUrl(i));
     if(locate&&db.list[i].stats.count&&!narrow())showOnMap(i);else queue();
   }
   function closeTitle(){
     if(page.hidden)return;
     page.hidden=true;pageIndex=-1;setDomain(selected&&db?Titles.at(db,...selected):-1);
-    history.replaceState(null,'',titleUrl(-1));queue();
+    remember(titleUrl(-1));queue();
   }
   const narrow=()=>matchMedia('(max-width:690px)').matches;
   function showOnMap(i){
@@ -386,7 +391,7 @@
   $('detail').onclick=()=>{
     if(!selected)return;
     focus(...center(...selected),96,matchMedia('(max-width:690px)').matches?.32:.5);
-    const u=url(selected);u.searchParams.set('zoom','96');history.replaceState(null,'',u);
+    const u=url(selected);u.searchParams.set('zoom','96');remember(u);
   };
   $('close').onclick=()=>{clear();cv.focus({preventScroll:true})};
   $('share').onclick=async()=>{
@@ -413,6 +418,31 @@
       else focus(...center(406,475),Math.max(14,fitScale()));
       const owned=db&&db.byId.get(new URL(location.href).searchParams.get('title')||'');
       if(owned!=null)openTitle(owned,!target);
+      game=mountGame({
+        ground,queue,hex,el,edgePath,tiles,clear,closeTitle,
+        jump(k,move=true){
+          closeTitle();
+          const point=[k%W,Math.floor(k/W)];
+          if(!selected||code(...point)!==code(...selected))select(...point);
+          if(move){
+            const [x,y]=center(...point),mobile=narrow()&&vh>350,pw=mobile?0:Math.min(vw*.4,370);
+            const s=bounds(Math.min((vw-pw)/14,vh/(mobile?21:12)),15,58);
+            focus(x,y,s,mobile?.26:.49);
+            ox+=pw/2;limit();queue();
+          }
+        },
+        titles(list){
+          const old=pageIndex>=0?db.list[pageIndex].id:null;
+          db=Titles.load({version:1,titles:[...WORLD_TITLES.titles,...list]},tiles);
+          domain=null;
+          const i=selected?Titles.at(db,...selected):-1;
+          setOwner(i);
+          if(old!=null&&db.byId.has(old)){pageIndex=db.byId.get(old);renderTitle(pageIndex);}
+          setDomain(pageIndex>=0?pageIndex:i);
+        },
+        title(id){openTitle(db.byId.get(id),true);}
+      });
+      game.start(target,query.get('title'));
       $('loading').hidden=true;document.body.dataset.atlas='ready';
     }catch(e){console.error(e);$('loading').textContent=t('Не вдалося завантажити карту. Спробуй оновити сторінку.')}
   }
