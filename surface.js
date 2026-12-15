@@ -127,22 +127,25 @@ const Ground=(()=>{
       }
       return {surfaces,water};
     }
-    function drawRivers(ctx,paths,ox,oy,vw,vh,scale){
+    // The atlas supplies the same curved centreline to the ink and water layers.
+    function drawRivers(ctx,paths,ox,oy,vw,vh,scale,channel){
       if(scale<28)return 0;
+      const tex=atlas('river');
+      if(!tex)return 0;
+      const pattern=ctx.createPattern(tex,'repeat');
+      pattern.setTransform(new DOMMatrix().scale(1/SIZE));
       const left=-ox/scale-2,right=(vw-ox)/scale+2,top=-oy/scale-2,bottom=(vh-oy)/scale+2;
       let segments=0;
-      for(const {kind,cells} of paths)for(let i=1;i<cells.length;i++){
-        const a=cells[i-1],b=cells[i],c=a%World.W,r=Math.floor(a/World.W);
-        const [x,y]=center(c,r),[xx,yy]=center(b%World.W,Math.floor(b/World.W));
-        if(Math.max(x,xx)<left||Math.min(x,xx)>right||Math.max(y,yy)<top||Math.min(y,yy)>bottom)continue;
-        const tex=atlas('river');if(!tex)return 0;
-        const wide=kind==='main'?.55:.36, dist=Math.hypot(xx-x,yy-y),v=variantAt(c,r,5);
-        ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(yy-y,xx-x));
-        ctx.globalAlpha=clamp((scale-28)/30,0,.75);
-        ctx.drawImage(tex,v*SIZE,SIZE*.28,SIZE,SIZE*.44,.016,-wide/2,dist-.032,wide);
-        ctx.restore();segments++;
+      ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.globalAlpha=clamp((scale-28)/40,0,.65);
+      ctx.strokeStyle=pattern;
+      for(const branch of paths){
+        const {path,x0,y0,x1,y1}=channel(branch);
+        if(x1<left||x0>right||y1<top||y0>bottom)continue;
+        ctx.lineWidth=branch.kind==='main'?.48:.32;
+        ctx.stroke(path);segments+=branch.cells.length-1;
       }
-      return segments;
+      ctx.restore();return segments;
     }
 
     return {draw,drawRivers};

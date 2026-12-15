@@ -144,3 +144,5 @@ body:has(#register:not([hidden]),#survey.expanded) #ledger{display:none}
  .map-status{left:5px;transform:none;font-size:10px;max-width:calc(100% - 104px)}
  #survey:not(.expanded) #game{max-height:48%}
 }
+.painting.holding{background-image:url('./holdings.webp');background-color:#cbb893}
+#tabs button span:first-child{font-variant-emoji:text}
