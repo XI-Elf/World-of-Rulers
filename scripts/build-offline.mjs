@@ -4,7 +4,7 @@ const read = file => readFileSync(new URL('../map/'+file,import.meta.url),'utf8'
 const image = file => 'data:image/'+file.split('.').at(-1)+';base64,'+
   readFileSync(new URL('../map/'+file,import.meta.url)).toString('base64');
 const textures = Object.fromEntries(JSON.parse(read('textures/manifest.json')).map(({id})=>[id,image('textures/'+id+'.webp')]));
-const bundle=read('index.html')
+const bundle=read('index.html').replace(/\?v=[\w.-]+(?=")/g,'')
   .replaceAll('href="./index.html"', 'href="#"')
   .replace(/<link rel="stylesheet" href="\.\/([^"]+)">/g,(_,file)=>'<style>'+read(file)+'</style>')
   .replace(/<script src="\.\/([^"]+)"><\/script>/g,(_,file)=>{
