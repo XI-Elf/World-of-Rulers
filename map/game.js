@@ -3,6 +3,8 @@ function mountGame(api) {
   const {t,lang}=Words, {el}=api, $=id=>document.getElementById(id);
   const panel=$('game'), inspector=$('inspector'), ledger=$('ledger');
   const endpoint=document.querySelector('meta[name=realm-api]')?.content;
+  const holdings=new Image();
+  holdings.onload=api.queue;holdings.src='./holdings.webp';
   const city=new Image();
   city.onload=api.queue;city.src='./citadel.webp';
   const reserved=new Set();
@@ -386,6 +388,8 @@ function mountGame(api) {
 
   function miniature(type){
     if(paintings.includes(type))return picture(type);
+    const index=holdingTypes.indexOf(type);
+    if(index>=0)return el('span',{class:'painting holding','aria-hidden':'true',style:'--col:'+(index%4)+';--line:'+Math.floor(index/4)});
     const tile=el('canvas',{width:120,height:120,'aria-hidden':'true'});
     const g=tile.getContext('2d'),[x,y]=Hex.center(...r.coords(me.seat));
     g.setTransform(82,0,0,82,60-x*82,65-y*82);
@@ -461,5 +465,5 @@ function mountGame(api) {
     survey(true);facts();$('survey').scrollTop=0;
   }
   return {start,selected,hide,collapse,inspect,clear(){k=null;hide();},
-    draw(g,s){if(w)paintRealm(g,s,w,r,preview?{...preview,center:k}:null,api.hex,api.edgePath,null,city);}};
+    draw(g,s){if(w)paintRealm(g,s,w,r,preview?{...preview,center:k}:null,api.hex,api.edgePath,null,city,holdings);}};
 }

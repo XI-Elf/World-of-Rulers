@@ -1,6 +1,7 @@
 'use strict';
 // Draw in world coordinates. Settlement layers never change the underlying tile data.
-function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null,city=null) {
+const holdingTypes=['field','house','woodlot','quarry','bakery','sawmill','pit','foundry','forge','barn','orchard','fishery','market','shrine','plant','road'];
+function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null,city=null,holdings=null) {
   const position=k=>Hex.center(...r.coords(k));
   function border(land,color,ghost) {
     const outline=edgePath(Titles.edges(null,new Set(land)));
@@ -11,6 +12,14 @@ function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null,city=null) {
   }
   function structure(k,type,color) {
     const [x,y]=position(k);
+    const index=holdingTypes.indexOf(type);
+    if(index>=0&&holdings?.naturalWidth&&s>=16){
+      const side=holdings.naturalWidth/4;
+      const extent=type==='road'?.32:['field','orchard','house'].includes(type)?1.15:.82;
+      g.drawImage(holdings,(index%4)*side+2,Math.floor(index/4)*side+2,side-4,side-4,
+        x-extent/2,y-extent/2,extent,extent);
+      return;
+    }
     if(type==='hall'&&s>=45&&city?.naturalWidth){
       g.save();g.imageSmoothingQuality='high';
       g.drawImage(city,x-.75,y-.75,1.5,1.5);g.restore();return;
@@ -179,7 +188,7 @@ function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null,city=null) {
     }
     for(const [k,site] of Object.entries(p.sites)) {
       structure(+k,site.type,color);
-      if(s>=32&&!['hall','road'].includes(site.type)){
+      if(s>=32&&s<210&&!['hall','road'].includes(site.type)){
         const [cx,cy]=position(+k);
         g.save();g.translate(cx,cy+.56);g.scale(1/s,1/s);
         g.font='bold 11px system-ui';g.textAlign='center';g.lineWidth=3;

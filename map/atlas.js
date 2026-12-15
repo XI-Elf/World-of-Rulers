@@ -89,23 +89,56 @@
     const tone=b<3?(z-8)*.78+grain*.42:bounds(slope*4.5,-28,26)+(z-21)*.46+grain;
     return [rgb[mode][band],tone];
   }
-  function rivers(g,width) {
-    g.lineJoin='round';g.lineCap='round';
-    for(const branch of WORLD_RIVERS){
-      g.beginPath();
-      branch.cells.forEach((i,k)=>{
-        const [x,y]=center(i%W,Math.floor(i/W));
-        g[k?'lineTo':'moveTo'](x,y);
-        if(k===branch.cells.length-1&&branch.kind==='main'){
-          const mouth=World.neighbors(i%W,Math.floor(i/W)).find(([c,r])=>(cell(c,r)&15)<3);
-          if(mouth){const [sx,sy]=center(...mouth);g.lineTo((x+sx)/2,(y+sy)/2)}
-        }
-      });
-      const span=width*(branch.kind==='main'?1:.69);
-      g.lineWidth=span*1.08;g.strokeStyle='#635444';g.stroke();
-      g.lineWidth=span;g.strokeStyle='#94babe';g.stroke();
-      g.lineWidth=span*.88;g.strokeStyle='#447c96';g.stroke();
+  const channels=new WeakMap();
+  function channel(branch){
+    if(channels.has(branch))return channels.get(branch);
+    const points=branch.cells.map(i=>center(i%W,Math.floor(i/W)));
+    const end=branch.cells.at(-1);
+    if(branch.kind==='main'){
+      const mouth=World.neighbors(end%W,Math.floor(end/W)).find(([c,r])=>(cell(c,r)&15)<3);
+      if(mouth)points.push(center(...mouth));
     }
+    const path=new Path2D();
+    path.moveTo(...points[0]);
+    for(let i=1;i<points.length;i++){
+      const a=points[Math.max(0,i-2)],b=points[i-1],c=points[i],d=points[Math.min(points.length-1,i+1)];
+      const bend=(World.hash(branch.cells[i-1],i,413)-.5)*.19;
+      const dx=(b[1]-c[1])*bend,dy=(c[0]-b[0])*bend;
+      path.bezierCurveTo(b[0]+(c[0]-a[0])/6+dx,b[1]+(c[1]-a[1])/6+dy,
+        c[0]-(d[0]-b[0])/6+dx,c[1]-(d[1]-b[1])/6+dy,c[0],c[1]);
+    }
+    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+    const entry={path,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};
+    channels.set(branch,entry);return entry;
+  }
+  function rivers(g,width){
+    g.save();g.lineJoin='round';g.lineCap='round';
+    for(const branch of WORLD_RIVERS){
+      const {path}=channel(branch),span=width*(branch.kind==='main'?1:.69);
+      for(const [factor,tone] of [[.87,'#524538'],[.855,'#e0cb94'],[.82,'#668483'],[.8,'#a4c7c8'],[.72,'#689aac']]){
+        g.lineWidth=span*factor;g.strokeStyle=tone;g.stroke(path);
+      }
+    }
+    g.restore();
+  }
+  // World-anchored paper grain keeps magnified ground and water from looking flat.
+  let paperTile;
+  function grain(g,s,x,y,width,height){
+    if(s<85)return;
+    if(!paperTile){
+      paperTile=document.createElement('canvas');paperTile.width=paperTile.height=384;
+      const d=paperTile.getContext('2d'),pixels=d.createImageData(384,384);
+      for(let i=0;i<pixels.data.length;i+=4){
+        const v=World.hash(i%1536,i>>10,379);
+        pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v<.5?25:253;
+        pixels.data[i+3]=Math.abs(v-.5)*58;
+      }
+      d.putImageData(pixels,0,0);
+    }
+    g.save();g.globalAlpha=Math.min(1,(s-85)/170);
+    const pattern=g.createPattern(paperTile,'repeat');
+    pattern.setTransform(new DOMMatrix().scale(1/300));
+    g.fillStyle=pattern;g.fillRect(-x/s,-y/s,width/s,height/s);g.restore();
   }
   function overview(mode) {
     if(mode==='terrain'&&paintedReady())return painted;
@@ -134,7 +167,8 @@
     g.drawImage(img,0,0,MX,MY);
     material.draw(g,left,top,size,size,s);
     rivers(g,.72);
-    material.drawRivers(g,WORLD_RIVERS,left,top,size,size,s);
+    material.drawRivers(g,WORLD_RIVERS,left,top,size,size,s,channel);
+    grain(g,s,left,top,size,size);
     game?.draw(g,s);
     hex(g,x,y);
     g.strokeStyle='#241c14aa';g.lineWidth=7/s;g.stroke();
@@ -172,8 +206,9 @@
     }
     if(scale>=5) rivers(ctx,.72);
     else if(layer==='terrain'&&paintedReady())rivers(ctx,Math.max(1.0,.62/scale));
-    if(layer==='terrain'&&material&&scale>=28)cv.dataset.texturedRiver=material.drawRivers(ctx,WORLD_RIVERS,ox,oy,vw,vh,scale);
+    if(layer==='terrain'&&material&&scale>=28)cv.dataset.texturedRiver=material.drawRivers(ctx,WORLD_RIVERS,ox,oy,vw,vh,scale,channel);
     else delete cv.dataset.texturedRiver;
+    grain(ctx,scale,ox,oy,vw,vh);
     if(scale<190)drawDomain();
     game?.draw(ctx,scale);
     if(selected&&scale<190) {
