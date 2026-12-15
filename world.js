@@ -83,7 +83,6 @@ const World = (function world() {
    const vegetation=.48*noise(x/61,y/61,222)+.32*noise(x/22,y/22,223)+.20*noise(x/9,y/9,224);
    const damp=clamp(.23+.53*rain+.22*vegetation+.15*Math.exp(-d/32)-shadow,0,.999);
    const patch=.49*noise(x/34,y/34,230)+.32*noise(x/13,y/13,231)+.19*noise(x/5,y/5,232);
-   const canopy=.45*damp+.55*patch;
    const local=WorldSlope(c,r,z,meters);
    const treeline=1730+y*.77+220*(rain-.5);
    let b;
@@ -93,7 +92,6 @@ const World = (function world() {
    else if(z<440 && local<70 && damp>.65 && noise(x/19,y/19,236)>.57)b=10;
    else if(z<1500 && damp<.415 && patch<.55)b=9;
    else if(y<304 && z>510 && damp<.51 && patch<.5)b=11;
-   else if(z<treeline && canopy>(z>930?.549:.546))b=5;
    else if(z>790 || (z>510 && local>100))b=6;
    else b=4;
    out[i]=(Math.floor(damp*4)<<10)|(band<<4)|b;
@@ -151,7 +149,7 @@ const World = (function world() {
     const extraShape=form==='large'?.16*Math.cos(2*th+.8)+.12*Math.cos(5*th-.31)-.19*Math.max(0,Math.cos(th+1.7))**10:0;
     const edge=1+extraShape+.15*Math.sin(3*th+salt)+.08*Math.sin(7*th+salt*.41)+.18*(noise(c/9,r/9,salt)-.5);
     const d=(edge-rad)*Math.min(rx,ry), old=out[i], t=old&15;
-    const damp=noise(c/16,r/16,salt+1), grass=noise(c/7,r/7,salt+3);
+    const damp=noise(c/16,r/16,salt+1);
     if(d<=0){
      const reef=2+Math.min(11,Math.min(rx,ry)*1.28);
      if(t<3&&d>-reef){
@@ -162,7 +160,7 @@ const World = (function world() {
     }
     const z=peak*Math.pow(clamp(d/(Math.min(rx,ry)*.85),0,1),1.24)*(.70+.34*noise(c/13,r/13,salt+8));
     const b=d<Math.min(1.35,ry*.44)?3:z>1120?7:z>610?6:form==='dry'&&damp<.62?9:
-      form==='low'&&damp>.65?10:form!=='dry'&&damp*.72+grass*.28>.49?5:4;
+      form==='low'&&damp>.65?10:4;
     const h=clamp(16+Math.round(z/95),16,63);
     out[i]=(Math.floor(clamp(damp,0,.99)*4)<<10)|(h<<4)|b;
    }

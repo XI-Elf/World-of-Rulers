@@ -11,17 +11,17 @@
     "Open sea": 223881,
     "Shelf sea": 53329,
     "Coast": 23117,
-    "Grassland": 27571,
-    "Woodland": 94647,
-    "Hills": 38092,
+    "Grassland": 85813,
+    "Woodland": 0,
+    "Hills": 74497,
     "Mountains": 55545,
     "Alpine": 1429,
     "Drylands": 8978,
     "Wetlands": 6879,
     "Cold steppe": 985
   },
-  "encodedCharacters": 376446,
-  "terrainRevision": "outer-islands-v5",
+  "encodedCharacters": 366078,
+  "terrainRevision": "bare-material-surfaces-v6",
   "terrainChecks": {
     "baselineCoastAndWaterFNV32": "0919f210",
     "mainlandLandCells": 245392,
@@ -36,6 +36,7 @@
       963,
       700,
       587
-    ]
+    ],
+    "forestTerrainCells": 0
   }
 }

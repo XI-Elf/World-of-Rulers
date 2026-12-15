@@ -20,3 +20,7 @@ dl{margin:0 0 8px;padding:7px 0;border-block:1px solid #cabfa4}dl div{display:fl
 .title-page ul{margin:0;padding-left:16px}.title-page li.me>span{font-weight:700}.title-page .muted{color:var(--muted)}.title-page canvas{display:block;width:100%;height:auto;border:1px solid var(--edge);border-radius:4px;cursor:pointer}
 .title-page .nav{display:flex;gap:4px}.title-page .nav .close{font-size:20px;line-height:1}.panel button.link{border:0;background:none;padding:0;color:#6d3b19;text-decoration:underline;text-align:left;font-weight:inherit}.panel button.link:hover{background:none;color:#ad642d}
 @media(max-width:690px){.title-page{left:8px;right:8px;top:8px;width:auto;max-width:none;max-height:calc(100% - 16px)}}
+.bar select{min-height:38px;padding:6px 5px;font:inherit;font-size:.85rem;color:#f9f0dc;background:#393b31;border:1px solid #756b54;border-radius:4px;max-width:8rem}
+.bar select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:690px){.bar nav{grid-area:1/2/2/3}.bar select{min-height:42px;max-width:6.5rem}.bar nav button{font-size:.83rem;padding-inline:6px}}
+@media(max-width:365px){.bar .sigil{display:none}.brand{font-size:16px}.bar nav{gap:3px}}
