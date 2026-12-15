@@ -2,6 +2,19 @@
 
 MMO RTS в условном феодальном средневековье на гексовой карте.
 
+- Атлас мира на 1 000 000 гексов: `map/` (формат данных и проверка в [map/README.md](map/README.md)).
 - Дизайн-документ: [docs/GDD.md](docs/GDD.md)
 - Исходный концепт: [docs/concept-original.md](docs/concept-original.md)
-- Сайт с GDD собирается командой `npm run build` в `public/` (деплой на Vercel).
+
+## Сборка и деплой
+
+`npm run build` собирает сайт в `public/`:
+
+- корень: атлас из `map/`;
+- `/gdd/`: дизайн-документ, карта 237×240 (`/gdd/map.html`) и страница каждой клетки `/gdd/hex/QQQ-RRR`.
+
+На Vercel `vercel.json` задаёт команду сборки и папку `public`.
+
+## GitHub Pages (альтернатива)
+
+Settings > Pages, Deploy from a branch, main, / (root). Корневой `index.html` открывает атлас. GDD на Pages не собирается.

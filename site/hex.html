@@ -26,9 +26,9 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}td{pad
 @media (max-width:900px){.wrap{grid-template-columns:150px minmax(0,1fr);grid-template-areas:"left mid" "right right"}}
 @media (max-width:620px){.wrap{grid-template-columns:1fr;grid-template-areas:"mid" "left" "right"}.left{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:start}.left .card{margin:0}#top a.doc{display:none}}
 </style></head><body>
-<div id="top"><b>World of Rulers</b><a id="back" href="/map.html">← карта</a><a class="doc" href="/">дизайн-документ</a><div id="clock"></div></div>
+<div id="top"><b>World of Rulers</b><a id="back" href="/gdd/map.html">← карта</a><a class="doc" href="/gdd/">дизайн-документ</a><div id="clock"></div></div>
 <div class="wrap" id="wrap"></div>
-<script src="/world.js"></script>
+<script src="/gdd/world.js"></script>
 <script>
 const { ROWS, COLS, R, W, B, BUILD, VEG_TEXT, center, hash, inMap, isLand, at, neighbors, disk, hexPath, shade, code, slug, regionAt, locationInfo, relief, tree, rock, coastAndRivers, regionEdges, CLIMATES, climateOf } = WORLD;
 const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -43,24 +43,24 @@ const m = location.pathname.match(/(\d{1,3})-(\d{1,3})\/?$/) || location.hash.ma
 const q = m ? +m[1] : -1, r = m ? +m[2] : -1;
 const wrap = document.getElementById('wrap');
 if (!inMap(q, r)) {
-  wrap.innerHTML = `<div class="mid card" style="grid-column:1/-1"><h2>Такой клетки нет</h2><p>Адрес клетки выглядит так: <code>/hex/123-045</code> (столбец 0–${COLS - 1}, ряд 0–${ROWS - 1}).</p><a href="/map.html">Открыть карту мира</a></div>`;
+  wrap.innerHTML = `<div class="mid card" style="grid-column:1/-1"><h2>Такой клетки нет</h2><p>Адрес клетки выглядит так: <code>/gdd/hex/123-045</code> (столбец 0–${COLS - 1}, ряд 0–${ROWS - 1}).</p><a href="/gdd/map.html">Открыть карту мира</a></div>`;
 } else render();
 
 function render() {
   const loc = locationInfo(q, r), b = B[loc.k], g = regionAt(q, r), bd = BUILD[loc.k];
   document.title = `${loc.veg || b.n} · ${code(q, r)} — World of Rulers`;
-  document.getElementById('back').href = '/map.html#' + slug(q, r);
+  document.getElementById('back').href = '/gdd/map.html#' + slug(q, r);
   let land = 0; for (const [a, c] of disk(q, r, 3)) if (isLand(a, c)) land++;
   const harvest = b.land ? loc.stars * 9 + Math.round((loc.mods.find(x => x[0] === 'Сбор урожая') || [0, 0])[1] / 4) : 0;
   const mood = loc.temp < 0 ? -10 : loc.w === 'Ясно' && loc.temp > 8 ? 5 : 0;
   // соседи: стрелки в раскладке гексов (pointy-top: СЗ, СВ, З, В, ЮЗ, ЮВ)
   const nb = neighbors(q, r), arrows = [[2, '↖'], [1, '↗'], [3, '←'], [0, '→'], [4, '↙'], [5, '↘']];
-  const navHtml = arrows.map(([i, a]) => { const [nq, nr] = nb[i]; return inMap(nq, nr) ? `<a href="/hex/${slug(nq, nr)}" title="${B[at(nq, nr)].n}">${a}</a>` : `<a class="off">${a}</a>`; });
+  const navHtml = arrows.map(([i, a]) => { const [nq, nr] = nb[i]; return inMap(nq, nr) ? `<a href="/gdd/hex/${slug(nq, nr)}" title="${B[at(nq, nr)].n}">${a}</a>` : `<a class="off">${a}</a>`; });
   navHtml.splice(2, 0);
   wrap.innerHTML = `
   <div class="left">
     <div class="mwrap"><canvas id="mini" width="400" height="400"></canvas><div class="wx">${wIcon(loc.w)} <small>${fmtT(loc.temp)}</small></div><div class="crd">${code(q, r)}</div></div>
-    <div class="card" style="margin-top:8px"><div class="sub">Соседние клетки</div><div class="nav">${navHtml[0]}<a href="/map.html#${slug(q, r)}" title="на карте">⌖</a>${navHtml[1]}${navHtml[2]}<span></span>${navHtml[3]}${navHtml[4]}<span></span>${navHtml[5]}</div>
+    <div class="card" style="margin-top:8px"><div class="sub">Соседние клетки</div><div class="nav">${navHtml[0]}<a href="/gdd/map.html#${slug(q, r)}" title="на карте">⌖</a>${navHtml[1]}${navHtml[2]}<span></span>${navHtml[3]}${navHtml[4]}<span></span>${navHtml[5]}</div>
     <p class="sub" style="margin:8px 0 0">Клетка — часть общего поля. Мини-карта кликабельна: нажмите на соседнюю клетку, чтобы перейти.</p></div>
   </div>
   <div class="mid">
@@ -146,7 +146,7 @@ function drawMini() {
   g.strokeStyle = 'rgba(29,95,154,.8)'; g.lineWidth = 2; g.beginPath(); g.arc(c.width / 2, c.height / 2, 34, 0, 7); g.moveTo(c.width / 2 - 48, c.height / 2); g.lineTo(c.width / 2 + 48, c.height / 2); g.moveTo(c.width / 2, c.height / 2 - 48); g.lineTo(c.width / 2, c.height / 2 + 48); g.stroke();
   c.onclick = e => { const rc = c.getBoundingClientRect(), k = c.width / rc.width; const wx = ((e.clientX - rc.left) * k - T[0]) / s, wy = ((e.clientY - rc.top) * k - T[1]) / s;
     let best = null, bd = 1e9; for (const [a, b] of around) { const [x, y] = center(a, b), d = (x - wx) ** 2 + (y - wy) ** 2; if (d < bd) { bd = d; best = [a, b]; } }
-    if (best && (best[0] !== q || best[1] !== r)) location.href = '/hex/' + slug(...best); };
+    if (best && (best[0] !== q || best[1] !== r)) location.href = '/gdd/hex/' + slug(...best); };
 }
 </script>
 </body></html>

@@ -1,5 +1,7 @@
-// Собирает docs/GDD.md в статический сайт public/index.html
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+// Собирает сайт в public/: атлас из map/ в корне, GDD, карта и страницы гексов в public/gdd/
+import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+const OUT = new URL('../public/gdd/', import.meta.url);
+const out = f => new URL(f, OUT);
 import { marked } from 'marked';
 
 const md = readFileSync(new URL('../docs/GDD.md', import.meta.url), 'utf8')
@@ -60,12 +62,14 @@ footer{text-align:center;font-size:13px;opacity:.6;padding:20px}
 <main>${body}</main>
 <footer>Черновик для обсуждения · <a href="concept.html">исходный концепт</a></footer>
 </body></html>`;
-mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../public/index.html', import.meta.url), html);
+rmSync(new URL('../public/', import.meta.url), { recursive: true, force: true });
+cpSync(new URL('../map/', import.meta.url), new URL('../public/', import.meta.url), { recursive: true, filter: f => !/\.(cjs|md)$/.test(f) });
+mkdirSync(OUT, { recursive: true });
+writeFileSync(out('index.html'), html);
 const concept = marked.parse(readFileSync(new URL('../docs/concept-original.md', import.meta.url), 'utf8').replace('[GDD.md](GDD.md)', '[дизайн-документа](./)'));
-writeFileSync(new URL('../public/concept.html', import.meta.url), html.replace(/<section class="hero">[\s\S]*?<\/section>/, '').replace(/<main>[\s\S]*<\/main>/, () => `<main>${concept}</main>`));
+writeFileSync(out('concept.html'), html.replace(/<section class="hero">[\s\S]*?<\/section>/, '').replace(/<main>[\s\S]*<\/main>/, () => `<main>${concept}</main>`));
 const rle = readFileSync(new URL('../data/world-map.rle', import.meta.url), 'utf8').split('\n').filter(l => l && !l.startsWith('#')).join('\n');
 const site = f => readFileSync(new URL('../site/' + f, import.meta.url), 'utf8');
-writeFileSync(new URL('../public/world.js', import.meta.url), site('world.js').replace('__GRID__', rle));
-for (const f of ['map.html', 'hex.html']) writeFileSync(new URL('../public/' + f, import.meta.url), site(f));
-console.log('public/index.html', html.length, 'bytes,', cells.length, 'cells');
+writeFileSync(out('world.js'), site('world.js').replace('__GRID__', rle));
+for (const f of ['map.html', 'hex.html']) writeFileSync(out(f), site(f));
+console.log('public/gdd/index.html', html.length, 'bytes,', cells.length, 'cells');

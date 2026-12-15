@@ -1,5 +1,5 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "public",
-  "rewrites": [{ "source": "/hex/:cell", "destination": "/hex.html" }]
+  "rewrites": [{ "source": "/gdd/hex/:cell", "destination": "/gdd/hex.html" }]
 }

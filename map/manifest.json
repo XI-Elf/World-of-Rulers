@@ -1,0 +1,30 @@
+{
+  "width": 1000,
+  "height": 1000,
+  "tiles": 1000000,
+  "seed": 96142026,
+  "land": 245392,
+  "largestLandComponent": 245391,
+  "landComponents": 2,
+  "biomes": {
+    "Abyss": 489718,
+    "Open sea": 219833,
+    "Shelf sea": 45057,
+    "Coast": 21566,
+    "Grassland": 24641,
+    "Woodland": 91268,
+    "Hills": 35566,
+    "Mountains": 54199,
+    "Alpine": 1429,
+    "Drylands": 8874,
+    "Wetlands": 6864,
+    "Cold steppe": 985
+  },
+  "encodedCharacters": 356151,
+  "terrainRevision": "regional-v2",
+  "terrainChecks": {
+    "coastAndWaterFNV32": "0919f210",
+    "mountainChainsOver1000Cells": 6,
+    "woodlandBlocksOver300Cells": 34
+  }
+}
