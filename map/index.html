@@ -5,12 +5,13 @@
 <meta name="description" data-i18n-content content="Інтерактивна гексова карта світу World of Rulers.">
 <title data-i18n>World of Rulers · Карта світу</title>
 <link rel="stylesheet" href="./atlas.css">
-<link rel="stylesheet" href="./game.css?v=charter2">
+<link rel="stylesheet" href="./game.css?v=folio1">
+<link rel="stylesheet" href="./folio.css?v=folio1">
 </head><body>
 <header class="bar">
   <a class="brand" href="./index.html" data-i18n-aria-label aria-label="World of Rulers: карта світу"><span class="sigil" aria-hidden="true"><svg width="34" height="39" viewBox="0 0 40 46"><path d="M2 3H38V22Q37 36 20 44Q3 36 2 22Z" fill="#863c2a" stroke="#e6c994" stroke-width="2"/><path fill="#f1dbab" d="M8 12L15 17L20 9L25 17L32 12L29 23H11ZM12 25H28V28H12ZM18 30H22V36H18Z"/></svg></span><span>World of Rulers<small><span id="mode"></span></small></span></a>
   <div id="tabs"></div>
-  <time id="clock"></time>
+  <div id="calendar"><span id="today"></span><time id="clock"></time></div><div id="dynasty"></div>
   <form id="search" role="search">
     <label for="coords" class="sr" data-i18n>Стовпець і рядок</label>
     <input id="coords" data-i18n-placeholder placeholder="стовпець:рядок" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="search-error">
@@ -56,7 +57,7 @@
     </div>
     <div class="landscape">
     <canvas id="plot" width="760" height="760" role="img" aria-labelledby="tile-title tile-coords"></canvas>
-    <details open><summary data-i18n>Сусідні гекси</summary><div id="neighbors"></div></details>
+    <details><summary data-i18n>Сусідні гекси</summary><div id="neighbors"></div></details>
     <div class="tile-actions"><button id="detail" data-i18n>Крупний план</button><button id="share" data-i18n>Посилання</button></div>
     </div>
     <p class="sr" id="announce" role="status"></p>
@@ -84,9 +85,9 @@
 <script src="./titles.js"></script>
 <script src="./paint.js"></script>
 <script src="./surface.js"></script>
-<script src="./i18n.js"></script><script src="./language.js?v=charter2"></script>
-<script src="./realm.js?v=charter2"></script>
-<script src="./markers.js?v=charter2"></script>
-<script src="./game.js?v=charter2"></script>
-<script src="./atlas.js?v=charter2"></script>
+<script src="./i18n.js"></script><script src="./language.js?v=folio1"></script>
+<script src="./realm.js?v=folio1"></script>
+<script src="./markers.js?v=folio1"></script>
+<script src="./game.js?v=folio1"></script>
+<script src="./atlas.js?v=folio1"></script>
 </body></html>

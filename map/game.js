@@ -3,6 +3,8 @@ function mountGame(api) {
   const {t,lang}=Words, {el}=api, $=id=>document.getElementById(id);
   const panel=$('game'), inspector=$('inspector'), ledger=$('ledger');
   const endpoint=document.querySelector('meta[name=realm-api]')?.content;
+  const city=new Image();
+  city.onload=api.queue;city.src='./citadel.webp';
   const reserved=new Set();
   for(const title of WORLD_TITLES.titles) for(const [row,start,end=start] of title.rows||[])
     for(let c=start;c<=end;c++) reserved.add(row*1000+c);
@@ -75,6 +77,7 @@ function mountGame(api) {
         preview=!me&&k!=null&&!panel.hidden?r.prospect(w,k):null;
         render(!action);
       }
+      if(action?.op==='found'){hide();api.panorama(me.seat);}
       if(action)notify(t('done'));
       return true;
     } catch(e) {notify(t(e.message)===e.message?t('failed'):t(e.message));return false;}
@@ -130,7 +133,7 @@ function mountGame(api) {
   function facts(){
     const owner=r.domain(w,k),site=owner?.sites[k],job=owner?.queue.find(j=>j.k===k);
     $('local-info').replaceChildren(heading(code(k)),t('district')+' '+r.region(k),
-      ...(me?[heading(me.name),row(crest(),me.holder),small(t('idle')+' '+r.free(me)+' / '+me.people),btn(t('manage'),()=>showSection('funds')),btn(t('tasks'),()=>showSection('tasks'))]:[note(t('choose'))]));
+      ...(me?[heading(me.name),row(portrait(),me.holder),small(t('idle')+' '+r.free(me)+' / '+me.people),btn(t('manage'),()=>showSection('funds')),btn(t('tasks'),()=>showSection('tasks'))]:[note(t('choose'))]));
     const stat=(name,value)=>row(t(name),el('b',null,value));
     $('survey-stats').replaceChildren(
       stat('plotUse',job?t('queue')+' · '+t(job.type):site?t(site.type):t(r.soil(k)?'vacant':'water')),
@@ -194,7 +197,7 @@ function mountGame(api) {
     const bonus={house:'+4 '+t('homes'),barn:'+160 '+t('capacity'),gather:'+3 '+t('wood')+' · +2 '+t('stone')+' · +3 '+t('food'),
       fell:'+'+Math.ceil(r.trees(me,k)*16)+' '+t('wood'),market:t('exchange'),shrine:t('rank3')};
     const action=btn([miniature(type),row(el('b',null,t(type)),(tool?Math.ceil(spec.seconds*.6):spec.seconds)+(lang==='en'?' s':' с')),
-      small(bundle(bill)),small(production(type,k)?'⏱ '+production(type,k):bonus[type]||''),error?small(t(error)):null],
+      block('bill',Object.entries(bill).map(([id,n])=>el('span',{title:t(id)+' × '+n,class:me.stock[id]<n?'shortage':''},paintings.includes(id)?picture(id):'◉',el('b',null,n),el('span',{class:'sr'},t(id))))),small(production(type,k)?'⏱ '+production(type,k):bonus[type]||''),error?small(t(error)):null],
       ()=>sync({op:'build',k,type}),'order');
     action.dataset.type=type;action.disabled=!!error;return action;
   }
@@ -278,7 +281,13 @@ function mountGame(api) {
   const register=$('register'),events=$('events');
   const sections=['funds','units','buildings','resources'];
   const symbols={funds:'◉',units:'♟',buildings:'♜',resources:'▦',tasks:'⚙',court:'♛',market:'⚖',guide:'❖',estate:'⌂',mapView:'✥',site:'⚑',manage:'♜'};
-  const icons={wood:'≋',stone:'⬟',grain:'⚘',food:'◕',planks:'▥',ore:'◆',iron:'▰',tools:'⚒',coin:'◉'};
+  const paintings=['lady','reeve','farmer','baker','wood','stone','grain','food','planks','ore','iron','tools','hall','barn','bakery','field'];
+  function picture(id){
+    const i=paintings.indexOf(id);
+    return el('span',{class:'painting','aria-hidden':'true',style:'--col:'+(i%4)+';--line:'+Math.floor(i/4)});
+  }
+  const portrait=()=>picture(me&&me.color%2?'lady':'reeve');
+  const workerArt=type=>picture(type==='bakery'?'baker':'farmer');
   let section='',filter='all',worker=null,feed=true;
   const block=(cls,...kids)=>el('div',{class:cls},kids);
   const badge=(id,value)=>block('metric',small(t(id)),el('strong',null,value));
@@ -288,7 +297,7 @@ function mountGame(api) {
   function recent(){
     return me.log.slice(0,12).map(e=>{
       const n=e.event==='finished'?e.args[1]:e.event==='founded'?me.seat:null;
-      const body=[small(date(e.time)),describe(e)];
+      const body=[e.event==='finished'?miniature(e.args[0]):portrait(),small(date(e.time)),describe(e)];
       return n!=null?btn(body,()=>jump(n),'event'):block('event',body);
     });
   }
@@ -315,13 +324,13 @@ function mountGame(api) {
     const target=crew.find(([n])=>n===worker);
     if(target){
       const [n,s]=target;
-      return [btn('‹ '+t('units'),()=>showSection('units')),block('profile',miniature(s.type),heading(t(s.type)),code(+n)),
+      return [btn('‹ '+t('units'),()=>showSection('units')),block('profile',block('triptych',picture('reeve'),workerArt(s.type),miniature(s.type)),heading(t(s.type)),code(+n)),
         ribbon(badge('workplaces',s.on?'1/1':'0/1'),badge('production',production(s.type,+n))),
         staffing(+n,s),btn(t('locate'),()=>jump(+n),'primary wide')];
     }
     return [ribbon(badge('units',me.people),badge('idle',r.free(me)),badge('homes',r.beds(me)),badge('hour',Math.ceil(me.people/3))),
-      row(crest(),el('div',null,me.holder,small(t('rank'+me.rank))),btn(t('court'),()=>open('court'))),
-      heading(t('workplaces')),crew.map(([n,s])=>row(btn('♟  '+t(s.type),()=>{worker=n;render();},'loc'),coord(+n),status(+n,s),
+      row(portrait(),el('div',null,me.holder,small(t('rank'+me.rank))),btn(t('court'),()=>open('court'))),
+      heading(t('workplaces')),crew.map(([n,s])=>row(btn([workerArt(s.type),t(s.type)],()=>{worker=n;render();},'loc'),coord(+n),status(+n,s),
         btn(t(s.on?'stop':'assign'),()=>sync({op:'work',k:+n,on:!s.on})))),
       !crew.length?note(t('first')):null,heading(t('queue')),me.queue.length?me.queue.map(jobRow):small(t('empty')),
       btn(t('freeSite'),freeSite,'wide')];
@@ -340,27 +349,30 @@ function mountGame(api) {
     const items=Object.keys(r.goods);
     const trade=id=>{draft.item=id;draft.price=r.goods[id];draft.amount=1;showSection('market');};
     return [ribbon(badge('coin',me.stock.coin),badge('capacity',r.capacity(me)),badge('listedGoods',w.orders.length)),
-      block('gallery',items.filter(id=>me.stock[id]).map(id=>btn([el('span',{class:'good '+id},icons[id]),small(t(id)),me.stock[id]],()=>trade(id)))),
+      block('gallery',items.filter(id=>me.stock[id]).map(id=>btn([picture(id),small(t(id)),me.stock[id]],()=>trade(id)))),
       tabsFor(['available','missing','listedGoods'],filter,id=>{filter=id;render();}),
       filter==='listedGoods'?el('table',{class:'offers'},
         el('thead',null,el('tr',null,['resources','supply','price','market'].map(key=>el('th',{scope:'col'},t(key))))),
         el('tbody',null,items.map(id=>{
         const lots=w.orders.filter(o=>o.item===id);
-        return el('tr',null,el('th',{scope:'row'},t(id)),el('td',null,lots.reduce((n,o)=>n+o.amount,0)),
+        return el('tr',null,el('th',{scope:'row'},picture(id),t(id)),el('td',null,lots.reduce((n,o)=>n+o.amount,0)),
           el('td',null,lots.length?Math.min(...lots.map(o=>o.price))+' ◉':'—'),el('td',null,btn(t('market'),()=>trade(id))));
-      }))):items.filter(id=>!!me.stock[id]===(filter==='available')).map(id=>row(el('span',null,t(id)),el('meter',{min:0,max:r.capacity(me),value:me.stock[id]}),me.stock[id],btn(t('market'),()=>trade(id)))),
+      }))):items.filter(id=>!!me.stock[id]===(filter==='available')).map(id=>row(el('span',null,picture(id),t(id)),el('meter',{min:0,max:r.capacity(me),value:me.stock[id]}),me.stock[id],btn(t('market'),()=>trade(id)))),
       btn(t('exchange'),()=>showSection('market'),'wide')];
   }
   function office(){
     const amounts=[me.stock.coin,me.people,Object.keys(me.sites).length,Object.keys(r.goods).filter(i=>me.stock[i]).length];
     const content=({funds:finances,units:workforce,buildings,resources,market,tasks,court,guide})[section]();
-    const menu=block('menu',crest(),el('h2',null,me.name),small(t('district')+' '+r.region(me.seat)+' · '+code(me.seat)),
+    const menu=block('menu',block('heraldry',crest(),portrait()),el('h2',null,me.name),small(t('district')+' '+r.region(me.seat)+' · '+code(me.seat)),
       sections.map((id,i)=>btn([symbols[id]+'  '+t(id),el('b',null,amounts[i])],()=>showSection(id),id===section?'chosen':'')),
       heading(me.holder),small(t('rank'+me.rank)),btn(t('locate'),()=>jump(me.seat)));
     register.replaceChildren(block('desk',row(btn('‹ '+t('mapView'),mapOnly),t('manage')+'  /  '+me.name+'  /  '+t(section)),
       menu,block('records',el('h2',null,t(section)),content),block('journal',heading(t('history')),recent())));
   }
   function navigation(){
+    const identity=$('dynasty');
+    identity.replaceChildren(...(me?[btn([portrait(),crest()],()=>showSection('units'),'identity')]:[picture('lady')]));
+    if(me)identity.firstChild.setAttribute('aria-label',me.holder);
     const ids=me?['mapView','estate','manage','tasks','market','court','guide']:['mapView','site','guide'];
     const current=section?(sections.includes(section)?'manage':section):panel.hidden?'mapView':!me&&tab==='estate'?'site':tab;
     $('tabs').replaceChildren(...ids.map(id=>{
@@ -373,6 +385,7 @@ function mountGame(api) {
   }
 
   function miniature(type){
+    if(paintings.includes(type))return picture(type);
     const tile=el('canvas',{width:120,height:120,'aria-hidden':'true'});
     const g=tile.getContext('2d'),[x,y]=Hex.center(...r.coords(me.seat));
     g.setTransform(82,0,0,82,60-x*82,65-y*82);
@@ -397,6 +410,9 @@ function mountGame(api) {
     const head=el('div',{class:'head'},row(el('h2',null,title),btn('×',hide,'close')));
     if(tab==='estate')head.append(row(btn(code(k)+' · '+AtlasI18n.materialLabel(api.ground.read(...r.coords(k)).surface),()=>jump(k),'loc'),
       btn(t('details'),expand,'inspect')));
+    if(tab==='estate'&&k===(me?.seat??k))head.append(block('views',
+      btn(t('cityView'),()=>{if(me)hide();else collapse();api.panorama(k,!me);}),
+      btn(t('overviewLand'),()=>{collapse();jump(k);})));
     const body=el('div',{class:'body'},me&&tab==='estate'?block('actions',
       btn('♜ '+t('buildings'),()=>showSection('buildings')),btn('♟ '+t('units'),()=>showSection('units')),btn('▦ '+t('resources'),()=>showSection('resources'))):null,content);
     panel.replaceChildren(head,body);
@@ -404,6 +420,7 @@ function mountGame(api) {
     updateTimers();
   }
   function updateTimers(){
+    $('today').textContent=new Date(now()).toLocaleDateString(lang,{day:'numeric',month:'long',year:'numeric'});
     $('clock').textContent=new Date(now()).toLocaleTimeString(lang,{hour12:false});
     for(const node of document.querySelectorAll('time[data-end]')) {
       const n=Math.max(0,Math.ceil((+node.dataset.end-now())/1000));
@@ -422,7 +439,10 @@ function mountGame(api) {
     if(title&&w.players.some(p=>'estate-'+p.id===title))api.title(title);
     if(!title&&k!=null&&requested==='land')expand();
     else if(me&&!title&&sections.includes(requested))showSection(requested);
-    else if(me&&!title&&!target)hide();
+    else if(!title&&!target){
+      if(me)hide();
+      api.panorama(k,!me);
+    }
     updateTimers();
     let lastPoll=Date.now();
     setInterval(()=>{
@@ -436,6 +456,10 @@ function mountGame(api) {
     window.addEventListener('storage',e=>{if(!endpoint&&e.key===saveKey)sync();});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&section)mapOnly();else if(e.key==='Escape'&&!panel.hidden){if(inspector.hidden)hide();else collapse();}});
   }
-  return {start,selected,hide,collapse,clear(){k=null;hide();},
-    draw(g,s){if(w)paintRealm(g,s,w,r,preview,api.hex,api.edgePath);}};
+  function inspect(){
+    if(!w||k==null)return;
+    survey(true);facts();$('survey').scrollTop=0;
+  }
+  return {start,selected,hide,collapse,inspect,clear(){k=null;hide();},
+    draw(g,s){if(w)paintRealm(g,s,w,r,preview?{...preview,center:k}:null,api.hex,api.edgePath,null,city);}};
 }

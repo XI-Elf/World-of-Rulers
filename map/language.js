@@ -5,6 +5,10 @@ const Words=(()=>{
   const index=languages.indexOf(lang);
   const dict=new Map();
   for(const line of `
+plan|Проєкт поселення|Settlement plan|Проект поселения
+cityView|Панорама|Town view|Панорама
+overviewLand|Околиці|Surroundings|Окрестности
+supplyCost|Витрати матеріалів|Material costs|Затраты материалов
 mapView|Карта|Map|Карта
 manage|Управління|Management|Управление
 funds|Фінанси|Finances|Финансы

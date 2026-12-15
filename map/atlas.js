@@ -1,6 +1,7 @@
 'use strict';
 (() => {
   let game;
+  const MAX_ZOOM=650;
   const $=id=>document.getElementById(id);
   const {t,locale,language,switchLanguage,materialLabel}=AtlasI18n;
   const {W,H}=World, {SQ,center,pick,inside,code,parse}=Hex;
@@ -126,7 +127,7 @@
   function drawPlot(img){
     if(!selected||$('inspector').hidden)return;
     const plot=$('plot'),g=plot.getContext('2d'),size=plot.width;
-    const [x,y]=center(...selected),s=size/4.7,left=size/2-s*x,top=size/2-s*y;
+    const [x,y]=center(...selected),s=size/2.15,left=size/2-s*x,top=size/2-s*y;
     g.setTransform(1,0,0,1,0,0);
     g.fillStyle='#162436';g.fillRect(0,0,size,size);
     g.setTransform(s,0,0,s,left,top);
@@ -173,9 +174,9 @@
     else if(layer==='terrain'&&paintedReady())rivers(ctx,Math.max(1.0,.62/scale));
     if(layer==='terrain'&&material&&scale>=28)cv.dataset.texturedRiver=material.drawRivers(ctx,WORLD_RIVERS,ox,oy,vw,vh,scale);
     else delete cv.dataset.texturedRiver;
-    drawDomain();
+    if(scale<190)drawDomain();
     game?.draw(ctx,scale);
-    if(selected) {
+    if(selected&&scale<190) {
       const [x,y]=center(...selected);
       ctx.lineWidth=2.5/scale;ctx.strokeStyle='#fff2b0';
       if(scale>=5){hex(ctx,x,y);ctx.fillStyle='#fff1b02c';ctx.fill();ctx.stroke()}
@@ -185,8 +186,8 @@
     drawPlot(img);
     const loc=pick((vw/2-ox)/scale,(vh/2-oy)/scale);
     $('center-code').textContent=inside(...loc)?t('Центр ')+code(...loc):'1000 × 1000';
-    $('magnify').value=100*Math.log(scale/fitScale())/Math.log(96/fitScale());
-    $('scale-text').textContent=Math.round(vw/(scale*SQ))+t(' гексів завширшки');
+    $('magnify').value=100*Math.log(scale/fitScale())/Math.log(MAX_ZOOM/fitScale());
+    $('scale-text').textContent=Math.max(1,Math.round(vw/(scale*SQ)))+t(' гексів завширшки');
     cv.dataset.scale=String(scale);
   }
   function drawMini(img){
@@ -206,7 +207,17 @@
   }
   function focus(x,y,next,vertical=.5){scale=next;ox=vw/2-x*scale;oy=vh*vertical-y*scale;limit();queue()}
   function fit(){focus(MX/2,MY/2,fitScale())}
-  function zoom(x,y,f){if(!ready)return;const s=bounds(scale*f,fitScale(),96);ox=x-(x-ox)*s/scale;oy=y-(y-oy)*s/scale;scale=s;limit();queue()}
+  function cityScale(side=false){
+    const mobile=vw<=690, room=vw-(side&&!mobile?360:0);
+    return Math.max(58,Math.round(Math.min(room*.43,vh*(side&&mobile?.265:.49),MAX_ZOOM)));
+  }
+  function panorama(n,side=false){
+    const mobile=vw<=690;
+    focus(...center(n%W,Math.floor(n/W)),cityScale(side),mobile&&side?.25:.5);
+    if(!mobile)ox+=side?176:Math.min(120,vw*.08);
+    limit();queue();
+  }
+  function zoom(x,y,f){if(!ready)return;const s=bounds(scale*f,fitScale(),MAX_ZOOM);ox=x-(x-ox)*s/scale;oy=y-(y-oy)*s/scale;scale=s;limit();queue()}
   function resize(){
     const oldW=vw,oldH=vh,wasFit=oldW&&Math.abs(scale-fitScale())<.00001;
     const x=(oldW/2-ox)/scale,y=(oldH/2-oy)/scale;
@@ -380,14 +391,17 @@
     contacts.set(e.pointerId,point(e));let p=frameInput();
     if(!skipTap&&Math.hypot(p.x-gesture.x,p.y-gesture.y)<5)return;
     skipTap=true;
-    const s=gesture.spread>2?bounds(gesture.scale*p.spread/gesture.spread,fitScale(),96):gesture.scale;
+    const s=gesture.spread>2?bounds(gesture.scale*p.spread/gesture.spread,fitScale(),MAX_ZOOM):gesture.scale;
     ox=p.x-(gesture.x-gesture.ox)*s/gesture.scale;oy=p.y-(gesture.y-gesture.oy)*s/gesture.scale;scale=s;limit();queue();
   });
   function pointerEnd(e,cancel){
     if(!contacts.has(e.pointerId))return;
     if(!cancel&&contacts.size===1&&!skipTap){
       const [x,y]=point(e);
-      if(Math.hypot(x-gesture.x,y-gesture.y)<5)select(...pick((x-ox)/scale,(y-oy)/scale));
+      if(Math.hypot(x-gesture.x,y-gesture.y)<5){
+        const cell=pick((x-ox)/scale,(y-oy)/scale);
+        if(select(...cell)&&game)game.inspect();
+      }
     }
     contacts.delete(e.pointerId);
     gesture=contacts.size?{...frameInput(),ox,oy,scale}:null;
@@ -419,19 +433,22 @@
     const canvas=$(id);
     canvas.onclick=e=>{
       if(!selected)return;
-      const rect=canvas.getBoundingClientRect(),span=id==='plot'?4.7:400/18;
+      const rect=canvas.getBoundingClientRect(),span=id==='plot'?2.15:400/18;
       const [x,y]=center(...selected);
-      const target=pick(x+span*((e.clientX-rect.left)/rect.width-.5),y+span*((e.clientY-rect.top)/rect.height-.5));
+      const size=Math.min(rect.width,rect.height);
+      const dx=(e.clientX-rect.left-rect.width/2)/size,dy=(e.clientY-rect.top-rect.height/2)/size;
+      if(Math.max(Math.abs(dx),Math.abs(dy))>.5)return;
+      const target=pick(x+span*dx,y+span*dy);
       if(inside(...target))select(...target,{detail:true});
     };
   }
-  $('magnify').oninput=e=>zoom(vw/2,vh/2,fitScale()*(96/fitScale())**(+e.target.value/100)/scale);
+  $('magnify').oninput=e=>zoom(vw/2,vh/2,fitScale()*(MAX_ZOOM/fitScale())**(+e.target.value/100)/scale);
   $('overview').onclick=()=>{game?.hide();closeTitle();fit()};$('plus').onclick=()=>zoom(vw/2,vh/2,1.6);$('minus').onclick=()=>zoom(vw/2,vh/2,1/1.6);
   $('detail').onclick=()=>{
     if(!selected)return;
     game?.hide();
-    focus(...center(...selected),96,matchMedia('(max-width:690px)').matches?.32:.5);
-    const u=url(selected);u.searchParams.set('zoom','96');remember(u);
+    focus(...center(...selected),cityScale(),matchMedia('(max-width:690px)').matches?.32:.5);
+    const u=url(selected);u.searchParams.set('zoom',String(scale));remember(u);
   };
   $('close').onclick=()=>{game?.collapse()};
   $('share').onclick=async()=>{
@@ -453,13 +470,13 @@
       if(target){
         select(...target,{detail:true,record:false});
         const zoomParam=Number(query.get('zoom'));
-        if(zoomParam>=9&&zoomParam<=96)focus(...center(...target),zoomParam,matchMedia('(max-width:690px)').matches?.32:.5);
+        if(zoomParam>=9&&zoomParam<=MAX_ZOOM)focus(...center(...target),zoomParam,matchMedia('(max-width:690px)').matches?.32:.5);
       }
       else focus(...center(406,475),Math.max(14,fitScale()));
       const owned=db&&db.byId.get(new URL(location.href).searchParams.get('title')||'');
       if(owned!=null)openTitle(owned,!target);
       game=mountGame({
-        ground,queue,hex,el,edgePath,tiles,clear,closeTitle,
+        ground,queue,hex,el,edgePath,tiles,clear,closeTitle,panorama,
         survey(active){
           const u=new URL(location.href);
           if(active)u.searchParams.set('view','land');else u.searchParams.delete('view');
