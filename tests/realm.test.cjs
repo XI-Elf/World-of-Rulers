@@ -137,3 +137,15 @@ test('A landholder needs separate votes, a shrine and the ceremony payment',()=>
   command(w,{op:'vote',yes:true},3);command(w,{op:'promote'});
   assert.equal(p.rank,3);assert.equal(p.stock.coin,0);
 });
+
+test('Private statement reconciles trade, daily receipts and old saves',()=>{
+  const w=newWorld(),p=w.players[0];
+  assert.equal(p.statement[0].amount,90);
+  delete p.statement;
+  command(w,{op:'export',item:'wood',amount:4});
+  command(w,{op:'import',item:'grain',amount:2});
+  r.advance(w,r.tick*96);
+  assert.deepEqual(p.statement.map(e=>e.event),['revenue','import','export']);
+  assert.equal(90+p.statement.reduce((n,e)=>n+e.amount,0),p.stock.coin);
+  assert.equal(r.view(w,0).players[0].statement,undefined);
+});

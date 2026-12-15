@@ -1,6 +1,6 @@
 'use strict';
 // Draw in world coordinates. Settlement layers never change the underlying tile data.
-function paintRealm(g,s,w,r,preview,hex,edgePath) {
+function paintRealm(g,s,w,r,preview,hex,edgePath,icon=null) {
   const position=k=>Hex.center(...r.coords(k));
   function border(land,color,ghost) {
     const outline=edgePath(Titles.edges(null,new Set(land)));
@@ -17,6 +17,46 @@ function paintRealm(g,s,w,r,preview,hex,edgePath) {
       g.closePath();g.fillStyle=color;g.fill();g.strokeStyle='#302619';g.lineWidth=1.6;g.stroke();
     };
     const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+    // Inked gables and the civic courtyard share a single anchor per occupied hex.
+    function gable(x,y,size,roof,tower=false){
+      g.save();g.translate(x,y);g.scale(size,size);
+      const wall=tower?-24:-12;
+      poly('#695f4a77',-9,0,10,0,17,4,-4,4);
+      poly('#af9978',0,wall,10,wall-2,10,-2,0,0);
+      poly('#e8d6ab',-9,0,-9,wall,-4.5,wall-7,0,wall,0,0);
+      poly(roof,-4.5,wall-7,5,wall-9,11,wall-2,0,wall);
+      g.lineWidth=.7;g.strokeStyle='#eee4ce88';
+      for(let j=1;j<5;j++){
+        g.beginPath();g.moveTo(-4+j*1.1,wall-7+j*1.4);g.lineTo(5+j*1.1,wall-9+j*1.4);g.stroke();
+      }
+      box(-6,-6,3,6,'#392f27');
+      for(let a=wall+2;a<-5;a+=6){
+        box(-6,a,2,3,'#3a322c');box(2,a,1.8,3,'#342f2a');box(6,a-1,1.8,3,'#342f2a');
+      }
+      if(tower){
+        poly('#4a5260',-10,wall-1,-1,wall-19,11,wall-2,-2,wall+1);
+        box(-1.5,wall-28,1,10,'#473625');poly(color,-1,wall-28,10,wall-25,-1,wall-22);
+      }
+      g.restore();
+    }
+    if(type==='hall'||type==='house'){
+      const town=type==='hall';
+      const roofs=['#575769','#766657','#7e4938','#565552','#655244'];
+      poly('#d2b98bba',-59,-31,51,-37,62,31,-51,43);
+      for(let j=0;j<3;j++)for(let i=0;i<5;i++){
+        if(town&&j===1&&i>0&&i<4)continue;
+        if(!town&&(i+j)%3===0)continue;
+        gable(-44+i*22+(j%2)*3,-19+j*26+(i*7%5),.75+(i+j)%3*.11,roofs[(i*3+j)%5]);
+      }
+      if(town){
+        poly('#b8a580',-35,-23,35,-23,35,21,-35,21);
+        poly('#e1c998',-30,-19,30,-19,30,16,-30,16);
+        gable(-19,10,1.1,'#505361');gable(16,9,1.3,'#515462');gable(1,13,1.35,color,true);
+        for(const i of [-35,35])gable(i,25,.84,color,true);
+        box(-4,16,8,6,'#3b2b1c');
+      }
+      g.restore();return;
+    }
     if(type==='field'||type==='orchard'||type==='plant') {
       g.rotate(-.3);
       poly('#896438',-54,-44,49,-44,49,45,-54,45);
@@ -85,6 +125,7 @@ function paintRealm(g,s,w,r,preview,hex,edgePath) {
     g.restore();
   }
   g.save();
+  if(icon){structure(icon.k,icon.type,icon.color);g.restore();return;}
   if(preview?.land?.length&&s>=4) {
     g.fillStyle=preview.error?'#85352726':'#ffd2631e';
     for(const k of preview.land){hex(g,...position(k));g.fill();}
@@ -108,8 +149,13 @@ function paintRealm(g,s,w,r,preview,hex,edgePath) {
         const angle=i*2.4, radius=.14*Math.sqrt(i);
         const tx=cx+radius*Math.cos(angle),ty=cy+radius*Math.sin(angle);
         g.beginPath();g.ellipse(tx+.04,ty+.06,.14,.11,.4,0,7);g.fillStyle='#241c1340';g.fill();
-        g.beginPath();g.arc(tx,ty,.12,0,7);g.fillStyle=i%2?'#57643b':'#465c38';g.fill();
-        g.beginPath();g.arc(tx-.033,ty-.045,.069,0,7);g.fillStyle='#879152';g.fill();
+        g.strokeStyle='#35392a';g.lineWidth=.018;
+        g.beginPath();g.moveTo(tx,ty+.1);g.lineTo(tx,ty-.26);g.stroke();
+        for(let j=0;j<4;j++){
+          const w=.12-j*.021,h=ty-j*.05;
+          g.beginPath();g.moveTo(tx-w,h);g.lineTo(tx,h-.13);g.lineTo(tx+w,h);g.lineTo(tx,h-.03);g.closePath();
+          g.fillStyle=i%2?'#718153':'#52664a';g.fill();g.stroke();
+        }
       }
     }
     for(const [k,site] of Object.entries(p.sites))if(site.type==='road'){

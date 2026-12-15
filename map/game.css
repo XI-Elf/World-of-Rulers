@@ -134,3 +134,112 @@ body:has(.expanded) :is(#mini,.zoom,.compass,.map-status){display:none}
   .expanded dl div:last-child{grid-column:1/-1}
   .expanded #game form{grid-area:auto}
 }
+
+/* Settlement records and field atlas */
+#map{filter:sepia(.21) saturate(.86) brightness(1.09)}
+header.bar{background:repeating-linear-gradient(94deg,#ffffff04 0 1px,transparent 1px 4px),linear-gradient(110deg,#0e141a,#203040 56%,#384954);padding:6px 2%;gap:8px}
+#tabs button{display:grid;align-items:center;justify-items:center;gap:2px;font:12px system-ui;padding:4px 7px}
+#tabs button span:first-child{font:22px/1 Georgia;color:#f7d9a4}
+#clock{font:20px Georgia;color:#ffe8bd;margin-right:auto}
+#ledger{background:#121b22e8;padding:4px 2%}
+#events{position:absolute;left:0;top:0;width:min(275px,28vw);max-height:75%;overflow:auto;z-index:1;scrollbar-width:thin;background:linear-gradient(100deg,#0c141ce3,#1626329c);color:white;mask-image:linear-gradient(black 94%,transparent);padding-bottom:22px}
+#events .toggle{color:#ffe6ab;background:#0b1620a8;width:100%;font:18px Georgia;text-align:left;border:0;padding:12px}
+.event,#register .event{display:block;text-align:left;position:relative;padding:10px 8px 10px 35px;color:#faf3dd;background:transparent;font-size:13px;border:0;border-bottom:1px solid #fff2;width:100%;overflow-wrap:anywhere}
+.event:before{content:'✦';position:absolute;left:9px;color:#f6ca73;font:19px Georgia}
+.event small,#register small,#local small{display:block;color:#bdcbd1;margin:2px 0;font-size:12px}
+button.event:hover,#register button.event:hover{background:#cee4ff1c}
+#magnify{writing-mode:vertical-lr;direction:rtl;accent-color:#f5d899;width:32px;height:clamp(70px,21vh,260px);justify-self:center}
+.zoom{background:#101d27ad;border:1px solid #cfba8a92;border-radius:5px;right:11px}
+.zoom button{border:0;background:transparent;box-shadow:none}
+#register,.expanded#survey{
+  background-color:#141b21;background-image:repeating-linear-gradient(85deg,#ab9c7605 0 1px,transparent 1px 5px),repeating-linear-gradient(5deg,#0001 0 1px,transparent 1px 3px),radial-gradient(ellipse at 45% 0,#32404a,#1c2226 54%,#101619);
+  color:#f1eddd
+}
+#register{position:absolute;inset:0;overflow:auto;z-index:4;overscroll-behavior:contain}
+.desk{width:min(1200px,100%);margin:auto;padding:12px 18px 35px;display:grid;grid-template-columns:205px minmax(0,1fr) 205px;gap:12px 18px;align-items:start}
+.desk>.row{grid-column:1/-1;justify-content:flex-start;color:#eac788;font:16px Georgia}
+.desk h2,#local h3{font:23px Georgia;color:#ffe2a8;overflow-wrap:anywhere}
+.desk h3{font:19px Georgia;margin:14px 0 6px;color:#f6d79e}
+.desk button,#local button,.expanded #game button:not(.loc,.primary,.order){background:#2c3942;color:#f8e7c4;border:1px solid #9a8e7380;border-radius:3px;padding:7px 10px}
+.desk button:hover,#local button:hover,.desk .chosen{background:#495964;border-color:#ecc888}
+.desk .row{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+.desk .records>.row{justify-content:space-between;padding:7px 10px;background:#ffffff09;border-bottom:1px solid #fff1;flex-wrap:wrap}
+.desk .records>.row:nth-child(odd){background:#ffffff12}
+.desk .row b,.menu b{color:#f7d07b}
+.desk .row .gain{color:#98d890}.desk .row .loss{color:#ff958d}
+.desk .records{min-width:0}
+.desk .records h2{margin-top:0}
+.desk .loc{display:inline-flex;align-items:center;text-align:left;color:#a9dcfb;padding:3px;background:transparent;border-color:transparent;gap:6px}
+.desk input,.desk select{display:block;width:100%;min-width:0;padding:8px;margin:6px 0;background:#172329;color:white;border:1px solid #877b60;font:inherit}
+.desk .wide,.desk .menu button{display:block;width:100%;margin:7px 0}
+.menu button:not(:last-child){display:flex;justify-content:space-between;border:0;border-bottom:1px solid #eee3;background-color:#ffffff06;color:#f4ede1;text-align:left}
+.menu button.chosen,.menu button:hover{background:#586972;color:white}
+.arms{display:inline-grid;place-items:center;width:62px;height:70px;color:#ffe6ae;font:39px Georgia;text-shadow:1px 2px 2px #111;box-shadow:inset 0 0 0 4px #dabc7d;clip-path:polygon(0 0,100% 0,100% 73%,50% 100%,0 73%);background-image:linear-gradient(45deg,#0003 50%,transparent 50%)}
+.ribbon,.gallery,.subtabs,.actions{display:flex;gap:6px;overflow:auto;scrollbar-width:thin}
+.ribbon,.gallery{border:1px solid #b5a37963;padding:9px;margin-bottom:10px;background:#e1e1ce0e}
+.ribbon{flex-wrap:wrap}.metric{flex:1;padding:6px 10px;border-left:2px solid #bda169;background:#0f171c69}
+.metric strong{font:21px Georgia;color:#ffde8e}
+.gallery{background:#3d5365a6}
+.gallery:empty{display:none}
+.gallery button{min-width:88px;font-size:16px;display:grid;justify-items:center;align-content:center}
+.gallery .chosen,.subtabs .chosen{background:#72404b}
+.subtabs button{white-space:nowrap}
+.good,.gallery canvas,.records canvas,#game .order canvas{width:54px;height:54px;background:radial-gradient(#f8e6b8,#ae9369);border-radius:4px}
+.good{display:grid;place-items:center;color:white;text-shadow:1px 2px 3px #000;font:34px Georgia;background:linear-gradient(135deg,#aa926e,#534638)}
+.good.wood,.good.planks{background:repeating-linear-gradient(78deg,#926447,#b88958 7px,#653821 9px)}
+.good.ore,.good.iron,.good.stone{background:linear-gradient(145deg,#686b70,#9dabb0,#525356)}
+.good.grain,.good.food{background:linear-gradient(125deg,#9c772e,#ae9046,#7a472d)}
+.records canvas{width:36px;height:36px}
+#game .order canvas{float:left;margin-right:10px;width:46px;height:46px}
+.desk meter{width:30%;accent-color:#a1ca7d}
+.desk .stock{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.desk .stock .row{justify-content:space-between}
+.profile{text-align:center;padding:15px}
+.portrait{font:78px Georgia;color:#ecd3a5}
+#survey.expanded{grid-template-columns:minmax(165px,205px) minmax(0,728px) minmax(185px,215px);grid-template-areas:"bar bar bar" "local picture stats" "local actions stats";gap:8px 14px}
+.expanded #local{grid-area:local;min-width:0}
+#vicinity{display:block;width:100%;border:1px solid var(--brass)}
+#local button{margin:5px 5px 0 0}
+#local .row{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+#local .arms{width:42px;height:48px;font-size:27px}
+.expanded .landscape,.expanded .facts,#survey.expanded #game{background:#ffffff06;border:1px solid #dfceab4d;box-shadow:none;border-radius:0;padding:10px}
+.expanded #plot{width:min(100%,max(280px,54dvh));box-shadow:0 0 20px #0005}
+.expanded .landscape{background:radial-gradient(#796c54,#262725)}
+.expanded .landscape details{margin:8px 0;font-size:14px}
+.expanded #neighbors{grid-template-columns:repeat(auto-fit,minmax(66px,1fr));margin-top:5px}
+#survey.expanded #game{color:#f6f2e8;padding:0}
+.expanded #game .head{background:#ffffff09;border-color:#b5a37963;padding:6px 12px}
+.expanded #game .head .row{display:inline-flex;margin-right:14px}
+.expanded #game h2{font-size:19px;margin:3px}
+.expanded #game .loc{color:#aadaff}
+.expanded #game .body{padding:8px 12px}
+.expanded #game small{color:#d4d7ce}
+.expanded #game .body>.row,.expanded #game .line{border-color:#ffffff26;color:#f3e9cc;background:#ffffff08}
+.expanded #game .order{color:#fff4dc;background:#ffffff11;border-color:#eee3}
+.expanded #game .order:disabled{color:#c9c6bc;background:#0002}
+.expanded #game .warning,.expanded #game .order:disabled small:last-child{color:#ffaaa3}
+.actions{margin-bottom:9px;flex-wrap:wrap}
+@media(max-width:1210px){#clock{display:none}#tabs button{padding:4px}}
+@media(max-width:1090px){header.bar{padding:5px 10px}.desk{grid-template-columns:180px minmax(0,1fr)}.journal{grid-column:2}.desk>.row{grid-column:1/-1}}
+@media(max-width:900px){
+ #survey.expanded{grid-template-columns:minmax(0,1fr) 200px;grid-template-areas:"bar bar" "picture stats" "actions local" "actions .";grid-template-rows:auto auto auto 1fr}
+}
+@media(max-width:690px){
+ header.bar{padding:4px}#tabs button{font-size:11px;min-width:44px}#tabs button span:first-child{font-size:18px}
+ #tabs button span:nth-child(2){max-width:75px;overflow:hidden;text-overflow:ellipsis}
+ #events{width:160px;max-height:32%;font-size:12px}#events .toggle{font-size:14px;padding:7px}
+ #events .event{font-size:11px;padding:4px 5px 4px 20px}.event:before{left:3px;font-size:15px}
+ #survey.expanded{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "picture" "stats" "actions" "local";grid-template-rows:auto}
+ .expanded #plot{width:min(100%,32dvh)}#vicinity{width:140px;float:left;margin-right:12px}
+ .desk{display:block;padding:8px}.menu{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+ .desk .menu button{width:auto;gap:6px;padding:6px;margin:0}.menu h2,.menu h3,.menu small,.menu .arms{display:none}
+ .desk .records>.row{gap:5px;padding:6px;font-size:13px}.desk .row{flex-wrap:wrap}.desk button{padding:6px}
+ .desk .row label{max-width:46%}.metric{padding:5px}.metric strong{font-size:17px}
+ #magnify{height:12vh}
+}
+@media(max-height:520px){#magnify{display:none}#tabs button span:first-child{display:none}}
+.paths .row{justify-content:space-between;flex-wrap:nowrap;margin:5px 0;color:var(--gold)}
+.paths button{flex:1;min-width:0;font:24px Georgia;background:#273540;padding:8px 2px;overflow-wrap:anywhere}
+.paths small{font:12px system-ui}
+#plot,#vicinity{cursor:crosshair}
+@media(max-width:690px){.desk .paths .row{flex-wrap:nowrap}}
