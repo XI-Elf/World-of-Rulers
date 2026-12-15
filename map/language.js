@@ -61,7 +61,11 @@ court|Двір|Court|Двор
 tasks|Роботи|Work|Работы
 guide|Довідник|Guide|Справочник
 at|На карті|Locate|На карте
-details|Про гекс|Inspect hex|О гексе
+details|Огляд ділянки|Inspect land|Осмотр участка
+backMap|До карти|Back to map|К карте
+stands|Покриття деревами|Tree cover|Древесный покров
+plotUse|Використання|Land use|Использование
+vacant|Вільна ділянка|Vacant plot|Свободный участок
 idle|Вільні|Idle|Свободны
 homes|Житло|Housing|Жильё
 capacity|Місткість для кожного товару|Capacity per good|Вместимость каждого товара

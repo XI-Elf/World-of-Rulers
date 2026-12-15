@@ -119,6 +119,22 @@
   function hex(g,x,y,r=1) {
     g.beginPath(); for(let i=0;i<6;i++){const [dx,dy]=vertices[i];g[i?'lineTo':'moveTo'](x+dx*r,y+dy*r)}g.closePath();
   }
+  // A separate camera keeps the parcel centred even when the atlas is at world scale.
+  function drawPlot(img){
+    if(!selected||$('inspector').hidden)return;
+    const plot=$('plot'),g=plot.getContext('2d'),size=plot.width;
+    const [x,y]=center(...selected),s=size/4.7,left=size/2-s*x,top=size/2-s*y;
+    g.setTransform(1,0,0,1,0,0);
+    g.fillStyle='#162436';g.fillRect(0,0,size,size);
+    g.setTransform(s,0,0,s,left,top);
+    g.drawImage(img,0,0,MX,MY);
+    material.draw(g,left,top,size,size,s);
+    material.drawRivers(g,WORLD_RIVERS,left,top,size,size,s);
+    game?.draw(g,s);
+    hex(g,x,y);
+    g.strokeStyle='#241c14aa';g.lineWidth=7/s;g.stroke();
+    g.strokeStyle='#ffe39a';g.lineWidth=3/s;g.stroke();
+  }
   function draw(){
     frame=0;
     if(!ready||!vw||!vh) return;
@@ -157,6 +173,7 @@
       else {ctx.beginPath();ctx.arc(x,y,5/scale,0,Math.PI*2);ctx.stroke()}
     }
     drawMini(img);
+    drawPlot(img);
     const loc=pick((vw/2-ox)/scale,(vh/2-oy)/scale);
     $('center-code').textContent=inside(...loc)?t('Центр ')+code(...loc):'1000 × 1000';
     $('scale-text').textContent=Math.round(vw/(scale*SQ))+t(' гексів завширшки');
@@ -192,6 +209,7 @@
   }
   function url(select){
     const u=new URL(location.href);
+    if(!select)u.searchParams.delete('view');
     if(select){u.searchParams.set('hex',code(...select));}else {u.searchParams.delete('hex');u.searchParams.delete('zoom');}
     u.searchParams.set('lang',language);
     return u;
@@ -209,7 +227,7 @@
     $('elev-label').textContent=fresh?t('Висота русла'):data.biome<3?t('Глибина'):t('Висота');
     $('elev').textContent=(fresh?bed[index]:data.biome<3?Math.abs(data.elevation):data.elevation).toLocaleString(locale)+t(' м');
     $('moisture').textContent=data.biome<3?'—':moistureNames[data.moisture];
-    const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=stream[y*W+x]?materialLabel('river'):surfaceAt(x,y);button.onclick=()=>{select(x,y,{detail:scale>=5});$('detail').focus()};return button});
+    const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=stream[y*W+x]?materialLabel('river'):surfaceAt(x,y);button.onclick=()=>{select(x,y,{detail:true});$('detail').focus({preventScroll:true})};return button});
     $('neighbors').replaceChildren(...items);
     const own=db?Titles.at(db,c,r):-1;setOwner(own);setDomain(own>=0?own:pageIndex);
     $('inspector').hidden=false;$('share').textContent=t('Посилання');
@@ -387,13 +405,14 @@
   };
   $('coords').oninput=()=>{$('search-error').hidden=true;$('coords').removeAttribute('aria-invalid')};
   $('atlas-language').onchange=e=>switchLanguage(e.target.value);
-  $('overview').onclick=fit;$('plus').onclick=()=>zoom(vw/2,vh/2,1.6);$('minus').onclick=()=>zoom(vw/2,vh/2,1/1.6);
+  $('overview').onclick=()=>{game?.hide();closeTitle();fit()};$('plus').onclick=()=>zoom(vw/2,vh/2,1.6);$('minus').onclick=()=>zoom(vw/2,vh/2,1/1.6);
   $('detail').onclick=()=>{
     if(!selected)return;
+    game?.hide();
     focus(...center(...selected),96,matchMedia('(max-width:690px)').matches?.32:.5);
     const u=url(selected);u.searchParams.set('zoom','96');remember(u);
   };
-  $('close').onclick=()=>{clear();cv.focus({preventScroll:true})};
+  $('close').onclick=()=>{game?.collapse()};
   $('share').onclick=async()=>{
     if(!selected)return;
     const link=url(selected).href;
@@ -420,6 +439,11 @@
       if(owned!=null)openTitle(owned,!target);
       game=mountGame({
         ground,queue,hex,el,edgePath,tiles,clear,closeTitle,
+        survey(active){
+          const u=new URL(location.href);
+          if(active)u.searchParams.set('view','land');else u.searchParams.delete('view');
+          remember(u);queue();
+        },
         jump(k,move=true){
           closeTitle();
           const point=[k%W,Math.floor(k/W)];

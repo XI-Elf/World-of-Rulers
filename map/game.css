@@ -65,3 +65,72 @@ header.bar nav select{width:80px;font-size:12px}
 header.bar nav button{font-size:12px}
 }
 @media(max-width:355px){.brand{font-size:14px}.brand small{font-size:7px}}
+
+/* The royal atlas. The survey shares the same orders and forms as the map. */
+:root{--gold:#edc586;--night:#101c2c;--brass:#a88956;--ink:#23293a;--wine:#813045}
+header.bar{background:linear-gradient(110deg,#111b2a,#263954 54%,#101c2c);border-color:var(--brass)}
+.brand{color:#f8e6c0;letter-spacing:.025em}
+.sigil{filter:drop-shadow(0 2px 2px #0008)}
+#tabs button,.bar button,.bar input,.bar select{background:#0d1828;border-color:#796749;color:#f9ebd2}
+#tabs button{background:transparent;border-color:transparent;font-family:Georgia,serif;font-size:16px}
+#tabs button.current,#tabs button:hover{background:linear-gradient(#803447,#592238);border:1px solid #ad8958;color:#ffebbb}
+#ledger{background:#19283c;color:#e5d8c5;border-bottom:1px solid var(--brass)}
+#ledger b,#ledger button{color:var(--gold)}
+#game,.title-page{background:linear-gradient(115deg,#fffbec,#e8dcc1);border:1px solid var(--brass);border-radius:2px;box-shadow:0 0 0 3px #142034,0 12px 32px #09152280}
+#game .head{background:linear-gradient(135deg,#253954,#131f32);color:#fff1cb;border-bottom:2px solid var(--brass)}
+#game h2,#game .head .loc{color:#ffe4af}
+#game .inspect,#game .primary{background:linear-gradient(#86354c,#612338);color:#fff1cf;border:1px solid #b69560}
+#game .primary:hover,#game .inspect:hover{background:#933f52}
+#game .head .close{color:#e9cca0}
+#game .line{color:#344258;background:#c1b59340}
+.zoom button,.compass,#notice,.map-status,#mini{background:#121f32f5;color:var(--gold);border:1px solid var(--brass);box-shadow:0 3px 10px #10172566}
+#survey:not(.expanded),#survey.expanded #inspector{display:contents}
+#survey:not(.expanded) #inspector{display:none}
+#survey.expanded{
+  position:absolute;inset:0;z-index:3;display:grid;align-content:start;
+  grid-template-columns:minmax(205px,255px) minmax(280px,520px) minmax(300px,355px);
+  grid-template-areas:"bar bar bar" "stats picture actions";
+  gap:14px;justify-content:center;padding:0 20px 24px;overflow:auto;
+  background:linear-gradient(110deg,#09111dea,#192941d9,#0c1624f2);color:#f3eada;
+  scrollbar-color:#987d54 #132033;overscroll-behavior:contain
+}
+.expanded .inspect-header{grid-area:bar;position:sticky;top:0;z-index:4;background:#101c2cf7;padding:10px 14px;border-bottom:1px solid var(--brass)}
+.expanded .eyebrow{color:var(--gold);font-size:12px;letter-spacing:.18em}
+.expanded .eyebrow:before{content:"◆";margin-right:10px}
+.expanded #close{font-size:14px}
+.expanded .facts,.expanded .landscape{align-self:start;padding:15px;background:#162438ed;border:1px solid #a08559;box-shadow:inset 0 0 0 4px #0c1828,0 10px 25px #03091855;min-width:0}
+.expanded .facts{grid-area:stats;overflow-wrap:anywhere}
+.expanded h1{color:#ffe1a6;font-weight:400;line-height:1.15}
+.expanded .coord{letter-spacing:.1em;color:#b8c7d9}
+.expanded dl{border-color:#776747;padding:9px 0}
+.expanded dl div,.expanded #survey-stats .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;font-size:13px;padding:6px 0;color:#c7d4e1}
+.expanded dt{color:inherit}
+.expanded dd,.expanded b,.expanded .panel button.link{color:#f6dcad}
+.expanded .landscape{grid-area:picture}
+.expanded #plot{display:block;width:min(100%,max(270px,100dvh - 370px));margin:0 auto;border:1px solid #d7b67d;box-shadow:0 0 0 4px #080f1e;aspect-ratio:1}
+.expanded details{margin-top:16px;color:#f2d194;font:16px Georgia,serif}
+.expanded #neighbors{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px}
+.expanded #inspector button:not(.link){background:#22364f;border-color:#796c58;color:#f7e2bd;padding:7px 5px}
+.expanded #inspector button:not(.link):hover{background:#344e6e;border-color:var(--gold)}
+.expanded .tile-actions{margin-top:9px}
+.expanded .tile-actions button{flex:1}
+#survey.expanded #game{grid-area:actions;position:relative;inset:auto;width:100%;max-width:none;max-height:none;align-self:start;overflow:visible;color:var(--ink);min-width:0}
+.expanded #game .head{position:static}
+.expanded #game .inspect,.expanded #game .head .close{display:none}
+body:has(.expanded) :is(#mini,.zoom,.compass,.map-status){display:none}
+@media(max-width:940px){
+  #survey.expanded{grid-template-columns:minmax(0,1fr) minmax(300px,1fr);grid-template-areas:"bar bar" "picture actions" "stats actions";grid-template-rows:auto auto 1fr;gap:10px;padding:0 10px 16px}
+}
+@media(max-width:690px){
+  #tabs button{font-size:14px}
+  #survey.expanded{grid-template-columns:1fr;grid-template-areas:"bar" "picture" "stats" "actions";grid-template-rows:auto;gap:8px;padding:0 8px 16px}
+  .expanded #plot{width:min(100%,32dvh)}
+  .expanded .inspect-header{padding:7px 10px}
+  .expanded .facts,.expanded .landscape{padding:12px}
+  .expanded .facts h1{font-size:20px;display:inline}
+  .expanded .coord{float:right;margin:4px 0}
+  .expanded dl,.expanded #survey-stats{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;margin:5px 0;padding:3px 0}
+  .expanded dl div,.expanded #survey-stats .row{padding:2px 0;font-size:12px}
+  .expanded dl div:last-child{grid-column:1/-1}
+  .expanded #game form{grid-area:auto}
+}

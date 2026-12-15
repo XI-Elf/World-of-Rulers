@@ -104,14 +104,39 @@ function mountGame(api) {
     if(!w)return;
     api.closeTitle();
     tab='estate';preview=me?null:r.prospect(w,n);
-    inspector.hidden=true;panel.hidden=false;render();api.queue();
+    inspector.hidden=!$('survey').classList.contains('expanded');panel.hidden=false;render();api.queue();
   }
-  function hide(){panel.hidden=true;preview=null;api.queue();}
+  function survey(active){
+    inspector.hidden=!active;
+    $('survey').classList.toggle('expanded',active);
+    api.survey(active);
+  }
+  function expand(){
+    api.jump(k);
+    if(panel.hidden)selected(k);
+    survey(true);facts();
+    $('survey').scrollTop=0;
+    $('close').focus({preventScroll:true});
+  }
+  function collapse(){
+    survey(false);
+    panel.querySelector('.inspect')?.focus({preventScroll:true});
+  }
+  function hide(){survey(false);panel.hidden=true;preview=null;api.queue();}
+  function facts(){
+    const owner=r.domain(w,k),site=owner?.sites[k],job=owner?.queue.find(j=>j.k===k);
+    const stat=(name,value)=>row(t(name),el('b',null,value));
+    $('survey-stats').replaceChildren(
+      stat('plotUse',job?t('queue')+' · '+t(job.type):site?t(site.type):t(r.soil(k)?'vacant':'water')),
+      stat('stands',Math.round(r.trees(owner,k)*100)+'%'),
+      stat('arable',r.farmable(k)?'✓':'—'),
+      row('◈',el('b',null,t('season'+r.season(w.time)))));
+  }
   function open(name) {
     if(!w){location.reload();return;}
     api.closeTitle();
     if(name==='estate'&&(k==null||panel.hidden||tab==='estate'))return jump(me?.seat??k??suggest());
-    tab=name;inspector.hidden=true;panel.hidden=false;render();api.queue();
+    tab=name;inspector.hidden=!$('survey').classList.contains('expanded');panel.hidden=false;render();api.queue();
   }
   function input(id,label,props={}) {
     const field=el('input',{id,...props});
@@ -249,11 +274,12 @@ function mountGame(api) {
       el('span',null,t('idle')+' '+r.free(me)+'/'+me.people),el('span',null,t('season'+r.season(w.time))),
       el('span',null,t('next')+' ',timer(w.time-w.time%r.tick+r.tick)),...(me.queue[0]?[btn([t(me.queue[0].type)+' ',timer(me.queue[0].end)],()=>open('tasks'))]:[]));
     if(panel.hidden||k==null)return;
+    if(!inspector.hidden)facts();
     const title=tab==='estate'?(me?.name||t('site')):t(tab);
     const content=tab==='guide'?guide():!me?founding():({tasks,estate,market,court})[tab]();
     const head=el('div',{class:'head'},row(el('h2',null,title),btn('×',hide,'close')));
     if(tab==='estate')head.append(row(btn(code(k)+' · '+AtlasI18n.materialLabel(api.ground.read(...r.coords(k)).surface),()=>jump(k),'loc'),
-      btn(t('details'),()=>{hide();inspector.hidden=false;})));
+      btn(t('details'),expand,'inspect')));
     const body=el('div',{class:'body'},content);
     panel.replaceChildren(head,body);
     panel.scrollTop=preserve?old:0;
@@ -269,10 +295,13 @@ function mountGame(api) {
     $('mode').textContent=t(endpoint?'online':'local');
     if(!await sync()) {$('tabs').append(btn('↻',()=>location.reload()));return;}
     initial=false;
-    if(target){k=r.key(...target);if(new URL(location.href).searchParams.has('zoom')||title)render();else jump(k);}
+    const requested=new URL(location.href).searchParams.get('view');
+    $('close').textContent='← '+t('backMap');
+    if(target){k=r.key(...target);if(title)inspector.hidden=true;else if(new URL(location.href).searchParams.has('zoom'))selected(k);else jump(k);}
     else if(title&&WORLD_TITLES.titles.some(p=>String(p.id)===title)){k=me?.seat??suggest();render();}
     else jump(me?.seat??suggest());
     if(title&&w.players.some(p=>'estate-'+p.id===title))api.title(title);
+    if(!title&&k!=null&&(requested==='land'||(!me&&!target&&matchMedia('(min-width:1000px)').matches)))expand();
     let lastPoll=Date.now();
     setInterval(()=>{
       if(document.hidden)return;
@@ -283,8 +312,8 @@ function mountGame(api) {
     },1000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});
     window.addEventListener('storage',e=>{if(!endpoint&&e.key===saveKey)sync();});
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)hide();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){if(inspector.hidden)hide();else collapse();}});
   }
-  return {start,selected,hide,clear(){k=null;hide();},
+  return {start,selected,hide,collapse,clear(){k=null;hide();},
     draw(g,s){if(w)paintRealm(g,s,w,r,preview,api.hex,api.edgePath);}};
 }
