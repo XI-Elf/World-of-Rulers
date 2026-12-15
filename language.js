@@ -5,6 +5,31 @@ const Words=(()=>{
   const index=languages.indexOf(lang);
   const dict=new Map();
   for(const line of `
+mapView|Карта|Map|Карта
+manage|Управління|Management|Управление
+funds|Фінанси|Finances|Финансы
+units|Люди|People|Люди
+buildings|Будівлі|Buildings|Здания
+resources|Ресурси|Resources|Ресурсы
+history|Останні події|Recent events|Последние события
+revenue|Місцеві збори|Local revenue|Местные сборы
+levy|Данина сюзерену|Tribute paid|Дань сюзерену
+refund|Повернення|Refund|Возврат
+incoming|Надходження|Income|Поступления
+outgoing|Витрати|Expenses|Расходы
+statement|Останні операції (до 100)|Recent transactions (up to 100)|Последние операции (до 100)
+available|У наявності|In stock|В наличии
+missing|Вичерпано|Out of stock|Закончились
+listedGoods|На ринку|On market|На рынке
+supply|Пропозиція|Supply|Предложение
+distance|Відстань|Distance|Расстояние
+all|Усі|All|Все
+workplaces|Робочі місця|Workplaces|Рабочие места
+production|Виробництво|Production|Производство
+hour|Їжа за годину|Food per hour|Еда в час
+nextDay|Прогноз зборів за добу|Estimated daily revenue|Прогноз сборов за сутки
+locate|Знайти на карті|Locate on map|Найти на карте
+links|Зв’язки у світі|World relationships|Связи в мире
 clearing|Будівництво на ділянці прибере дерева. Лісництво збереже їх. Щоб отримати деревину одразу, спершу замовте вирубку.|Building clears trees except at a forester. Order clearing first to collect the timber.|При строительстве деревья исчезнут. Лесничество сохранит их. Для получения древесины сначала закажите вырубку.
 wood|Деревина|Timber|Древесина
 stone|Камінь|Stone|Камень

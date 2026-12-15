@@ -73,6 +73,13 @@ function createRealm(World, Hex, ground, occupied = new Set()) {
       : !farmable(k)||soil(k).river||!near(k).some(farmable) ? 'poor' : '';
     return {land,error};
   }
+  // Private rolling statement. Old saves start recording at the next transaction.
+  function record(p,time,event,amount){
+    if(!amount)return;
+    const entries=p.statement??=[];
+    entries.unshift({time,event,amount});
+    if(entries.length>100)entries.pop();
+  }
   function found(w,a,time) {
     const {land,error}=prospect(w,a.k);
     check(!error,error);
@@ -85,6 +92,7 @@ function createRealm(World, Hex, ground, occupied = new Set()) {
       sites:{[a.k]:{type:'hall',on:false}}, trees:{[a.k]:0}, queue:[], log:[],
       stock:{wood:38,stone:22,grain:10,food:48,ore:0,planks:0,iron:0,tools:0,coin:90}};
     w.players.push(p);
+    record(p,time,'founded',p.stock.coin);
     log(p,time,'founded',a.k);
     return p;
   }
@@ -201,7 +209,9 @@ function createRealm(World, Hex, ground, occupied = new Set()) {
           if(next%(tick*day)===0) {
             const lord=player(w,p.liege), tax=lord?Math.floor(p.people/5):0;
             p.stock.coin+=p.people-tax;
-            if(tax) {lord.stock.coin+=tax;log(lord,next,'tribute',p.name,tax);}
+            record(p,next,'revenue',p.people);
+            record(p,next,'levy',-tax);
+            if(tax) {lord.stock.coin+=tax;record(lord,next,'tribute',tax);log(lord,next,'tribute',p.name,tax);}
           }
         }
         nextTick+=tick;
@@ -216,6 +226,7 @@ function createRealm(World, Hex, ground, occupied = new Set()) {
     if(a.op==='found') {check(!p,'occupied');return found(w,a,time).id;}
     check(p);
     const {k,type,item,amount,price}=a;
+    const before=p.stock.coin;
     switch(a.op) {
       case 'build': {
         const error=reason(w,p,k,type);check(!error,error);
@@ -261,7 +272,7 @@ function createRealm(World, Hex, ground, occupied = new Set()) {
         const seller=player(w,o.seller),due=o.price*o.amount;
         if(o.seller!==id) {
           check(p.stock.coin>=due,'short');
-          p.stock.coin-=due;seller.stock.coin+=due;
+          p.stock.coin-=due;seller.stock.coin+=due;record(seller,time,'sold',due);
           log(seller,time,'sold',o.item,o.amount,due);log(p,time,'bought',o.item,o.amount,due);
         }
         p.stock[o.item]+=o.amount;w.orders.splice(w.orders.indexOf(o),1);break;
@@ -289,6 +300,8 @@ function createRealm(World, Hex, ground, occupied = new Set()) {
       }
       default: throw Error('invalid');
     }
+    const key={trade:'bought',build:'claim',cancel:'refund',promote:'rise'}[a.op]||a.op;
+    record(p,time,key,p.stock.coin-before);
     return id;
   }
   function view(w,id) {

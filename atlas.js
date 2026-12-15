@@ -134,6 +134,11 @@
     hex(g,x,y);
     g.strokeStyle='#241c14aa';g.lineWidth=7/s;g.stroke();
     g.strokeStyle='#ffe39a';g.lineWidth=3/s;g.stroke();
+    const local=$('vicinity'),d=local.getContext('2d');
+    d.setTransform(1,0,0,1,0,0);d.fillStyle='#193447';d.fillRect(0,0,400,400);
+    d.setTransform(18,0,0,18,200-x*18,200-y*18);
+    d.drawImage(img,0,0,MX,MY);game?.draw(d,18);
+    d.beginPath();d.arc(x,y,1.5,0,Math.PI*2);d.lineWidth=.14;d.strokeStyle='#fff9bc';d.stroke();
   }
   function draw(){
     frame=0;
@@ -176,6 +181,7 @@
     drawPlot(img);
     const loc=pick((vw/2-ox)/scale,(vh/2-oy)/scale);
     $('center-code').textContent=inside(...loc)?t('Центр ')+code(...loc):'1000 × 1000';
+    $('magnify').value=100*Math.log(scale/fitScale())/Math.log(96/fitScale());
     $('scale-text').textContent=Math.round(vw/(scale*SQ))+t(' гексів завширшки');
     cv.dataset.scale=String(scale);
   }
@@ -332,7 +338,7 @@
   function titleUrl(i){const u=new URL(location.href);if(i>=0)u.searchParams.set('title',String(db.list[i].id));else u.searchParams.delete('title');return u}
   function openTitle(i,locate){
     if(!db||!db.list[i])return;
-    game?.hide();pageIndex=i;renderTitle(i);page.hidden=false;page.scrollTop=0;
+    game?.hide();$('events').hidden=true;pageIndex=i;renderTitle(i);page.hidden=false;page.scrollTop=0;
     setDomain(i);remember(titleUrl(i));
     if(locate&&db.list[i].stats.count&&!narrow())showOnMap(i);else queue();
   }
@@ -405,6 +411,17 @@
   };
   $('coords').oninput=()=>{$('search-error').hidden=true;$('coords').removeAttribute('aria-invalid')};
   $('atlas-language').onchange=e=>switchLanguage(e.target.value);
+  for(const id of ['plot','vicinity']){
+    const canvas=$(id);
+    canvas.onclick=e=>{
+      if(!selected)return;
+      const rect=canvas.getBoundingClientRect(),span=id==='plot'?4.7:400/18;
+      const [x,y]=center(...selected);
+      const target=pick(x+span*((e.clientX-rect.left)/rect.width-.5),y+span*((e.clientY-rect.top)/rect.height-.5));
+      if(inside(...target))select(...target,{detail:true});
+    };
+  }
+  $('magnify').oninput=e=>zoom(vw/2,vh/2,fitScale()*(96/fitScale())**(+e.target.value/100)/scale);
   $('overview').onclick=()=>{game?.hide();closeTitle();fit()};$('plus').onclick=()=>zoom(vw/2,vh/2,1.6);$('minus').onclick=()=>zoom(vw/2,vh/2,1/1.6);
   $('detail').onclick=()=>{
     if(!selected)return;
