@@ -40,3 +40,7 @@ Run `node map/verify-terrain.cjs` to guard the original coast and check geograph
 ## Islands and rivers (v3)
 
 The existing mainland and its hex IDs are unchanged. Islands and their shallow shelves occupy former sea hexes. The drainage graph routes downstream across adjacent mainland hexes until reaching the sea; tributaries terminate at their confluence. Riverbeds are a separate persistent layer, so the underlying biome and elevation remain queryable. Use `node map/verify-hydrology.cjs` for the downhill/adjacency/outlet checks. The root `docs/world-map-overview.png` is a rendered overview of the same data.
+
+## Island placement revision (v4)
+
+Nearshore skerries are intentionally concentrated in a few uneven clusters and separated by open stretches of water. The far eastern island is isolated in the open sea. Only the island and shelf generator changed; mainland hex data and the river network are unchanged. Run `node map/verify-islands.cjs` to check the new component sizes and separation.
