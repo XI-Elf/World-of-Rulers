@@ -20,3 +20,22 @@ const s=db.list[idx('a')].stats;assert.equal(s.biomes.reduce((x,y)=>x+y,0),s.cou
 assert.ok(s.neighbours.includes(idx('b'))&&s.neighbours.includes(idx('d')));
 console.log('Verified titles: shipped',db0.list.length,'titles; test dataset',db.list.length,'titles,',db.errors.length,'problems reported as expected');
 }
+// Markers: every kind is known, unknown kinds fall back, layout keeps top titles first and never overlaps.
+{
+const T=require('./titles.js'),M=require('./markers.js'),H=require('./hex.js'),tiles=new Uint16Array(1000000);
+const ids=M.KINDS.map(k=>k.id);assert.equal(new Set(ids).size,ids.length);assert.ok(ids.includes('other'));
+assert.equal(M.kindOf({kind:'town'}).id,'town');assert.equal(M.kindOf({kind:'nope'}).id,'other');assert.equal(M.kindOf({}).id,'other');
+assert.equal(M.colourOf({kind:'town',colour:'#123456'}),'#123456');assert.equal(M.colourOf({kind:'town',colour:'red;x'}),M.KINDS.find(k=>k.id==='town').field);
+assert.equal(M.layout(T.load(null,tiles),{ox:0,oy:0,scale:1,vw:800,vh:600,center:H.center}).length,0);
+const fx={version:1,titles:[{id:'k',name:'K',kind:'state',rows:[[100,100,140]],seat:[120,100]},{id:'v',name:'V',kind:'town',liege:'k',rows:[[101,100,110]],seat:[105,101]},
+ {id:'far',name:'F',kind:'lord',liege:'v',rows:[[300,300,301]]},{id:'o',name:'O',kind:'order',seat:[700,700]},{id:'x',name:'X',seat:[1200,5]},{id:'n',name:'N'}]};
+const db=T.load(fx,tiles),idx=id=>db.byId.get(id);
+assert.ok(db.errors.some(e=>/x: bad seat/.test(e)));assert.ok(!db.errors.some(e=>/^o:/.test(e)),'a landless title may have a seat anywhere');
+const near=(scale,cx,cy)=>{const [x,y]=H.center(cx,cy);return {scale,vw:900,vh:700,ox:450-x*scale,oy:350-y*scale,center:H.center}};
+let m=M.layout(db,near(1,120,100));assert.ok(m.some(a=>a.index===idx('k'))&&!m.some(a=>a.index===idx('v')),'far out only top titles');
+m=M.layout(db,near(30,112,100));assert.ok(m.some(a=>a.index===idx('k'))||m.some(a=>a.index===idx('v')));
+for(const a of m)for(const b of m)if(a!==b)assert.ok(!(a.box[0]<b.box[2]&&a.box[2]>b.box[0]&&a.box[1]<b.box[3]&&a.box[3]>b.box[1]),'markers overlap');
+m=M.layout(db,near(30,700,700));assert.deepEqual(m.map(a=>a.index),[idx('o')]);assert.equal(M.hit(m,450,342),idx('o'));assert.equal(M.hit(m,10,10),-1);
+assert.ok(!M.layout(db,near(30,500,500)).some(a=>a.index===idx('n')),'a title with no land and no seat has no marker');
+console.log('Verified markers:',M.KINDS.length,'kinds');
+}

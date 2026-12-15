@@ -8,6 +8,8 @@ world.js provides deterministic generation, tile lookup and neighbors. data/part
 
 The hex card has an **Володіння** row: «нічия земля» for land no title holds, otherwise the title's name, which opens the title page. A title page shows the area of its domain and of its whole realm, holder, liege chain, allies, trade partners, bordering titles, a small map of the domain, the domain's elevation range and terrain make-up, the hierarchy from the top liege down, and, when the data has them, population, treasury, people, crafts, buildings, stocks and a chronicle. «Показати на карті» zooms to the domain, which is outlined on the map together with its vassals' land. ‹ › step through titles, Esc or × closes the page. A link such as `?title=<id>` opens the same title page.
 
+Titles also stand on the map as markers: a shield whose headgear shows the kind of title (village, nobility by rank, state, province, town, church, monastic order, society, union) and a name label. Top titles show from far out, vassals as you zoom in, and a click on a marker opens its title page. The kinds and fields are in [FORMAT.md](FORMAT.md#map-markers-markersjs). The shipped data has no titles yet, so the map shows no markers until players create them.
+
 Titles come from data/titles.js (WORLD_TITLES), which ships empty: players create titles, so every hex reads «нічия земля» until that data exists. The fields are described in FORMAT.md. titles.js loads and checks that data and computes the domain figures from the atlas; problems in the data are listed in the browser console.
 
 Run node map/verify.cjs from the repository root. All stored tiles were checked against the generated array at creation.

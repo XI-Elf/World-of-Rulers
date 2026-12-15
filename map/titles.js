@@ -32,7 +32,11 @@ const Titles = (function titles() {
      if (owner[k] < 0) { owner[k] = t.index; t.tiles.push(k); }
     }
    }
-   if (t.seat && !(Array.isArray(t.seat) && owner[t.seat[1] * W + t.seat[0]] === t.index)) errors.push(t.id + ': seat is outside its domain');
+   if (t.seat !== undefined && t.seat !== null) { // with land the seat must be in it; a landless order or church may sit anywhere
+    const ok = Array.isArray(t.seat) && Number.isInteger(t.seat[0]) && Number.isInteger(t.seat[1]) && t.seat[0] >= 0 && t.seat[1] >= 0 && t.seat[0] < W && t.seat[1] < H;
+    if (!ok) { errors.push(t.id + ': bad seat ' + JSON.stringify(t.seat)); t.seat = null; }
+    else if (t.tiles.length && owner[t.seat[1] * W + t.seat[0]] !== t.index) errors.push(t.id + ': seat is outside its domain');
+   }
    t.liegeIndex = t.liege === undefined || t.liege === null || t.liege === '' ? -1 : byId.has(String(t.liege)) ? byId.get(String(t.liege)) : -1;
    if (t.liegeIndex < 0 && t.liege !== undefined && t.liege !== null && t.liege !== '') errors.push(t.id + ': unknown liege ' + t.liege);
   }

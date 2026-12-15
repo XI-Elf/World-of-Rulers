@@ -151,6 +151,7 @@
       if(scale>=5){hex(ctx,x,y);ctx.fillStyle='#fff1b02c';ctx.fill();ctx.stroke()}
       else {ctx.beginPath();ctx.arc(x,y,5/scale,0,Math.PI*2);ctx.stroke()}
     }
+    drawMarkers();
     drawMini(img);
     const loc=pick((vw/2-ox)/scale,(vh/2-oy)/scale);
     $('center-code').textContent=inside(...loc)?'Центр '+code(...loc):'1000 × 1000';
@@ -235,6 +236,16 @@
     if(domain.realm){ctx.setLineDash([4/scale,3/scale]);ctx.strokeStyle='#fff2b0c0';ctx.lineWidth=1.3/scale;ctx.stroke(domain.realm);ctx.setLineDash([])}
     ctx.strokeStyle='#fff2b0';ctx.lineWidth=2.2/scale;ctx.stroke(domain.own);
   }
+  // Title markers in screen pixels, on top of the map; kept for taps and hover.
+  let marks=[];
+  function drawMarkers(){
+    marks=[];
+    if(!db||typeof Markers==='undefined')return;
+    ctx.setTransform(px,0,0,px,0,0);
+    marks=Markers.layout(db,{ox,oy,scale,vw,vh,center});
+    Markers.draw(ctx,db,marks,pageIndex>=0?pageIndex:domain?domain.index:-1);
+    cv.dataset.markers=String(marks.length);
+  }
   function el(tag,props,...kids){
     const e=document.createElement(tag);
     if(props)for(const k in props){if(k==='on')e.onclick=props.on;else if(k==='text')e.textContent=props.text;else e.setAttribute(k,props[k])}
@@ -278,10 +289,11 @@
   }
   function renderTitle(i){
     const T=db.list[i],s=T.stats,up=Titles.chain(db,i),vas=Titles.descendants(db,i),realm=vas.length?Titles.stats(db,Titles.realm(db,i)):null,n=db.list.length;
-    const head=el('div',{class:'inspect-header'},el('span',{class:'eyebrow'},'ТИТУЛ'),el('span',{class:'nav'},
+    const kind=typeof Markers!=='undefined'?Markers.kindOf(T):null;
+    const head=el('div',{class:'inspect-header'},el('span',{class:'eyebrow'},kind&&kind.id!=='other'?kind.label.toUpperCase():'ТИТУЛ'),el('span',{class:'nav'},
       n>1?[el('button',{type:'button',title:'Попередній титул','aria-label':'Попередній титул',on:()=>openTitle((i+n-1)%n,true)},'‹'),el('button',{type:'button',title:'Наступний титул','aria-label':'Наступний титул',on:()=>openTitle((i+1)%n,true)},'›')]:null,
       el('button',{type:'button',class:'close','aria-label':'Закрити сторінку титулу',on:()=>{closeTitle();cv.focus({preventScroll:true})}},'×')));
-    const parts=[head,el('h2',{id:'title-name'},T.name)];
+    const parts=[head,el('div',{class:'title-head'},kind?Markers.emblem(document,T):null,el('h2',{id:'title-name'},T.name))];
     if(T.rank||T.founded)parts.push(el('p',{class:'sub'},[T.rank,T.founded?'заснований '+T.founded:null].filter(Boolean).join(' · ')));
     if(up.length)parts.push(el('p',{class:'sub'},up.flatMap((j,k)=>k?[' › ',titleLink(j)]:[titleLink(j)])));
     parts.push(facts([['Площа',s.count?fmt(s.count)+' гекс.'+(s.water?' ('+fmt(s.land)+' суходолу)':''):'без землі'],['Разом з васалами',realm?fmt(realm.count)+' гекс.':null],
@@ -339,6 +351,7 @@
     gesture={...frameInput(),ox,oy,scale};
   });
   cv.addEventListener('pointermove',e=>{
+    if(!contacts.size&&typeof Markers!=='undefined'){const over=Markers.hit(marks,...point(e))>=0;cv.style.cursor=over?'pointer':'';cv.title=over?db.list[Markers.hit(marks,...point(e))].name:''}
     if(!contacts.has(e.pointerId)||!gesture)return;
     contacts.set(e.pointerId,point(e));let p=frameInput();
     if(!skipTap&&Math.hypot(p.x-gesture.x,p.y-gesture.y)<5)return;
@@ -350,7 +363,10 @@
     if(!contacts.has(e.pointerId))return;
     if(!cancel&&contacts.size===1&&!skipTap){
       const [x,y]=point(e);
-      if(Math.hypot(x-gesture.x,y-gesture.y)<5)select(...pick((x-ox)/scale,(y-oy)/scale));
+      if(Math.hypot(x-gesture.x,y-gesture.y)<5){
+        const m=typeof Markers!=='undefined'?Markers.hit(marks,x,y):-1;
+        if(m>=0)openTitle(m,false);else select(...pick((x-ox)/scale,(y-oy)/scale));
+      }
     }
     contacts.delete(e.pointerId);
     gesture=contacts.size?{...frameInput(),ox,oy,scale}:null;
