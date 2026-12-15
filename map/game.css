@@ -243,3 +243,13 @@ button.event:hover,#register button.event:hover{background:#cee4ff1c}
 .paths small{font:12px system-ui}
 #plot,#vicinity{cursor:crosshair}
 @media(max-width:690px){.desk .paths .row{flex-wrap:nowrap}}
+.offers{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.offers th,.offers td{padding:7px;text-align:right;border-bottom:1px solid #d5bc8d30}
+.offers th:first-child{text-align:left}.offers thead{color:#eac583;background:#162129}
+.offers tbody tr:nth-child(odd){background:#ffffff0b}
+.offers tbody th{font-weight:500}
+.records .profile canvas{width:136px;height:136px}
+@media(max-width:540px){
+ .offers{font-size:12px;table-layout:fixed}.offers th,.offers td{padding:5px 2px;overflow-wrap:anywhere}
+ .offers th:first-child{width:30%}
+}
