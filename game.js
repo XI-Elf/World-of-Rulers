@@ -9,7 +9,7 @@ function mountGame(api) {
   const r=createRealm(World,Hex,api.ground,reserved), saveKey='wor.world.1';
   const code=k=>Hex.code(...r.coords(k)), date=time=>new Date(time).toLocaleString(lang,{dateStyle:'short',timeStyle:'short'});
   const btn=(label,fn,cls='')=>el('button',{type:'button',class:cls,on:fn},label);
-  const row=(...kids)=>el('div',{class:'row'},...kids);
+  const row=(...kids)=>el('div',{class:'row'},kids.map(v=>typeof v==='number'||typeof v==='string'?el('span',null,v):v));
   const line=(...kids)=>el('div',{class:'line'},kids.map(text=>el('span',null,text)));
   const note=txt=>el('p',null,txt), small=txt=>el('small',null,txt), heading=txt=>el('h3',null,txt);
   const bundle=b=>Object.entries(b).map(([id,n])=>t(id)+' × '+n).join(' · ');
@@ -315,7 +315,7 @@ function mountGame(api) {
     const target=crew.find(([n])=>n===worker);
     if(target){
       const [n,s]=target;
-      return [btn('‹ '+t('units'),()=>showSection('units')),block('profile',el('span',{class:'portrait'},'♟'),heading(t(s.type)),code(+n)),
+      return [btn('‹ '+t('units'),()=>showSection('units')),block('profile',miniature(s.type),heading(t(s.type)),code(+n)),
         ribbon(badge('workplaces',s.on?'1/1':'0/1'),badge('production',production(s.type,+n))),
         staffing(+n,s),btn(t('locate'),()=>jump(+n),'primary wide')];
     }
@@ -342,10 +342,13 @@ function mountGame(api) {
     return [ribbon(badge('coin',me.stock.coin),badge('capacity',r.capacity(me)),badge('listedGoods',w.orders.length)),
       block('gallery',items.filter(id=>me.stock[id]).map(id=>btn([el('span',{class:'good '+id},icons[id]),small(t(id)),me.stock[id]],()=>trade(id)))),
       tabsFor(['available','missing','listedGoods'],filter,id=>{filter=id;render();}),
-      filter==='listedGoods'?[row(t('resources'),t('supply'),t('price')),items.map(id=>{
+      filter==='listedGoods'?el('table',{class:'offers'},
+        el('thead',null,el('tr',null,['resources','supply','price','market'].map(key=>el('th',{scope:'col'},t(key))))),
+        el('tbody',null,items.map(id=>{
         const lots=w.orders.filter(o=>o.item===id);
-        return row(t(id),lots.reduce((n,o)=>n+o.amount,0),lots.length?Math.min(...lots.map(o=>o.price))+' ◉':'—',btn(t('market'),()=>trade(id)));
-      })]:items.filter(id=>!!me.stock[id]===(filter==='available')).map(id=>row(el('span',null,t(id)),el('meter',{min:0,max:r.capacity(me),value:me.stock[id]}),me.stock[id],btn(t('market'),()=>trade(id)))),
+        return el('tr',null,el('th',{scope:'row'},t(id)),el('td',null,lots.reduce((n,o)=>n+o.amount,0)),
+          el('td',null,lots.length?Math.min(...lots.map(o=>o.price))+' ◉':'—'),el('td',null,btn(t('market'),()=>trade(id))));
+      }))):items.filter(id=>!!me.stock[id]===(filter==='available')).map(id=>row(el('span',null,t(id)),el('meter',{min:0,max:r.capacity(me),value:me.stock[id]}),me.stock[id],btn(t('market'),()=>trade(id)))),
       btn(t('exchange'),()=>showSection('market'),'wide')];
   }
   function office(){
