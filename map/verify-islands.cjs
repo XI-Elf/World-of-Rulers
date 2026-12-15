@@ -22,5 +22,10 @@ for(let i=0;i<actual.length;i++){
 assert.equal(groups.length,manifest.terrainChecks.newIslandCount);
 assert.equal(changedLand,manifest.terrainChecks.newIslandLandCells);
 assert.equal(groups.filter(n=>n<100).length,manifest.terrainChecks.islandsBelow100Cells);
-assert.ok(groups.filter(n=>n<100).length>=groups.length*.8);
+// v5 added four outer islands after the original skerry density target.
+const outer=manifest.terrainChecks.outerIslandAreas;
+assert.equal(outer.length,4);
+const originalGroups=groups.slice().sort((a,b)=>b-a);
+assert.deepEqual(originalGroups.splice(0,outer.length),outer);
+assert.ok(originalGroups.filter(n=>n<100).length>=originalGroups.length*.8);
 console.log('Verified '+groups.length+' islands, '+changedLand+' former sea hexes, no mainland change.');

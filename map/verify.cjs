@@ -22,7 +22,7 @@ console.log('Verified titles: shipped',db0.list.length,'titles; test dataset',db
 }
 // Markers: every kind is known, unknown kinds fall back, layout keeps top titles first and never overlaps.
 {
-const T=require('./titles.js'),M=require('./markers.js'),H=require('./hex.js'),tiles=new Uint16Array(1000000);
+const T=require('./titles.js'),M=require('./title-markers.js'),H=require('./hex.js'),tiles=new Uint16Array(1000000);
 const ids=M.KINDS.map(k=>k.id);assert.equal(new Set(ids).size,ids.length);assert.ok(ids.includes('other'));
 assert.equal(M.kindOf({kind:'town'}).id,'town');assert.equal(M.kindOf({kind:'nope'}).id,'other');assert.equal(M.kindOf({}).id,'other');
 assert.equal(M.colourOf({kind:'town',colour:'#123456'}),'#123456');assert.equal(M.colourOf({kind:'town',colour:'red;x'}),M.KINDS.find(k=>k.id==='town').field);

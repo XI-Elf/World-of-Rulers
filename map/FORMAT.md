@@ -29,7 +29,7 @@ Freshwater is stored separately in `data/rivers.js`. Each branch has `kind`, ord
 Computed from the atlas, not stored: domain area (hexes, land and water), coast length, elevation range and mean, terrain make-up, bounding box, bordering titles, realm area with all vassals. Problems in the data are listed in the browser console; `node map/verify.cjs` checks that the shipped file loads without problems.
 
 
-### Map markers (markers.js)
+### Map markers (title-markers.js)
 
 Every title with a seat or with land gets a marker on the map: a shield in its colour, a headgear that shows its kind, and its name. Far out the map shows only titles without a liege; vassals appear as you zoom in (first vassals from 2×, their vassals from 5×, everyone from 12×). Where markers would cover each other, higher titles and larger domains stay. Clicking a marker opens the title page. The kinds follow the organisation groups used by Lands of Lords; the drawings are our own.
 

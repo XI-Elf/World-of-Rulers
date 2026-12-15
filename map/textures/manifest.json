@@ -70,5 +70,37 @@
     "width": 384,
     "height": 384,
     "edges": "shared-periodic-lossless"
+  },
+  {
+    "id": "abyss",
+    "label": "Океанічна безодня",
+    "variants": 7,
+    "width": 384,
+    "height": 384,
+    "edges": "shared-periodic-lossless"
+  },
+  {
+    "id": "sea",
+    "label": "Відкрите море",
+    "variants": 7,
+    "width": 384,
+    "height": 384,
+    "edges": "shared-periodic-lossless"
+  },
+  {
+    "id": "shelf",
+    "label": "Морське мілководдя",
+    "variants": 7,
+    "width": 384,
+    "height": 384,
+    "edges": "shared-periodic-lossless"
+  },
+  {
+    "id": "river",
+    "label": "Річкова вода",
+    "variants": 7,
+    "width": 384,
+    "height": 384,
+    "edges": "shared-periodic-lossless"
   }
 ]

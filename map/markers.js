@@ -1,140 +1,145 @@
 'use strict';
-// Map markers for titles: a shield in the title's field colour, a headgear that tells what kind of
-// organisation it is, and a name label. The set of kinds follows the organisation groups of
-// Lands of Lords (rural, nobility by rank, states, provinces, towns, clergy, orders, societies,
-// unions). The drawings are our own simple canvas shapes.
-const Markers = (() => {
- // id is what a title puts in its `kind` field.
- const KINDS = [
-  { id: 'rural', label: 'Сільська громада', marks: 'село чи хутір без пана', field: '#7d8a63', crest: 'sheaf' },
-  { id: 'lord', label: 'Нижча знать', marks: 'сеньйорія, лицарський лен', field: '#5f7b98', crest: 'circlet' },
-  { id: 'noble', label: 'Середня знать', marks: 'баронство, віконтство, графство', field: '#4d6a90', crest: 'coronet' },
-  { id: 'magnate', label: 'Вища знать', marks: 'маркграфство, герцогство, князівство', field: '#3f5784', crest: 'ducal' },
-  { id: 'state', label: 'Держава', marks: 'королівство, імперія, інша незалежна держава', field: '#7a3948', crest: 'royal' },
-  { id: 'province', label: 'Провінція', marks: 'провінція, округ, намісництво', field: '#8c7a4f', crest: 'banner' },
-  { id: 'town', label: 'Місто', marks: 'містечко, місто, місто-держава', field: '#587d5a', crest: 'mural' },
-  { id: 'church', label: 'Світське духовенство', marks: 'парафія, деканат, єпископство', field: '#a8873f', crest: 'mitre' },
-  { id: 'order', label: 'Чернецтво', marks: 'пріорат, абатство, чернечий орден', field: '#6c604c', crest: 'bell' },
-  { id: 'society', label: 'Товариство', marks: 'гільдія, братство, академія', field: '#4b7a7c', crest: 'star' },
-  { id: 'union', label: 'Союз', marks: 'конфедерація, федерація', field: '#5b5277', crest: 'stars' },
-  { id: 'other', label: 'Інше', marks: 'титул без вказаного типу', field: '#857f72', crest: null }
- ];
- const byId = new Map(KINDS.map(k => [k.id, k]));
- const kindOf = t => byId.get(t && t.kind != null ? String(t.kind) : '') || byId.get('other');
- const colourOf = t => typeof (t && t.colour) === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(t.colour) ? t.colour : kindOf(t).field;
-
- // How deep in the hierarchy markers are shown at a given zoom: top titles first, vassals closer in.
- const depthAt = scale => scale < 2 ? 0 : scale < 5 ? 1 : scale < 12 ? 2 : Infinity;
- const size = scale => Math.round(Math.max(22, Math.min(40, 20 + scale * 1.2)));
-
- // Where a title's marker stands in atlas units: its seat, else the middle of its domain.
- function anchor(t, center) {
-  const at = Array.isArray(t.seat) ? t.seat : t.stats && t.stats.centre;
-  return at ? center(at[0], at[1]) : null;
- }
- function depth(db, i) { let n = 0; for (let p = db.list[i].liegeIndex; p >= 0 && n < 64; p = db.list[p].liegeIndex) n++; return n; }
-
- // Which markers fit on screen: higher titles and larger domains win where boxes would overlap.
- // view = { ox, oy, scale, vw, vh, center }. Returns [{ index, x, y, s, box:[l,t,r,b], kind }].
- function layout(db, view) {
-  if (!db || !db.list.length) return [];
-  const { ox, oy, scale, vw, vh, center } = view, s = size(scale), max = depthAt(scale), out = [];
-  const order = db.list.map((t, i) => ({ i, d: depth(db, i), n: t.stats ? t.stats.count : 0 }))
-   .filter(o => o.d <= max).sort((a, b) => a.d - b.d || b.n - a.n || a.i - b.i);
-  for (const { i } of order) {
-   const t = db.list[i], p = anchor(t, center); if (!p) continue;
-   const x = ox + p[0] * scale, y = oy + p[1] * scale, w = Math.max(s, 12 + 6.8 * Math.min(18, t.name.length));
-   const box = [x - w / 2, y - s * 1.8, x + w / 2, y + s * .3 + 16];
-   if (box[2] < 0 || box[0] > vw || box[3] < 0 || box[1] > vh) continue;
-   if (out.some(m => box[0] < m.box[2] && box[2] > m.box[0] && box[1] < m.box[3] && box[3] > m.box[1])) continue;
-   out.push({ index: i, x, y, s, box, kind: kindOf(t).id });
+// Draw in world coordinates. Settlement layers never change the underlying tile data.
+function paintRealm(g,s,w,r,preview,hex,edgePath) {
+  const position=k=>Hex.center(...r.coords(k));
+  const titleMarks=typeof Markers!=='undefined';
+  function border(land,color,ghost) {
+    const outline=edgePath(Titles.edges(null,new Set(land)));
+    g.lineJoin='round';g.lineCap='round';
+    g.strokeStyle='#2c2518aa';g.lineWidth=4/s;g.stroke(outline);
+    if(ghost)g.setLineDash([7/s,4/s]);
+    g.strokeStyle=color;g.lineWidth=2.5/s;g.stroke(outline);g.setLineDash([]);
   }
-  return out;
- }
- const hit = (items, x, y) => { for (let k = items.length - 1; k >= 0; k--) { const b = items[k].box; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return items[k].index; } return -1; };
-
- const INK = '#2b241c', GOLD = '#d9b86a', SILVER = '#dcd6c6';
- function shieldPath(g, x, y, s) {
-  const w = s * .48, top = y - s * .62, mid = y + s * .12, bot = y + s * .62;
-  g.beginPath(); g.moveTo(x - w, top); g.lineTo(x + w, top); g.lineTo(x + w, mid);
-  g.quadraticCurveTo(x + w, bot - s * .14, x, bot); g.quadraticCurveTo(x - w, bot - s * .14, x - w, mid); g.closePath();
- }
- function shield(g, x, y, s, field) {
-  shieldPath(g, x, y, s); g.fillStyle = field; g.fill();
-  const shade = g.createLinearGradient(x - s * .4, y - s * .6, x + s * .4, y + s * .6);
-  shade.addColorStop(0, 'rgba(255,250,230,.32)'); shade.addColorStop(.55, 'rgba(255,250,230,0)'); shade.addColorStop(1, 'rgba(20,15,10,.28)');
-  g.fillStyle = shade; g.fill();
-  g.lineWidth = Math.max(1, s * .07); g.strokeStyle = INK; g.stroke();
-  g.save(); shieldPath(g, x, y, s * .8); g.lineWidth = Math.max(.6, s * .035); g.strokeStyle = 'rgba(240,226,180,.75)'; g.stroke(); g.restore();
- }
- const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke(); };
- function starPath(g, x, y, r, n, inner) {
-  g.beginPath();
-  for (let k = 0; k < n * 2; k++) { const a = -Math.PI / 2 + k * Math.PI / n, q = k & 1 ? r * inner : r; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); }
-  g.closePath();
- }
- // Headgear sits on top of the shield; (x, y) is the shield's top middle, s the marker size.
- function crest(g, type, x, y, s) {
-  if (!type) return;
-  g.save(); g.lineJoin = 'round'; g.lineWidth = Math.max(.8, s * .045); g.strokeStyle = INK; g.fillStyle = GOLD;
-  const w = s * .42, band = s * .11, b = y - s * .04;
-  const rim = () => { g.beginPath(); g.rect(x - w * .9, b - band, w * 1.8, band); g.fill(); g.stroke(); };
-  switch (type) {
-   case 'circlet': rim(); g.fillStyle = SILVER; for (const k of [-.55, 0, .55]) dot(g, x + w * k, b - band - s * .05, s * .05); break;
-   case 'coronet': rim(); g.fillStyle = SILVER;
-    for (const k of [-.8, -.4, 0, .4, .8]) { g.beginPath(); g.moveTo(x + w * k, b - band); g.lineTo(x + w * k, b - band - s * .12); g.stroke(); dot(g, x + w * k, b - band - s * .15, s * .045); } break;
-   case 'ducal': rim();
-    for (const k of [-.62, 0, .62]) { const cx = x + w * k, cy = b - band - s * .1; g.beginPath(); g.moveTo(cx, cy + s * .1); g.quadraticCurveTo(cx - s * .13, cy, cx, cy - s * .1); g.quadraticCurveTo(cx + s * .13, cy, cx, cy + s * .1); g.fill(); g.stroke(); } break;
-   case 'royal': rim(); g.beginPath();
-    g.moveTo(x - w * .85, b - band); g.quadraticCurveTo(x - w * .7, b - s * .42, x, b - s * .38); g.quadraticCurveTo(x + w * .7, b - s * .42, x + w * .85, b - band);
-    g.moveTo(x, b - band); g.lineTo(x, b - s * .38); g.stroke();
-    dot(g, x, b - s * .44, s * .06); g.fillStyle = '#9c2f3a'; for (const k of [-.45, .45]) dot(g, x + w * k, b - band * .5, s * .035); break;
-   case 'mural': g.fillStyle = SILVER; g.beginPath(); g.rect(x - w * .9, b - band, w * 1.8, band); g.fill(); g.stroke();
-    for (const k of [-.6, 0, .6]) { const tw = s * .16, th = s * .17, tx = x + w * k - tw / 2, ty = b - band - th;
-     g.beginPath(); g.moveTo(tx, b - band); g.lineTo(tx, ty); g.lineTo(tx + tw * .3, ty); g.lineTo(tx + tw * .3, ty + th * .25); g.lineTo(tx + tw * .7, ty + th * .25); g.lineTo(tx + tw * .7, ty); g.lineTo(tx + tw, ty); g.lineTo(tx + tw, b - band); g.fill(); g.stroke(); } break;
-   case 'mitre': g.fillStyle = '#f1ead6'; g.beginPath();
-    g.moveTo(x - w * .55, b); g.quadraticCurveTo(x - w * .62, b - s * .28, x - s * .04, b - s * .42); g.lineTo(x, b - s * .3); g.lineTo(x + s * .04, b - s * .42);
-    g.quadraticCurveTo(x + w * .62, b - s * .28, x + w * .55, b); g.closePath(); g.fill(); g.stroke();
-    g.strokeStyle = GOLD; g.lineWidth = Math.max(.8, s * .05); g.beginPath(); g.moveTo(x, b - s * .02); g.lineTo(x, b - s * .26); g.moveTo(x - w * .5, b - s * .06); g.lineTo(x + w * .5, b - s * .06); g.stroke(); break;
-   case 'bell': g.beginPath(); g.moveTo(x - w * .55, b); g.quadraticCurveTo(x - w * .45, b - s * .08, x - w * .38, b - s * .2);
-    g.quadraticCurveTo(x - w * .32, b - s * .38, x, b - s * .38); g.quadraticCurveTo(x + w * .32, b - s * .38, x + w * .38, b - s * .2);
-    g.quadraticCurveTo(x + w * .45, b - s * .08, x + w * .55, b); g.closePath(); g.fill(); g.stroke(); dot(g, x, b - s * .43, s * .045); break;
-   case 'star': starPath(g, x, b - s * .2, s * .21, 8, .42); g.fill(); g.stroke(); g.fillStyle = INK; g.beginPath(); g.arc(x, b - s * .2, s * .03, 0, Math.PI * 2); g.fill(); break;
-   case 'stars': for (const [k, h] of [[-.7, .1], [0, .24], [.7, .1]]) { starPath(g, x + w * k, b - s * h, s * .1, 5, .45); g.fill(); g.stroke(); } break;
-   case 'banner': g.beginPath(); g.moveTo(x - w * .35, b); g.lineTo(x - w * .35, b - s * .46); g.stroke();
-    g.fillStyle = '#b5433c'; g.beginPath(); g.moveTo(x - w * .35, b - s * .44); g.lineTo(x + w * .75, b - s * .37); g.lineTo(x + w * .45, b - s * .3); g.lineTo(x + w * .75, b - s * .23); g.lineTo(x - w * .35, b - s * .2); g.closePath(); g.fill(); g.stroke(); break;
-   case 'sheaf': g.strokeStyle = '#7b5a26'; g.lineWidth = Math.max(.8, s * .04);
-    for (const k of [-.5, -.17, .17, .5]) { g.beginPath(); g.moveTo(x, b); g.quadraticCurveTo(x + w * k * .3, b - s * .2, x + w * k, b - s * .34); g.stroke(); g.fillStyle = GOLD; g.beginPath(); g.ellipse(x + w * k, b - s * .36, s * .035, s * .07, k, 0, Math.PI * 2); g.fill(); }
-    g.strokeStyle = INK; g.beginPath(); g.moveTo(x - s * .06, b - s * .1); g.lineTo(x + s * .06, b - s * .1); g.stroke(); break;
+  function structure(k,type,color) {
+    const [x,y]=position(k);
+    g.save();g.translate(x,y);g.scale(.01,.01);
+    const poly=(color,...v)=>{
+      g.beginPath();for(let i=0;i<v.length;i+=2)g[i?'lineTo':'moveTo'](v[i],v[i+1]);
+      g.closePath();g.fillStyle=color;g.fill();g.strokeStyle='#302619';g.lineWidth=1.6;g.stroke();
+    };
+    const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+    if(type==='field'||type==='orchard'||type==='plant') {
+      g.rotate(-.3);
+      poly('#896438',-54,-44,49,-44,49,45,-54,45);
+      for(let i=-46;i<50;i+=10)box(i,-41,5,82,'#dbb755');
+      if(type!=='field')for(let i=-38;i<43;i+=24)for(let j=-31;j<38;j+=21){
+        g.fillStyle='#49632d';g.beginPath();g.arc(i,j,9,0,Math.PI*2);g.fill();
+        box(i-6,j-6,7,6,'#a3af61');
+      }
+    } else if(type==='road') {
+      g.fillStyle='#d5b984';g.beginPath();g.arc(0,0,12,0,Math.PI*2);g.fill();
+    } else if(type==='quarry'||type==='pit') {
+      for(let i=0;i<4;i++){
+        g.fillStyle=['#88775c','#c5b59e','#695843','#40362a'][i];
+        g.beginPath();g.ellipse(0,6+i*3,56-i*10,39-i*7,-.3,0,7);g.fill();
+      }
+      for(let j=0;j<3;j++){
+        const a=-43+j*14;
+        poly('#caba9e',a,29,a+5,18,a+16,17,a+15,29,a+6,33);
+      }
+      if(type==='pit'){
+        box(-17,-28,7,51,'#4d3321');box(12,-28,7,42,'#4d3321');
+        box(-23,-33,48,8,'#a67d49');box(-2,-28,2,37,'#ded0a8');
+        box(-7,7,14,12,'#8a653a');
+      }
+    } else {
+      const hall=type==='hall', roof=hall?color:['forge','foundry','pit','quarry'].includes(type)?'#454445':'#984226';
+      g.fillStyle='#30251065';g.beginPath();g.ellipse(7,19,53,22,.22,0,7);g.fill();
+      if(hall)g.scale(1.23,1.23);
+      poly('#dec38f',-36,-10,13,-4,13,30,-36,21);
+      poly('#a6875a',13,-4,30,-19,46,-6,46,15,13,30);
+      poly(roof,-44,-9,-22,-34,34,-26,13,0);
+      poly('#673324',13,0,34,-26,51,-5,42,-5,32,-16,20,1);
+      box(-22,4,10,19,'#3a271e');box(-6,5,8,9,'#493729');box(24,3,9,11,'#453324');
+      if(['forge','foundry','bakery'].includes(type)){
+        box(-14,-43,11,23,'#684c39');box(-16,-43,15,4,'#41352d');
+        for(let i=0;i<3;i++){
+          g.fillStyle='#e8dcc479';g.beginPath();g.arc(-8+i*6,-50-i*6,6+i*1.8,0,7);g.fill();
+        }
+        if(type==='foundry'){box(7,-51,11,32,'#473b35');box(5,-51,15,5,'#322722');}
+        if(type!=='bakery')box(-20,11,6,8,'#ffae36');
+      }
+      if(['woodlot','sawmill'].includes(type)){
+        for(let i=0;i<3;i++){
+          box(6,13+i*7,33,6,'#604328');box(6,13+i*7,7,6,'#ddac6d');
+        }
+        if(type==='sawmill'){
+          g.strokeStyle='#402a1b';g.lineWidth=4;g.beginPath();g.arc(-34,18,15,0,7);g.stroke();
+          for(let i=0;i<4;i++){
+            g.save();g.translate(-34,18);g.rotate(i*Math.PI/4);box(-15,-1,30,2,'#51351f');g.restore();
+          }
+        }
+      }
+      if(type==='fishery') {
+        poly('#6a4025',-37,23,18,30,31,25,19,39,-25,36);
+        box(-6,6,2,23,'#39291b');poly('#efe0b3',-4,5,13,24,-4,23);
+      }
+      if(type==='barn')for(let i=0;i<3;i++){
+        box(1+i*13,14,12,16,'#ba8536');box(1+i*13,18,12,3,'#f4d67f');
+      }
+      if(hall||type==='shrine') {
+        box(0,-59,3,31,'#463321');poly(color,2,-59,31,-52,2,-45);
+        box(-32,-15,40,2,'#efc782');
+      }
+      if(type==='market')for(let i=0;i<6;i++)box(i*8-35,-10,8,10,i%2?'#f1da96':'#a63927');
+    }
+    g.restore();
   }
-  g.restore();
- }
- function label(g, text, x, y, s) {
-  const t = text.length > 18 ? text.slice(0, 17) + '…' : text, f = Math.round(Math.max(9, Math.min(12, s * .42)));
-  g.font = '600 ' + f + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const w = g.measureText(t).width + 10, h = f + 5;
-  g.beginPath(); g.rect(x - w / 2, y - h / 2, w, h); g.fillStyle = 'rgba(244,237,218,.93)'; g.fill(); g.lineWidth = 1; g.strokeStyle = '#6b5d40'; g.stroke();
-  g.fillStyle = '#2f281d'; g.fillText(t, x, y + .5);
- }
- // One marker at screen position (x, y) = the title's place; `on` marks the open or selected title.
- function drawOne(g, t, x, y, s, on) {
-  const k = kindOf(t), cy = y - s * .55;
   g.save();
-  g.shadowColor = 'rgba(16,24,28,.45)'; g.shadowBlur = s * .25; g.shadowOffsetY = s * .06;
-  shield(g, x, cy, s, colourOf(t)); g.shadowColor = 'transparent';
-  if (on) { shieldPath(g, x, cy, s * 1.22); g.lineWidth = 2; g.strokeStyle = '#fff2b0'; g.stroke(); }
-  crest(g, k.crest, x, cy - s * .6, s * 1.2);
-  label(g, t.name, x, y + s * .3 + 7, s);
+  if(preview?.land?.length&&s>=4) {
+    g.fillStyle=preview.error?'#85352726':'#ffd2631e';
+    for(const k of preview.land){hex(g,...position(k));g.fill();}
+    border(preview.land,preview.error?'#f08773':'#ffe299',true);
+  }
+  for(const p of w.players) {
+    const color=r.colors[p.color], [x,y]=position(p.seat);
+    if(s<6) {
+      if(!titleMarks){g.beginPath();g.arc(x,y,5/s,0,7);g.fillStyle=color;g.fill();
+      g.lineWidth=1.5/s;g.strokeStyle='#ffedb5';g.stroke();}continue;
+    }
+    if(p.id===w.me) for(const k of p.land){
+      hex(g,...position(k));g.lineWidth=.75/s;g.strokeStyle='#ffffd04d';g.stroke();
+    }
+    border(p.land,color,false);
+    if(s>=16)for(const k of p.land) {
+      const density=r.trees(p,k);
+      if(!density)continue;
+      const [cx,cy]=position(k);
+      for(let i=0;i<density*26;i++) {
+        const angle=i*2.4, radius=.14*Math.sqrt(i);
+        const tx=cx+radius*Math.cos(angle),ty=cy+radius*Math.sin(angle);
+        g.beginPath();g.ellipse(tx+.04,ty+.06,.14,.11,.4,0,7);g.fillStyle='#241c1340';g.fill();
+        g.beginPath();g.arc(tx,ty,.12,0,7);g.fillStyle=i%2?'#57643b':'#465c38';g.fill();
+        g.beginPath();g.arc(tx-.033,ty-.045,.069,0,7);g.fillStyle='#879152';g.fill();
+      }
+    }
+    for(const [k,site] of Object.entries(p.sites))if(site.type==='road'){
+      for(const n of r.near(+k))if(p.sites[n]){
+        g.beginPath();g.moveTo(...position(+k));g.lineTo(...position(n));
+        g.strokeStyle='#5b402c';g.lineWidth=.22;g.stroke();g.strokeStyle='#d5b984';g.lineWidth=.16;g.stroke();
+      }
+    }
+    for(const [k,site] of Object.entries(p.sites)) {
+      structure(+k,site.type,color);
+      if(s>=32&&!['hall','road'].includes(site.type)){
+        const [cx,cy]=position(+k);
+        g.save();g.translate(cx,cy+.56);g.scale(1/s,1/s);
+        g.font='bold 11px system-ui';g.textAlign='center';g.lineWidth=3;
+        g.strokeStyle='#211909';g.fillStyle='#fff5cd';const title=Words.t(site.type);
+        g.strokeText(title,0,0);g.fillText(title,0,0);g.restore();
+      }
+    }
+    for(const job of p.queue) {
+      hex(g,...position(job.k),.8);g.strokeStyle='#ffe8a0';g.lineWidth=2/s;
+      g.setLineDash([4/s,3/s]);g.stroke();g.setLineDash([]);g.fillStyle='#39251362';g.fill();
+    }
+    if(titleMarks)continue; // title-markers.js draws the estate's shield and name on top
+    g.save();g.translate(x,y+.61);g.scale(1/s,1/s);g.textAlign='center';g.font='bold '+(s>=40?14:11)+'px Georgia';
+    const label=p.name.length>13?p.name.slice(0,12)+'…':p.name;
+    const width=g.measureText(label).width+12;
+    g.fillStyle='#231e17e6';g.fillRect(-width/2,-16,width,23);
+    g.strokeStyle='#e2bc7c';g.lineWidth=1;g.strokeRect(-width/2,-16,width,23);
+    g.fillStyle='#fff0cd';g.fillText(label,0,0);g.restore();
+  }
   g.restore();
- }
- function draw(g, db, items, current) { for (const m of items) drawOne(g, db.list[m.index], m.x, m.y, m.s, m.index === current); }
- // A small stand-alone picture of one kind, for the title page.
- function emblem(doc, t, s = 36) {
-  const c = doc.createElement('canvas'), px = 2; c.width = c.height = s * px * 1.1; c.style.width = c.style.height = s * 1.1 + 'px';
-  const g = c.getContext('2d'); g.scale(px, px); shield(g, s * .55, s * .7, s * .62, colourOf(t)); crest(g, kindOf(t).crest, s * .55, s * .7 - s * .62 * .62, s * .62);
-  return c;
- }
-
- return { KINDS, kindOf, colourOf, depthAt, layout, hit, draw, emblem };
-})();
-if (typeof module !== 'undefined') module.exports = Markers;
+}

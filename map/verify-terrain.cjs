@@ -15,14 +15,7 @@ for(let i=0;i<cells.length;i++){
 }
 assert.equal(coast.toString(16).padStart(8,'0'),'0919f210','original coastline and original sea data');
 for(let i=0;i<tally.length;i++)assert.equal(manifest.biomes[World.names[i]],tally[i]);
-let woodlandBlocks=0;
-for(let row=0;row<World.H;row+=100)for(let col=0;col<World.W;col+=100){
- let land=0,woods=0;
- for(let y=row;y<row+100;y++)for(let x=col;x<col+100;x++){
-  const b=cells[y*World.W+x]&15;if(b>=3)land++;if(b===5)woods++;
- }
- if(land>=1000&&woods>=300)woodlandBlocks++;
-}
+assert.equal(tally[5],0,'legacy forest-as-terrain cells are removed');
 const seen=new Uint8Array(cells.length), mountain=v=>(v&15)===7||(v&15)===8;
 let mountainChains=0;
 for(let i=0;i<cells.length;i++){
@@ -35,5 +28,4 @@ for(let i=0;i<cells.length;i++){
  if(q.length>=1000)mountainChains++;
 }
 assert.ok(mountainChains>=5);
-assert.ok(woodlandBlocks>=24);
-console.log('Original mainland preserved; sea changed around new islands; '+mountainChains+' major mountain systems, forest in '+woodlandBlocks+' regional blocks.');
+console.log('Original mainland preserved; sea changed around new islands; '+mountainChains+' major mountain systems; no forest-as-terrain pixels.');

@@ -10,14 +10,15 @@ const Cartography = (() => {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const lerp=(a,b,t)=>a+(b-a)*t, smooth=t=>t*t*(3-2*t);
   const rgb=(r,g,b)=>(clamp(Math.round(r),0,255)<<16)|(clamp(Math.round(g),0,255)<<8)|clamp(Math.round(b),0,255);
-  function create(World,Hex,tiles) {
+  function create(World,Hex,tiles,ground,groundPalette) {
     const {W,H,hash}=World,{SQ,pick,inside}=Hex;
     const rawZ=new Float32Array(tiles.length), heights=new Float32Array(tiles.length);
     const sx=new Float32Array(tiles.length),sy=new Float32Array(tiles.length);
-    const biome=new Uint8Array(tiles.length), ocean=new Uint8Array(tiles.length);
+    const biome=new Uint8Array(tiles.length), ocean=new Uint8Array(tiles.length), material=new Uint8Array(tiles.length);
     for(let j=0;j<tiles.length;j++){
       const v=tiles[j],b=v&15,z=(v>>4)&63,c=j%W,r=Math.floor(j/W);biome[j]=b;
       rawZ[j]=Math.max(0,(z-16)*95);
+      if(b>=3&&ground) material[j]=ground.read(c,r).g;
       if(b<3){const grain=(hash(c,r,77)-.5)*6+(noise(c,r,8,15)-.5)*15+(noise(c,r,27,40)-.5)*17;
         ocean[j]=b*21+clamp(Math.round(((z-8)*.78+grain*.42+40)/4),0,20)}
     }
@@ -49,7 +50,9 @@ const Cartography = (() => {
       const ca=Math.floor(xa),cb=Math.floor(xb),u=smooth(xa-ca),k=smooth(xb-cb);
       const i00=landIndex(ca,r0,t),i10=landIndex(ca+1,r0,t),i01=landIndex(cb,r0+1,t),i11=landIndex(cb+1,r0+1,t);
       const l=(1-v)*(1-u),m=(1-v)*u,n=v*(1-k),o=v*k;
-      const p0=pigment[biome[i00]],p1=pigment[biome[i10]],p2=pigment[biome[i01]],p3=pigment[biome[i11]];
+      const palette=ground?groundPalette:pigment;
+      const ids=ground?material:biome;
+      const p0=palette[ids[i00]],p1=palette[ids[i10]],p2=palette[ids[i01]],p3=palette[ids[i11]];
       const z=heights[i00]*l+heights[i10]*m+heights[i01]*n+heights[i11]*o;
       const dx=sx[i00]*l+sx[i10]*m+sx[i01]*n+sx[i11]*o;
       const dy=sy[i00]*l+sy[i10]*m+sy[i01]*n+sy[i11]*o;
@@ -57,7 +60,6 @@ const Cartography = (() => {
       const soft=noise(x,y,14.3,801)-.5;
       const mottled=noise(x,y,5.7,803)-.5;
       const flecks=noise(x,y,1.55,807)-.5;
-      const wood=(biome[i00]===5?l:0)+(biome[i10]===5?m:0)+(biome[i01]===5?n:0)+(biome[i11]===5?o:0);
       let strata=0,rockShadow=0;
       if(z>520){
         // Fine erosion channels follow oblique folds rather than hex edges.
@@ -69,14 +71,8 @@ const Cartography = (() => {
       const relief=clamp((dx*.82+dy*.75)*.63,-47,44);
       const conv=rawZ[t]-heights[t];
       const outcrop=clamp(conv*.047,-9,10)*crag;
-      let crowns=0;
-      if(wood>.08){
-        const canopy=noise(x,y,detail?.32:.72,819);
-        const lit=noise(x+.22,y+.19,detail?.32:.72,819);
-        crowns=wood*((canopy-.5)*11+(lit-canopy)*15);
-      }
       const grain=(hash(Math.floor(x*8),Math.floor(y*8),833)-.5)*(detail?6:3);
-      const tone=relief+soft*18+mottled*15+flecks*(7+8*crag)+rockShadow+strata+outcrop+crowns+grain;
+      const tone=relief+soft*18+mottled*15+flecks*(7+8*crag)+rockShadow+strata+outcrop+grain;
       const sun=clamp(relief/9,-3,5);
       const rbase=p0[0]*l+p1[0]*m+p2[0]*n+p3[0]*o;
       const gbase=p0[1]*l+p1[1]*m+p2[1]*n+p3[1]*o;
