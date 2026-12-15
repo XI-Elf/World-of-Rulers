@@ -139,6 +139,7 @@
     }
     if(scale>=5) rivers(ctx,.72);
     else if(layer==='terrain'&&paintedReady())rivers(ctx,Math.max(1.0,.62/scale));
+    drawDomain();
     if(selected) {
       const [x,y]=center(...selected);
       ctx.lineWidth=2.5/scale;ctx.strokeStyle='#fff2b0';
@@ -191,12 +192,129 @@
     $('elev').textContent=(fresh?bed[index]:data.biome<3?Math.abs(data.elevation):data.elevation).toLocaleString('uk-UA')+' м';
     $('moisture').textContent=data.biome<3?'—':moistureNames[data.moisture];
     const items=World.neighbors(c,r).map(([x,y])=>{const button=document.createElement('button');button.type='button';button.textContent=code(x,y);button.title=stream[y*W+x]?'Річкове русло':names[cell(x,y)&15];button.onclick=()=>{select(x,y,{detail:scale>=5});$('detail').focus()};return button});
-    $('neighbors').replaceChildren(...items);$('inspector').hidden=false;$('share').textContent='Посилання';
+    $('neighbors').replaceChildren(...items);
+    const own=db?Titles.at(db,c,r):-1;setOwner(own);setDomain(own>=0?own:pageIndex);
+    $('inspector').hidden=false;$('share').textContent='Посилання';
     if(record)history.replaceState(null,'',url(selected));
     if(detail)focus(...center(c,r),Math.max(scale,20),matchMedia('(max-width:690px)').matches?.32:.5);
     queue();return true;
   }
-  function clear(){selected=null;$('inspector').hidden=true;$('coords').value='';history.replaceState(null,'',url(null));queue()}
+  function clear(){selected=null;$('inspector').hidden=true;$('coords').value='';setDomain(pageIndex);history.replaceState(null,'',url(null));queue()}
+  // Ownership. Titles are created by players and come from data/titles.js, which ships empty,
+  // so every hex shows "нічия земля" until that data exists. A title opens its own page.
+  let db=null, domain=null, pageIndex=-1;
+  const page=$('title-page'), fmt=n=>Number(n).toLocaleString('uk-UA');
+  const SIDES=[[3,4],[0,1],[4,5],[5,0],[2,3],[1,2]];
+  const corner=(x,y,i)=>{const a=Math.PI/180*(60*i-30);return [x+Math.cos(a),y+Math.sin(a)]};
+  function edgePath(list,p=new Path2D(),k=1,dx=0,dy=0){
+    for(let i=0;i<list.length;i+=3){
+      const [x,y]=center(list[i],list[i+1]),[a,b]=SIDES[list[i+2]],[x0,y0]=corner(x,y,a),[x1,y1]=corner(x,y,b);
+      p.moveTo((x0-dx)*k,(y0-dy)*k);p.lineTo((x1-dx)*k,(y1-dy)*k);
+    }
+    return p;
+  }
+  function setDomain(i){
+    if(!db||i==null||i<0){domain=null;return}
+    if(domain&&domain.index===i)return;
+    const T=db.list[i],realm=Titles.realm(db,i),fill=new Path2D();
+    for(const k of T.tiles){const [x,y]=center(k%W,Math.floor(k/W));for(let j=0;j<6;j++){const [px,py]=corner(x,y,j);fill[j?'lineTo':'moveTo'](px,py)}fill.closePath()}
+    domain={index:i,fill,own:edgePath(Titles.edges(db,new Set(T.tiles))),realm:realm.length>T.tiles.length?edgePath(Titles.edges(db,new Set(realm))):null};
+  }
+  function drawDomain(){
+    if(!domain)return;
+    ctx.fillStyle='#fff2b024';ctx.fill(domain.fill);ctx.lineCap='round';
+    if(domain.realm){ctx.setLineDash([4/scale,3/scale]);ctx.strokeStyle='#fff2b0c0';ctx.lineWidth=1.3/scale;ctx.stroke(domain.realm);ctx.setLineDash([])}
+    ctx.strokeStyle='#fff2b0';ctx.lineWidth=2.2/scale;ctx.stroke(domain.own);
+  }
+  function el(tag,props,...kids){
+    const e=document.createElement(tag);
+    if(props)for(const k in props){if(k==='on')e.onclick=props.on;else if(k==='text')e.textContent=props.text;else e.setAttribute(k,props[k])}
+    for(const c of kids.flat(Infinity))if(c!=null&&c!==false)e.append(c instanceof Node?c:String(c));
+    return e;
+  }
+  const titleLink=i=>el('button',{type:'button',class:'link',on:()=>openTitle(i,true)},db.list[i].name);
+  const refs=ids=>(Array.isArray(ids)?ids:[]).map(id=>db.byId.has(String(id))?db.byId.get(String(id)):null).filter(i=>i!=null);
+  const joined=nodes=>nodes.flatMap((n,i)=>i?[', ',n]:[n]);
+  const person=p=>typeof p==='string'?p:p&&p.name?(p.role?p.name+': '+p.role:p.name):null;
+  function pairs(v){if(!v)return [];if(Array.isArray(v))return v.map(x=>Array.isArray(x)?x:[x.name??x.label,x.amount??x.count??x.value]);return Object.entries(v)}
+  function facts(rows){
+    rows=rows.filter(r=>r[1]!=null&&r[1]!==''&&!(Array.isArray(r[1])&&!r[1].length));
+    return rows.length?el('dl',null,rows.map(([k,v])=>el('div',null,el('dt',null,k),el('dd',null,v)))):null;
+  }
+  function table(title,v){const p=pairs(v);return p.length?[el('h3',null,title),el('table',null,p.map(([k,n])=>el('tr',null,el('td',null,k),el('td',{class:'n'},typeof n==='number'?fmt(n):n))))]:null}
+  function makeup(s){
+    const rows=s.biomes.map((n,b)=>[b,n]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]);
+    return el('table',null,rows.map(([b,n])=>el('tr',null,
+      el('td',null,el('span',{class:'bar',style:'width:'+Math.max(2,Math.round(80*n/s.count))+'px;background:'+(terrain[b]||'#888')}),names[b]||'—'),
+      el('td',{class:'n'},fmt(n)+' · '+Math.round(100*n/s.count)+'%'))));
+  }
+  function tree(node,me){
+    const T=db.list[node.index],h=person(T.holder);
+    return el('li',{class:node.index===me?'me':''},node.index===me?el('span',null,T.name):titleLink(node.index),h?el('span',{class:'muted'},' · '+h):null,
+      node.children.length?el('ul',null,node.children.map(n=>tree(n,me))):null);
+  }
+  function domainCanvas(T){
+    const b=T.stats.box,pc=Math.max(2,Math.round((b.c1-b.c0)*.12)),pr=Math.max(2,Math.round((b.r1-b.r0)*.12));
+    const x0=SQ*(b.c0-pc),x1=SQ*(b.c1+pc+1.5),y0=1.5*(b.r0-pr),y1=1.5*(b.r1+pr)+2,w=320;
+    const ht=Math.max(110,Math.min(240,Math.round(w*(y1-y0)/(x1-x0)))),k=Math.min(w/(x1-x0),ht/(y1-y0)),cx0=(x0+x1)/2-w/2/k,cy0=(y0+y1)/2-ht/2/k;
+    const c=el('canvas',{title:'Показати на карті'});c.width=w;c.height=ht;
+    const g=c.getContext('2d'),img=g.createImageData(w,ht),realm=new Set(Titles.realm(db,T.index));
+    for(let y=0;y<ht;y++)for(let x=0;x<w;x++){
+      const [cc,rr]=pick(cx0+(x+.5)/k,cy0+(y+.5)/k),ok=inside(cc,rr),p=rgb.terrain[ok?cell(cc,rr)&15:0]||rgb.terrain[0];
+      const f=!ok?.25:db.owner[rr*W+cc]===T.index?1:realm.has(rr*W+cc)?.7:.35,i=(y*w+x)*4;
+      img.data[i]=p[0]*f+40*(1-f);img.data[i+1]=p[1]*f+43*(1-f);img.data[i+2]=p[2]*f+36*(1-f);img.data[i+3]=255;
+    }
+    g.putImageData(img,0,0);g.strokeStyle='#fff2b0';g.lineWidth=1.6;g.stroke(edgePath(Titles.edges(db,new Set(T.tiles)),new Path2D(),k,cx0,cy0));
+    c.onclick=()=>showOnMap(T.index);return c;
+  }
+  function renderTitle(i){
+    const T=db.list[i],s=T.stats,up=Titles.chain(db,i),vas=Titles.descendants(db,i),realm=vas.length?Titles.stats(db,Titles.realm(db,i)):null,n=db.list.length;
+    const head=el('div',{class:'inspect-header'},el('span',{class:'eyebrow'},'ТИТУЛ'),el('span',{class:'nav'},
+      n>1?[el('button',{type:'button',title:'Попередній титул','aria-label':'Попередній титул',on:()=>openTitle((i+n-1)%n,true)},'‹'),el('button',{type:'button',title:'Наступний титул','aria-label':'Наступний титул',on:()=>openTitle((i+1)%n,true)},'›')]:null,
+      el('button',{type:'button',class:'close','aria-label':'Закрити сторінку титулу',on:()=>{closeTitle();cv.focus({preventScroll:true})}},'×')));
+    const parts=[head,el('h2',{id:'title-name'},T.name)];
+    if(T.rank||T.founded)parts.push(el('p',{class:'sub'},[T.rank,T.founded?'заснований '+T.founded:null].filter(Boolean).join(' · ')));
+    if(up.length)parts.push(el('p',{class:'sub'},up.flatMap((j,k)=>k?[' › ',titleLink(j)]:[titleLink(j)])));
+    parts.push(facts([['Площа',s.count?fmt(s.count)+' гекс.'+(s.water?' ('+fmt(s.land)+' суходолу)':''):'без землі'],['Разом з васалами',realm?fmt(realm.count)+' гекс.':null],
+      ['Населення',T.population!=null?fmt(T.population):null],['Скарбниця',T.treasury!=null?fmt(T.treasury):null],['Власник',person(T.holder)],
+      ['Сюзерен',up.length?titleLink(up[0]):null],['Союзники',joined(refs(T.allies).map(titleLink))],['Торгівля з',joined(refs(T.trade).map(titleLink))],['Межує з',joined(s.neighbours.map(titleLink))]]));
+    if(s.count)parts.push(el('h3',null,'Володіння'),domainCanvas(T),
+      el('div',{class:'tile-actions'},el('button',{type:'button',on:()=>showOnMap(i)},'Показати на карті'),T.seat?el('button',{type:'button',on:()=>select(T.seat[0],T.seat[1],{detail:true})},'Осідок '+code(T.seat[0],T.seat[1])):null),
+      facts([['Висоти',s.elevation.min===s.elevation.max?fmt(s.elevation.min)+' м':fmt(s.elevation.min)+' … '+fmt(s.elevation.max)+' м'],['Середня висота',s.elevation.min===s.elevation.max?null:fmt(s.elevation.mean)+' м'],['Узбережжя',s.coast?fmt(s.coast)+' гекс.':null]]),
+      el('h3',null,'Місцевість'),makeup(s));
+    if(up.length||vas.length)parts.push(el('h3',null,'Ієрархія'),el('ul',{class:'tree'},tree(Titles.tree(db,i),i)));
+    const mem=(Array.isArray(T.members)?T.members:[]).map(person).filter(Boolean);
+    if(mem.length)parts.push(el('h3',null,'Люди'),el('ul',null,mem.map(m=>el('li',null,m))));
+    parts.push(table('Ремесла',T.workers),table('Будівлі й угіддя',T.buildings),table('Запаси',T.stocks));
+    const ch=Array.isArray(T.chronicle)?T.chronicle:[];
+    if(ch.length)parts.push(el('h3',null,'Літопис'),el('table',null,ch.map(e=>el('tr',null,el('td',{class:'muted'},e.date||''),el('td',null,e.text||String(e))))));
+    page.replaceChildren(...parts.flat(Infinity).filter(Boolean));
+  }
+  function setOwner(i){
+    $('owner').replaceChildren(db&&i>=0?titleLink(i):'нічия земля');
+  }
+  function titleUrl(i){const u=new URL(location.href);if(i>=0)u.searchParams.set('title',String(db.list[i].id));else u.searchParams.delete('title');return u}
+  function openTitle(i,locate){
+    if(!db||!db.list[i])return;
+    pageIndex=i;renderTitle(i);page.hidden=false;page.scrollTop=0;
+    setDomain(i);history.replaceState(null,'',titleUrl(i));
+    if(locate&&db.list[i].stats.count&&!narrow())showOnMap(i);else queue();
+  }
+  function closeTitle(){
+    if(page.hidden)return;
+    page.hidden=true;pageIndex=-1;setDomain(selected&&db?Titles.at(db,...selected):-1);
+    history.replaceState(null,'',titleUrl(-1));queue();
+  }
+  const narrow=()=>matchMedia('(max-width:690px)').matches;
+  function showOnMap(i){
+    const b=db.list[i].stats.box;if(!b)return;
+    if(narrow())closeTitle();
+    setDomain(i);
+    const pw=page.hidden?0:page.offsetWidth+74,cx=SQ*(b.c0+b.c1+1.5)/2,cy=(1.5*b.r0+1.5*b.r1+2)/2;
+    const s=bounds(Math.min((vw-pw)/(SQ*(b.c1-b.c0+1.5)),vh/(1.5*(b.r1-b.r0)+2))*.75,fitScale(),40);
+    scale=s;ox=(vw-pw)/2-cx*s;oy=vh/2-cy*s;limit();queue();
+  }
+  page.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeTitle();cv.focus({preventScroll:true})}});
   function point(e){const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
   cv.addEventListener('wheel',e=>{e.preventDefault();zoom(...point(e),Math.exp(-e.deltaY*(e.deltaMode===1?.045:.0019)))},{passive:false});
   const contacts=new Map();let gesture=null,skipTap=false;
@@ -259,35 +377,18 @@
     try{await navigator.clipboard.writeText(link);$('share').textContent='Скопійовано';$('announce').textContent='Посилання скопійовано.'}
     catch{window.prompt('Посилання на гекс',link)}
   };
-  const legend=$('legend');
-  $('layers').onclick=()=>{legend.hidden=!legend.hidden;$('layers').setAttribute('aria-expanded',String(!legend.hidden))};
-  function updateLegend(){
-    const rows=layer==='terrain'?names.map((n,i)=>[n,terrain[i]]):[['Глибоке море',relief[0]],['Мілководдя',relief[2]],['Низовини',relief[4]],['Пагорби',relief[6]],['Гори',relief[7]],['Високогір’я',relief[8]]];
-    rows.push(['Річкове русло','#3b748d']);
-    $('palette').replaceChildren(...rows.map(([n,color])=>{const li=document.createElement('li'),chip=document.createElement('i');chip.style.background=color;li.append(chip,n);return li}));
-  }
-  document.querySelectorAll('input[name=layer]').forEach(i=>i.onchange=()=>{
-    if(!ready)return;layer=i.value;updateLegend();queue();
-  });
-  const grid=document.createElement('label'), check=document.createElement('input');check.type='checkbox';check.checked=showGrid;check.onchange=()=>{showGrid=check.checked;queue()};grid.append(check,' Межі гексів');legend.querySelector('fieldset').append(grid);
-  $('export').onclick=()=>{
-    if(!ready)return;const source=overview(layer), file=document.createElement('canvas');
-    file.width=source.naturalWidth||source.width;file.height=source.naturalHeight||source.height;
-    const out=file.getContext('2d');out.drawImage(source,0,0);
-    if(layer==='terrain'&&paintedReady()){out.scale(file.width/MX,file.height/MY);rivers(out,1.1)}
-    file.toBlob(blob=>{
-      if(!blob)return;const a=document.createElement('a');const address=URL.createObjectURL(blob);a.href=address;a.download='world-of-rulers-'+layer+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(address),2000);
-    });
-  };
   function start(){
     try{
       if(WORLD_CHUNKS.length!==10)throw Error('Missing atlas data');
       WORLD_CHUNKS.forEach((s,i)=>tiles.set(World.decode(s,100000),i*100000));
       for(const river of WORLD_RIVERS) river.cells.forEach((i,k)=>{stream[i]=1;bed[i]=river.bed[k]});
-      overview(layer);ready=true;resize();updateLegend();
+      if(typeof Titles!=='undefined'){db=Titles.load(typeof WORLD_TITLES!=='undefined'?WORLD_TITLES:null,tiles);if(db.errors.length)console.warn('World of Rulers titles:',db.errors)}
+      overview(layer);ready=true;resize();
       const target=parse(new URL(location.href).searchParams.get('hex'));
       if(target)select(...target,{detail:true,record:false});
       else focus(...center(406,475),Math.max(14,fitScale()));
+      const owned=db&&db.byId.get(new URL(location.href).searchParams.get('title')||'');
+      if(owned!=null)openTitle(owned,!target);
       $('loading').hidden=true;document.body.dataset.atlas='ready';
     }catch(e){console.error(e);$('loading').textContent='Не вдалося завантажити карту. Спробуй оновити сторінку.'}
   }
