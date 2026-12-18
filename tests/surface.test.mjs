@@ -34,3 +34,17 @@ test('объекты хранятся отдельно от поверхност
   }
   assert.ok(!fc.features.some((f) => f.properties.layer === 'objects'));
 });
+
+test('геология покрывает сушу, месторождения есть по всей карте', () => {
+  const geo = fc.features.filter((f) => f.properties.layer === 'geology').map((f) => f.properties.kind);
+  for (const k of ['granite', 'basalt', 'limestone', 'sandstone', 'slate', 'marble', 'clay', 'alluvium', 'peat']) assert.ok(geo.includes(k), k);
+  const dep = fc.features.filter((f) => f.properties.layer === 'deposit');
+  assert.ok(dep.length > 500, String(dep.length));
+  const res = new Set(dep.flatMap((f) => f.properties.resources));
+  for (const r of ['stone', 'iron', 'copper', 'tin', 'gold', 'coal', 'salt', 'clay', 'sand', 'peat']) assert.ok(res.has(r), r);
+  // горы и скалы разбросаны по всему материку: в каждой полосе по 600 иней с запада на восток есть месторождение камня
+  const xs = dep.filter((f) => f.properties.resources.includes('stone')).map((f) => f.properties.center[0]);
+  for (let x = 0; x < 5400; x += 600) assert.ok(xs.some((v) => v >= x && v < x + 600), `полоса ${x}`);
+  const g = s.at(2900, 866);
+  assert.ok(g.geology);
+});

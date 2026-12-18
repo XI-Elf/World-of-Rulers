@@ -1,7 +1,7 @@
 import { parseCode, formatCode, fieldPath, neighbors, neighbor, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { FieldGrid } from './land.js';
-import { Surface, SURFACE_NAMES } from './surface.js';
-import { MapView } from './mapview.js';
+import { Surface, SURFACE_NAMES, GEOLOGY_NAMES, RESOURCE_NAMES } from './surface.js';
+import { MapView, GEOLOGY_COLORS, RESOURCE_COLORS } from './mapview.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -49,7 +49,9 @@ function renderOverview() {
     </dl>
     <p class="muted small">Каждое поле открывается по своему адресу, например
       <a href="/map/02900E01000N" data-nav>/map/02900E01000N</a>. Приблизьте карту, чтобы увидеть деревья, сетку полей и их связи.</p>
-    <div class="legend">${LEGEND}</div>`;
+    <div class="legend">${LEGEND}</div>
+    <div><label>Геология (кнопка «Г» на карте)</label><div class="legend">${GEO_LEGEND}</div></div>
+    <div><label>Месторождения (ромбы на карте)</label><div class="legend">${RES_LEGEND}</div></div>`;
   view.setSelected(null);
   view.fit(true);
 }
@@ -120,6 +122,10 @@ function surfaceRows(x, y, kind) {
   let rows = '';
   if (a.water) rows += `<dt>Вода</dt><dd class="kind-water">${W[a.water]}</dd>`;
   if (a.surface) rows += `<dt>Поверхность</dt><dd>${SURFACE_NAMES[a.surface]}</dd>`;
+  if (a.geology) rows += `<dt>Геология</dt><dd>${GEOLOGY_NAMES[a.geology]}</dd>`;
+  for (const d of a.deposits) {
+    rows += `<dt>Добыча</dt><dd>${d.resources.map((r) => RESOURCE_NAMES[r]).join(', ')}<br><span class="muted small">${esc(d.origin)}, богатство ${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)}</span></dd>`;
+  }
   if (a.elevation) rows += `<dt>Высота</dt><dd>${a.elevation[1] == null ? `от ${a.elevation[0]}` : `${a.elevation[0]}–${a.elevation[1]}`} иней</dd>`;
   rows += `<dt>Объекты</dt><dd id="objs">…</dd>`;
   view.objectsInCell(x, y).then((n) => {
@@ -138,6 +144,8 @@ $('goto').onsubmit = (e) => {
 // ---------- старт ----------
 const LEGEND = [['#cfc48a', 'луг'], ['#d9c58f', 'степь'], ['#93a86a', 'лесная почва'], ['#8f9c84', 'болото'], ['#e8dcae', 'песок'], ['#a49d92', 'скалы'], ['#2f6585', 'вода']]
   .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
+const GEO_LEGEND = Object.entries(GEOLOGY_NAMES).map(([k, n]) => `<span><i style="background:${GEOLOGY_COLORS[k]}"></i>${n}</span>`).join('');
+const RES_LEGEND = Object.entries(RESOURCE_NAMES).map(([k, n]) => `<span><i class="dia" style="background:${RESOURCE_COLORS[k]}"></i>${n}</span>`).join('');
 const load = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r; });
 const [fc, sfc, objs] = await Promise.all([
   load('/data/continent.geojson').then((r) => r.json()),
@@ -156,6 +164,8 @@ view.onHover = (f) => {
 view.onPick = (f) => { try { go(fieldPath(f.x, f.y)); } catch { /* вне формата */ } };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
 document.querySelector('[data-fit]').addEventListener('click', () => view.fit());
+const geoBtn = document.querySelector('[data-geology]');
+geoBtn.addEventListener('click', () => { const on = !view.showGeology; view.setGeology(on); geoBtn.classList.toggle('on', on); });
 window.addEventListener('keydown', (e) => {
   if (!current || e.target.closest('input')) return;
   const keys = { ArrowLeft: 'W', ArrowRight: 'E', ArrowUp: e.shiftKey ? 'NW' : 'NE', ArrowDown: e.shiftKey ? 'SE' : 'SW',

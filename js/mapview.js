@@ -12,6 +12,8 @@ const STYLE = {
   meadow: '#cfc48a', steppe: '#d9c58f', forest: '#93a86a', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
   lake: '#3a7093', river: '#3a7093',
 };
+export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
+export const RESOURCE_COLORS = { stone: '#8c8577', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead_silver: '#5f6b7a', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };
 const TREE_COLORS = ['#4f6b37', '#3f5e34', '#5d7a3a', '#6b8a45', '#58773c'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -58,6 +60,9 @@ export class MapView {
     this.layers = [];
     this.bands = [];
     this.rivers = [];
+    this.geology = [];
+    this.deposits = [];
+    this.showGeology = false;
     for (const f of fc.features) {
       const p = f.properties, path = pathOf(f.geometry);
       if (p.layer === 'water' && p.kind === 'sea') continue; // море — фон
@@ -66,6 +71,8 @@ export class MapView {
       else if (p.layer === 'relief') this.bands.push({ min: p.min_yin, path });
       else if (p.kind === 'lake') this.layers.push({ kind: 'lake', path, water: true });
       else if (p.kind === 'river') this.rivers.push({ width: p.width_yin, path });
+      else if (p.layer === 'geology') this.geology.push({ kind: p.kind, path });
+      else if (p.layer === 'deposit') this.deposits.push({ ...p, path });
     }
     // объекты (деревья, здания…) — отдельный слой, грузится кусками по мере приближения
     this.objIndex = objects;
@@ -214,8 +221,55 @@ export class MapView {
     // береговая линия
     ctx.strokeStyle = 'rgba(95,82,45,.7)'; ctx.lineWidth = 1.2 / s; ctx.stroke(this.land);
 
+    if (this.showGeology) {
+      ctx.globalAlpha = 0.62;
+      for (const g of this.geology) { ctx.fillStyle = GEOLOGY_COLORS[g.kind]; ctx.fill(g.path, 'evenodd'); }
+      ctx.globalAlpha = 1;
+    }
     this.#paintObjects(s);
+    this.#paintDeposits(s);
     this.#paintGrid(s);
+  }
+
+  setGeology(on) { this.showGeology = on; this.draw(); }
+
+  #paintDeposits(s) {
+    const { ctx } = this, dpr = window.devicePixelRatio || 1;
+    const [ax, ay, bx, by] = this.#visible(40);
+    const outline = smooth(0.6, 1.5, s);
+    if (outline > 0.01) { // границы месторождений
+      ctx.setLineDash([4 / s, 3 / s]); ctx.lineWidth = 1.4 / s;
+      for (const d of this.deposits) {
+        const [cx, cy] = d.center;
+        if (cx < ax || cx > bx || cy < ay || cy > by) continue;
+        ctx.strokeStyle = `rgba(60,40,20,${0.7 * outline})`; ctx.stroke(d.path);
+      }
+      ctx.setLineDash([]);
+    }
+    const ma = smooth(0.3, 0.6, s);
+    if (ma <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = ma;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const size = clamp(2 + s * 6, 3, 7), labels = s >= 1.2;
+    ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+    for (const d of this.deposits) {
+      const [cx, cy] = d.center;
+      if (cx < ax || cx > bx || cy < ay || cy > by) continue;
+      const [sx, sy] = this.toScreen(cx, cy);
+      const res = d.resources;
+      // главный ресурс — заливка, руда поверх камня — кольцо
+      const main = res.length > 1 ? res[1] : res[0];
+      ctx.beginPath(); ctx.moveTo(sx, sy - size); ctx.lineTo(sx + size, sy); ctx.lineTo(sx, sy + size); ctx.lineTo(sx - size, sy); ctx.closePath();
+      ctx.fillStyle = RESOURCE_COLORS[main]; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
+      if (labels) {
+        const t = d.name;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.strokeText(t, sx + size + 4, sy);
+        ctx.fillStyle = '#2b2418'; ctx.fillText(t, sx + size + 4, sy);
+      }
+    }
+    ctx.restore();
   }
 
   #visible(pad = 0) {

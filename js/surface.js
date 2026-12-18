@@ -1,6 +1,8 @@
 // Поверхность карты из data/surface.geojson: море, суша, типы поверхности, пояса высот, озёра, реки.
 // Все координаты — в инях. Деревья и здания сюда не входят (data/objects.json).
 
+export const GEOLOGY_NAMES = { granite: 'гранит', basalt: 'базальт', limestone: 'известняк', sandstone: 'песчаник', slate: 'сланец', marble: 'мрамор', clay: 'глина', alluvium: 'аллювий (песок и галька)', peat: 'торф' };
+export const RESOURCE_NAMES = { stone: 'камень', iron: 'железная руда', copper: 'медная руда', tin: 'оловянная руда', lead_silver: 'свинцово-серебряная руда', gold: 'золото', coal: 'уголь', salt: 'соль', clay: 'глина', sand: 'песок', gravel: 'гравий', peat: 'торф', guano: 'гуано' };
 export const SURFACE_NAMES = { meadow: 'луг', steppe: 'степь', forest: 'лесная почва', marsh: 'болото', sand: 'песок', rock: 'скалы' };
 
 function bboxOf(rings) {
@@ -54,9 +56,10 @@ export class Surface {
     return x >= a - pad && x <= c + pad && y >= b - pad && y <= d + pad;
   }
 
-  /** Что находится в точке (центр поля): {water, surface, elevation:[min,max|null]} */
+  /** Что находится в точке (центр поля): {water, surface, elevation, geology, deposits} */
   at(x, y) {
-    let water = null, surface = null, elevMin = 0;
+    let water = null, surface = null, elevMin = 0, geology = null;
+    const deposits = [];
     for (const l of this.layers) {
       if (l.layer === 'water' && l.kind === 'river') {
         if (this.#hit(l, x, y, l.width_yin) && distToLine(l.geometry.coordinates, x, y) <= l.width_yin / 2) water = water || 'river';
@@ -67,9 +70,11 @@ export class Surface {
       else if (l.layer === 'land') surface = surface || 'meadow';
       else if (l.layer === 'surface') surface = l.kind;
       else if (l.layer === 'relief') elevMin = Math.max(elevMin, l.min_yin);
+      else if (l.layer === 'geology') geology = l.kind;
+      else if (l.layer === 'deposit') deposits.push({ resources: l.resources, rock: l.rock, origin: l.origin, richness: l.richness });
     }
     if (water === 'sea' || water === 'lake') surface = null;
     const next = this.bands.find((b) => b > elevMin) ?? null;
-    return { water, surface, elevation: surface ? [elevMin, next] : null };
+    return { water, surface, elevation: surface ? [elevMin, next] : null, geology: surface ? geology : null, deposits: surface ? deposits : [] };
   }
 }

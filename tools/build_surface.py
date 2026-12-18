@@ -72,6 +72,56 @@ mount = np.clip((massif - 0.1) * 1.1, 0, 1) * np.clip(ridged, 0, 1) ** 3
 elev = coast_rise * (1.6 + 1.6 * (hills + 1.5) + 46 * mount) + np.clip(dist, 0, 8) * 0.06
 elev = np.where(landm, np.maximum(elev, 0.05), 0.0)
 
+# ---------- небольшие горы и скалы по всей карте (места добычи) ----------
+YY, XX = np.mgrid[0:ny, 0:nx]
+WX, WY = x0 + (XX + 0.5) * C, y0 + (YY + 0.5) * C
+mount_id = np.full((ny, nx), -1, dtype=np.int32)
+rocky = np.zeros((ny, nx), dtype=bool)
+outcrop_id = np.full((ny, nx), -1, dtype=np.int32)
+cand = np.argwhere(landm & (dist > 20))
+
+
+def scatter(n, min_d, tries=60):
+    pts = []
+    for _ in range(n * tries):
+        if len(pts) >= n:
+            break
+        r, c = cand[rng.integers(len(cand))]
+        x, y = to_world(r + 0.5, c + 0.5)
+        if all((x - a) ** 2 + (y - b) ** 2 >= min_d ** 2 for a, b, *_ in pts):
+            pts.append((x, y, r, c))
+    return pts
+
+
+mountains = []
+for i, (mx, my, r, c) in enumerate(scatter(240, 120)):
+    rad = float(rng.uniform(16, 50))
+    h = float(rng.uniform(6, 20)) * (0.6 + 0.4 * min(1.0, dist[r, c] / 120))
+    k = int(np.ceil(rad / C)) + 1
+    r0, r1, c0, c1 = max(0, r - k), min(ny, r + k + 1), max(0, c - k), min(nx, c + k + 1)
+    d = np.hypot(WX[r0:r1, c0:c1] - mx, WY[r0:r1, c0:c1] - my) / rad
+    rough = 0.75 + 0.5 * ridged[r0:r1, c0:c1].clip(0, 1)
+    bump = h * np.clip(1 - d ** 2, 0, 1) ** 1.6 * rough * landm[r0:r1, c0:c1]
+    elev[r0:r1, c0:c1] += bump
+    core = (bump > 0.55 * h) & landm[r0:r1, c0:c1]
+    mount_id[r0:r1, c0:c1][core] = i
+    rocky[r0:r1, c0:c1] |= core
+    mountains.append({"x": mx, "y": my, "r": rad, "h": h})
+
+outcrops = []
+for i, (ox, oy, r, c) in enumerate(scatter(700, 45)):
+    rad = float(rng.uniform(4, 11))
+    k = int(np.ceil(rad / C)) + 2
+    r0, r1, c0, c1 = max(0, r - k), min(ny, r + k + 1), max(0, c - k), min(nx, c + k + 1)
+    d = np.hypot(WX[r0:r1, c0:c1] - ox, WY[r0:r1, c0:c1] - oy) / rad
+    m = (d < 1 + 0.25 * hills[r0:r1, c0:c1]) & landm[r0:r1, c0:c1]
+    if not m.any():
+        m = (d == d.min()) & landm[r0:r1, c0:c1]
+    elev[r0:r1, c0:c1] += np.clip(1 - d, 0, 1) * float(rng.uniform(1.5, 4))
+    outcrop_id[r0:r1, c0:c1][m] = i
+    rocky[r0:r1, c0:c1] |= m
+    outcrops.append({"x": ox, "y": oy, "r": rad})
+
 # ---------- водосток: заполнение впадин и накопление стока ----------
 sink = ~landm  # море и озёра
 filled = elev.copy()
@@ -164,10 +214,12 @@ for k in range(len(CLASSES)):
     score[k] = ndimage.gaussian_filter(score[k], 1.2)
 cls = np.argmax(score, axis=0)
 cls[~landm] = -1
+cls[rocky & landm] = CLASSES.index("rock")
 # сгладить мелкие пятна
 for _ in range(2):
     votes = np.stack([ndimage.uniform_filter((cls == k).astype(float), 5) for k in range(len(CLASSES))])
     cls = np.where(landm, np.argmax(votes, axis=0), -1)
+    cls[rocky & landm] = CLASSES.index("rock")  # скалы и вершины не размываются
 
 
 def mask_to_geom(mask, tol=C * 0.25):
@@ -226,6 +278,122 @@ for k, name in enumerate(CLASSES):
     surface_feats.append({"type": "Feature", "properties": {"layer": "surface", "kind": name, "name": NAMES[name]},
                           "geometry": rnd(g)})
 
+# ---------- геология: коренные породы и месторождения ----------
+GEO = ["granite", "basalt", "limestone", "sandstone", "slate", "marble", "clay", "alluvium", "peat"]
+GEO_NAMES = {"granite": "гранит", "basalt": "базальт", "limestone": "известняк", "sandstone": "песчаник",
+             "slate": "сланец", "marble": "мрамор", "clay": "глина", "alluvium": "аллювий (песок и галька)", "peat": "торф"}
+ga, gb, gc = fbm([1500, 600, 220], [1, 0.5, 0.25]), fbm([1300, 500, 200], [1, 0.5, 0.25]), fbm([900, 350], [1, 0.5])
+gscore = np.stack([
+    ga * 1.3 - 0.6,                      # гранит — древние массивы
+    gb * 1.4 - 0.9,                      # базальт — вулканические поля
+    -ga * 0.9 + gc * 0.4 - 0.05,         # известняк — морские осадки
+    -gb * 0.8 - gc * 0.5 - 0.15,         # песчаник
+    ga * 0.6 + gc * 1.1 - 0.95,          # сланец — метаморфический пояс у гранитов
+    ga * 0.5 - gc * 1.2 - 1.15,          # мрамор — метаморфизованный известняк
+    -elev * 0.2 + ndimage.gaussian_filter(wet, 2) * 0.7 + 0.25,  # глина — низины
+])
+for k in range(gscore.shape[0]):
+    gscore[k] = ndimage.gaussian_filter(gscore[k], 2.0)
+geo = np.argmax(gscore, axis=0)
+if not rivers_union.is_empty:
+    from shapely import contains_xy
+    alluv = contains_xy(rivers_union.buffer(10), WX, WY) & landm & (elev < 12)
+    geo[alluv] = GEO.index("alluvium")
+geo[(cls == CLASSES.index("marsh")) & landm] = GEO.index("peat")
+geo[(cls == CLASSES.index("sand")) & landm] = GEO.index("alluvium")
+HARD = ["granite", "basalt", "limestone", "sandstone", "slate", "marble"]
+HARD_W = np.array([0.24, 0.16, 0.22, 0.16, 0.13, 0.09])
+for i, m in enumerate(mountains):
+    cc, rr = to_px(m["x"], m["y"])
+    base = GEO[geo[int(rr), int(cc)]]
+    m["rock"] = base if base in HARD and rng.random() < 0.6 else HARD[rng.choice(len(HARD), p=HARD_W)]
+    k = int(np.ceil(m["r"] * 1.1 / C)) + 1
+    r0, r1, c0, c1 = max(0, int(rr) - k), min(ny, int(rr) + k + 1), max(0, int(cc) - k), min(nx, int(cc) + k + 1)
+    d = np.hypot(WX[r0:r1, c0:c1] - m["x"], WY[r0:r1, c0:c1] - m["y"]) / (m["r"] * 1.1)
+    geo[r0:r1, c0:c1][(d < 1) & landm[r0:r1, c0:c1]] = GEO.index(m["rock"])
+for o in outcrops:
+    cc, rr = to_px(o["x"], o["y"])
+    b = GEO[geo[int(rr), int(cc)]]
+    o["rock"] = b if b in HARD else HARD[rng.choice(len(HARD), p=HARD_W)]
+    geo[(outcrop_id >= 0) & (outcrop_id == outcrops.index(o))] = GEO.index(o["rock"])
+geo = np.where(landm, geo, -1)
+
+geology_feats = []
+for k, name in enumerate(GEO):
+    g = clean(mask_to_geom(geo == k, tol=C * 0.5).intersection(land_v), 10)
+    if g.is_empty:
+        continue
+    geology_feats.append({"type": "Feature", "properties": {"layer": "geology", "kind": name, "name": GEO_NAMES[name]},
+                          "geometry": rnd(g)})
+
+# месторождения: что можно добывать и где
+RES = {
+    "stone": "камень", "iron": "железная руда", "copper": "медная руда", "tin": "оловянная руда",
+    "lead_silver": "свинцово-серебряная руда", "gold": "золото", "coal": "уголь", "salt": "соль",
+    "clay": "глина", "sand": "песок", "gravel": "гравий", "peat": "торф", "guano": "гуано",
+}
+ORES = {  # вероятность руды в горе данной породы
+    "granite": [("tin", 0.25), ("copper", 0.18), ("gold", 0.10), ("lead_silver", 0.08)],
+    "basalt": [("iron", 0.35), ("copper", 0.22)],
+    "limestone": [("lead_silver", 0.15), ("iron", 0.18)],
+    "sandstone": [("coal", 0.30), ("iron", 0.15), ("salt", 0.08)],
+    "slate": [("copper", 0.15), ("gold", 0.10), ("lead_silver", 0.10)],
+    "marble": [("lead_silver", 0.08)],
+}
+deposit_feats = []
+
+
+def add_deposit(geom, resources, rock, origin, cx, cy):
+    geom = geom.intersection(land_v)
+    if geom.is_empty or geom.area < 3:
+        return
+    deposit_feats.append({"type": "Feature", "properties": {
+        "layer": "deposit", "kind": resources[0], "resources": resources,
+        "name": ", ".join(RES[r] for r in resources), "rock": rock, "origin": origin,
+        "richness": int(rng.integers(1, 4)), "center": [round(cx, 1), round(cy, 1)]}, "geometry": rnd(geom)})
+
+
+for i, m in enumerate(mountains):
+    res = ["stone"] + [r for r, p in ORES[m["rock"]] if rng.random() < p]
+    area = clean(mask_to_geom(mount_id == i), 3)
+    if area.is_empty:
+        area = shape({"type": "Point", "coordinates": [m["x"], m["y"]]}).buffer(m["r"] * 0.4)
+    add_deposit(area, res, m["rock"], "гора", m["x"], m["y"])
+for i, o in enumerate(outcrops):
+    res = ["stone"] + [r for r, p in ORES[o["rock"]] if rng.random() < p * 0.35]
+    area = shape({"type": "Point", "coordinates": [o["x"], o["y"]]}).buffer(o["r"], 12)
+    add_deposit(area, res, o["rock"], "скалы", o["x"], o["y"])
+
+
+def spots(mask, n, rmin, rmax, res, rock, origin, min_d=60):
+    idx = np.argwhere(mask)
+    placed = []
+    for _ in range(n * 30):
+        if len(placed) >= n or not len(idx):
+            break
+        r, c = idx[rng.integers(len(idx))]
+        x, y = to_world(r + 0.5, c + 0.5)
+        if any((x - a) ** 2 + (y - b) ** 2 < min_d ** 2 for a, b in placed):
+            continue
+        placed.append((x, y))
+        g = shape({"type": "Point", "coordinates": [x, y]}).buffer(float(rng.uniform(rmin, rmax)), 12)
+        add_deposit(g, res, rock, origin, x, y)
+
+
+spots((geo == GEO.index("clay")) & landm, 140, 6, 16, ["clay"], "clay", "глиняный карьер")
+spots((geo == GEO.index("alluvium")) & landm & (dist < 14), 70, 5, 12, ["sand"], "alluvium", "песчаный берег")
+spots((geo == GEO.index("alluvium")) & landm & (dist >= 14), 60, 5, 12, ["gravel"], "alluvium", "речная галька")
+spots((geo == GEO.index("alluvium")) & landm & (dist >= 14) & (elev > 3), 8, 4, 8, ["gold"], "alluvium", "россыпное золото", 300)
+spots((geo == GEO.index("peat")) & landm, 70, 6, 15, ["peat"], "peat", "торфяник")
+spots(landm & (dist < 8) & (elev < 1.2) & (dry > 0.3), 22, 5, 10, ["salt"], "clay", "соляные выпарки", 150)
+big = max(land.geoms, key=lambda p: p.area)
+for isl in land.geoms:
+    if isl is big or isl.area > 40000:
+        continue
+    if rng.random() < 0.5:
+        c = isl.representative_point()
+        add_deposit(isl.buffer(-1.5) if isl.buffer(-1.5).area > 3 else isl, ["guano"], "basalt", "птичий базар", c.x, c.y)
+
 BANDS = [2, 5, 10, 16, 24, 34]  # пороги высоты, инь
 relief_feats = []
 for t in BANDS:
@@ -253,7 +421,7 @@ out = {
     "bbox": [x0, y0, round(x0 + nx * C, 2), round(y0 + ny * C, 2)],
     "relief_bands_yin": BANDS,
     "seed": SEED,
-    "features": water_feats[:1] + [land_feat] + surface_feats + relief_feats + water_feats[1:],
+    "features": water_feats[:1] + [land_feat] + surface_feats + relief_feats + water_feats[1:] + geology_feats + deposit_feats,
 }
 (DATA / "surface.geojson").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
@@ -312,3 +480,7 @@ areas = {n: round(g.area / 60) for n, g in surf_geoms.items()}
 print("elev pct", np.percentile(elev[landm], [10, 50, 90, 99]).round(1))
 print("grid", nx, ny, "max elev", round(float(elev.max()), 1), "rivers", len(rivers), "lakes", len(lakes), "trees", len(objs))
 print("surface цин:", areas, "land цин:", round(land.area / 60))
+print("mountains", len(mountains), "outcrops", len(outcrops), "deposits", len(deposit_feats))
+import collections
+print("geology цин:", {f["properties"]["kind"]: round(shape(f["geometry"]).area / 60) for f in geology_feats})
+print("resources:", collections.Counter(r for f in deposit_feats for r in f["properties"]["resources"]))
