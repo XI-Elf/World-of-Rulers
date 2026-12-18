@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World of Rulers — карта материка</title>
+<style>
+  :root { --sea:#24506b; --land:#cdb97f; --ink:#1d2a33; --grid:rgba(255,255,255,.18); }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; color:var(--ink); background:#eef0ec; display:flex; min-height:100vh; }
+  aside { width:300px; padding:20px; background:#fff; border-right:1px solid #d8dcd5; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:6px 12px; }
+  dt { color:#5d6a72; } dd { margin:0; font-variant-numeric:tabular-nums; font-weight:600; }
+  .note { margin-top:16px; color:#5d6a72; font-size:13px; }
+  #cursor { margin-top:16px; font-variant-numeric:tabular-nums; min-height:1.4em; }
+  main { flex:1; display:flex; align-items:center; justify-content:center; padding:16px; overflow:hidden; }
+  svg { height:calc(100vh - 32px); width:auto; max-width:100%; background:var(--sea); border-radius:6px; }
+  .land { fill:var(--land); stroke:#8a7748; stroke-width:1.5; vector-effect:non-scaling-stroke; fill-rule:evenodd; }
+  .grid line { stroke:var(--grid); stroke-width:1; vector-effect:non-scaling-stroke; }
+  .grid text { fill:rgba(255,255,255,.7); font-size:90px; }
+  @media (max-width:760px){ body{flex-direction:column} aside{width:auto;border-right:0;border-bottom:1px solid #d8dcd5} svg{height:auto;width:100%} }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Материк</h1>
+  <dl>
+    <dt>Ширина</dt><dd id="w">…</dd>
+    <dt>Высота</dt><dd id="h">…</dd>
+    <dt>Площадь</dt><dd id="aq">…</dd>
+    <dt></dt><dd id="ay">…</dd>
+    <dt></dt><dd id="ak">…</dd>
+  </dl>
+  <div id="cursor"></div>
+  <p class="note">1 инь (引) = 100/3 м ≈ 33,33 м.<br>1 цин (頃) = 100 му = 60 кв. иней ≈ 6,67 га.<br>Сетка — 500 иней. Начало координат — юго-западный угол, x на восток, y на север.</p>
+</aside>
+<main><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></main>
+<script>
+const fmt = (n, d = 0) => n.toLocaleString('ru-RU', { maximumFractionDigits: d, minimumFractionDigits: d });
+fetch('map/continent.geojson').then(r => r.json()).then(fc => {
+  const f = fc.features[0], p = f.properties, W = p.width_yin, H = p.height_yin, pad = 120;
+  document.getElementById('w').textContent = fmt(W, 2) + ' иней';
+  document.getElementById('h').textContent = fmt(H, 2) + ' иней';
+  document.getElementById('aq').textContent = fmt(p.area_qing, 1) + ' цин';
+  document.getElementById('ay').textContent = fmt(p.area_yin2) + ' кв. иней';
+  document.getElementById('ak').textContent = fmt(p.area_km2, 2) + ' км² (' + fmt(p.area_mi2, 1) + ' mi²)';
+  const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('map');
+  svg.setAttribute('viewBox', `${-pad} ${-H - pad} ${W + 2 * pad} ${H + 2 * pad}`);
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const g = el('g', { class: 'grid' });
+  for (let x = 0; x <= W + 1; x += 500) { g.append(el('line', { x1: x, x2: x, y1: -H - pad, y2: pad })); const t = el('text', { x: x + 8, y: pad - 20 }); t.textContent = x; g.append(t); }
+  for (let y = 0; y <= H + 1; y += 500) { g.append(el('line', { x1: -pad, x2: W + pad, y1: -y, y2: -y })); const t = el('text', { x: -pad + 6, y: -y - 8 }); t.textContent = y; g.append(t); }
+  svg.append(g);
+  let d = '';
+  for (const poly of f.geometry.coordinates) for (const ring of poly) d += 'M' + ring.map(([x, y]) => x + ',' + (-y)).join('L') + 'Z';
+  svg.append(el('path', { d, class: 'land' }));
+  const cur = document.getElementById('cursor');
+  svg.addEventListener('mousemove', e => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+    cur.textContent = `x = ${fmt(q.x)}, y = ${fmt(-q.y)} иней`;
+  });
+});
+</script>
+</body>
+</html>
