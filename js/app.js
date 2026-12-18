@@ -1,5 +1,7 @@
 import { parseCode, formatCode, fieldPath, neighbors, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { FieldGrid } from './land.js';
+import { Surface, SURFACE_NAMES } from './surface.js';
+import { MapView } from './mapview.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -7,11 +9,8 @@ const fmt = (n, d = 0) => n.toLocaleString('ru-RU', { maximumFractionDigits: d, 
 const KIND = { land: 'суша', water: 'вода', outside: 'за краем карты' };
 const FIELD_SCALE = 28; // пикселей на инь при открытии поля
 
-let grid, props, landPath;
-const canvas = $('map'), ctx = canvas.getContext('2d');
-const cam = { x: 0, y: 0, s: 1 };
+let grid, props, surface, view;
 let current = null; // {x, y} открытого поля
-let hover = null;
 
 // ---------- маршрутизация ----------
 function route(push = false, path = location.pathname) {
@@ -49,8 +48,10 @@ function renderOverview() {
       <dt>Координаты</dt><dd>x 0…${grid.maxX}, y 0…${grid.maxY}</dd>
     </dl>
     <p class="muted small">Каждое поле открывается по своему адресу, например
-      <a href="/map/02900E01000N" data-nav>/map/02900E01000N</a>. Приблизьте карту, чтобы увидеть сетку полей и их связи.</p>`;
-  fit();
+      <a href="/map/02900E01000N" data-nav>/map/02900E01000N</a>. Приблизьте карту, чтобы увидеть деревья, сетку полей и их связи.</p>
+    <div class="legend">${LEGEND}</div>`;
+  view.setSelected(null);
+  view.fit(true);
 }
 
 function renderError(code, err) {
@@ -60,7 +61,7 @@ function renderError(code, err) {
     <div class="error"><b>Поле не найдено.</b><br>${esc(err.message)}</div>
     <p class="muted small">Адрес поля: <code>/map/XXXXX[E|W]YYYYY[N|S]</code> — пять цифр и направление по каждой оси, в инях от юго-западного угла материка.</p>
     <p><a href="/map" data-nav>← К общей карте</a></p>`;
-  if (!cam.s || cam.s === 1) fit(); else draw();
+  view.setSelected(null);
 }
 
 function openField(x, y) {
@@ -81,6 +82,7 @@ function openField(x, y) {
       <dt>x (восток)</dt><dd>${fmt(x)} иней</dd>
       <dt>y (север)</dt><dd>${fmt(y)} иней</dd>
       <dt>Тип</dt><dd class="kind-${kind}">${KIND[kind]}</dd>
+      ${surfaceRows(x, y, kind)}
       <dt>Размер</dt><dd>1 × 1 инь</dd>
     </dl>
     <div><label>Соседние поля (шаг 1 инь)</label><div class="nbrs">${nb}<span class="here">${code.slice(0, 6)}<br>${code.slice(6)}</span></div></div>
@@ -106,9 +108,24 @@ function openField(x, y) {
         <span class="muted small">справочно: ${fmt(steps * YIN_IN_METERS / 1000, 2)} км и ${fmt(line * YIN_IN_METERS / 1000, 2)} км</span>`;
     } catch (err) { out.innerHTML = `<span class="kind-outside">${esc(err.message)}</span>`; }
   };
-  if (cam.s < FIELD_SCALE / 2) cam.s = FIELD_SCALE;
-  cam.x = x; cam.y = y;
-  draw();
+  view.setSelected(current);
+  view.flyTo(x, y, Math.max(view.cam.s, FIELD_SCALE));
+}
+
+function surfaceRows(x, y, kind) {
+  if (kind === 'outside') return '';
+  const a = surface.at(x, y);
+  const W = { sea: 'море', lake: 'озеро', river: 'река' };
+  let rows = '';
+  if (a.water) rows += `<dt>Вода</dt><dd class="kind-water">${W[a.water]}</dd>`;
+  if (a.surface) rows += `<dt>Поверхность</dt><dd>${SURFACE_NAMES[a.surface]}</dd>`;
+  if (a.elevation) rows += `<dt>Высота</dt><dd>${a.elevation[1] == null ? `от ${a.elevation[0]}` : `${a.elevation[0]}–${a.elevation[1]}`} иней</dd>`;
+  rows += `<dt>Объекты</dt><dd id="objs">…</dd>`;
+  view.objectsInCell(x, y).then((n) => {
+    const el = $('objs');
+    if (el && current && current.x === x && current.y === y) el.textContent = n ? `деревьев: ${n}` : 'нет';
+  });
+  return rows;
 }
 
 $('goto').onsubmit = (e) => {
@@ -117,133 +134,34 @@ $('goto').onsubmit = (e) => {
   if (v) go(`/map/${encodeURIComponent(v.toUpperCase())}`);
 };
 
-// ---------- карта ----------
-function resize() {
-  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
-  draw();
-}
-const W = () => canvas.width / (window.devicePixelRatio || 1);
-const H = () => canvas.height / (window.devicePixelRatio || 1);
-const toScreen = (x, y) => [(x - cam.x) * cam.s + W() / 2, H() / 2 - (y - cam.y) * cam.s];
-const toWorld = (sx, sy) => [cam.x + (sx - W() / 2) / cam.s, cam.y - (sy - H() / 2) / cam.s];
-
-function fit() {
-  const pad = 40;
-  cam.s = Math.min((W() - pad) / (grid.maxX + 1), (H() - pad) / (grid.maxY + 1));
-  cam.x = grid.maxX / 2; cam.y = grid.maxY / 2;
-  draw();
-}
-
-let raf = 0;
-function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
-
-function paint() {
-  if (!grid) return;
-  const dpr = window.devicePixelRatio || 1, s = cam.s;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#24506b'; ctx.fillRect(0, 0, W(), H());
-  // мировые координаты → экран
-  const worldTf = () => ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W() / 2 - cam.x * s), dpr * (H() / 2 + cam.y * s));
-  if (s < 6) {
-    worldTf();
-    ctx.fillStyle = '#cdb97f'; ctx.fill(landPath, 'evenodd');
-    ctx.lineWidth = 1.2 / s; ctx.strokeStyle = '#8a7748'; ctx.stroke(landPath);
-  } else {
-    const [x0, y1] = toWorld(0, 0), [x1, y0] = toWorld(W(), H());
-    const ax = Math.max(0, Math.floor(x0)), bx = Math.min(grid.maxX, Math.ceil(x1));
-    const ay = Math.max(0, Math.floor(y0)), by = Math.min(grid.maxY, Math.ceil(y1));
-    worldTf();
-    ctx.fillStyle = '#cdb97f';
-    for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) if (grid.land[y * grid.w + x]) ctx.fillRect(x - 0.5, y - 0.5, 1, 1);
-    // сетка полей
-    ctx.lineWidth = 1 / s; ctx.strokeStyle = 'rgba(0,0,0,.18)';
-    ctx.beginPath();
-    for (let x = ax; x <= bx + 1; x++) { ctx.moveTo(x - 0.5, ay - 0.5); ctx.lineTo(x - 0.5, by + 0.5); }
-    for (let y = ay; y <= by + 1; y++) { ctx.moveTo(ax - 0.5, y - 0.5); ctx.lineTo(bx + 0.5, y - 0.5); }
-    ctx.stroke();
-    // связи между соседними полями суши (1 инь между центрами)
-    if (s >= 14) {
-      ctx.strokeStyle = 'rgba(80,60,20,.45)'; ctx.lineWidth = 1.5 / s;
-      ctx.beginPath();
-      for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) {
-        if (!grid.isLand(x, y)) continue;
-        if (grid.isLand(x + 1, y)) { ctx.moveTo(x, y); ctx.lineTo(x + 1, y); }
-        if (grid.isLand(x, y + 1)) { ctx.moveTo(x, y); ctx.lineTo(x, y + 1); }
-      }
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(80,60,20,.7)';
-      const r = Math.min(0.12, 3 / s);
-      for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) if (grid.isLand(x, y)) ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-    }
-    ctx.lineWidth = 1.5 / s; ctx.strokeStyle = 'rgba(138,119,72,.9)'; ctx.stroke(landPath);
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const box = (f, color, width) => {
-    const [sx, sy] = toScreen(f.x - 0.5, f.y + 0.5), size = Math.max(s, 8);
-    const off = (size - s) / 2;
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.strokeRect(sx - off, sy - off, size, size);
-  };
-  if (hover && s >= 6) box(hover, 'rgba(255,255,255,.9)', 1.5);
-  if (current) {
-    box(current, '#b0412e', 3);
-    if (s < 6) { const [sx, sy] = toScreen(current.x, current.y); ctx.fillStyle = '#b0412e'; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, 7); ctx.fill(); }
-  }
-}
-
-// ---------- управление ----------
-let drag = null;
-canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', (e) => {
-  const r = canvas.getBoundingClientRect();
-  if (drag) {
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; canvas.classList.add('dragging'); }
-    if (drag.moved) { cam.x = drag.cx - dx / cam.s; cam.y = drag.cy + dy / cam.s; }
-  }
-  const [wx, wy] = toWorld(e.clientX - r.left, e.clientY - r.top);
-  const x = Math.round(wx), y = Math.round(wy);
-  hover = { x, y };
-  let code = ''; try { code = formatCode(x, y); } catch { /* вне формата */ }
-  $('hover').textContent = code ? `${code} · x ${fmt(x)}, y ${fmt(y)} иней · ${KIND[grid.kind(x, y)]}` : '';
-  draw();
-});
-canvas.addEventListener('pointerup', (e) => {
-  canvas.classList.remove('dragging');
-  if (drag && !drag.moved && hover) { try { go(fieldPath(hover.x, hover.y)); } catch { /* вне формата */ } }
-  drag = null;
-});
-canvas.addEventListener('pointerleave', () => { hover = null; $('hover').textContent = ''; draw(); });
-function zoomAt(k, sx = W() / 2, sy = H() / 2) {
-  const [wx, wy] = toWorld(sx, sy);
-  cam.s = Math.min(80, Math.max(0.05, cam.s * k));
-  cam.x = wx - (sx - W() / 2) / cam.s; cam.y = wy + (sy - H() / 2) / cam.s;
-  draw();
-}
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const r = canvas.getBoundingClientRect();
-  zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
-}, { passive: false });
-document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => zoomAt(Number(b.dataset.zoom))));
-document.querySelector('[data-fit]').addEventListener('click', fit);
+// ---------- старт ----------
+const LEGEND = [['#cfc48a', 'луг'], ['#d9c58f', 'степь'], ['#93a86a', 'лесная почва'], ['#8f9c84', 'болото'], ['#e8dcae', 'песок'], ['#a49d92', 'скалы'], ['#2f6585', 'вода']]
+  .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
+const load = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r; });
+const [fc, sfc, objs] = await Promise.all([
+  load('/data/continent.geojson').then((r) => r.json()),
+  load('/data/surface.geojson').then((r) => r.json()),
+  load('/data/objects/index.json').then((r) => r.json()),
+]);
+props = fc.features[0].properties;
+grid = new FieldGrid(fc.features[0]);
+surface = new Surface(sfc);
+view = new MapView($('map'), { grid, surface: sfc, objects: { ...objs, base: '/data/objects' }, relief: '/data/relief.png' });
+view.onHover = (f) => {
+  if (!f) { $('hover').textContent = ''; return; }
+  let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }
+  $('hover').textContent = code ? `${code} · x ${fmt(f.x)}, y ${fmt(f.y)} иней · ${KIND[grid.kind(f.x, f.y)]}` : '';
+};
+view.onPick = (f) => { try { go(fieldPath(f.x, f.y)); } catch { /* вне формата */ } };
+document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
+document.querySelector('[data-fit]').addEventListener('click', () => view.fit());
 window.addEventListener('keydown', (e) => {
   if (!current || e.target.closest('input')) return;
-  const map = { ArrowUp: [0, 1], ArrowRight: [1, 0], ArrowDown: [0, -1], ArrowLeft: [-1, 0] }[e.key];
-  if (!map) return;
+  const d = { ArrowUp: [0, 1], ArrowRight: [1, 0], ArrowDown: [0, -1], ArrowLeft: [-1, 0] }[e.key];
+  if (!d) return;
   e.preventDefault();
-  try { go(fieldPath(current.x + map[0], current.y + map[1])); } catch { /* вне формата */ }
+  try { go(fieldPath(current.x + d[0], current.y + d[1])); } catch { /* вне формата */ }
 });
-window.addEventListener('resize', resize);
-
-// ---------- старт ----------
-const fc = await (await fetch('/data/continent.geojson')).json();
-const feature = fc.features[0];
-props = feature.properties;
-grid = new FieldGrid(feature);
-landPath = new Path2D();
-for (const ring of grid.rings) { landPath.moveTo(ring[0][0], ring[0][1]); for (let i = 1; i < ring.length; i++) landPath.lineTo(ring[i][0], ring[i][1]); landPath.closePath(); }
-resize();
 if (location.pathname === '/' || location.pathname === '/index.html') history.replaceState(null, '', '/map');
-fit();
+view.fit(true);
 route();

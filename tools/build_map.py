@@ -33,6 +33,32 @@ AREA_MI2 = 2241.7
 TARGET_YIN2 = AREA_MI2 * (M_PER_MILE / M_PER_YIN) ** 2
 
 
+def chaikin_ring(coords, n=3):
+    pts = list(coords)[:-1]
+    for _ in range(n):
+        out = []
+        for i in range(len(pts)):
+            (ax, ay), (bx, by) = pts[i], pts[(i + 1) % len(pts)]
+            out += [(0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by), (0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by)]
+        pts = out
+    return pts + [pts[0]]
+
+
+def smooth_coast(geom, tol=0.35):
+    from shapely.geometry import Polygon, MultiPolygon
+    parts = []
+    for p in getattr(geom, "geoms", [geom]):
+        p = p.simplify(2.2)  # убрать пиксельные ступеньки, затем скруглить
+        if p.is_empty or p.area < 4:
+            continue
+        q = Polygon(chaikin_ring(p.exterior.coords), [chaikin_ring(h.coords) for h in p.interiors]).simplify(tol)
+        parts.append(q if q.is_valid else q.buffer(0))
+    flat = []
+    for q in parts:
+        flat += list(getattr(q, "geoms", [q]))
+    return MultiPolygon(flat)
+
+
 def rnd(geom, nd=2):
     def r(c):
         if isinstance(c[0], (int, float)):
@@ -51,6 +77,11 @@ def main():
     # поворот на 90° по часовой стрелке: (x, y) -> (y, W - x)
     gw = game.bounds[2]
     game = affine_transform(game, [0, 1, -1, 0, 0, gw])
+    # исходник обведён по пикселям картинки (ступеньки ~4 иня) — сглаживаем береговую линию
+    game = smooth_coast(game)
+    k2 = (TARGET_YIN2 / game.area) ** 0.5  # вернуть точную площадь после сглаживания
+    gx0, gy0 = game.bounds[0], game.bounds[1]
+    game = affine_transform(game, [k2, 0, 0, k2, -gx0 * k2, -gy0 * k2])
     out_geom = rnd(game)
     check = shape(out_geom)
     _, _, w, h = check.bounds

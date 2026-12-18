@@ -1,4 +1,4 @@
-:root { --sea:#24506b; --land:#cdb97f; --ink:#1d2a33; --muted:#5d6a72; --line:#d8dcd5; --accent:#b0412e; }
+:root { --sea:#2f6585; --land:#cdb97f; --ink:#1d2a33; --muted:#5d6a72; --line:#d8dcd5; --accent:#b0412e; }
 * { box-sizing:border-box; }
 html, body { height:100%; }
 body { margin:0; font:15px/1.45 system-ui, sans-serif; color:var(--ink); background:#eef0ec; display:flex; }
@@ -33,3 +33,6 @@ canvas.dragging { cursor:grabbing; }
 .zoom { position:absolute; right:12px; top:12px; display:flex; flex-direction:column; gap:4px; }
 .zoom button { width:34px; height:34px; padding:0; background:#fff; color:var(--ink); border-color:var(--line); font-size:18px; }
 @media (max-width:760px) { body { flex-direction:column; } aside { width:auto; border-right:0; border-bottom:1px solid var(--line); max-height:48vh; } main { height:52vh; flex:none; } }
+canvas { touch-action:none; }
+.legend { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:13px; color:var(--muted); }
+.legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; border:1px solid rgba(0,0,0,.15); }

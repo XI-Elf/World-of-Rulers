@@ -7,8 +7,10 @@ const fc = JSON.parse(readFileSync(new URL('../data/continent.geojson', import.m
 const grid = new FieldGrid(fc.features[0]);
 
 test('границы карты в инях', () => {
-  assert.equal(grid.maxX, 5802);
-  assert.equal(grid.maxY, 2065);
+  const p = fc.features[0].properties;
+  assert.equal(grid.maxX, Math.floor(p.width_yin));
+  assert.equal(grid.maxY, Math.floor(p.height_yin));
+  assert.ok(grid.maxX >= 5800 && grid.maxY >= 2064);
   assert.equal(grid.kind(-1, 0), 'outside');
   assert.equal(grid.kind(0, 2066), 'outside');
 });
