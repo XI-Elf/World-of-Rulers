@@ -20,17 +20,19 @@ test('море вокруг материка и суша внутри', () => {
   assert.ok(s.at(2900, 1000).surface);
 });
 
-test('объекты хранятся отдельно от поверхности', () => {
+test('объекты хранятся отдельно от поверхности; деревьев нет', () => {
   const idx = read('objects/index.json');
   assert.deepEqual(idx.schema, ['type', 'variant', 'x', 'y', 'size_yin']);
-  const total = Object.values(idx.chunks).reduce((a, c) => a + c.count, 0);
-  assert.ok(total > 100000, String(total));
-  const [key, meta] = Object.entries(idx.chunks)[0];
-  const chunk = read(`objects/${meta.file}`);
-  assert.equal(chunk.objects.length, meta.count);
-  const [i, j] = key.split(',').map(Number);
-  for (const [, , x, y] of chunk.objects) {
-    assert.ok(Math.floor(x / idx.chunk_size_yin) === i && Math.floor(y / idx.chunk_size_yin) === j);
+  assert.ok(!('tree' in idx.variants), 'деревья убраны');
+  assert.ok(Array.isArray(idx.variants.building));
+  for (const [key, meta] of Object.entries(idx.chunks)) {
+    const chunk = read(`objects/${meta.file}`);
+    assert.equal(chunk.objects.length, meta.count);
+    const [i, j] = key.split(',').map(Number);
+    for (const [type, , x, y] of chunk.objects) {
+      assert.notEqual(type, 'tree');
+      assert.ok(Math.floor(x / idx.chunk_size_yin) === i && Math.floor(y / idx.chunk_size_yin) === j);
+    }
   }
   assert.ok(!fc.features.some((f) => f.properties.layer === 'objects'));
 });
