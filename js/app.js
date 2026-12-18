@@ -48,7 +48,7 @@ function renderOverview() {
       <dt>Гексы</dt><dd>x 0…${grid.maxX}, ряды 0…${grid.maxY}</dd>
     </dl>
     <p class="muted small">Каждое поле открывается по своему адресу, например
-      <a href="/map/02900E01000N" data-nav>/map/02900E01000N</a>. Приблизьте карту, чтобы увидеть сетку полей и их связи.</p>
+      <a href="/map/02900E01000N" data-nav>/map/02900E01000N</a>. Наведите курсор, чтобы увидеть границы поля.</p>
     <div class="legend">${LEGEND}</div>
     <div><label>Геология (кнопка «Г» на карте)</label><div class="legend">${GEO_LEGEND}</div></div>
     <div><label>Месторождения (ромбы на карте)</label><div class="legend">${RES_LEGEND}</div></div>`;
@@ -130,7 +130,7 @@ function surfaceRows(x, y, kind) {
   rows += `<dt>Объекты</dt><dd id="objs">…</dd>`;
   view.objectsInCell(x, y).then((n) => {
     const el = $('objs');
-    if (el && current && current.x === x && current.y === y) el.textContent = n ? `деревьев: ${n}` : 'нет';
+    if (el && current && current.x === x && current.y === y) el.textContent = n ? String(n) : 'нет';
   });
   return rows;
 }

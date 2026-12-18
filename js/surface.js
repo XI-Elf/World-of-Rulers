@@ -1,5 +1,5 @@
 // Поверхность карты из data/surface.geojson: море, суша, типы поверхности, пояса высот, озёра, реки.
-// Все координаты — в инях. Деревья и здания сюда не входят (data/objects.json).
+// Все координаты — в инях. Здания и другие объекты сюда не входят (data/objects/).
 
 export const GEOLOGY_NAMES = { granite: 'гранит', basalt: 'базальт', limestone: 'известняк', sandstone: 'песчаник', slate: 'сланец', marble: 'мрамор', clay: 'глина', alluvium: 'аллювий (песок и галька)', peat: 'торф' };
 export const RESOURCE_NAMES = { stone: 'камень', iron: 'железная руда', copper: 'медная руда', tin: 'оловянная руда', lead_silver: 'свинцово-серебряная руда', gold: 'золото', coal: 'уголь', salt: 'соль', clay: 'глина', sand: 'песок', gravel: 'гравий', peat: 'торф', guano: 'гуано' };

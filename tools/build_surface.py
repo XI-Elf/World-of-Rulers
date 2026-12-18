@@ -3,7 +3,7 @@
 Вход:  data/continent.geojson — контур суши в инях (не меняется: координаты полей и ссылки сохраняются).
 Выход: data/surface.geojson   — море, озёра, реки, типы поверхности, пояса высот (всё в инях);
        data/relief.png        — теневая отмывка рельефа для отрисовки (производная от высот);
-       data/objects/          — деревья и другие игровые объекты, отдельно от поверхности (куски 256×256 иней).
+       data/objects/          — игровые объекты (здания и т. п.), отдельно от поверхности (куски 256×256 иней); сейчас пусто.
 
 Генерация детерминирована (SEED). Запуск: python3 tools/build_surface.py
 """
@@ -472,44 +472,20 @@ rgba[..., :3] = np.where(delta[..., None] > 0, 255, 30)
 rgba[..., 3] = (a * 255 * landm).astype(np.uint8)
 Image.fromarray(rgba[::-1]).save(DATA / "relief.png", optimize=True)  # строка 0 = север
 
-# ---------- объекты: деревья (отдельно от поверхности, по кускам 256×256 иней) ----------
-SPECIES = ["сосна", "ель", "дуб", "берёза", "липа"]
+# ---------- объекты (отдельно от поверхности, по кускам 256×256 иней) ----------
+# Деревьев на карте нет (решение 2026-12-18). Слой и его схема остаются для зданий
+# и других объектов: index.json + файлы кусков c_i_j.json.
 CHUNK = 256
-TREE_DENSITY = {"forest": 0.25, "meadow": 0.004, "steppe": 0.0015, "marsh": 0.02}  # деревьев на поле (1 кв. инь)
-xs, ys = [], []
-for name, dens in TREE_DENSITY.items():
-    m = (cls == CLASSES.index(name)) & landm
-    rr, cc = np.nonzero(m)
-    n = rng.poisson(dens * C * C, size=rr.size)
-    rr, cc = np.repeat(rr, n), np.repeat(cc, n)
-    xs.append(x0 + (cc + rng.random(cc.size)) * C)
-    ys.append(y0 + (rr + rng.random(rr.size)) * C)
-tx, ty = np.concatenate(xs), np.concatenate(ys)
-if not rivers_union.is_empty:
-    from shapely import contains_xy
-    keep = ~contains_xy(rivers_union.buffer(0.3), tx, ty)
-    tx, ty = tx[keep], ty[keep]
-variant = rng.integers(len(SPECIES), size=tx.size)
-size = rng.uniform(0.25, 0.6, size=tx.size)
 objdir = DATA / "objects"
 objdir.mkdir(exist_ok=True)
 for f in objdir.glob("*.json"):
     f.unlink()
-ci, cj = np.floor(tx / CHUNK).astype(int), np.floor(ty / CHUNK).astype(int)
-chunks = {}
-for k in np.lexsort((tx, cj, ci)):
-    chunks.setdefault((int(ci[k]), int(cj[k])), []).append(["tree", int(variant[k]), round(float(tx[k]), 1), round(float(ty[k]), 1), round(float(size[k]), 1)])
 index = {"version": 1, "units": "инь", "chunk_size_yin": CHUNK, "schema": ["type", "variant", "x", "y", "size_yin"],
-         "variants": {"tree": SPECIES, "building": []}, "chunks": {}}
-for (i, j), objs in sorted(chunks.items()):
-    name = f"c_{i}_{j}.json"
-    (objdir / name).write_text(json.dumps({"chunk": [i, j], "objects": objs}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    index["chunks"][f"{i},{j}"] = {"file": name, "count": len(objs)}
+         "variants": {"building": []}, "chunks": {}}
 (objdir / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-objs = tx
 areas = {n: round(g.area / 60) for n, g in surf_geoms.items()}
 print("elev pct", np.percentile(elev[landm], [10, 50, 90, 99]).round(1))
-print("grid", nx, ny, "max elev", round(float(elev.max()), 1), "rivers", len(rivers), "lakes", len(lakes), "trees", len(objs))
+print("grid", nx, ny, "max elev", round(float(elev.max()), 1), "rivers", len(rivers), "lakes", len(lakes))
 print("surface цин:", areas, "land цин:", round(land.area / 60))
 print("mountains", len(mountains), "outcrops", len(outcrops), "deposits", len(deposit_feats))
 import collections

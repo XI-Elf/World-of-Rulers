@@ -73,7 +73,7 @@ export class MapView {
       else if (p.layer === 'geology') this.geology.push({ kind: p.kind, path });
       else if (p.layer === 'deposit') this.deposits.push({ ...p, path });
     }
-    // объекты (деревья, здания…) — отдельный слой, грузится кусками по мере приближения
+    // объекты (здания и т. п.) — отдельный слой, грузится кусками по мере приближения
     this.objIndex = objects;
     this.objBase = objects.base;
     this.chunks = new Map(); // "i,j" -> {state, list, cells}
@@ -182,7 +182,7 @@ export class MapView {
   }
 
   // ---------- отрисовка ----------
-  // Векторная сцена (суша, поверхность, рельеф, реки, деревья, сетка) дорогая: сотни тысяч
+  // Векторная сцена (суша, поверхность, рельеф, реки, месторождения) дорогая: сотни тысяч
   // вершин. Поэтому она рисуется в закадровый холст с запасом 25% по краям, а каждый кадр
   // только переносит/масштабирует этот снимок и рисует поверх наведение и выделение.
   // Полная перерисовка — когда камера остановилась (~120 мс простоя) или снимок уже
@@ -277,7 +277,7 @@ export class MapView {
     }
     this.#paintObjects(s);
     this.#paintDeposits(s);
-    this.#paintGrid(s);
+    // линий сетки гексов (швов) на карте нет: поле видно при наведении и выделении
   }
 
   setGeology(on) { this.showGeology = on; this.invalidate(true); }
@@ -349,7 +349,6 @@ export class MapView {
       for (const o of c.list) {
         if (o.x < ax || o.x > bx || o.y < ay || o.y > by) continue;
         const r = Math.max(o.size, 0.8 / s);
-        // деревья остаются в данных (счёт в карточке поля), но кружками на карте не рисуются
         if (o.type === 'building') {
           ctx.fillStyle = '#7a4b33'; ctx.fillRect(o.x - r, o.y - r, 2 * r, 2 * r);
         }
@@ -363,64 +362,6 @@ export class MapView {
     ctx.moveTo(X + HEX_V[0][0], Y + HEX_V[0][1]);
     for (let k = 1; k < 6; k++) ctx.lineTo(X + HEX_V[k][0], Y + HEX_V[k][1]);
     ctx.closePath();
-  }
-
-  #gridPattern(ctx, s, dpr, alpha) {
-    const P = 2 * ROW_H; // период по y
-    const tw = Math.max(2, Math.round(s * dpr)), th = Math.max(2, Math.round(s * dpr * P));
-    const key = `${tw},${th},${alpha.toFixed(3)}`;
-    if (this.gridTile && this.gridTile.key === key && this.gridTile.ctx === ctx) return this.gridTile.pattern;
-    const tile = Object.assign(document.createElement('canvas'), { width: tw, height: th });
-    const t = tile.getContext('2d');
-    t.setTransform(tw, 0, 0, th / P, 0, 0); // плитка в мировых единицах: 1 × √3
-    t.strokeStyle = `rgba(40,40,30,${alpha})`; t.lineWidth = 1 / s; t.lineJoin = 'miter'; t.lineCap = 'butt';
-    t.beginPath();
-    // у каждого гекса только З, СЗ и СВ стороны — остальные принадлежат соседям
-    for (let y = -1; y <= 2; y++) for (let x = -1; x <= 1; x++) {
-      const X = x + 0.5 * (y & 1), Y = y * ROW_H, v = HEX_V;
-      t.moveTo(X + v[3][0], Y + v[3][1]); t.lineTo(X + v[2][0], Y + v[2][1]);
-      t.lineTo(X + v[1][0], Y + v[1][1]); t.lineTo(X + v[0][0], Y + v[0][1]);
-    }
-    t.stroke();
-    const pattern = ctx.createPattern(tile, 'repeat');
-    pattern.setTransform(new DOMMatrix([1 / tw, 0, 0, P / th, 0, 0]));
-    this.gridTile = { key, ctx, pattern };
-    return pattern;
-  }
-
-  #paintGrid(s) {
-    const { ctx, grid } = this;
-    const ga = smooth(6, 14, s);
-    const dpr = window.devicePixelRatio || 1;
-    if (ga > 0.01) {
-      const [vx0, vy0, vx1, vy1] = this.#visible(1);
-      const ax = Math.max(0, Math.floor(vx0) - 1), bx = Math.min(grid.maxX, Math.ceil(vx1) + 1);
-      const ay = Math.max(0, Math.floor(vy0 / ROW_H) - 1), by = Math.min(grid.maxY, Math.ceil(vy1 / ROW_H) + 1);
-      if (ax <= bx && ay <= by) {
-        // Сетка периодична: период 1 инь по x и √3 по y (два ряда). Рисуем одну плитку
-        // в масштабе экрана и заливаем ею видимую область — одна заливка вместо десятков
-        // тысяч отрезков.
-        ctx.fillStyle = this.#gridPattern(ctx, s, dpr, 0.24 * ga);
-        const gx0 = Math.max(vx0, -1), gx1 = Math.min(vx1, grid.maxX + 1.5);
-        const gy0 = Math.max(vy0, -ROW_H), gy1 = Math.min(vy1, (grid.maxY + 1) * ROW_H);
-        if (gx1 > gx0 && gy1 > gy0) ctx.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
-        const la = smooth(40, 64, s);
-        if (la > 0.01) { // связи между соседними гексами суши, 1 инь между центрами
-          ctx.strokeStyle = `rgba(70,50,20,${0.45 * la})`; ctx.lineWidth = 2 / s;
-          ctx.beginPath();
-          for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) {
-            if (!grid.isLand(x, y)) continue;
-            const c = hexCenter(x, y);
-            const nbs = [[x + 1, y], ...(y % 2 ? [[x, y + 1], [x + 1, y + 1]] : [[x - 1, y + 1], [x, y + 1]])];
-            for (const [nx, ny] of nbs) if (grid.isLand(nx, ny)) { // связка через общую сторону
-              const d = hexCenter(nx, ny);
-              ctx.moveTo(c.X + (d.X - c.X) * 0.32, c.Y + (d.Y - c.Y) * 0.32); ctx.lineTo(c.X + (d.X - c.X) * 0.68, c.Y + (d.Y - c.Y) * 0.68);
-            }
-          }
-          ctx.stroke();
-        }
-      }
-    }
   }
 
   /** Наведение и выделение — рисуются каждый кадр поверх снимка сцены, это дёшево. */
