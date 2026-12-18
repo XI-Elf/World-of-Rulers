@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Surface } from '../js/surface.js';
+
+const read = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url)));
+const fc = read('surface.geojson');
+const s = new Surface(fc);
+
+test('GeoJSON поверхности: море, суша, типы, высоты, озёра, реки', () => {
+  const kinds = new Set(fc.features.map((f) => `${f.properties.layer}:${f.properties.kind}`));
+  for (const k of ['water:sea', 'land:land', 'surface:forest', 'surface:steppe', 'surface:marsh', 'surface:sand', 'surface:rock', 'relief:elevation', 'water:lake', 'water:river']) {
+    assert.ok(kinds.has(k), k);
+  }
+});
+
+test('море вокруг материка и суша внутри', () => {
+  assert.equal(s.at(-100, -100).water, 'sea');
+  assert.equal(s.at(2900, 1000).water, null);
+  assert.ok(s.at(2900, 1000).surface);
+});
+
+test('объекты хранятся отдельно от поверхности', () => {
+  const idx = read('objects/index.json');
+  assert.deepEqual(idx.schema, ['type', 'variant', 'x', 'y', 'size_yin']);
+  const total = Object.values(idx.chunks).reduce((a, c) => a + c.count, 0);
+  assert.ok(total > 100000, String(total));
+  const [key, meta] = Object.entries(idx.chunks)[0];
+  const chunk = read(`objects/${meta.file}`);
+  assert.equal(chunk.objects.length, meta.count);
+  const [i, j] = key.split(',').map(Number);
+  for (const [, , x, y] of chunk.objects) {
+    assert.ok(Math.floor(x / idx.chunk_size_yin) === i && Math.floor(y / idx.chunk_size_yin) === j);
+  }
+  assert.ok(!fc.features.some((f) => f.properties.layer === 'objects'));
+});
+
+test('геология покрывает сушу, месторождения есть по всей карте', () => {
+  const geo = fc.features.filter((f) => f.properties.layer === 'geology').map((f) => f.properties.kind);
+  for (const k of ['granite', 'basalt', 'limestone', 'sandstone', 'slate', 'marble', 'clay', 'alluvium', 'peat']) assert.ok(geo.includes(k), k);
+  const dep = fc.features.filter((f) => f.properties.layer === 'deposit');
+  assert.ok(dep.length > 500, String(dep.length));
+  const res = new Set(dep.flatMap((f) => f.properties.resources));
+  for (const r of ['stone', 'iron', 'copper', 'tin', 'gold', 'coal', 'salt', 'clay', 'sand', 'peat']) assert.ok(res.has(r), r);
+  // горы и скалы разбросаны по всему материку: в каждой полосе по 600 иней с запада на восток есть месторождение камня
+  const xs = dep.filter((f) => f.properties.resources.includes('stone')).map((f) => f.properties.center[0]);
+  for (let x = 0; x < 5400; x += 600) assert.ok(xs.some((v) => v >= x && v < x + 600), `полоса ${x}`);
+  const g = s.at(2900, 866);
+  assert.ok(g.geology);
+});
