@@ -22,8 +22,8 @@ from shapely.affinity import affine_transform
 from shapely.validation import make_valid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC = ROOT / "map" / "source_outline.geojson"
-OUT = ROOT / "map" / "continent.geojson"
+SRC = ROOT / "data" / "source_outline.geojson"
+OUT = ROOT / "data" / "continent.geojson"
 
 M_PER_YIN = 100 / 3
 M2_PER_QING = 200_000 / 3
