@@ -7,8 +7,10 @@
 Метод: координаты исходного контура трактуются как плоская сетка
 (lon → x, lat → y, как они записаны), затем контур равномерно
 масштабируется так, чтобы площадь суши равнялась 2241,7 кв. миль.
-Начало координат — юго-западный угол охватывающего прямоугольника,
-x — на восток, y — на север. Координаты в инях, округление до 0,01.
+После этого карта повёрнута на 90° по часовой стрелке (бывший север
+исходника смотрит на восток). Начало координат — юго-западный угол
+охватывающего прямоугольника, x — на восток, y — на север.
+Координаты в инях, округление до 0,01.
 
 Запуск: python3 tools/build_map.py
 """
@@ -46,6 +48,9 @@ def main():
     minx, miny, _, _ = geom.bounds
     k = (TARGET_YIN2 / geom.area) ** 0.5
     game = affine_transform(geom, [k, 0, 0, k, -minx * k, -miny * k])
+    # поворот на 90° по часовой стрелке: (x, y) -> (y, W - x)
+    gw = game.bounds[2]
+    game = affine_transform(game, [0, 1, -1, 0, 0, gw])
     out_geom = rnd(game)
     check = shape(out_geom)
     _, _, w, h = check.bounds
@@ -61,6 +66,7 @@ def main():
         "area_km2": round(check.area * M_PER_YIN ** 2 / 1e6, 2),
         "area_mi2": round(check.area * (M_PER_YIN / M_PER_MILE) ** 2, 2),
         "scale_yin_per_source_degree": round(k, 4),
+        "rotation": "90° по часовой стрелке относительно исходного контура",
     }
     OUT.write_text(json.dumps({"type": "FeatureCollection", "name": "World of Rulers — материк",
                                "features": [{"type": "Feature", "properties": props, "geometry": out_geom}]},
