@@ -48,7 +48,7 @@ function renderOverview() {
       <dt>Гексы</dt><dd>x 0…${grid.maxX}, ряды 0…${grid.maxY}</dd>
     </dl>
     <p class="muted small">Каждое поле открывается по своему адресу, например
-      <a href="/map/02900E01000N" data-nav>/map/02900E01000N</a>. Приблизьте карту, чтобы увидеть деревья, сетку полей и их связи.</p>
+      <a href="/map/02900E01000N" data-nav>/map/02900E01000N</a>. Приблизьте карту, чтобы увидеть сетку полей и их связи.</p>
     <div class="legend">${LEGEND}</div>
     <div><label>Геология (кнопка «Г» на карте)</label><div class="legend">${GEO_LEGEND}</div></div>
     <div><label>Месторождения (ромбы на карте)</label><div class="legend">${RES_LEGEND}</div></div>`;
@@ -156,6 +156,7 @@ props = fc.features[0].properties;
 grid = new FieldGrid(fc.features[0]);
 surface = new Surface(sfc);
 view = new MapView($('map'), { grid, surface: sfc, objects: { ...objs, base: '/data/objects' }, relief: '/data/relief.png' });
+window.__view = view; // для замеров производительности
 view.onHover = (f) => {
   if (!f) { $('hover').textContent = ''; return; }
   let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }

@@ -14,7 +14,6 @@ const STYLE = {
 };
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
 export const RESOURCE_COLORS = { stone: '#8c8577', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead_silver: '#5f6b7a', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };
-const TREE_COLORS = ['#4f6b37', '#3f5e34', '#5d7a3a', '#6b8a45', '#58773c'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -48,7 +47,7 @@ export class MapView {
     this.onPick = () => {};
     this.#prepare(surface, objects);
     this.relief = new Image();
-    this.relief.onload = () => this.draw();
+    this.relief.onload = () => this.invalidate();
     this.relief.src = relief;
     this.#bind();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -93,7 +92,7 @@ export class MapView {
         const h = hexAt(x, y), k = `${h.x},${h.y}`;
         c.cells.set(k, (c.cells.get(k) || 0) + 1);
       }
-      this.draw();
+      this.invalidate();
       return c;
     }).catch(() => { this.chunks.delete(key); return c; });
     this.chunks.set(key, c);
@@ -108,8 +107,9 @@ export class MapView {
   }
 
   // ---------- камера ----------
-  get W() { return this.canvas.clientWidth; }
-  get H() { return this.canvas.clientHeight; }
+  // W/H — размер области отрисовки в css-пикселях; при рендере кэша подменяются на его размер
+  get W() { return this._vw ?? this.canvas.clientWidth; }
+  get H() { return this._vh ?? this.canvas.clientHeight; }
   toWorld(sx, sy) { return [this.cam.x + (sx - this.W / 2) / this.cam.s, this.cam.y - (sy - this.H / 2) / this.cam.s]; }
   toScreen(x, y) { return [(x - this.cam.x) * this.cam.s + this.W / 2, this.H / 2 - (y - this.cam.y) * this.cam.s]; }
   get minScale() { return Math.min(this.W / (this.grid.maxX + 400), this.H / (this.grid.maxY * ROW_H + 400)) * 0.6; }
@@ -118,7 +118,7 @@ export class MapView {
     const dpr = window.devicePixelRatio || 1;
     this.canvas.width = Math.round(this.W * dpr);
     this.canvas.height = Math.round(this.H * dpr);
-    this.draw();
+    this.invalidate(true);
   }
 
   fitScale() { return Math.min((this.W - 40) / (this.grid.maxX + 1), (this.H - 40) / (this.grid.maxY * ROW_H + 1)); }
@@ -142,6 +142,13 @@ export class MapView {
   }
 
   setSelected(f) { this.selected = f; this.draw(); }
+
+  /** Сцена (всё, кроме наведения/выделения) устарела: перерисовать кэш (сразу или в простое). */
+  invalidate(now = false) {
+    if (this.cache) this.cache.dirty = true;
+    if (now) this.cache = null;
+    this.draw();
+  }
 
   #step(now) {
     const t = this.target;
@@ -169,13 +176,55 @@ export class MapView {
     this.raf = requestAnimationFrame((now) => {
       this.raf = 0;
       const moving = this.#step(now) || this.#inertia();
-      this.#paint();
+      this.#paint(moving || this.pointers.size > 0);
       if (moving) this.draw();
     });
   }
 
   // ---------- отрисовка ----------
-  #paint() {
+  // Векторная сцена (суша, поверхность, рельеф, реки, деревья, сетка) дорогая: сотни тысяч
+  // вершин. Поэтому она рисуется в закадровый холст с запасом 25% по краям, а каждый кадр
+  // только переносит/масштабирует этот снимок и рисует поверх наведение и выделение.
+  // Полная перерисовка — когда камера остановилась (~120 мс простоя) или снимок уже
+  // не покрывает экран / слишком растянут.
+  #paint(moving) {
+    const { ctx, cam } = this, dpr = window.devicePixelRatio || 1;
+    const W = this.W, H = this.H;
+    let c = this.cache;
+    const place = () => {
+      const k = cam.s / c.cam.s;
+      const ox = (c.cam.x - cam.x) * cam.s - (c.w / 2) * k + W / 2;
+      const oy = H / 2 + (c.cam.y - cam.y) * cam.s - (c.h / 2) * k;
+      return { k, ox, oy, covers: ox <= 0.5 && oy <= 0.5 && ox + c.w * k >= W - 0.5 && oy + c.h * k >= H - 0.5 };
+    };
+    let pl = c && place();
+    if (!c || !pl.covers || pl.k < 0.55 || pl.k > 2.2 || (!moving && c.dirty)) { this.#renderCache(); c = this.cache; pl = place(); }
+    clearTimeout(this.idleTimer);
+    const exact = c.cam.x === cam.x && c.cam.y === cam.y && c.cam.s === cam.s;
+    if (!exact || c.dirty) this.idleTimer = setTimeout(() => { if (!this.target && !this.vel) this.invalidate(); }, 120);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+    ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
+    this.#paintMarks(cam.s);
+  }
+
+  #renderCache() {
+    const dpr = window.devicePixelRatio || 1, M = 0.25;
+    const vw = this.canvas.clientWidth, vh = this.canvas.clientHeight;
+    // запас целый и одинаковый с двух сторон — снимок ложится на экран без полупиксельного сдвига
+    const w = vw + 2 * Math.ceil(vw * M), h = vh + 2 * Math.ceil(vh * M);
+    const old = this.cache;
+    const canvas = old && old.canvas.width === Math.round(w * dpr) && old.canvas.height === Math.round(h * dpr)
+      ? old.canvas : Object.assign(document.createElement('canvas'), { width: Math.round(w * dpr), height: Math.round(h * dpr) });
+    const main = this.ctx;
+    this.ctx = canvas.getContext('2d'); this._vw = w; this._vh = h;
+    try { this.#paintScene(); } finally { this.ctx = main; this._vw = this._vh = undefined; }
+    this.cache = { canvas, w, h, cam: { ...this.cam }, dirty: false };
+    this.stats = (this.stats || 0) + 1; // число полных перерисовок (для замеров)
+  }
+
+  #paintScene() {
     const { ctx, cam } = this, dpr = window.devicePixelRatio || 1, s = cam.s;
     const W = this.W, H = this.H;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -231,13 +280,22 @@ export class MapView {
     this.#paintGrid(s);
   }
 
-  setGeology(on) { this.showGeology = on; this.draw(); }
+  setGeology(on) { this.showGeology = on; this.invalidate(true); }
 
   #paintDeposits(s) {
     const { ctx } = this, dpr = window.devicePixelRatio || 1;
     const [ax, ay, bx, by] = this.#visible(40);
     const outline = smooth(0.6, 1.5, s);
     if (outline > 0.01) { // границы месторождений
+      // у гор и скал зона совпадает с серым пятном скал; у прочих (глина, песок, торф…)
+      // своего пятна на карте нет — заливаем зону цветом ресурса
+      for (const d of this.deposits) {
+        if (d.origin === 'гора' || d.origin === 'скалы') continue;
+        const [cx, cy] = d.center;
+        if (cx < ax || cx > bx || cy < ay || cy > by) continue;
+        ctx.globalAlpha = 0.45 * outline; ctx.fillStyle = RESOURCE_COLORS[d.resources[0]]; ctx.fill(d.path, 'evenodd');
+      }
+      ctx.globalAlpha = 1;
       ctx.setLineDash([4 / s, 3 / s]); ctx.lineWidth = 1.4 / s;
       for (const d of this.deposits) {
         const [cx, cy] = d.center;
@@ -279,10 +337,10 @@ export class MapView {
 
   #paintObjects(s) {
     const alpha = smooth(3, 6, s);
-    if (alpha <= 0.01) return;
+    // рисуются только здания; пока их нет — куски объектов для карты даже не грузим
+    if (alpha <= 0.01 || !(this.objIndex.variants?.building || []).length) return;
     const { ctx } = this, [ax, ay, bx, by] = this.#visible(1), C = this.objIndex.chunk_size_yin;
     ctx.globalAlpha = alpha;
-    const detail = s >= 14;
     for (let j = Math.floor(ay / C); j <= Math.floor(by / C); j++) for (let i = Math.floor(ax / C); i <= Math.floor(bx / C); i++) {
       const key = `${i},${j}`;
       if (!this.objIndex.chunks[key]) continue;
@@ -291,11 +349,8 @@ export class MapView {
       for (const o of c.list) {
         if (o.x < ax || o.x > bx || o.y < ay || o.y > by) continue;
         const r = Math.max(o.size, 0.8 / s);
-        if (o.type === 'tree') {
-          if (detail) { ctx.fillStyle = 'rgba(30,40,20,.22)'; ctx.beginPath(); ctx.arc(o.x + r * 0.3, o.y - r * 0.3, r, 0, 7); ctx.fill(); }
-          ctx.fillStyle = TREE_COLORS[o.variant % TREE_COLORS.length];
-          ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 7); ctx.fill();
-        } else if (o.type === 'building') {
+        // деревья остаются в данных (счёт в карточке поля), но кружками на карте не рисуются
+        if (o.type === 'building') {
           ctx.fillStyle = '#7a4b33'; ctx.fillRect(o.x - r, o.y - r, 2 * r, 2 * r);
         }
       }
@@ -310,6 +365,29 @@ export class MapView {
     ctx.closePath();
   }
 
+  #gridPattern(ctx, s, dpr, alpha) {
+    const P = 2 * ROW_H; // период по y
+    const tw = Math.max(2, Math.round(s * dpr)), th = Math.max(2, Math.round(s * dpr * P));
+    const key = `${tw},${th},${alpha.toFixed(3)}`;
+    if (this.gridTile && this.gridTile.key === key && this.gridTile.ctx === ctx) return this.gridTile.pattern;
+    const tile = Object.assign(document.createElement('canvas'), { width: tw, height: th });
+    const t = tile.getContext('2d');
+    t.setTransform(tw, 0, 0, th / P, 0, 0); // плитка в мировых единицах: 1 × √3
+    t.strokeStyle = `rgba(40,40,30,${alpha})`; t.lineWidth = 1 / s; t.lineJoin = 'miter'; t.lineCap = 'butt';
+    t.beginPath();
+    // у каждого гекса только З, СЗ и СВ стороны — остальные принадлежат соседям
+    for (let y = -1; y <= 2; y++) for (let x = -1; x <= 1; x++) {
+      const X = x + 0.5 * (y & 1), Y = y * ROW_H, v = HEX_V;
+      t.moveTo(X + v[3][0], Y + v[3][1]); t.lineTo(X + v[2][0], Y + v[2][1]);
+      t.lineTo(X + v[1][0], Y + v[1][1]); t.lineTo(X + v[0][0], Y + v[0][1]);
+    }
+    t.stroke();
+    const pattern = ctx.createPattern(tile, 'repeat');
+    pattern.setTransform(new DOMMatrix([1 / tw, 0, 0, P / th, 0, 0]));
+    this.gridTile = { key, ctx, pattern };
+    return pattern;
+  }
+
   #paintGrid(s) {
     const { ctx, grid } = this;
     const ga = smooth(6, 14, s);
@@ -319,10 +397,13 @@ export class MapView {
       const ax = Math.max(0, Math.floor(vx0) - 1), bx = Math.min(grid.maxX, Math.ceil(vx1) + 1);
       const ay = Math.max(0, Math.floor(vy0 / ROW_H) - 1), by = Math.min(grid.maxY, Math.ceil(vy1 / ROW_H) + 1);
       if (ax <= bx && ay <= by) {
-        ctx.lineWidth = 1 / s; ctx.strokeStyle = `rgba(40,40,30,${0.24 * ga})`;
-        ctx.beginPath();
-        for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) this.#hexPath(ctx, x, y);
-        ctx.stroke();
+        // Сетка периодична: период 1 инь по x и √3 по y (два ряда). Рисуем одну плитку
+        // в масштабе экрана и заливаем ею видимую область — одна заливка вместо десятков
+        // тысяч отрезков.
+        ctx.fillStyle = this.#gridPattern(ctx, s, dpr, 0.24 * ga);
+        const gx0 = Math.max(vx0, -1), gx1 = Math.min(vx1, grid.maxX + 1.5);
+        const gy0 = Math.max(vy0, -ROW_H), gy1 = Math.min(vy1, (grid.maxY + 1) * ROW_H);
+        if (gx1 > gx0 && gy1 > gy0) ctx.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
         const la = smooth(40, 64, s);
         if (la > 0.01) { // связи между соседними гексами суши, 1 инь между центрами
           ctx.strokeStyle = `rgba(70,50,20,${0.45 * la})`; ctx.lineWidth = 2 / s;
@@ -340,6 +421,12 @@ export class MapView {
         }
       }
     }
+  }
+
+  /** Наведение и выделение — рисуются каждый кадр поверх снимка сцены, это дёшево. */
+  #paintMarks(s) {
+    const { ctx } = this, dpr = window.devicePixelRatio || 1, cam = this.cam;
+    ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (this.W / 2 - cam.x * s), dpr * (this.H / 2 + cam.y * s));
     const mark = (f, color, width) => {
       ctx.save();
       ctx.beginPath(); this.#hexPath(ctx, f.x, f.y);
