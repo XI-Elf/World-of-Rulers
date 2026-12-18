@@ -14,7 +14,6 @@ const STYLE = {
 };
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
 export const RESOURCE_COLORS = { stone: '#8c8577', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead_silver: '#5f6b7a', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };
-const TREE_COLORS = ['#4f6b37', '#3f5e34', '#5d7a3a', '#6b8a45', '#58773c'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -288,6 +287,15 @@ export class MapView {
     const [ax, ay, bx, by] = this.#visible(40);
     const outline = smooth(0.6, 1.5, s);
     if (outline > 0.01) { // границы месторождений
+      // у гор и скал зона совпадает с серым пятном скал; у прочих (глина, песок, торф…)
+      // своего пятна на карте нет — заливаем зону цветом ресурса
+      for (const d of this.deposits) {
+        if (d.origin === 'гора' || d.origin === 'скалы') continue;
+        const [cx, cy] = d.center;
+        if (cx < ax || cx > bx || cy < ay || cy > by) continue;
+        ctx.globalAlpha = 0.45 * outline; ctx.fillStyle = RESOURCE_COLORS[d.resources[0]]; ctx.fill(d.path, 'evenodd');
+      }
+      ctx.globalAlpha = 1;
       ctx.setLineDash([4 / s, 3 / s]); ctx.lineWidth = 1.4 / s;
       for (const d of this.deposits) {
         const [cx, cy] = d.center;
@@ -329,10 +337,10 @@ export class MapView {
 
   #paintObjects(s) {
     const alpha = smooth(3, 6, s);
-    if (alpha <= 0.01) return;
+    // рисуются только здания; пока их нет — куски объектов для карты даже не грузим
+    if (alpha <= 0.01 || !(this.objIndex.variants?.building || []).length) return;
     const { ctx } = this, [ax, ay, bx, by] = this.#visible(1), C = this.objIndex.chunk_size_yin;
     ctx.globalAlpha = alpha;
-    const detail = s >= 14;
     for (let j = Math.floor(ay / C); j <= Math.floor(by / C); j++) for (let i = Math.floor(ax / C); i <= Math.floor(bx / C); i++) {
       const key = `${i},${j}`;
       if (!this.objIndex.chunks[key]) continue;
@@ -341,11 +349,8 @@ export class MapView {
       for (const o of c.list) {
         if (o.x < ax || o.x > bx || o.y < ay || o.y > by) continue;
         const r = Math.max(o.size, 0.8 / s);
-        if (o.type === 'tree') {
-          if (detail) { ctx.fillStyle = 'rgba(30,40,20,.22)'; ctx.beginPath(); ctx.arc(o.x + r * 0.3, o.y - r * 0.3, r, 0, 7); ctx.fill(); }
-          ctx.fillStyle = TREE_COLORS[o.variant % TREE_COLORS.length];
-          ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 7); ctx.fill();
-        } else if (o.type === 'building') {
+        // деревья остаются в данных (счёт в карточке поля), но кружками на карте не рисуются
+        if (o.type === 'building') {
           ctx.fillStyle = '#7a4b33'; ctx.fillRect(o.x - r, o.y - r, 2 * r, 2 * r);
         }
       }

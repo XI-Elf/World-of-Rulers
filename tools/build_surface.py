@@ -303,6 +303,37 @@ geo[(cls == CLASSES.index("marsh")) & landm] = GEO.index("peat")
 geo[(cls == CLASSES.index("sand")) & landm] = GEO.index("alluvium")
 HARD = ["granite", "basalt", "limestone", "sandstone", "slate", "marble"]
 HARD_W = np.array([0.24, 0.16, 0.22, 0.16, 0.13, 0.09])
+# Зона месторождения горы или скал повторяет серое пятно «скалы» на карте, а не круг:
+# берём части полигона скал, которые касаются исходной области.
+rock_parts = list(getattr(surf_geoms["rock"], "geoms", [surf_geoms["rock"]]))
+
+
+# Если одно пятно скал накрывает несколько гор/скал, делим его между ними по ячейкам
+# Вороного: каждой — ближайшая к её центру часть пятна, границы идут по цвету и между ними.
+from shapely.ops import voronoi_diagram
+from shapely.geometry import MultiPoint, Point
+_centers = [(m["x"], m["y"]) for m in mountains] + [(o["x"], o["y"]) for o in outcrops]
+_cells = {}
+for cell in voronoi_diagram(MultiPoint(_centers), envelope=land_v.envelope.buffer(500)).geoms:
+    for c in _centers:
+        if c not in _cells and cell.contains(Point(c)):
+            _cells[c] = cell
+            break
+
+
+def rock_patch(area, cx, cy):
+    hit = [p for p in rock_parts if p.intersects(area)]
+    if not hit:
+        return area
+    g = unary_union(hit)
+    cell = _cells.get((cx, cy))
+    if cell is not None:
+        part = g.intersection(cell)
+        if part.area >= 3:
+            g = part
+    return g
+
+
 for i, m in enumerate(mountains):
     cc, rr = to_px(m["x"], m["y"])
     base = GEO[geo[int(rr), int(cc)]]
@@ -358,11 +389,11 @@ for i, m in enumerate(mountains):
     area = clean(mask_to_geom(mount_id == i), 3)
     if area.is_empty:
         area = shape({"type": "Point", "coordinates": [m["x"], m["y"]]}).buffer(m["r"] * 0.4)
-    add_deposit(area, res, m["rock"], "гора", m["x"], m["y"])
+    add_deposit(rock_patch(area, m["x"], m["y"]), res, m["rock"], "гора", m["x"], m["y"])
 for i, o in enumerate(outcrops):
     res = ["stone"] + [r for r, p in ORES[o["rock"]] if rng.random() < p * 0.35]
     area = shape({"type": "Point", "coordinates": [o["x"], o["y"]]}).buffer(o["r"], 12)
-    add_deposit(area, res, o["rock"], "скалы", o["x"], o["y"])
+    add_deposit(rock_patch(area, o["x"], o["y"]), res, o["rock"], "скалы", o["x"], o["y"])
 
 
 def spots(mask, n, rmin, rmax, res, rock, origin, min_d=60):
