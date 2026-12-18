@@ -17,7 +17,7 @@ export class CoordError extends Error {
 /** Разбирает код поля. Возвращает {x, y, canonical}. Бросает CoordError при неверном формате. */
 export function parseCode(raw) {
   if (typeof raw !== 'string' || raw.trim() === '') {
-    throw new CoordError('Пустой код поля. Ожидается формат 00000E00000N.', 'format');
+    throw new CoordError('Пустой код клетки. Ожидается формат 00000E00000N.', 'format');
   }
   let s;
   try { s = decodeURIComponent(raw.trim()); } catch { s = raw.trim(); }
@@ -25,7 +25,7 @@ export function parseCode(raw) {
   const m = CODE_RE.exec(s);
   if (!m) {
     throw new CoordError(
-      `«${raw}» — неверный код поля. Нужен формат XXXXX[E|W]YYYYY[N|S], например 02900E01000N.`, 'format');
+      `«${raw}» — неверный код клетки. Нужен формат XXXXX[E|W]YYYYY[N|S], например 02900E01000N.`, 'format');
   }
   const x = (m[2] === 'W' ? -1 : 1) * Number(m[1]);
   const y = (m[4] === 'S' ? -1 : 1) * Number(m[3]);
@@ -35,7 +35,7 @@ export function parseCode(raw) {
 /** Формирует канонический код поля из целых координат в инях. */
 export function formatCode(x, y) {
   if (!Number.isInteger(x) || !Number.isInteger(y)) {
-    throw new CoordError('Координаты поля должны быть целыми числами иней.', 'range');
+    throw new CoordError('Координаты клетки должны быть целыми числами иней.', 'range');
   }
   if (Math.abs(x) > MAX_ABS || Math.abs(y) > MAX_ABS) {
     throw new CoordError(`Координата вне формата (не больше ${MAX_ABS} иней по модулю).`, 'range');
