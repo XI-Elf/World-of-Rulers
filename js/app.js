@@ -1,4 +1,4 @@
-import { parseCode, formatCode, fieldPath, neighbors, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
+import { parseCode, formatCode, fieldPath, neighbors, neighbor, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { FieldGrid } from './land.js';
 import { Surface, SURFACE_NAMES } from './surface.js';
 import { MapView } from './mapview.js';
@@ -44,8 +44,8 @@ function renderOverview() {
       <dt>Ширина</dt><dd>${fmt(props.width_yin, 2)} иней</dd>
       <dt>Высота</dt><dd>${fmt(props.height_yin, 2)} иней</dd>
       <dt>Площадь</dt><dd>${fmt(props.area_qing, 1)} цин</dd>
-      <dt>Полей суши</dt><dd>${fmt(grid.landCount)}</dd>
-      <dt>Координаты</dt><dd>x 0…${grid.maxX}, y 0…${grid.maxY}</dd>
+      <dt>Гексов суши</dt><dd>${fmt(grid.landCount)}</dd>
+      <dt>Гексы</dt><dd>x 0…${grid.maxX}, ряды 0…${grid.maxY}</dd>
     </dl>
     <p class="muted small">Каждое поле открывается по своему адресу, например
       <a href="/map/02900E01000N" data-nav>/map/02900E01000N</a>. Приблизьте карту, чтобы увидеть деревья, сетку полей и их связи.</p>
@@ -71,21 +71,22 @@ function openField(x, y) {
   const nb = neighbors(x, y).map((d) => {
     let c; try { c = formatCode(d.x, d.y); } catch { return `<span class="${d.key.toLowerCase()}"></span>`; }
     const k = grid.kind(d.x, d.y);
-    return `<a class="${d.key.toLowerCase()} ${k}" href="/map/${c}" data-nav title="${d.name}: ${KIND[k]}"><b>${d.name}</b>${c}</a>`;
+    return `<a class="${d.key.toLowerCase()} ${k}" href="/map/${c}" data-nav title="${d.name}: ${KIND[k]}"><b>${d.key.replace('N', 'С').replace('S', 'Ю').replace('E', 'В').replace('W', 'З')}</b>${c}</a>`;
   }).join('');
   const outside = kind === 'outside'
-    ? `<div class="error"><b>Поле за краем карты.</b><br>Материк занимает x от 0 до ${grid.maxX} и y от 0 до ${grid.maxY} иней (00000E00000N … ${formatCode(grid.maxX, grid.maxY)}).</div>` : '';
+    ? `<div class="error"><b>Поле за краем карты.</b><br>Материк занимает гексы x от 0 до ${grid.maxX} и ряды y от 0 до ${grid.maxY} (00000E00000N … ${formatCode(grid.maxX, grid.maxY)}).</div>` : '';
+  const ctr = hexCenter(x, y);
   $('content').innerHTML = `
     <div><span class="muted small">Поле</span><h2>${code}</h2></div>
     ${outside}
     <dl>
-      <dt>x (восток)</dt><dd>${fmt(x)} иней</dd>
-      <dt>y (север)</dt><dd>${fmt(y)} иней</dd>
+      <dt>Гекс</dt><dd>x ${fmt(x)}, ряд ${fmt(y)}</dd>
+      <dt>Центр</dt><dd>${fmt(ctr.X, 1)} к востоку, ${fmt(ctr.Y, 1)} к северу, иней</dd>
       <dt>Тип</dt><dd class="kind-${kind}">${KIND[kind]}</dd>
       ${surfaceRows(x, y, kind)}
-      <dt>Размер</dt><dd>1 × 1 инь</dd>
+      <dt>Размер</dt><dd>гекс, 1 инь между центрами</dd>
     </dl>
-    <div><label>Соседние поля (шаг 1 инь)</label><div class="nbrs">${nb}<span class="here">${code.slice(0, 6)}<br>${code.slice(6)}</span></div></div>
+    <div><label>Соседние гексы (шаг 1 инь)</label><div class="nbrs">${nb}<span class="here">${code.slice(0, 6)}<br>${code.slice(6)}</span></div></div>
     <div class="row"><button class="ghost" id="copy" type="button">Скопировать ссылку</button><a href="/map" data-nav style="align-self:center">Общая карта</a></div>
     <form id="dist" autocomplete="off">
       <label for="dist-code">Расстояние до поля</label>
@@ -103,18 +104,18 @@ function openField(x, y) {
       const t = parseCode($('dist-code').value);
       const steps = stepDistance(current, t), line = straightDistance(current, t);
       out.innerHTML = `До <a href="/map/${t.canonical}" data-nav>${t.canonical}</a>:<br>
-        путь по соседним полям — <b>${fmt(steps)} иней</b> (${fmt(steps)} шагов)<br>
+        путь по соседним гексам — <b>${fmt(steps)} иней</b> (${fmt(steps)} шагов)<br>
         по прямой — <b>${fmt(line, 2)} иней</b><br>
         <span class="muted small">справочно: ${fmt(steps * YIN_IN_METERS / 1000, 2)} км и ${fmt(line * YIN_IN_METERS / 1000, 2)} км</span>`;
     } catch (err) { out.innerHTML = `<span class="kind-outside">${esc(err.message)}</span>`; }
   };
   view.setSelected(current);
-  view.flyTo(x, y, Math.max(view.cam.s, FIELD_SCALE));
+  view.flyTo(hexCenter(x, y).X, hexCenter(x, y).Y, Math.max(view.cam.s, FIELD_SCALE));
 }
 
 function surfaceRows(x, y, kind) {
   if (kind === 'outside') return '';
-  const a = surface.at(x, y);
+  const a = surface.at(hexCenter(x, y).X, hexCenter(x, y).Y);
   const W = { sea: 'море', lake: 'озеро', river: 'река' };
   let rows = '';
   if (a.water) rows += `<dt>Вода</dt><dd class="kind-water">${W[a.water]}</dd>`;
@@ -150,17 +151,20 @@ view = new MapView($('map'), { grid, surface: sfc, objects: { ...objs, base: '/d
 view.onHover = (f) => {
   if (!f) { $('hover').textContent = ''; return; }
   let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }
-  $('hover').textContent = code ? `${code} · x ${fmt(f.x)}, y ${fmt(f.y)} иней · ${KIND[grid.kind(f.x, f.y)]}` : '';
+  $('hover').textContent = code ? `${code} · гекс x ${fmt(f.x)}, ряд ${fmt(f.y)} · ${KIND[grid.kind(f.x, f.y)]}` : '';
 };
 view.onPick = (f) => { try { go(fieldPath(f.x, f.y)); } catch { /* вне формата */ } };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
 document.querySelector('[data-fit]').addEventListener('click', () => view.fit());
 window.addEventListener('keydown', (e) => {
   if (!current || e.target.closest('input')) return;
-  const d = { ArrowUp: [0, 1], ArrowRight: [1, 0], ArrowDown: [0, -1], ArrowLeft: [-1, 0] }[e.key];
-  if (!d) return;
+  const keys = { ArrowLeft: 'W', ArrowRight: 'E', ArrowUp: e.shiftKey ? 'NW' : 'NE', ArrowDown: e.shiftKey ? 'SE' : 'SW',
+    q: 'NW', w: 'NE', a: 'W', d: 'E', z: 'SW', x: 'SE' };
+  const k = keys[e.key] || keys[e.key.toLowerCase?.()];
+  if (!k) return;
   e.preventDefault();
-  try { go(fieldPath(current.x + d[0], current.y + d[1])); } catch { /* вне формата */ }
+  const n = neighbor(current.x, current.y, k);
+  try { go(fieldPath(n.x, n.y)); } catch { /* вне формата */ }
 });
 if (location.pathname === '/' || location.pathname === '/index.html') history.replaceState(null, '', '/map');
 view.fit(true);

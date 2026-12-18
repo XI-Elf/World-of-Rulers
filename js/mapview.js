@@ -2,7 +2,11 @@
 // Всё рисуется в мировых координатах (инях) на одном canvas, поэтому при любом масштабе
 // нет тайлов, швов и пустых участков: за пределами данных — тот же цвет моря.
 
+import { hexCenter, hexAt, ROW_H } from './coords.js';
+
 const SEA = '#2f6585';
+const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
+const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI / 3) * HEX_R, Math.sin(Math.PI / 6 + k * Math.PI / 3) * HEX_R]);
 const STYLE = {
   land: '#cfc48a',
   meadow: '#cfc48a', steppe: '#d9c58f', forest: '#93a86a', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
@@ -34,7 +38,7 @@ export class MapView {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.grid = grid;
-    this.cam = { x: grid.maxX / 2, y: grid.maxY / 2, s: 0.2 };
+    this.cam = { x: grid.maxX / 2, y: (grid.maxY * ROW_H) / 2, s: 0.2 };
     this.target = null; // плавная анимация камеры
     this.selected = null;
     this.hover = null;
@@ -79,7 +83,7 @@ export class MapView {
     c.promise = !meta ? Promise.resolve(c) : fetch(`${this.objBase}/${meta.file}`).then((r) => r.json()).then((d) => {
       for (const [type, variant, x, y, size] of d.objects) {
         c.list.push({ type, variant, x, y, size });
-        const k = `${Math.round(x)},${Math.round(y)}`;
+        const h = hexAt(x, y), k = `${h.x},${h.y}`;
         c.cells.set(k, (c.cells.get(k) || 0) + 1);
       }
       this.draw();
@@ -91,7 +95,8 @@ export class MapView {
 
   /** Число объектов на поле (x, y). */
   async objectsInCell(x, y) {
-    const c = await this.#loadChunk(this.#chunkKey(x, y));
+    const { X, Y } = hexCenter(x, y);
+    const c = await this.#loadChunk(this.#chunkKey(X, Y));
     return c.cells.get(`${x},${y}`) || 0;
   }
 
@@ -100,7 +105,7 @@ export class MapView {
   get H() { return this.canvas.clientHeight; }
   toWorld(sx, sy) { return [this.cam.x + (sx - this.W / 2) / this.cam.s, this.cam.y - (sy - this.H / 2) / this.cam.s]; }
   toScreen(x, y) { return [(x - this.cam.x) * this.cam.s + this.W / 2, this.H / 2 - (y - this.cam.y) * this.cam.s]; }
-  get minScale() { return Math.min(this.W / (this.grid.maxX + 400), this.H / (this.grid.maxY + 400)) * 0.6; }
+  get minScale() { return Math.min(this.W / (this.grid.maxX + 400), this.H / (this.grid.maxY * ROW_H + 400)) * 0.6; }
 
   resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -109,9 +114,9 @@ export class MapView {
     this.draw();
   }
 
-  fitScale() { return Math.min((this.W - 40) / (this.grid.maxX + 1), (this.H - 40) / (this.grid.maxY + 1)); }
+  fitScale() { return Math.min((this.W - 40) / (this.grid.maxX + 1), (this.H - 40) / (this.grid.maxY * ROW_H + 1)); }
 
-  fit(instant = false) { this.flyTo(this.grid.maxX / 2, this.grid.maxY / 2, this.fitScale(), instant); }
+  fit(instant = false) { this.flyTo(this.grid.maxX / 2, (this.grid.maxY * ROW_H) / 2, this.fitScale(), instant); }
 
   flyTo(x, y, s, instant = false) {
     s = clamp(s, this.minScale, 120);
@@ -244,43 +249,56 @@ export class MapView {
     ctx.globalAlpha = 1;
   }
 
+  #hexPath(ctx, x, y) {
+    const { X, Y } = hexCenter(x, y);
+    ctx.moveTo(X + HEX_V[0][0], Y + HEX_V[0][1]);
+    for (let k = 1; k < 6; k++) ctx.lineTo(X + HEX_V[k][0], Y + HEX_V[k][1]);
+    ctx.closePath();
+  }
+
   #paintGrid(s) {
     const { ctx, grid } = this;
-    const ga = smooth(5, 12, s);
+    const ga = smooth(6, 14, s);
     const dpr = window.devicePixelRatio || 1;
     if (ga > 0.01) {
       const [vx0, vy0, vx1, vy1] = this.#visible(1);
-      const ax = Math.max(0, Math.floor(vx0)), bx = Math.min(grid.maxX, Math.ceil(vx1));
-      const ay = Math.max(0, Math.floor(vy0)), by = Math.min(grid.maxY, Math.ceil(vy1));
+      const ax = Math.max(0, Math.floor(vx0) - 1), bx = Math.min(grid.maxX, Math.ceil(vx1) + 1);
+      const ay = Math.max(0, Math.floor(vy0 / ROW_H) - 1), by = Math.min(grid.maxY, Math.ceil(vy1 / ROW_H) + 1);
       if (ax <= bx && ay <= by) {
-        ctx.lineWidth = 1 / s; ctx.strokeStyle = `rgba(40,40,30,${0.22 * ga})`;
+        ctx.lineWidth = 1 / s; ctx.strokeStyle = `rgba(40,40,30,${0.24 * ga})`;
         ctx.beginPath();
-        for (let x = ax; x <= bx + 1; x++) { ctx.moveTo(x - 0.5, ay - 0.5); ctx.lineTo(x - 0.5, by + 0.5); }
-        for (let y = ay; y <= by + 1; y++) { ctx.moveTo(ax - 0.5, y - 0.5); ctx.lineTo(bx + 0.5, y - 0.5); }
+        for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) this.#hexPath(ctx, x, y);
         ctx.stroke();
-        const la = smooth(14, 22, s);
-        if (la > 0.01) { // связи между соседними полями суши, 1 инь между центрами
-          ctx.strokeStyle = `rgba(70,50,20,${0.4 * la})`; ctx.lineWidth = 1.5 / s;
+        const la = smooth(40, 64, s);
+        if (la > 0.01) { // связи между соседними гексами суши, 1 инь между центрами
+          ctx.strokeStyle = `rgba(70,50,20,${0.45 * la})`; ctx.lineWidth = 2 / s;
           ctx.beginPath();
           for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) {
             if (!grid.isLand(x, y)) continue;
-            if (grid.isLand(x + 1, y)) { ctx.moveTo(x, y); ctx.lineTo(x + 1, y); }
-            if (grid.isLand(x, y + 1)) { ctx.moveTo(x, y); ctx.lineTo(x, y + 1); }
+            const c = hexCenter(x, y);
+            const nbs = [[x + 1, y], ...(y % 2 ? [[x, y + 1], [x + 1, y + 1]] : [[x - 1, y + 1], [x, y + 1]])];
+            for (const [nx, ny] of nbs) if (grid.isLand(nx, ny)) { // связка через общую сторону
+              const d = hexCenter(nx, ny);
+              ctx.moveTo(c.X + (d.X - c.X) * 0.32, c.Y + (d.Y - c.Y) * 0.32); ctx.lineTo(c.X + (d.X - c.X) * 0.68, c.Y + (d.Y - c.Y) * 0.68);
+            }
           }
           ctx.stroke();
         }
       }
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const box = (f, color, width) => {
-      const [sx, sy] = this.toScreen(f.x - 0.5, f.y + 0.5), size = Math.max(s, 8), off = (size - s) / 2;
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.strokeRect(sx - off, sy - off, size, size);
+    const mark = (f, color, width) => {
+      ctx.save();
+      ctx.beginPath(); this.#hexPath(ctx, f.x, f.y);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+      ctx.restore();
     };
-    if (this.hover && s >= 5) box(this.hover, 'rgba(255,255,255,.9)', 1.5);
+    if (this.hover && s >= 6) mark(this.hover, 'rgba(255,255,255,.9)', 1.5);
     if (this.selected) {
-      box(this.selected, '#b0412e', 3);
-      if (s < 5) {
-        const [sx, sy] = this.toScreen(this.selected.x, this.selected.y);
+      if (s >= 6) mark(this.selected, '#b0412e', 3);
+      else {
+        const c = hexCenter(this.selected.x, this.selected.y), [sx, sy] = this.toScreen(c.X, c.Y);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.fillStyle = '#b0412e'; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, 7); ctx.fill();
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
       }
@@ -335,7 +353,7 @@ export class MapView {
         drag.last = p; drag.t = performance.now();
       }
       const [wx, wy] = this.toWorld(...p);
-      this.hover = { x: Math.round(wx), y: Math.round(wy) };
+      this.hover = hexAt(wx, wy);
       this.onHover(this.hover);
       this.draw();
     });

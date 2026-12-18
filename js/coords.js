@@ -1,6 +1,8 @@
-// Координаты игровых полей. Единица — инь (引). Одна координатная единица = 1 инь.
-// Поле (x, y) — клетка 1×1 инь с центром в целой точке (x, y).
-// Начало — юго-западный угол материка; x растёт на восток, y — на север.
+// Координаты игровых полей. Единица — инь (引).
+// Поле — шестиугольник (гекс, вершиной на север). Центры соседних гексов — ровно 1 инь.
+// Адрес поля (x, y): x — номер гекса в ряду (на восток), y — номер ряда (на север).
+// Центр гекса: X = x + 0.5·(y mod 2), Y = y·√3/2 (в инях от юго-западного угла материка).
+// Соседи по оси восток–запад отличаются на 1 по x, как в примерах Lands of Lords.
 // Код поля в URL: XXXXX[E|W]YYYYY[N|S], например 02900E01000N.
 
 export const DIGITS = 5;
@@ -44,22 +46,51 @@ export function formatCode(x, y) {
 
 export const fieldPath = (x, y) => `/map/${formatCode(x, y)}`;
 
-/** Соседи по сторонам света. Один шаг = 1 инь. */
-export const DIRECTIONS = [
-  { key: 'N', name: 'Север', dx: 0, dy: 1 },
-  { key: 'E', name: 'Восток', dx: 1, dy: 0 },
-  { key: 'S', name: 'Юг', dx: 0, dy: -1 },
-  { key: 'W', name: 'Запад', dx: -1, dy: 0 },
-];
+export const ROW_H = Math.sqrt(3) / 2; // расстояние между рядами, инь
+const odd = (y) => ((y % 2) + 2) % 2;
 
-export function neighbors(x, y) {
-  return DIRECTIONS.map((d) => ({ ...d, x: x + d.dx, y: y + d.dy }));
+/** Центр гекса в инях. */
+export function hexCenter(x, y) { return { X: x + 0.5 * odd(y), Y: y * ROW_H }; }
+
+const toCube = (x, y) => { const q = x - (y - odd(y)) / 2; return { q, r: y, s: -q - y }; };
+const fromCube = (q, r) => ({ x: (q + (r - odd(r)) / 2) || 0, y: r || 0 });
+
+/** Гекс, в который попадает точка (X, Y) в инях. */
+export function hexAt(X, Y) {
+  const r = Y / ROW_H, q = X - r / 2;
+  let rq = Math.round(q), rr = Math.round(r), rs = Math.round(-q - r);
+  const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs + q + r);
+  if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs;
+  return fromCube(rq, rr);
 }
 
-/** Путь по соседним полям: число шагов = длина в инях. */
-export const stepDistance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-/** Расстояние по прямой между центрами полей, в инях. */
-export const straightDistance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Шесть соседей. Шаг к любому соседу = 1 инь. */
+export const DIRECTIONS = [
+  { key: 'NW', name: 'Северо-запад' }, { key: 'NE', name: 'Северо-восток' },
+  { key: 'W', name: 'Запад' }, { key: 'E', name: 'Восток' },
+  { key: 'SW', name: 'Юго-запад' }, { key: 'SE', name: 'Юго-восток' },
+];
+const CUBE = { E: [1, 0], W: [-1, 0], NE: [0, 1], NW: [-1, 1], SE: [1, -1], SW: [0, -1] };
+
+export function neighbor(x, y, key) {
+  const c = toCube(x, y), [dq, dr] = CUBE[key];
+  return fromCube(c.q + dq, c.r + dr);
+}
+
+export function neighbors(x, y) {
+  return DIRECTIONS.map((d) => ({ ...d, ...neighbor(x, y, d.key) }));
+}
+
+/** Путь по соседним гексам: число шагов = длина в инях. */
+export function stepDistance(a, b) {
+  const p = toCube(a.x, a.y), q = toCube(b.x, b.y);
+  return Math.max(Math.abs(p.q - q.q), Math.abs(p.r - q.r), Math.abs(p.s - q.s));
+}
+/** Расстояние по прямой между центрами гексов, в инях. */
+export function straightDistance(a, b) {
+  const p = hexCenter(a.x, a.y), q = hexCenter(b.x, b.y);
+  return Math.hypot(p.X - q.X, p.Y - q.Y);
+}
 
 /** Справочное перевод для интерфейса (не для игровой логики). */
 export const YIN_IN_METERS = 100 / 3;

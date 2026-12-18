@@ -9,13 +9,14 @@ const grid = new FieldGrid(fc.features[0]);
 test('границы карты в инях', () => {
   const p = fc.features[0].properties;
   assert.equal(grid.maxX, Math.floor(p.width_yin));
-  assert.equal(grid.maxY, Math.floor(p.height_yin));
-  assert.ok(grid.maxX >= 5800 && grid.maxY >= 2064);
+  assert.equal(grid.maxY, Math.floor(p.height_yin / (Math.sqrt(3) / 2)));
+  assert.ok(grid.maxX >= 5800 && grid.maxY >= 2384);
   assert.equal(grid.kind(-1, 0), 'outside');
-  assert.equal(grid.kind(0, 2066), 'outside');
+  assert.equal(grid.kind(0, grid.maxY + 1), 'outside');
 });
 
-test('число полей суши совпадает с площадью в кв. инях (поле = 1 кв. инь)', () => {
+test('площадь гексов суши совпадает с площадью материка (гекс = √3/2 кв. иня)', () => {
   const area = fc.features[0].properties.area_yin2;
-  assert.ok(Math.abs(grid.landCount - area) / area < 0.002, `${grid.landCount} vs ${area}`);
+  const hexArea = grid.landCount * Math.sqrt(3) / 2;
+  assert.ok(Math.abs(hexArea - area) / area < 0.002, `${hexArea} vs ${area}`);
 });
