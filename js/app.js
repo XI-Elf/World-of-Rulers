@@ -156,6 +156,7 @@ props = fc.features[0].properties;
 grid = new FieldGrid(fc.features[0]);
 surface = new Surface(sfc);
 view = new MapView($('map'), { grid, surface: sfc, objects: { ...objs, base: '/data/objects' }, relief: '/data/relief.png' });
+window.__view = view; // для замеров производительности
 view.onHover = (f) => {
   if (!f) { $('hover').textContent = ''; return; }
   let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }
