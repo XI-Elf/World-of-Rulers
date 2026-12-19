@@ -6,17 +6,36 @@
 <title>World of Rulers — клетка</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="page">
-<header class="topbar">
-  <a href="/map" class="home">World of Rulers</a>
-  <a id="back" href="/map">← Общая карта</a>
-</header>
-<div class="cell">
-  <div class="cell-head"><span class="muted small">Клетка</span><h1 id="code">…</h1></div>
-  <div class="cell-body">
-    <section class="cell-map"><canvas id="map"></canvas><div id="hover" class="hover"></div></section>
-    <section id="content"><p class="muted">Загрузка клетки…</p></section>
-  </div>
+<body class="tile-page">
+<div class="tile">
+  <aside class="tile-left">
+    <div class="minimap" id="minimap">
+      <svg id="mini" aria-label="Мини-карта: клетка и два кольца соседей"></svg>
+      <div class="mini-weather" id="mini-weather"></div>
+      <div class="mini-code" id="code">…</div>
+    </div>
+    <nav class="tile-nav">
+      <a id="back" class="btn" href="/map">← Общая карта</a>
+      <button id="copy" class="btn" type="button">Скопировать ссылку</button>
+    </nav>
+    <details class="tools">
+      <summary>Переход и расстояние</summary>
+      <form id="goto" autocomplete="off">
+        <label for="goto-code">Открыть клетку</label>
+        <div class="row"><input id="goto-code" placeholder="02900E01000N" spellcheck="false"><button>Открыть</button></div>
+      </form>
+      <form id="dist" autocomplete="off">
+        <label for="dist-code">Расстояние до клетки</label>
+        <div class="row"><input id="dist-code" placeholder="код клетки"><button>Считать</button></div>
+        <div class="out" id="dist-out"></div>
+      </form>
+      <p class="hint">Клавиши: ← → — запад/восток, ↑ ↓ — северо-восток/юго-запад (с Shift — северо-запад/юго-восток), или Q W A D Z X.</p>
+    </details>
+  </aside>
+  <main class="tile-center">
+    <div class="field" id="field"><div class="field-msg">Загрузка клетки…</div></div>
+  </main>
+  <aside class="tile-right" id="info"></aside>
 </div>
 <script type="module" src="/js/cell.js"></script>
 </body>
