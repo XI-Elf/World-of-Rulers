@@ -7,6 +7,10 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<nav class="topbar">
+  <a href="/map" class="tb-brand">World of Rulers</a>
+  <button id="menu" class="tb-btn" type="button" aria-controls="panel" aria-expanded="false" title="Сведения о карте">☰</button>
+</nav>
 <aside id="panel">
   <header>
     <a href="/map" class="home">World of Rulers</a>
@@ -24,6 +28,7 @@
 <main>
   <canvas id="map"></canvas>
   <div id="hover" class="hover"></div>
+  <div class="hud" id="hud" aria-live="polite"><div class="hud-weather" id="hud-weather"></div><div class="hud-code" id="hud-code"></div></div>
   <div class="zoom"><button data-zoom="1.6" title="Приблизить">+</button><button data-zoom="0.625" title="Отдалить">−</button><button data-fit title="Весь материк">⤢</button><button data-geology title="Слой геологии">Г</button></div>
 </main>
 <script type="module" src="/js/app.js"></script>

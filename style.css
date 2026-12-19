@@ -65,18 +65,12 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .tools button { background:#4a86d4; border-color:#4a86d4; }
 .hint { color:#a59e8f; font-size:12px; }
 .tile-center { min-width:0; }
-.field { position:relative; aspect-ratio:1; } /* без фона: видно только внешний гекс */
-.field-hex { position:absolute; left:50%; top:50%; aspect-ratio:.866; transform:translate(-50%, -50%); }
-.field-hex.outer { height:100%; filter:brightness(.62) saturate(.85) drop-shadow(0 2px 10px rgba(0,0,0,.45)); }
-.field-hex.cur { filter:drop-shadow(0 0 10px rgba(255,255,240,.35)); }
-.field-img { position:absolute; inset:0; background-size:cover; background-position:center; clip-path:polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-.field-hex svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-.field-hex polygon { fill:none; stroke:rgba(245,240,220,.75); stroke-width:1.2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
-.field-hex svg polygon { stroke-width:3; }
-.field-hex.outer svg polygon { stroke:rgba(20,18,14,.8); stroke-width:2; }
-/* места для персонажей: только позиции (центры), ничего не рисуется */
-.field-slots { position:absolute; inset:0; pointer-events:none; }
-.field-slot { position:absolute; width:0; height:0; }
+.field { position:relative; aspect-ratio:1.0825; } /* 19 гексов: ряды 3-4-5-4-3, без фона вокруг */
+.field-svg { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 2px 10px rgba(0,0,0,.45)); }
+/* сетка мест: внешнее кольцо темнее, линии — тонкие швы между гексами */
+.field-svg .slot { fill:transparent; stroke:rgba(20,18,14,.75); stroke-width:.035; stroke-linejoin:round; }
+.field-svg .slot.ring2 { fill:rgba(0,0,0,.32); }
+.field-svg .slot.ring0 { stroke:rgba(245,240,220,.8); stroke-width:.05; }
 .field-msg { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:30px; text-align:center; color:#e8e2d4; }
 .tile-right section { display:flex; flex-direction:column; gap:6px; }
 .tile-right h2 { font:600 19px/1.2 Georgia, 'Times New Roman', serif; color:#f3eee2; margin:0; letter-spacing:0; }
@@ -103,3 +97,45 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 }
 canvas.terrain { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; background:var(--sea); }
 canvas.over-terrain { position:relative; background:transparent; }
+
+/* ---------- телефон: упрощённый вид ---------- */
+.topbar, .hud, .tabs, .tab-hint { display:none; }
+@media (max-width:760px) {
+  .topbar { display:flex; align-items:center; gap:8px; position:fixed; top:0; left:0; right:0; height:48px; z-index:30; padding:0 8px;
+    background:#5a2a22 linear-gradient(#6b332a, #4a221c); box-shadow:0 1px 6px rgba(0,0,0,.4); }
+  .tb-brand { flex:1; color:#f3eee2; font:600 17px/1 Georgia, 'Times New Roman', serif; text-decoration:none; white-space:nowrap; }
+  .tb-btn { width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:6px;
+    background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); color:#fff; font-size:20px; text-decoration:none; }
+  .tb-back { order:-1; }
+  #menu { order:2; }
+
+  /* карта: на весь экран под полосой кнопок, сведения — выдвижной панелью по кнопке ☰ */
+  body:not(.tile-page) { display:block; }
+  body:not(.tile-page) main { position:fixed; top:48px; left:0; right:0; bottom:0; height:auto; }
+  body:not(.tile-page) aside { position:fixed; top:48px; bottom:0; left:0; width:min(340px, 88vw); max-height:none; z-index:20;
+    transform:translateX(-102%); transition:transform .2s; box-shadow:2px 0 12px rgba(0,0,0,.35); border:0; }
+  body.panel-open aside { transform:none; }
+  .hover { display:none; }
+  .zoom { top:8px; right:8px; gap:6px; }
+  .zoom button { width:42px; height:42px; border-radius:50%; font-size:20px; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .hud { display:flex; flex-direction:column; gap:6px; position:absolute; top:8px; left:8px; pointer-events:none; }
+  .hud-weather, .hud-code { background:rgba(40,34,28,.62); color:#fff; border-radius:6px; padding:5px 8px; font-size:14px; font-variant-numeric:tabular-nums; }
+  .hud-weather { display:flex; align-items:center; gap:6px; }
+  .hud-weather:empty { display:none; }
+  .hud-weather .wi { font-size:24px; line-height:1; }
+  .hud-code { font-weight:700; letter-spacing:.03em; }
+
+  /* клетка: поле сверху во всю ширину, под ним вкладки и строка с погодой и кодом */
+  body.tile-page { padding-top:48px; }
+  .tile { display:flex; flex-direction:column; gap:0; padding:8px 0 24px; }
+  .tile-center { order:0; padding:0 4px; }
+  .tile-right { order:1; padding:12px 12px 0; }
+  .tile-left { order:2; padding:12px 12px 0; display:flex; flex-direction:column; }
+  .tile-left .minimap { width:min(70vw, 320px); margin:0 auto; }
+  body.tile-page[data-tab="info"] .tile-left, body.tile-page[data-tab="near"] .tile-right { display:none; }
+  .tabs { display:flex; gap:4px; margin-top:8px; padding:0 8px; border-bottom:1px solid rgba(255,255,255,.18); }
+  .tabs button { flex:none; padding:9px 14px; border-radius:6px 6px 0 0; border:1px solid rgba(255,255,255,.18); border-bottom:0;
+    background:rgba(0,0,0,.25); color:#cfc8b8; font-size:14px; }
+  .tabs button[aria-selected="true"] { background:rgba(255,255,255,.12); color:#fff; }
+  .tab-hint { display:block; padding:9px 12px; background:rgba(0,0,0,.2); border-bottom:1px solid rgba(255,255,255,.12); color:#ddd6c6; font-variant-numeric:tabular-nums; }
+}

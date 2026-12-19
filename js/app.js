@@ -1,7 +1,8 @@
 // Общая карта: /map. Клик по гексу открывает страницу клетки /map/<код> — новой страницей
 // в той же вкладке (js/cell.js). Ссылка «к общей карте» со страницы клетки ведёт на
 // /map?at=<код>: карта приближается к этой клетке и выделяет её.
-import { parseCode, formatCode, fieldPath, hexCenter } from './coords.js';
+import { parseCode, formatCode, fieldPath, hexCenter, hexAt } from './coords.js';
+import { terrainOf, weather } from './cellinfo.js';
 import { GEOLOGY_NAMES, RESOURCE_NAMES } from './surface.js';
 import { MapView, GEOLOGY_COLORS, RESOURCE_COLORS } from './mapview.js';
 import { $, fmt, KIND, loadWorld } from './common.js';
@@ -68,3 +69,21 @@ startTerrain(view, world).then((t) => {
   // для проверок из консоли разработчика: данные гексов, сохранение изменений
   window.__world = { store: t.store, updater: t.updater, gl: t.gl, buildMs: t.buildMs, readyMs: t.readyMs };
 });
+
+// телефон: меню открывает панель сведений поверх карты; в углу — погода и код клетки в центре экрана
+$('menu').addEventListener('click', () => {
+  const on = document.body.classList.toggle('panel-open');
+  $('menu').setAttribute('aria-expanded', String(on));
+});
+let hudKey = '';
+setInterval(() => {
+  if (!$('hud').offsetParent) return; // на широком экране блок скрыт
+  const h = hexAt(view.cam.x, view.cam.y), key = `${h.x},${h.y}`;
+  if (key === hudKey) return;
+  hudKey = key;
+  let code = ''; try { code = formatCode(h.x, h.y); } catch { /* вне формата */ }
+  $('hud-code').textContent = code;
+  if (grid.kind(h.x, h.y) === 'outside') { $('hud-weather').innerHTML = ''; return; }
+  const c = hexCenter(h.x, h.y), a = world.surface.at(c.X, c.Y), w = weather(h.x, h.y, new Date(), a, terrainOf(a));
+  $('hud-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
+}, 300);

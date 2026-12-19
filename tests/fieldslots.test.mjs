@@ -1,24 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldSlots, FIELD_INNER, SLOT_STEP, inPointyHex, slotCorners } from '../js/fieldslots.js';
+import { fieldSlots, slotCorners, FIELD_W, FIELD_H } from '../js/fieldslots.js';
 
-test('поле: гексы мест для персонажей целиком помещаются в кольце между гексом клетки и внешним', () => {
-  const slots = fieldSlots();
-  assert.equal(slots.length, 66);
-  assert.deepEqual(slots.map((s) => s.id), slots.map((_, i) => i));
-  assert.equal(new Set(slots.map((s) => `${s.q},${s.r}`)).size, slots.length);
-  const r = SLOT_STEP / Math.sqrt(3);
-  for (const s of slots) {
-    const x = s.left / 100 - 0.5, y = s.top / 100 - 0.5;
-    for (const [vx, vy] of slotCorners(x, y, r)) {
-      assert.ok(inPointyHex(vx, vy, 0.5, 1e-6), `ячейка ${s.id} выходит за внешний гекс`);
-      assert.ok(!inPointyHex(vx, vy, FIELD_INNER / 2, -1e-6), `ячейка ${s.id} заходит на гекс клетки`);
-    }
-    // и сам гекс клетки не заходит в ячейку: ни одна его вершина не внутри ячейки
-    for (let a = 0; a < 6; a++) {
-      const R = FIELD_INNER / 2, hx = R * Math.cos(Math.PI / 6 + (a * Math.PI) / 3) - x, hy = R * Math.sin(Math.PI / 6 + (a * Math.PI) / 3) - y;
-      assert.ok(!inPointyHex(hy, hx, r, -1e-6), `вершина гекса клетки внутри ячейки ${s.id}`);
-    }
-  }
-  assert.deepEqual(fieldSlots(), slots);
+test('поле: 19 одинаковых гексов — центр, 6 вокруг (внутренний гекс из 7) и 12 снаружи', () => {
+  const s = fieldSlots();
+  assert.equal(s.length, 19);
+  const byRing = [0, 1, 2].map((k) => s.filter((x) => x.ring === k).length);
+  assert.deepEqual(byRing, [1, 6, 12]);
+  assert.equal(new Set(s.map((x) => `${x.q},${x.r}`)).size, 19);
+  const c = s.find((x) => x.ring === 0);
+  assert.deepEqual([c.left, c.top], [50, 50]);
+  // соседи внутреннего кольца на расстоянии 1, гексы не налезают друг на друга и не выходят за поле
+  for (const a of s.filter((x) => x.ring === 1)) assert.ok(Math.abs(Math.hypot(a.x, a.y) - 1) < 1e-9);
+  for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) assert.ok(Math.hypot(s[i].x - s[j].x, s[i].y - s[j].y) >= 1 - 1e-9);
+  for (const a of s) for (const [vx, vy] of slotCorners(a.x, a.y)) assert.ok(Math.abs(vx) <= FIELD_W / 2 + 1e-9 && Math.abs(vy) <= FIELD_H / 2 + 1e-9);
 });

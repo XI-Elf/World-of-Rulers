@@ -6,7 +6,11 @@
 <title>World of Rulers — клетка</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="tile-page">
+<body class="tile-page" data-tab="info">
+<nav class="topbar">
+  <a id="tb-back" class="tb-btn tb-back" href="/map" title="Общая карта">←</a>
+  <a href="/map" class="tb-brand">World of Rulers</a>
+</nav>
 <div class="tile">
   <aside class="tile-left">
     <div class="minimap" id="minimap">
@@ -36,6 +40,11 @@
   </aside>
   <main class="tile-center">
     <div class="field" id="field"><div class="field-msg">Загрузка клетки…</div></div>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="info" aria-selected="true">Сведения</button>
+      <button type="button" role="tab" data-tab="near" aria-selected="false">Окрестности</button>
+    </nav>
+    <div class="tab-hint" id="tab-hint"></div>
   </main>
   <aside class="tile-right" id="info"></aside>
 </div>
