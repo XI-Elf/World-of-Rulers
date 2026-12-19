@@ -7,6 +7,7 @@ import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from './cellinfo.js';
 import { fieldPhotoUrl, paintField } from './fieldart.js';
 import { textureOf, textureUrl } from './textures.js';
+import { fieldSlots, FIELD_INNER } from './fieldslots.js';
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
 const MINI_COLOR = { plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
@@ -74,12 +75,19 @@ function drawMini(world, x, y, w) {
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
 }
 
+// Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
+const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
+const HEX_SVG = '<svg viewBox="0 0 86.6 100" preserveAspectRatio="none"><polygon points="43.3,1 85.6,25.5 85.6,74.5 43.3,99 1,74.5 1,25.5"/></svg>';
+
 function drawField(terrain, x, y, bank) {
-  const art = fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
+  // внешний гекс во всю высоту поля — та же поверхность, чётко, но темнее; внутри гекс клетки
+  // со светлой рамкой. Между ними кольцо с местами для персонажей: пока только разметка, не видна.
+  const art = fieldArt(terrain, x, y, bank);
+  const slots = fieldSlots().map((sl) => `<div class="field-slot" data-slot="${sl.id}" data-ring="${sl.ring}" style="left:${sl.left}%;top:${sl.top}%"></div>`).join('');
   $('field').innerHTML = `
-    <div class="field-bg" style="background-image:url(${art})"></div>
-    <div class="field-hex"><div class="field-img" style="background-image:url(${art})"></div>
-      <svg viewBox="0 0 86.6 100" preserveAspectRatio="none"><polygon points="43.3,1 85.6,25.5 85.6,74.5 43.3,99 1,74.5 1,25.5"/></svg></div>`;
+    <div class="field-hex outer"><div class="field-img" style="background-image:url(${art})"></div>${HEX_SVG}</div>
+    <div class="field-hex cur" style="height:${FIELD_INNER * 100}%"><div class="field-img" style="background-image:url(${art})"></div>${HEX_SVG}</div>
+    <div class="field-slots" aria-hidden="true">${slots}</div>`;
 }
 
 function info(world, x, y, terrain, a, w) {
