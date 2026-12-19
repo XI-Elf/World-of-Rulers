@@ -319,7 +319,7 @@ export class MapView {
     }
     this.#paintObjects(s);
     this.#paintDeposits(s);
-    // линий сетки гексов (швов) на карте нет: поле видно при наведении и выделении
+    // линий сетки гексов (швов) на карте нет: граница поля видна только при удержании пальца/кнопки
   }
 
   setGeology(on) { this.showGeology = on; this.invalidate(true); }
@@ -426,11 +426,7 @@ export class MapView {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.restore();
     };
-    if (this.hover && !this.aim && s >= 4) mark(this.hover, 'rgba(255,255,255,.9)', 1.5);
-    if (this.selected) {
-      if (s >= 4) mark(this.selected, '#b0412e', 3);
-      else dot(this.selected, '#b0412e');
-    }
+    // рамок наведения и выбранной клетки нет (решение автора игры) — только прицел при удержании
     if (this.aim) { // удержание: граница гекса под пальцем видна при любом масштабе
       if (s >= 2) { mark(this.aim, '#1d2a33', 5); mark(this.aim, '#fff', 2.5, 'rgba(255,255,255,.25)'); }
       else dot(this.aim, '#1d2a33');

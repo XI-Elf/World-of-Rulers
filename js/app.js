@@ -28,7 +28,7 @@ $('content').innerHTML = `
     <dt>Клетки</dt><dd>x 0…${grid.maxX}, ряды 0…${grid.maxY}</dd>
   </dl>
   <p class="muted small">Каждая клетка открывается отдельной страницей по своему адресу, например
-    <a href="/map/02900E01000N">/map/02900E01000N</a>. Наведите курсор, чтобы увидеть границы клетки.</p>
+    <a href="/map/02900E01000N">/map/02900E01000N</a>. Удерживайте палец или кнопку мыши на карте, чтобы увидеть границы клетки.</p>
   <div class="legend">${LEGEND}</div>
   <div><label>Геология (кнопка «Г» на карте)</label><div class="legend">${GEO_LEGEND}</div></div>
   <div><label>Месторождения (ромбы на карте)</label><div class="legend">${RES_LEGEND}</div></div>`;
