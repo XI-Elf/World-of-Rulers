@@ -45,7 +45,8 @@ function drawMini(world, x, y, w) {
     return `${(cx + Math.cos(a) * r * s).toFixed(3)},${(cy + Math.sin(a) * r * s).toFixed(3)}`;
   }).join(' ');
   const used = new Set();
-  const hexes = hexArea(x, y, 3).map((h) => {
+  const cells = hexArea(x, y, 2);
+  const hexes = cells.map((h) => {
     const c = hexCenter(h.x, h.y), cx = c.X - c0.X, cy = -(c.Y - c0.Y); // север вверх
     const { terrain } = terrainAt(world, h.x, h.y);
     let code = ''; try { code = formatCode(h.x, h.y); } catch { /* вне формата */ }
@@ -56,15 +57,17 @@ function drawMini(world, x, y, w) {
     const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[terrain]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
     return h.ring && code ? `<a href="/map/${code}">${poly}</a>` : poly;
   }).join('');
-  // сама мини-карта — гекс вершиной на север (обрезка в CSS), заполненный до краёв
-  const R = 2.6, hw = R * Math.sqrt(3) / 2;
-  $('mini').setAttribute('viewBox', `${-hw} ${-R} ${2 * hw} ${2 * R}`);
+  // мини-карта — сама группа из 19 клеток (клетка и два кольца соседей), без фона вокруг:
+  // обрезка по её ступенчатому контуру, гексы внутри чуть внахлёст, чтобы не было щелей
+  const clip = cells.map((h) => { const c = hexCenter(h.x, h.y); return `<polygon points="${pts(c.X - c0.X, -(c.Y - c0.Y))}"/>`; }).join('');
+  const W2 = 2.5, H2 = 2 * Math.sqrt(3) / 2 + r;
+  $('mini').setAttribute('viewBox', `${-W2} ${-H2} ${2 * W2} ${2 * H2}`);
   // текстуры: узор привязан к координатам мира (соседняя клетка продолжает тот же рисунок);
   // текстуры бесшовные, плитка — одна картинка
   const TW = 3, TH = (TW * 1533) / 1026;
   const mx = ((c0.X % TW) + TW) % TW, my = ((c0.Y % TH) + TH) % TH;
   const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH.toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})"><image href="${textureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none"/></pattern>`).join('');
-  $('mini').innerHTML = `<defs>${defs}</defs>${hexes}
+  $('mini').innerHTML = `<defs>${defs}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}</g>
     <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
 }
