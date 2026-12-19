@@ -1,7 +1,7 @@
 // Общее для страниц общей карты (index.html) и клетки (cell.html).
 import { hexCenter } from './coords.js';
 import { FieldGrid } from './land.js';
-import { Surface, SURFACE_NAMES, GEOLOGY_NAMES, RESOURCE_NAMES } from './surface.js';
+import { Surface, SURFACE_NAMES, RESOURCE_NAMES } from './surface.js';
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,7 +31,6 @@ export function surfaceRows(surface, x, y) {
   let rows = '';
   if (a.water) rows += `<dt>Вода</dt><dd class="kind-water">${W[a.water]}</dd>`;
   if (a.surface) rows += `<dt>Поверхность</dt><dd>${SURFACE_NAMES[a.surface]}</dd>`;
-  if (a.geology) rows += `<dt>Геология</dt><dd>${GEOLOGY_NAMES[a.geology]}</dd>`;
   for (const d of a.deposits) {
     rows += `<dt>Добыча</dt><dd>${d.resources.map((r) => RESOURCE_NAMES[r]).join(', ')}<br><span class="muted small">${esc(d.origin)}, богатство ${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)}</span></dd>`;
   }

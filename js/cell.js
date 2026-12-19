@@ -3,7 +3,7 @@
 // справа — поверхность, описание, качество, погода, материк и домен.
 import { parseCode, formatCode, fieldPath, neighbor, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { $, esc, fmt, loadWorld } from './common.js';
-import { GEOLOGY_NAMES, RESOURCE_NAMES } from './surface.js';
+import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from './cellinfo.js';
 import { paintField } from './fieldart.js';
 
@@ -82,7 +82,6 @@ function info(world, x, y, terrain, a, w) {
     const box = [];
     for (const b of bonuses(terrain, q)) box.push(b.value ? `${esc(b.name)} ${signed(b.value)}` : esc(b.name));
     const det = [];
-    if (a.geology) det.push(`Порода: ${esc(GEOLOGY_NAMES[a.geology])}`);
     for (const d of a.deposits) det.push(`Добыча: ${d.resources.map((r) => esc(RESOURCE_NAMES[r])).join(', ')} <span class="dim">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span>`);
     parts.push(`<section>
       <h2>${t.name}${sub.length ? ` <small>(${sub.join(', ')})</small>` : ''}</h2>
