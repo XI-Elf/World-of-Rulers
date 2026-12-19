@@ -352,8 +352,11 @@ export class GLTerrain {
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(target, gl.TEXTURE_WRAP_T, wrap);
   }
 
-  #unpack(rowLen = 0, skipPx = 0, skipRows = 0, align = 1) {
+  // imageH — высота исходного «изображения» для 3D-загрузок: без неё WebGL считает его высотой
+  // загружаемого прямоугольника и отвергает пропуск строк (частичное обновление)
+  #unpack(rowLen = 0, skipPx = 0, skipRows = 0, align = 1, imageH = 0) {
     const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT, imageH);
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, rowLen); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, skipPx);
     gl.pixelStorei(gl.UNPACK_SKIP_ROWS, skipRows); gl.pixelStorei(gl.UNPACK_ALIGNMENT, align);
   }
@@ -400,7 +403,7 @@ export class GLTerrain {
     for (let l = 0; l < layers; l++) {
       const a = Math.max(x0, l * lw), b = Math.min(x1, (l + 1) * lw, w);
       if (b <= a) continue;
-      this.#unpack(w, a, y0);
+      this.#unpack(w, a, y0, 1, this.store.h);
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, a - l * lw, y0, l, b - a, y1 - y0, 1, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.store.cells);
     }
   }
@@ -411,7 +414,7 @@ export class GLTerrain {
     for (let l = 0; l < layers; l++) {
       const a = Math.max(i0, l * step), b = Math.min(i1, l * step + lw, NX1);
       if (b <= a) continue;
-      this.#unpack(NX1, a, j0);
+      this.#unpack(NX1, a, j0, 1, NY1);
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, a - l * step, j0, l, b - a, j1 - j0, 1, gl.RED, gl.UNSIGNED_BYTE, this.fields.sdf);
     }
   }
