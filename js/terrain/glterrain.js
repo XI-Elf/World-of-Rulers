@@ -41,8 +41,12 @@ export const PARAMS = {
   warp: 0.3,         // смещение границ шумом, инь (меньше половины гекса — тип не теряется)
   wideBlend: 0.55,   // насколько оттенок тянется к сглаженным долям типов (широкие переходы)
   macro: 0.07,       // крупная вариация яркости
-  exaggeration: 2.6, // вертикальное преувеличение рельефа для освещения
-  shade: 0.85,       // сила освещения
+  exaggeration: 3.4, // вертикальное преувеличение рельефа для освещения
+  shade: 0.95,       // сила освещения
+  sunHeight: 0.62,   // высота солнца над горизонтом, радианы (~35°): ниже — объёмнее склоны
+  castShadow: 1,     // падающие тени гор (0 — выкл.)
+  castStrength: 0.42, // насколько темнеет место в тени
+  castExaggeration: 2.2, // преувеличение высот для падающих теней
   micro: 0.35,       // мелкий шум рельефа на склонах
   ao: 0.9,           // сила затенения впадин
   lightWarp: 1.5,    // искажение формы освещения, инь (мало: тень должна оставаться над своими гексами)
@@ -78,7 +82,7 @@ uniform vec4 uLod0, uLod1; // размер плитки текстуры в ин
 uniform float uLodF;
 uniform vec4 uGradeA[8], uGradeB[8];
 uniform vec3 uMean[8];
-uniform vec4 uP, uL, uQ, uR, uS; // см. PARAMS
+uniform vec4 uP, uL, uQ, uR, uS, uT; // см. PARAMS
 uniform float uContour, uFade;
 out vec4 outColor;
 
@@ -167,8 +171,8 @@ void main() {
   vec2 gm = noise2(P / 9.7 + 0.71) * uR.w + noise2(P / 3.1 + 0.17) * smoothstep(1.0, 4.0, hexPx) + 0.5 * noise2(P / 1.13 + 0.53) * smoothstep(3.0, 10.0, hexPx);
   g += gm * uL.z * (0.12 + slope);
   vec3 n = normalize(vec3(-g, 1.0));
-  vec3 Ld = normalize(vec3(-0.62, 0.62, 0.72)); // свет с северо-запада
-  float shade = mix(1.0, clamp(dot(n, Ld) / Ld.z, 0.25, 1.6), uL.y);
+  vec3 Ld = normalize(vec3(-0.7071 * cos(uT.w), 0.7071 * cos(uT.w), sin(uT.w))); // свет с северо-запада, высота солнца uT.w
+  float shade = mix(1.0, clamp(dot(n, Ld) / Ld.z, 0.15, 1.9), uL.y);
   float ao = mix(1.0, lt.b, uL.w);
   float D = sdfAt(P);                       // > 0 суша, < 0 вода, инь (±8)
   float dc = (lt.a * 255.0 - 128.0) / 2.0;  // то же грубо, ±64
@@ -178,6 +182,18 @@ void main() {
   float lake = fBv.b;
   float hgt = texture(uH, T).r, hfw = max(fwidth(hgt), 1e-4);
   vec2 wn = noise2(P / 31.0) * uR.y;
+  // падающая тень: идём от точки к солнцу по полю высот и смотрим, не заслоняет ли его склон
+  float cast = 1.0;
+  if (uT.x > 0.0) {
+    vec2 dl = normalize(Ld.xy);
+    float tanE = Ld.z / length(Ld.xy), ex = uT.z, h0 = hgt * ex, occ = 0.0, d = 1.5;
+    for (int i = 0; i < 11; i++) {
+      float hq = textureLod(uH, uv2(P + dl * d), 0.0).r * ex;
+      occ = max(occ, (hq - h0 - d * tanE) / (0.8 + d * 0.22));
+      d *= 1.5;
+    }
+    cast = 1.0 - uT.y * smoothstep(0.0, 1.0, occ);
+  }
 
   // ближайший гекс (для вида воды)
   ivec2 tv[3]; triangle(P, tv);
@@ -247,7 +263,7 @@ void main() {
   col *= mix(vec3(1.0), vec3(1.02, 1.0, 0.97), clamp(mac * 2.0, -1.0, 1.0));
   // влажный грунт у воды
   col = mix(col, col * vec3(0.72, 0.76, 0.78), wet * 0.65);
-  col *= shade * ao;
+  col *= shade * ao * cast;
 
   // ---- вода ----
   float aa = 0.8 / hexPx;
@@ -520,6 +536,7 @@ export class GLTerrain {
     gl.uniform4f(u.uQ, P.lightWarp, P.coarseCell, 0, P.wetWidth);
     gl.uniform4f(u.uR, P.contrastKeep, P.waterWarp, P.widen, P.ridges);
     gl.uniform4f(u.uS, P.uvWarp, P.variant, P.wideBlend, 0);
+    gl.uniform4f(u.uT, P.castShadow, P.castStrength, P.castExaggeration, P.sunHeight);
     const sm = (a, b, v) => { const x = Math.max(0, Math.min(1, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
     gl.uniform1f(u.uContour, sm(0.35, 1.2, cam.s) * 0.5);
     gl.uniform1f(u.uFade, sm(P.fadeFrom, P.fadeTo, cam.s * rdpr));

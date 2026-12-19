@@ -16,7 +16,7 @@
 //   fracA/fracB — RGBA8 (2 иня): доли типов поверхности (для дальнего плана) и «озёрность» воды.
 
 import { ROW_H } from '../coords.js';
-import { scanRings, cellSurf, cellWater, shepardDelta, HEIGHT_RADIUS } from './hexstore.js';
+import { scanRings, cellSurf, cellWater, shepardDelta, HEIGHT_RADIUS, hash32 } from './hexstore.js';
 
 export const DOMAIN = { x0: -64, y0: -64, w: 5932, h: 2196 }; // инь; за пределами — открытое море
 export const C1 = 1, C2 = 2;                                   // размер текселя полей, инь
@@ -219,32 +219,44 @@ export class VisualFields {
     }
   }
 
-  /** Градиент высоты, затенение впадин и расстояние до воды в RGBA8. */
+  /**
+   * Градиент высоты, затенение впадин и расстояние до воды в RGBA8.
+   * Для света берётся высота с рельефной детализацией (reliefDetail): гребни и промоины
+   * на склонах гор. Это только вид освещения — высоты гексов, горизонтали и форма гор
+   * в данных не меняются.
+   */
   lighting(i0, j0, i1, j1) {
-    const { h2 } = this, R = AO_RADIUS;
-    const hAt = (i, j) => h2[Math.min(NY2 - 1, Math.max(0, j)) * NX2 + Math.min(NX2 - 1, Math.max(0, i))];
-    // размытие высоты квадратом (2R+1)² — раздельно по строкам и столбцам, в окне с запасом R
-    const a0 = i0 - R, b0 = j0 - R, w = i1 - i0 + 2 * R, h = j1 - j0 + 2 * R;
+    const { h2 } = this, R = AO_RADIUS, seed = this.store.seed | 0;
+    const ci = (i) => Math.min(NX2 - 1, Math.max(0, i)), cj = (j) => Math.min(NY2 - 1, Math.max(0, j));
+    // окно с запасом R + 1 (размытие и разности); за краем сетки — значения крайних текселей
+    const a0 = i0 - R - 1, b0 = j0 - R - 1, w = i1 - i0 + 2 * R + 2, h = j1 - j0 + 2 * R + 2;
+    const hd = new Float32Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const ii = ci(a0 + i), jj = cj(b0 + j), base = h2[jj * NX2 + ii];
+      const sl = Math.hypot(h2[jj * NX2 + ci(ii + 1)] - h2[jj * NX2 + ci(ii - 1)], h2[cj(jj + 1) * NX2 + ii] - h2[cj(jj - 1) * NX2 + ii]) / (2 * C2);
+      hd[j * w + i] = base + reliefDetail(texelCenter(ii, C2), texelRow(jj, C2), base, sl, seed);
+    }
+    const H = (i, j) => hd[(j - b0) * w + (i - a0)];
+    // размытие квадратом (2R+1)²: суммы по строкам, затем по столбцам
     const rows = new Float32Array(w * h);
     for (let j = 0; j < h; j++) {
-      let s = 0;
-      for (let d = -R; d <= R; d++) s += hAt(a0 + d, b0 + j);
-      for (let i = 0; i < w; i++) {
-        rows[j * w + i] = s;
-        s += hAt(a0 + i + R + 1, b0 + j) - hAt(a0 + i - R, b0 + j);
+      let sum = 0;
+      for (let d = 0; d <= 2 * R && d < w; d++) sum += hd[j * w + d];
+      for (let i = R; i + R < w; i++) {
+        rows[j * w + i] = sum;
+        if (i + R + 1 < w) sum += hd[j * w + i + R + 1] - hd[j * w + i - R];
       }
     }
     const n = (2 * R + 1) ** 2;
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-      const gx = (hAt(i + 1, j) - hAt(i - 1, j)) / (2 * C2), gy = (hAt(i, j + 1) - hAt(i, j - 1)) / (2 * C2);
-      let s = 0;
-      const ci = i - a0;
-      for (let d = -R; d <= R; d++) s += rows[(j - b0 + d) * w + ci];
-      const blur = s / n, here = hAt(i, j);
-      const ao = Math.max(0, Math.min(1, 1 - 0.09 * Math.max(0, blur - here) + 0.03 * Math.max(0, here - blur)));
+      const gx = (H(i + 1, j) - H(i - 1, j)) / (2 * C2), gy = (H(i, j + 1) - H(i, j - 1)) / (2 * C2);
+      let sum = 0;
+      for (let d = -R; d <= R; d++) sum += rows[(j - b0 + d) * w + (i - a0)];
+      const blur = sum / n, here = H(i, j);
+      const ao = Math.max(0, Math.min(1, 1 - 0.07 * Math.max(0, blur - here)));
       const o = (j * NX2 + i) * 4;
       this.light[o] = encGrad(gx); this.light[o + 1] = encGrad(gy);
-      this.light[o + 2] = Math.round(Math.min(1, ao) * 255);
+      this.light[o + 2] = Math.round(ao * 255);
       this.light[o + 3] = Math.max(0, Math.min(255, Math.round(128 + 2 * this.wd[j * NX2 + i])));
     }
   }
@@ -370,4 +382,37 @@ function edt(w, h, src) {
   for (let i = 0; i < w; i++) pass(h, i, w);
   for (let j = 0; j < h; j++) pass(w, j * w, 1);
   return f;
+}
+
+// ---------- рельефная детализация для освещения ----------
+
+// гладкий шум на целочисленной решётке (значения в узлах — хеш координат и seed мира), 0…1
+function vnoise(x, y, seed) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const v = (a, b) => hash32(a, b, seed) / 4294967296;
+  const top = v(i, j) + (v(i + 1, j) - v(i, j)) * sx, bot = v(i, j + 1) + (v(i + 1, j + 1) - v(i, j + 1)) * sx;
+  return top + (bot - top) * sy;
+}
+
+/**
+ * Гребни и промоины на склонах (инь), детерминированно от мировых координат и seed:
+ * гребневой шум (1 − |2n − 1|)², искажённый низкочастотным шумом. Амплитуда растёт с
+ * крутизной склона (slope — уклон сглаженного поля высот) и с высотой: на ровных местах
+ * детали нет, у гор склоны разбиваются на гребни и лощины, и гора не читается гладким шаром.
+ */
+export function reliefDetail(X, Y, h, slope, seed) {
+  const amp = Math.min(7, 7 * slope + 0.08 * Math.max(0, h - 8)) * Math.min(1, Math.max(0, h - 0.5));
+  if (amp <= 0.02) return 0;
+  const wx = X + (vnoise(X / 47, Y / 47, seed + 11) - 0.5) * 30, wy = Y + (vnoise(X / 47, Y / 47, seed + 12) - 0.5) * 30;
+  let r = 0, a = 1, norm = 0, lam = 12;
+  for (let o = 0; o < 3; o++) {
+    // поворот каждой октавы, чтобы гребни не шли по осям
+    const c = Math.cos(o * 1.1), sn = Math.sin(o * 1.1);
+    const n = vnoise((wx * c - wy * sn) / lam, (wx * sn + wy * c) / lam, seed + 20 + o);
+    const rr = 1 - Math.abs(2 * n - 1);
+    r += a * rr * rr; norm += a;
+    a *= 0.5; lam *= 0.47;
+  }
+  return amp * (r / norm - 0.45);
 }

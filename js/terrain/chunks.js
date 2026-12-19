@@ -22,7 +22,7 @@ const CH_W = CHUNK, CH_H = CHUNK * ROW_H; // размер чанка в инях
 // Радиус визуального влияния изменения гекса на каждое поле, инь (сам гекс — до 0,6 иня от центра).
 export const REACH = {
   heights: HEIGHT_RADIUS + C2,
-  lighting: HEIGHT_RADIUS + C2 * (AO_RADIUS + 2),
+  lighting: HEIGHT_RADIUS + C2 * (AO_RADIUS + 3) + 1, // размытие, разности и уклон для гребней
   water: HEX_DISC + SDF_RANGE + C1,
   waterDist: HEX_DISC + WD_RANGE + C2,
   fractions: 1 + C2 * (DILATE + 2),
