@@ -46,9 +46,11 @@ export const PARAMS = {
   ao: 0.9,           // сила затенения впадин
   lightWarp: 7.0,    // искажение формы освещения, инь — без «шаров» на месте круглых гор
   ridges: 1.2,       // сила рельефного шума среднего масштаба на склонах (гребни вместо гладких куполов)
-  contrastKeep: 0.6, // 0 — обычное смешивание, 1 — с полным сохранением контраста узора
+  contrastKeep: 0.5, // 0 — обычное смешивание, 1 — с полным сохранением контраста узора
   waterWarp: 0.0,    // волнистость узора воды, инь
   widen: 0.6,        // на сколько пикселей экрана расширять воду (тонкие реки на общем плане)
+  uvWarp: 0.06,      // искажение узора против повторов (доля плитки)
+  variant: 0.035,    // разброс яркости по вариантам гексов
   texDensity: 1.25,  // размер пикселя текстуры в пикселях экрана
   coarseCell: 9.0,   // шаг крупной решётки деталей дальнего плана, инь
   fadeFrom: 2.0, fadeTo: 6.0, // размер гекса в пикселях: переход дальнего плана в ближний
@@ -75,7 +77,7 @@ uniform vec4 uLod0, uLod1; // размер плитки текстуры в ин
 uniform float uLodF;
 uniform vec4 uGradeA[8], uGradeB[8];
 uniform vec3 uMean[8];
-uniform vec4 uP, uL, uQ, uR; // см. PARAMS
+uniform vec4 uP, uL, uQ, uR, uS; // см. PARAMS
 uniform float uContour, uFade;
 out vec4 outColor;
 
@@ -147,6 +149,10 @@ void main() {
   float s = uCam.z, hexPx = s * uDpr;
   gU0 = rel / uLod0.xy + uLod0.zw; gU1 = rel / uLod1.xy + uLod1.zw;
   gDx0 = dFdx(gU0); gDy0 = dFdy(gU0); gDx1 = dFdx(gU1); gDy1 = dFdy(gU1);
+  // против повторов: плавное искажение узора низкочастотным шумом в мировых координатах
+  // (непрерывное — без швов), плюс два масштаба узора и крупная вариация цвета ниже
+  gU0 += noise2(P / (uLod0.x * 0.43) + 0.13) * uS.x + noise2(P / (uLod0.x * 0.17) + 0.61) * uS.x * 0.4;
+  gU1 += noise2(P / (uLod1.x * 0.43) + 0.29) * uS.x + noise2(P / (uLod1.x * 0.17) + 0.83) * uS.x * 0.4;
 
   // ---- рельеф и освещение ----
   // искажение формы освещения низкочастотным шумом: круглые горы не читаются шарами
@@ -194,8 +200,13 @@ void main() {
       else if (m <= 1) w *= 1.0 + 0.6 * (1.0 - smoothstep(0.04, 0.3, slope));
       else if (m == 3) w *= 1.0 + 1.5 * (1.0 - smoothstep(0.0, 10.0, dc));
       ws[k] = w; sw += w;
-      cs[k] = gradeSample(texSample(m, hash(h, 0u)), m);
-      ms[k] = gradedMean(m);
+      // узор у одного типа общий (соседние гексы одного типа стыкуются без швов);
+      // вариант гекса — небольшой сдвиг яркости и тона, смешиваемый теми же весами
+      uint hv = hash(h, 0u);
+      vec3 vt = 1.0 + uS.y * (vec3(float(hv & 255u), float((hv >> 8) & 255u), float((hv >> 16) & 255u)) / 127.5 - 1.0) * vec3(1.0, 0.6, 0.6).xxx;
+      vt = mix(vec3(vt.x), vt, 0.3);
+      cs[k] = gradeSample(texSample(m, uint(m) * 0x9E3779B9u), m) * vt;
+      ms[k] = gradedMean(m) * vt;
     }
     vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0;
     for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); mu += w * ms[k]; dev += w * (cs[k] - ms[k]); w2 += w * w; }
@@ -496,6 +507,7 @@ export class GLTerrain {
     gl.uniform4f(u.uL, P.exaggeration, P.shade, P.micro, P.ao);
     gl.uniform4f(u.uQ, P.lightWarp, P.coarseCell, 0, P.wetWidth);
     gl.uniform4f(u.uR, P.contrastKeep, P.waterWarp, P.widen, P.ridges);
+    gl.uniform4f(u.uS, P.uvWarp, P.variant, 0, 0);
     const sm = (a, b, v) => { const x = Math.max(0, Math.min(1, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
     gl.uniform1f(u.uContour, sm(0.35, 1.2, cam.s) * 0.5);
     gl.uniform1f(u.uFade, sm(P.fadeFrom, P.fadeTo, cam.s * rdpr));
