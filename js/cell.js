@@ -57,11 +57,13 @@ function drawMini(world, x, y, w) {
     const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[terrain]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
     return h.ring && code ? `<a href="/map/${code}">${poly}</a>` : poly;
   }).join('');
-  // мини-карта — сама группа из 19 клеток (клетка и два кольца соседей), без фона вокруг:
-  // обрезка по её ступенчатому контуру, гексы внутри чуть внахлёст, чтобы не было щелей
-  const clip = cells.map((h) => { const c = hexCenter(h.x, h.y); return `<polygon points="${pts(c.X - c0.X, -(c.Y - c0.Y))}"/>`; }).join('');
-  const W2 = 2.5, H2 = 2 * Math.sqrt(3) / 2 + r;
-  $('mini').setAttribute('viewBox', `${-W2} ${-H2} ${2 * W2} ${2 * H2}`);
+  // мини-карта — шестиугольник с прямыми гранями по силуэту группы из 19 клеток (ряды 3-4-5-4-3):
+  // плоский верх и низ, вершины слева и справа в крайних клетках среднего ряда. Радиус 7/3 —
+  // наибольший, при котором шестиугольник целиком внутри клеток, так что пустых углов нет;
+  // крайние клетки срезаны гранями. Гексы внутри чуть внахлёст, чтобы не было щелей.
+  const R = 7 / 3, RH = (R * Math.sqrt(3)) / 2;
+  const clip = `<polygon points="${[0, 60, 120, 180, 240, 300].map((a) => `${(R * Math.cos((a * Math.PI) / 180)).toFixed(4)},${(R * Math.sin((a * Math.PI) / 180)).toFixed(4)}`).join(' ')}"/>`;
+  $('mini').setAttribute('viewBox', `${-R} ${-RH} ${2 * R} ${2 * RH}`);
   // текстуры: узор привязан к координатам мира (соседняя клетка продолжает тот же рисунок);
   // текстуры бесшовные, плитка — одна картинка
   const TW = 3, TH = (TW * 1533) / 1026;
