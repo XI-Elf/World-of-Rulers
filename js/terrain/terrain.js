@@ -17,6 +17,15 @@ function buildData(w, h) {
   });
 }
 
+// /map?debug — показать состояние ландшафта на странице (для проверки на устройствах без консоли)
+const DEBUG = new URLSearchParams(location.search).has('debug');
+function status(text) {
+  if (!DEBUG) return;
+  let el = document.getElementById('terrain-status');
+  if (!el) { el = Object.assign(document.createElement('pre'), { id: 'terrain-status' }); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;background:#fffd;padding:4px 6px;font:11px monospace;max-width:70%;white-space:pre-wrap;pointer-events:none'; document.querySelector('main').append(el); }
+  el.textContent = text;
+}
+
 /** Запускает ландшафт WebGL поверх карты. Возвращает {store, updater, ...} или null (осталась 2D). */
 export async function startTerrain(view, world) {
   if (new URLSearchParams(location.search).has('2d')) return null;
@@ -25,7 +34,8 @@ export async function startTerrain(view, world) {
   canvas.setAttribute('aria-hidden', 'true');
   view.canvas.parentNode.insertBefore(canvas, view.canvas);
   let gl;
-  try { gl = new GLTerrain(canvas); } catch (e) { canvas.remove(); console.info('Ландшафт WebGL выключен:', e.message); return null; }
+  try { gl = new GLTerrain(canvas); } catch (e) { canvas.remove(); console.info('Ландшафт WebGL выключен:', e.message); status('WebGL: ' + e.message); return null; }
+  status(`WebGL2, MAX_TEXTURE_SIZE ${gl.maxTex}; строю данные…`);
   try {
     const t0 = performance.now();
     const coarse = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
@@ -55,9 +65,11 @@ export async function startTerrain(view, world) {
     gl.onLost = () => { view.setTerrain(null, null); canvas.remove(); };
     view.setTerrain(gl, (X, Y) => heightAt(store, X, Y));
     const system = { gl, store, fields, updater, buildMs: data.ms, readyMs: Math.round(performance.now() - t0) };
+    status(`ландшафт: данные ${data.ms} мс, готов через ${system.readyMs} мс`);
     return system;
   } catch (e) {
     console.warn('Ландшафт WebGL не запустился, остаётся 2D-карта:', e);
+    status('ошибка: ' + (e && e.stack || e));
     canvas.remove();
     return null;
   }
