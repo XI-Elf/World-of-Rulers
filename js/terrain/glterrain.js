@@ -210,15 +210,16 @@ void main() {
       cs[k] = gradeSample(texSample(m, uint(m) * 0x9E3779B9u), m) * vt;
       ms[k] = gradedMean(m) * vt;
     }
-    vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0;
-    for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); mu += w * ms[k]; dev += w * (cs[k] - ms[k]); w2 += w * w; }
+    vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0, wmax = 0.0;
+    for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); mu += w * ms[k]; dev += w * (cs[k] - ms[k]); w2 += w * w; wmax = max(wmax, w); }
     col = max(mu + dev / mix(1.0, sqrt(max(w2, 1e-5)), uR.x), 0.0);
     // широкие природные переходы: оттенок плавно тянется к сглаженным долям типов вокруг
     // (поле долей 2 иня, билинейно), детали узора остаются от своих гексов
     vec3 alb = vec3(0.0);
     float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
     for (int m = 0; m < 6; m++) alb += fs[m] * gradedMean(m);
-    col *= mix(vec3(1.0), clamp(alb / max(mu, vec3(1e-3)), 0.5, 2.0), uS.z * step(0.0, D));
+    // в центре гекса (вес своего гекса ≈ 1) — свой тип без примеси: одиночный гекс не теряется
+    col *= mix(vec3(1.0), clamp(alb / max(mu, vec3(1e-3)), 0.5, 2.0), uS.z * step(0.0, D) * clamp(2.0 * (1.0 - wmax), 0.0, 1.0));
   }
   // ---- дальний план: доли типов + детали по крупной решётке ----
   if (uFade < 1.0) {
