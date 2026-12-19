@@ -15,6 +15,13 @@ const STYLE = {
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
 export const RESOURCE_COLORS = { stone: '#8c8577', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead_silver: '#5f6b7a', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
+// больше по площади, а разница на глаз не видна.
+const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+// Ввод: сдвиг пальца/мыши до этого порога (в css-пикселях) — ещё касание, дальше — перетаскивание.
+const SLOP = { mouse: 4, pen: 8, touch: 10 };
+const HOLD_MS = 420;      // удержание без движения — режим прицела
+const TAP_MIN_HEX = 14;   // гекс мельче этого на экране — касание приближает, а не открывает
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 function pathOf(geom) {
@@ -115,7 +122,7 @@ export class MapView {
   get minScale() { return Math.min(this.W / (this.grid.maxX + 400), this.H / (this.grid.maxY * ROW_H + 400)) * 0.6; }
 
   resize() {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     this.canvas.width = Math.round(this.W * dpr);
     this.canvas.height = Math.round(this.H * dpr);
     this.invalidate(true);
@@ -188,13 +195,13 @@ export class MapView {
   // Полная перерисовка — когда камера остановилась (~120 мс простоя) или снимок уже
   // не покрывает экран / слишком растянут.
   #paint(moving) {
-    const { ctx, cam } = this, dpr = window.devicePixelRatio || 1;
+    const { ctx, cam } = this, dpr = pixelRatio();
     const W = this.W, H = this.H;
     let c = this.cache;
     const place = () => {
       const k = cam.s / c.cam.s;
       const ox = (c.cam.x - cam.x) * cam.s - (c.w / 2) * k + W / 2;
-      const oy = H / 2 + (c.cam.y - cam.y) * cam.s - (c.h / 2) * k;
+      const oy = H / 2 + (cam.y - c.cam.y) * cam.s - (c.h / 2) * k; // ось y мира смотрит вверх
       return { k, ox, oy, covers: ox <= 0.5 && oy <= 0.5 && ox + c.w * k >= W - 0.5 && oy + c.h * k >= H - 0.5 };
     };
     let pl = c && place();
@@ -210,7 +217,7 @@ export class MapView {
   }
 
   #renderCache() {
-    const dpr = window.devicePixelRatio || 1, M = 0.25;
+    const dpr = pixelRatio(), M = 0.25;
     const vw = this.canvas.clientWidth, vh = this.canvas.clientHeight;
     // запас целый и одинаковый с двух сторон — снимок ложится на экран без полупиксельного сдвига
     const w = vw + 2 * Math.ceil(vw * M), h = vh + 2 * Math.ceil(vh * M);
@@ -225,7 +232,7 @@ export class MapView {
   }
 
   #paintScene() {
-    const { ctx, cam } = this, dpr = window.devicePixelRatio || 1, s = cam.s;
+    const { ctx, cam } = this, dpr = pixelRatio(), s = cam.s;
     const W = this.W, H = this.H;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
@@ -250,7 +257,8 @@ export class MapView {
       ctx.clip(this.land, 'evenodd');
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.translate(x0, y1); ctx.scale(1, -1);
-      ctx.globalAlpha = 0.9;
+      // отмывка приглушена: сотни небольших гор и скал при полной силе читаются как круглые дыры
+      ctx.globalAlpha = 0.5;
       ctx.drawImage(this.relief, 0, 0, x1 - x0, y1 - y0);
       ctx.restore();
     }
@@ -283,9 +291,9 @@ export class MapView {
   setGeology(on) { this.showGeology = on; this.invalidate(true); }
 
   #paintDeposits(s) {
-    const { ctx } = this, dpr = window.devicePixelRatio || 1;
+    const { ctx } = this, dpr = pixelRatio();
     const [ax, ay, bx, by] = this.#visible(40);
-    const outline = smooth(0.6, 1.5, s);
+    const outline = smooth(1.2, 2.5, s);
     if (outline > 0.01) { // границы месторождений
       // у гор и скал зона совпадает с серым пятном скал; у прочих (глина, песок, торф…)
       // своего пятна на карте нет — заливаем зону цветом ресурса
@@ -293,23 +301,23 @@ export class MapView {
         if (d.origin === 'гора' || d.origin === 'скалы') continue;
         const [cx, cy] = d.center;
         if (cx < ax || cx > bx || cy < ay || cy > by) continue;
-        ctx.globalAlpha = 0.45 * outline; ctx.fillStyle = RESOURCE_COLORS[d.resources[0]]; ctx.fill(d.path, 'evenodd');
+        ctx.globalAlpha = 0.22 * outline; ctx.fillStyle = RESOURCE_COLORS[d.resources[0]]; ctx.fill(d.path, 'evenodd');
       }
       ctx.globalAlpha = 1;
       ctx.setLineDash([4 / s, 3 / s]); ctx.lineWidth = 1.4 / s;
       for (const d of this.deposits) {
         const [cx, cy] = d.center;
         if (cx < ax || cx > bx || cy < ay || cy > by) continue;
-        ctx.strokeStyle = `rgba(60,40,20,${0.7 * outline})`; ctx.stroke(d.path);
+        ctx.strokeStyle = `rgba(60,40,20,${0.45 * outline})`; ctx.stroke(d.path);
       }
       ctx.setLineDash([]);
     }
-    const ma = smooth(0.3, 0.6, s);
+    const ma = smooth(0.9, 1.6, s); // значки месторождений — когда карта приближена
     if (ma <= 0.01) return;
     ctx.save();
     ctx.globalAlpha = ma;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const size = clamp(2 + s * 6, 3, 7), labels = s >= 1.2;
+    const size = clamp(2 + s * 6, 3, 7), labels = s >= 2.5;
     ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle';
     for (const d of this.deposits) {
       const [cx, cy] = d.center;
@@ -364,26 +372,34 @@ export class MapView {
     ctx.closePath();
   }
 
-  /** Наведение и выделение — рисуются каждый кадр поверх снимка сцены, это дёшево. */
+  /** Наведение, прицел и выделение — рисуются каждый кадр поверх снимка сцены, это дёшево. */
   #paintMarks(s) {
-    const { ctx } = this, dpr = window.devicePixelRatio || 1, cam = this.cam;
+    const { ctx } = this, dpr = pixelRatio(), cam = this.cam;
     ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (this.W / 2 - cam.x * s), dpr * (this.H / 2 + cam.y * s));
-    const mark = (f, color, width) => {
+    const mark = (f, color, width, fill) => {
       ctx.save();
       ctx.beginPath(); this.#hexPath(ctx, f.x, f.y);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
       ctx.restore();
     };
-    if (this.hover && s >= 6) mark(this.hover, 'rgba(255,255,255,.9)', 1.5);
+    const dot = (f, color) => {
+      const c = hexCenter(f.x, f.y), [sx, sy] = this.toScreen(c.X, c.Y);
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.restore();
+    };
+    if (this.hover && !this.aim && s >= 4) mark(this.hover, 'rgba(255,255,255,.9)', 1.5);
     if (this.selected) {
-      if (s >= 6) mark(this.selected, '#b0412e', 3);
-      else {
-        const c = hexCenter(this.selected.x, this.selected.y), [sx, sy] = this.toScreen(c.X, c.Y);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = '#b0412e'; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, 7); ctx.fill();
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
-      }
+      if (s >= 4) mark(this.selected, '#b0412e', 3);
+      else dot(this.selected, '#b0412e');
+    }
+    if (this.aim) { // удержание: граница гекса под пальцем видна при любом масштабе
+      if (s >= 2) { mark(this.aim, '#1d2a33', 5); mark(this.aim, '#fff', 2.5, 'rgba(255,255,255,.25)'); }
+      else dot(this.aim, '#1d2a33');
     }
   }
 
@@ -400,57 +416,115 @@ export class MapView {
   #bind() {
     const c = this.canvas;
     this.pointers = new Map();
-    let drag = null, pinch = null;
+    this.aim = null;
+    let press = null, pinch = null;
     const pos = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const hexUnder = (p) => hexAt(...this.toWorld(...p));
+    const cancelHold = () => { if (press) clearTimeout(press.hold); };
+    const startPinch = () => {
+      const [a, b] = [...this.pointers.values()];
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      // точка мира под серединой двух пальцев остаётся под ней: щипок и масштабирует, и двигает
+      pinch = { d: Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), 1), s: this.cam.s, w: this.toWorld(...mid) };
+    };
+
     c.addEventListener('pointerdown', (e) => {
-      c.setPointerCapture(e.pointerId);
-      this.pointers.set(e.pointerId, pos(e));
+      if (e.button > 0) return;
+      try { c.setPointerCapture(e.pointerId); } catch { /* указатель уже ушёл */ }
+      const p = pos(e);
+      this.pointers.set(e.pointerId, p);
       this.target = null; this.vel = null;
-      if (this.pointers.size === 1) drag = { p: pos(e), moved: false, last: pos(e), t: performance.now() };
-      if (this.pointers.size === 2) {
-        const [a, b] = [...this.pointers.values()];
-        pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: this.cam.s };
-        drag = null;
+      if (this.pointers.size === 1) {
+        const type = e.pointerType || 'mouse';
+        press = { start: p, last: p, t: performance.now(), type, moved: false, hold: 0 };
+        press.hold = setTimeout(() => {
+          if (!press || press.moved || this.pointers.size !== 1) return;
+          this.aim = hexUnder(press.last);
+          this.onHover(this.aim);
+          navigator.vibrate?.(12);
+          this.draw();
+        }, HOLD_MS);
+      } else {
+        cancelHold(); press = null; this.aim = null;
+        if (this.pointers.size === 2) startPinch();
       }
     });
+
     c.addEventListener('pointermove', (e) => {
       const p = pos(e);
-      if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, p);
+      const down = this.pointers.has(e.pointerId);
+      if (down) this.pointers.set(e.pointerId, p);
       if (pinch && this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
         const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const [wx, wy] = this.toWorld(...mid);
-        this.cam.s = clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, this.minScale, 120);
-        this.cam.x = wx - (mid[0] - this.W / 2) / this.cam.s; this.cam.y = wy + (mid[1] - this.H / 2) / this.cam.s;
+        const s = clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, this.minScale, 120);
+        this.cam.s = s;
+        this.cam.x = pinch.w[0] - (mid[0] - this.W / 2) / s;
+        this.cam.y = pinch.w[1] + (mid[1] - this.H / 2) / s;
         this.draw();
         return;
       }
-      if (drag) {
-        const dx = p[0] - drag.last[0], dy = p[1] - drag.last[1];
-        if (Math.abs(p[0] - drag.p[0]) + Math.abs(p[1] - drag.p[1]) > 4) { drag.moved = true; c.classList.add('dragging'); }
-        if (drag.moved) {
-          this.cam.x -= dx / this.cam.s; this.cam.y += dy / this.cam.s;
-          this.vel = { x: dx / this.cam.s, y: dy / this.cam.s };
-        }
-        drag.last = p; drag.t = performance.now();
+      if (this.aim && press) { // прицел: палец ведёт рамку гекса, карта стоит
+        const h = hexUnder(p);
+        if (h.x !== this.aim.x || h.y !== this.aim.y) { this.aim = h; this.onHover(h); this.draw(); }
+        press.last = p;
+        return;
       }
-      const [wx, wy] = this.toWorld(...p);
-      this.hover = hexAt(wx, wy);
-      this.onHover(this.hover);
-      this.draw();
+      if (press && down) {
+        const dx = p[0] - press.last[0], dy = p[1] - press.last[1];
+        if (!press.moved && Math.hypot(p[0] - press.start[0], p[1] - press.start[1]) > (SLOP[press.type] ?? 6)) {
+          press.moved = true; cancelHold(); c.classList.add('dragging');
+          // первый сдвиг — от точки касания, чтобы карта не «прыгала» на величину порога
+          const fx = p[0] - press.start[0], fy = p[1] - press.start[1];
+          this.cam.x -= fx / this.cam.s; this.cam.y += fy / this.cam.s;
+        } else if (press.moved) {
+          this.cam.x -= dx / this.cam.s; this.cam.y += dy / this.cam.s;
+        }
+        if (press.moved) {
+          const t = performance.now(), dt = Math.max(t - press.t, 1);
+          // скорость в мировых единицах за кадр (~16 мс), сглаженная
+          const vx = (dx / this.cam.s) * (16 / dt), vy = (dy / this.cam.s) * (16 / dt);
+          this.vel = this.vel ? { x: this.vel.x * 0.5 + vx * 0.5, y: this.vel.y * 0.5 + vy * 0.5 } : { x: vx, y: vy };
+          press.t = t;
+        }
+        press.last = p;
+        this.draw();
+        return;
+      }
+      if ((e.pointerType || 'mouse') === 'mouse') { // наведение — только мышью: на сенсоре его нет
+        const h = hexUnder(p);
+        if (!this.hover || h.x !== this.hover.x || h.y !== this.hover.y) { this.hover = h; this.onHover(h); this.draw(); }
+      }
     });
+
     const end = (e) => {
+      const p = this.pointers.get(e.pointerId) || pos(e);
       this.pointers.delete(e.pointerId);
       c.classList.remove('dragging');
-      if (pinch) { if (this.pointers.size < 2) pinch = null; drag = null; return; }
-      if (drag && !drag.moved && e.type === 'pointerup' && this.hover) { this.vel = null; this.onPick(this.hover); }
-      if (drag && performance.now() - drag.t > 80) this.vel = null; // отпустили без движения — без инерции
-      drag = null;
+      if (pinch) { if (this.pointers.size < 2) pinch = null; press = null; this.aim = null; this.vel = null; this.draw(); return; }
+      if (!press) { this.draw(); return; }
+      cancelHold();
+      const ok = e.type === 'pointerup';
+      if (this.aim) { // отпустили прицел — открыть гекс под ним
+        const f = this.aim; this.aim = null; this.vel = null;
+        if (ok) this.onPick(f);
+      } else if (!press.moved && ok) { // касание / клик
+        this.vel = null;
+        const f = hexUnder(p);
+        if (this.cam.s < (press.type === 'mouse' ? 4 : TAP_MIN_HEX)) {
+          // гекс слишком мелкий для пальца: приблизить к месту касания, открыть следующим касанием
+          this.zoomBy(Math.min(TAP_MIN_HEX * 1.6 / this.cam.s, 8), p[0], p[1]);
+        } else this.onPick(f);
+      } else if (performance.now() - press.t > 80) this.vel = null; // отпустили без движения — без инерции
+      press = null;
       this.draw();
     };
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
-    c.addEventListener('pointerleave', () => { if (!this.pointers.size) { this.hover = null; this.onHover(null); this.draw(); } });
+    c.addEventListener('pointerleave', (e) => {
+      if ((e.pointerType || 'mouse') === 'mouse' && !this.pointers.size) { this.hover = null; this.onHover(null); this.draw(); }
+    });
+    c.addEventListener('contextmenu', (e) => e.preventDefault()); // долгое нажатие — прицел, а не меню
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       const [sx, sy] = pos(e);
