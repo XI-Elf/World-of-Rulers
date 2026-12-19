@@ -6,6 +6,7 @@ import { $, esc, fmt, loadWorld } from './common.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from './cellinfo.js';
 import { paintField } from './fieldart.js';
+import { textureOf, textureUrl } from './textures.js';
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
 const MINI_COLOR = { plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', forest: '#4b6a34', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
@@ -43,24 +44,34 @@ function drawMini(world, x, y, w) {
     const a = Math.PI / 6 + (i * Math.PI) / 3;
     return `${(cx + Math.cos(a) * r * s).toFixed(3)},${(cy + Math.sin(a) * r * s).toFixed(3)}`;
   }).join(' ');
+  const used = new Set();
   const hexes = hexArea(x, y, 2).map((h) => {
     const c = hexCenter(h.x, h.y), cx = c.X - c0.X, cy = -(c.Y - c0.Y); // север вверх
     const { terrain } = terrainAt(world, h.x, h.y);
     let code = ''; try { code = formatCode(h.x, h.y); } catch { /* вне формата */ }
     const name = terrain === 'outside' ? 'за краем карты' : TERRAIN[terrain].name.toLowerCase();
-    const poly = `<polygon points="${pts(cx, cy, 0.985)}" fill="${MINI_COLOR[terrain]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
+    const tex = textureOf(terrain);
+    if (tex) used.add(tex);
+    const poly = `<polygon points="${pts(cx, cy, 0.985)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[terrain]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
     return h.ring && code ? `<a href="/map/${code}">${poly}</a>` : poly;
   }).join('');
   const span = 2.75;
   $('mini').setAttribute('viewBox', `${-span} ${-span} ${2 * span} ${2 * span}`);
-  $('mini').innerHTML = `${hexes}
+  // текстуры: узор привязан к координатам мира (соседняя клетка продолжает тот же рисунок),
+  // плитка 2×2 из зеркальных копий — без швов
+  const TW = 3, TH = (TW * 1533) / 1026;
+  const mx = ((c0.X % (2 * TW)) + 2 * TW) % (2 * TW), my = ((c0.Y % (2 * TH)) + 2 * TH) % (2 * TH);
+  const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${2 * TW}" height="${(2 * TH).toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})">${
+    [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => `<image href="${textureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none" transform="translate(${sx < 0 ? 2 * TW : 0} ${sy < 0 ? (2 * TH).toFixed(3) : 0}) scale(${sx} ${sy})"/>`).join('')
+  }</pattern>`).join('');
+  $('mini').innerHTML = `<defs>${defs}</defs>${hexes}
     <polygon points="${pts(0, 0)}" class="cur"/>
     <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
 }
 
-async function drawField(terrain, x, y, bank) {
-  const art = (await paintField(terrain === 'outside' ? 'sea' : terrain, x, y, 720, bank || 'plain')).toDataURL('image/jpeg', 0.86);
+function drawField(terrain, x, y, bank) {
+  const art = paintField(terrain === 'outside' ? 'sea' : terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
   $('field').innerHTML = `
     <div class="field-bg" style="background-image:url(${art})"></div>
     <div class="field-hex"><div class="field-img" style="background-image:url(${art})"></div>

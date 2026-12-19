@@ -50,44 +50,6 @@ function water(ctx, R, S, deep, light) {
   }
 }
 
-/** Полоса реки через поле: путь в ctx, обведённый берегом. */
-function riverBand(ctx, R, S) {
-  const a = R() * Math.PI, w = S * 0.22, cx = S / 2, cy = S / 2, dx = Math.cos(a), dy = Math.sin(a);
-  ctx.beginPath();
-  for (let t = -S; t <= S; t += 16) { const off = Math.sin(t / 90) * 18; const px = cx + dx * t - dy * (off - w / 2), py = cy + dy * t + dx * (off - w / 2); t === -S ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
-  for (let t = S; t >= -S; t -= 16) { const off = Math.sin(t / 90) * 18; ctx.lineTo(cx + dx * t - dy * (off + w / 2), cy + dy * t + dx * (off + w / 2)); }
-  ctx.closePath(); ctx.strokeStyle = hsl(35, 25, 40); ctx.lineWidth = 10; ctx.stroke();
-}
-
-// ---------- рисованные текстуры (textures/*.webp) ----------
-// Квадратные области вырезаются из прямоугольной текстуры со сдвигом по координатам клетки,
-// чтобы соседние клетки одного типа не выглядели одинаково; гекс вырезает CSS (.field-img).
-// Скрэб, солончак и дюны лежат в textures/ про запас: на карте этих типов пока нет.
-export const TEXTURES = ['plain', 'meadow', 'steppe', 'forest', 'marsh', 'sand', 'rock', 'sea', 'lake', 'scrub', 'saltmarsh', 'dunes'];
-const RIVER_WATER = 'sea'; // вода реки — текстура моря
-const texCache = new Map();
-
-function loadTexture(key) {
-  if (!TEXTURES.includes(key)) return Promise.resolve(null);
-  if (!texCache.has(key)) {
-    texCache.set(key, new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => { texCache.delete(key); resolve(null); };
-      img.src = `/textures/${key}.webp`;
-    }));
-  }
-  return texCache.get(key);
-}
-
-/** Квадрат из текстуры на всё поле S×S; сторона — 85 % короткой стороны картинки. */
-function cropTexture(ctx, img, x, y, salt, S) {
-  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-  const side = Math.min(w, h) * 0.85;
-  const ox = hash01(x, y, salt) * (w - side), oy = hash01(x, y, salt + 1) * (h - side);
-  ctx.drawImage(img, ox, oy, side, side, 0, 0, S, S);
-}
-
 const PAINT = {
   plain(ctx, R, S) { // вариация луга: суше, трава ниже, цветов мало
     ctx.fillStyle = hsl(68, 28, 36); ctx.fillRect(0, 0, S, S);
@@ -155,33 +117,21 @@ const PAINT = {
   lake(ctx, R, S) { water(ctx, R, S, hsl(190, 40, 30), hsl(180, 40, 55)); },
   river(ctx, R, S, bank = 'plain') {
     (PAINT[bank] && bank !== 'river' ? PAINT[bank] : PAINT.plain)(ctx, R, S);
-    ctx.save(); riverBand(ctx, R, S); ctx.clip();
+    const a = R() * Math.PI, w = S * 0.22, cx = S / 2, cy = S / 2, dx = Math.cos(a), dy = Math.sin(a);
+    ctx.save(); ctx.beginPath();
+    for (let t = -S; t <= S; t += 16) { const off = Math.sin(t / 90) * 18; const px = cx + dx * t - dy * (off - w / 2), py = cy + dy * t + dx * (off - w / 2); t === -S ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
+    for (let t = S; t >= -S; t -= 16) { const off = Math.sin(t / 90) * 18; ctx.lineTo(cx + dx * t - dy * (off + w / 2), cy + dy * t + dx * (off + w / 2)); }
+    ctx.closePath(); ctx.strokeStyle = hsl(35, 25, 40); ctx.lineWidth = 10; ctx.stroke(); ctx.clip();
     water(ctx, R, S, hsl(195, 40, 32), hsl(185, 40, 58)); ctx.restore();
   },
 };
 
-/**
- * Поле клетки в canvas size×size: рисованная текстура типа поверхности, а если её нет
- * или она не загрузилась — процедурный рисунок. Река — вода (текстура моря) полосой по берегу.
- */
-export async function paintField(terrain, x, y, size = 640, bank = 'plain') {
+/** Рисует поле клетки в canvas размером size×size и возвращает его. */
+export function paintField(terrain, x, y, size = 640, bank = 'plain') {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
   const R = rng(Math.floor(hash01(x, y, 99) * 4294967296));
-  const shore = bank && bank !== 'river' && TEXTURES.includes(bank) ? bank : 'plain';
-  const [img, water] = await Promise.all([
-    loadTexture(terrain === 'river' ? shore : terrain),
-    terrain === 'river' ? loadTexture(RIVER_WATER) : null,
-  ]);
-  if (img && (terrain !== 'river' || water)) {
-    cropTexture(ctx, img, x, y, 11, size);
-    if (terrain === 'river') {
-      ctx.save(); ctx.scale(size / 512, size / 512); riverBand(ctx, R, 512); ctx.restore();
-      ctx.save(); ctx.clip(); cropTexture(ctx, water, x, y, 21, size); ctx.restore();
-    }
-    return c;
-  }
   ctx.save(); ctx.scale(size / 512, size / 512);
   (PAINT[terrain] || PAINT.plain)(ctx, R, 512, bank);
   ctx.restore();

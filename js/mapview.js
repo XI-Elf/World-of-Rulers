@@ -3,10 +3,15 @@
 // нет тайлов, швов и пустых участков: за пределами данных — тот же цвет моря.
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
+import { mirroredTile } from './textures.js';
 
 const SEA = '#2f6585';
 const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
 const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI / 3) * HEX_R, Math.sin(Math.PI / 6 + k * Math.PI / 3) * HEX_R]);
+// Рисованные текстуры поверхности заливаются узором в мировых координатах: 1 пиксель
+// уменьшенной текстуры = TEX_YIN иня, плитка (2×2 зеркальных копии) ≈ 160 иней в ширину.
+const TEX_KINDS = ['plain', 'meadow', 'steppe', 'forest', 'marsh', 'sand', 'rock', 'sea', 'lake'];
+const TEX_PX = 320, TEX_YIN = 0.25;
 const STYLE = {
   land: '#cfc48a',
   plain: '#cfc48a', meadow: '#b5c37a', steppe: '#d9c58f', forest: '#93a86a', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
@@ -55,6 +60,9 @@ export class MapView {
     this.#prepare(surface, objects);
     this.relief = new Image();
     this.relief.onload = () => this.invalidate();
+    // текстуры подгружаются в фоне; пока их нет — сплошные цвета STYLE
+    this.tiles = {};
+    for (const k of TEX_KINDS) mirroredTile(k, TEX_PX).then((t) => { if (t) { this.tiles[k] = t; this.invalidate(); } }).catch(() => {});
     this.relief.src = relief;
     this.#bind();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -231,20 +239,41 @@ export class MapView {
     this.stats = (this.stats || 0) + 1; // число полных перерисовок (для замеров)
   }
 
+  /** Заливка для типа поверхности: узор из текстуры в мировых координатах или цвет. */
+  #fillOf(ctx, kind, color) {
+    const tile = this.tiles[kind];
+    if (!tile) return color;
+    let pats = this.patterns.get(ctx);
+    if (!pats) { pats = {}; this.patterns.set(ctx, pats); }
+    if (!pats[kind]) {
+      const p = ctx.createPattern(tile, 'repeat');
+      if (!p || typeof p.setTransform !== 'function' || typeof DOMMatrix === 'undefined') return color;
+      // ось y мира смотрит вверх — отражаем, чтобы текстура не была вверх ногами
+      p.setTransform(new DOMMatrix([TEX_YIN, 0, 0, -TEX_YIN, 0, 0]));
+      pats[kind] = p;
+    }
+    return pats[kind];
+  }
+
   #paintScene() {
     const { ctx, cam } = this, dpr = pixelRatio(), s = cam.s;
     const W = this.W, H = this.H;
+    this.patterns ||= new WeakMap(); // узоры привязаны к контексту холста
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
     ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
+    if (this.tiles.sea) { // море текстурой на всю видимую область
+      const [ax, ay, bx, by] = this.#visible(2);
+      ctx.fillStyle = this.#fillOf(ctx, 'sea', SEA); ctx.fillRect(ax, ay, bx - ax, by - ay);
+    }
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (!this.land) return;
     // мелководье вдоль берега — ширина в инях, поэтому одинакова при любом масштабе
     ctx.strokeStyle = 'rgba(120,180,200,.16)'; ctx.lineWidth = 40; ctx.stroke(this.land);
     ctx.strokeStyle = 'rgba(150,200,215,.22)'; ctx.lineWidth = 14; ctx.stroke(this.land);
     // суша (равнина) и типы поверхности
-    ctx.fillStyle = STYLE.land; ctx.fill(this.land, 'evenodd');
-    for (const l of this.layers) if (!l.water) { ctx.fillStyle = STYLE[l.kind]; ctx.fill(l.path, 'evenodd'); }
+    ctx.fillStyle = this.#fillOf(ctx, 'plain', STYLE.land); ctx.fill(this.land, 'evenodd');
+    for (const l of this.layers) if (!l.water) { ctx.fillStyle = this.#fillOf(ctx, l.kind, STYLE[l.kind]); ctx.fill(l.path, 'evenodd'); }
     // пояса высот: чем выше, тем светлее и теплее
     for (const b of this.bands) {
       ctx.fillStyle = `rgba(120,95,60,${0.035 + b.min * 0.0016})`;
@@ -270,7 +299,7 @@ export class MapView {
     }
     // водоёмы
     for (const l of this.layers) if (l.water) {
-      ctx.fillStyle = STYLE.lake; ctx.fill(l.path, 'evenodd');
+      ctx.fillStyle = this.#fillOf(ctx, 'lake', STYLE.lake); ctx.fill(l.path, 'evenodd');
       ctx.strokeStyle = 'rgba(160,205,220,.5)'; ctx.lineWidth = 1.5 / s; ctx.stroke(l.path);
     }
     ctx.strokeStyle = STYLE.river;
