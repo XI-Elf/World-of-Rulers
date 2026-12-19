@@ -427,7 +427,8 @@ export class GLTerrain {
     const levels = Math.floor(Math.log2(Math.max(tw, th))) + 1;
     this.tex.tex = this.#make(7, gl.TEXTURE_2D_ARRAY, (g) => {
       this.#params(g, g.TEXTURE_2D_ARRAY, g.LINEAR, g.REPEAT, true);
-      g.texParameterf(g.TEXTURE_2D_ARRAY, 0x84FE, Math.min(4, g.getParameter(0x84FF) || 1)); // анизотропия, если есть
+      const an = g.getExtension('EXT_texture_filter_anisotropic'); // анизотропия, если есть
+      if (an) g.texParameterf(g.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, g.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       g.texStorage3D(g.TEXTURE_2D_ARRAY, levels, g.SRGB8_ALPHA8, tw, th, LAYERS.length);
     });
     this.#unpack();
