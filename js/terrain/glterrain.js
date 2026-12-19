@@ -36,9 +36,10 @@ export const GRADE = {
 };
 
 export const PARAMS = {
-  blendInner: 0.18,  // радиус «своей» текстуры вокруг центра гекса, инь
-  blendOuter: 0.82,  // дальше гекс не влияет (≤ √3/2, иначе нужен 4-й сосед)
-  warp: 0.22,        // смещение границ шумом, инь (меньше половины гекса — тип не теряется)
+  blendInner: 0.05,  // радиус «своей» текстуры вокруг центра гекса, инь
+  blendOuter: 0.86,  // дальше гекс не влияет (≤ √3/2, иначе нужен 4-й сосед)
+  warp: 0.3,         // смещение границ шумом, инь (меньше половины гекса — тип не теряется)
+  wideBlend: 0.55,   // насколько оттенок тянется к сглаженным долям типов (широкие переходы)
   macro: 0.07,       // крупная вариация яркости
   exaggeration: 2.6, // вертикальное преувеличение рельефа для освещения
   shade: 0.85,       // сила освещения
@@ -186,7 +187,7 @@ void main() {
   // ---- ближний план: смешивание текстур трёх ближайших гексов ----
   vec3 col = vec3(0.0);
   if (uFade > 0.0) {
-    vec2 Pw = P + noise2(P / 5.3) * uP.z * 0.7 + noise2(P / 1.7 + 0.41) * uP.z * 0.3;
+    vec2 Pw = P + noise2(P / 4.1) * uP.z * 0.55 + noise2(P / 1.3 + 0.41) * uP.z * 0.45 + noise2(P / 0.47 + 0.77) * uP.z * 0.2;
     ivec2 v[3]; triangle(Pw, v);
     float ws[3]; vec3 cs[3], ms[3]; float sw = 0.0;
     for (int k = 0; k < 3; k++) {
@@ -212,6 +213,12 @@ void main() {
     vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0;
     for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); mu += w * ms[k]; dev += w * (cs[k] - ms[k]); w2 += w * w; }
     col = max(mu + dev / mix(1.0, sqrt(max(w2, 1e-5)), uR.x), 0.0);
+    // широкие природные переходы: оттенок плавно тянется к сглаженным долям типов вокруг
+    // (поле долей 2 иня, билинейно), детали узора остаются от своих гексов
+    vec3 alb = vec3(0.0);
+    float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
+    for (int m = 0; m < 6; m++) alb += fs[m] * gradedMean(m);
+    col *= mix(vec3(1.0), clamp(alb / max(mu, vec3(1e-3)), 0.5, 2.0), uS.z * step(0.0, D));
   }
   // ---- дальний план: доли типов + детали по крупной решётке ----
   if (uFade < 1.0) {
@@ -508,7 +515,7 @@ export class GLTerrain {
     gl.uniform4f(u.uL, P.exaggeration, P.shade, P.micro, P.ao);
     gl.uniform4f(u.uQ, P.lightWarp, P.coarseCell, 0, P.wetWidth);
     gl.uniform4f(u.uR, P.contrastKeep, P.waterWarp, P.widen, P.ridges);
-    gl.uniform4f(u.uS, P.uvWarp, P.variant, 0, 0);
+    gl.uniform4f(u.uS, P.uvWarp, P.variant, P.wideBlend, 0);
     const sm = (a, b, v) => { const x = Math.max(0, Math.min(1, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
     gl.uniform1f(u.uContour, sm(0.35, 1.2, cam.s) * 0.5);
     gl.uniform1f(u.uFade, sm(P.fadeFrom, P.fadeTo, cam.s * rdpr));
