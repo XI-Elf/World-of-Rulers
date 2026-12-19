@@ -1,5 +1,5 @@
 :root { --sea:#2f6585; --land:#cdb97f; --ink:#1d2a33; --muted:#5d6a72; --line:#d8dcd5; --accent:#b0412e; }
-* { box-sizing:border-box; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; } /* без синей вспышки при касании */
 html, body { height:100%; }
 body { margin:0; font:15px/1.45 system-ui, sans-serif; color:var(--ink); background:#eef0ec; display:flex; }
 aside { width:340px; flex:none; padding:18px 20px; background:#fff; border-right:1px solid var(--line); overflow:auto; display:flex; flex-direction:column; gap:16px; }
@@ -67,10 +67,12 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .tile-center { min-width:0; }
 .field { position:relative; aspect-ratio:1.0825; } /* 19 гексов: ряды 3-4-5-4-3, без фона вокруг */
 .field-svg { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 2px 10px rgba(0,0,0,.45)); }
-/* сетка мест: внешнее кольцо темнее, линии — тонкие швы между гексами */
-.field-svg .slot { fill:transparent; stroke:rgba(20,18,14,.75); stroke-width:.035; stroke-linejoin:round; }
-.field-svg .slot.ring2 { fill:rgba(0,0,0,.32); }
-.field-svg .slot.ring0 { stroke:rgba(245,240,220,.8); stroke-width:.05; }
+/* места — невидимые гексы; внешнее кольцо темнее одной заливкой; видны только два контура */
+.field-svg .slot { fill:transparent; stroke:none; }
+.field-svg .outer-ring { fill:rgba(0,0,0,.32); }
+.field-svg .edge { fill:none; stroke-linecap:round; stroke-linejoin:round; }
+.field-svg .edge.outer { stroke:rgba(20,18,14,.8); stroke-width:.04; }
+.field-svg .edge.inner { stroke:rgba(245,240,220,.8); stroke-width:.05; }
 .field-msg { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:30px; text-align:center; color:#e8e2d4; }
 .tile-right section { display:flex; flex-direction:column; gap:6px; }
 .tile-right h2 { font:600 19px/1.2 Georgia, 'Times New Roman', serif; color:#f3eee2; margin:0; letter-spacing:0; }
@@ -127,6 +129,8 @@ canvas.over-terrain { position:relative; background:transparent; }
 
   /* клетка: поле сверху во всю ширину, под ним вкладки и строка с погодой и кодом */
   body.tile-page { padding-top:48px; }
+  .tile-page main { height:auto; flex:none; } /* общее правило для карты (52vh) здесь не нужно */
+  .tile-page aside { max-height:none; }
   .tile { display:flex; flex-direction:column; align-items:stretch; gap:0; padding:8px 0 24px; }
   .tile-center { order:0; padding:0 4px; }
   .tile-right { order:1; padding:12px 12px 0; }

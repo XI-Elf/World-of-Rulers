@@ -7,7 +7,7 @@ import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from './cellinfo.js';
 import { fieldPhotoUrl, paintField } from './fieldart.js';
 import { textureOf, textureUrl } from './textures.js';
-import { fieldSlots, slotCorners, FIELD_W, FIELD_H } from './fieldslots.js';
+import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
 const MINI_COLOR = { plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
@@ -79,19 +79,26 @@ function drawMini(world, x, y, w) {
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
 function drawField(terrain, x, y, bank) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
-  // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее; поверх — сетка гексов.
-  // Каждый гекс — место для персонажа (data-slot), пока пустое.
+  // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
+  // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
+  // Каждый гекс — место для персонажа (невидимый data-slot), пока пустое.
   const art = fieldArt(terrain, x, y, bank);
   const slots = fieldSlots();
-  const pts = (sl) => slotCorners(sl.x, sl.y).map(([px, py]) => `${px.toFixed(4)},${py.toFixed(4)}`).join(' ');
+  const f = (v) => v.toFixed(4);
+  const pts = (sl) => slotCorners(sl.x, sl.y).map(([px, py]) => `${f(px)},${f(py)}`).join(' ');
+  const ring = (sl) => 'M' + slotCorners(sl.x, sl.y).map(([px, py]) => `${f(px)} ${f(py)}`).join('L') + 'Z';
+  const line = (segs) => segs.map(([[ax, ay], [bx, by]]) => `M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}`).join('');
   const W2 = FIELD_W / 2, H2 = FIELD_H / 2;
-  const cells = slots.map((sl) => `<polygon class="slot ring${sl.ring}" data-slot="${sl.id}" data-ring="${sl.ring}" points="${pts(sl)}"/>`).join('');
+  const cells = slots.map((sl) => `<polygon class="slot" data-slot="${sl.id}" data-ring="${sl.ring}" points="${pts(sl)}"/>`).join('');
   $('field').innerHTML = `<svg class="field-svg" viewBox="${-W2} ${-H2} ${FIELD_W} ${FIELD_H}" aria-label="Поле клетки: 19 мест">
     <defs><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
+      <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
-    </g></svg>`;
+    </g>
+    <path class="edge outer" d="${line(outlineOf(slots))}"/>
+    <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/></svg>`;
 }
 
 function info(world, x, y, terrain, a, w) {

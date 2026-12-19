@@ -30,3 +30,24 @@ export function fieldSlots() {
 /** Вершины гекса места (вершиной вверх) с центром (x, y). */
 export const slotCorners = (x, y, s = SLOT_R) =>
   Array.from({ length: 6 }, (_, a) => [x + s * Math.cos(-Math.PI / 2 + (a * Math.PI) / 3), y + s * Math.sin(-Math.PI / 2 + (a * Math.PI) / 3)]);
+
+/**
+ * Внешний контур группы мест (ломаная по краям гексов): рёбра, которые не делит ни один
+ * соседний гекс группы. Возвращает отрезки [[x1, y1], [x2, y2]] в единицах поля.
+ */
+export function outlineOf(slots) {
+  const key = ([ax, ay], [bx, by]) => {
+    const a = `${ax.toFixed(4)},${ay.toFixed(4)}`, b = `${bx.toFixed(4)},${by.toFixed(4)}`;
+    return a < b ? `${a}|${b}` : `${b}|${a}`;
+  };
+  const edges = new Map();
+  for (const sl of slots) {
+    const c = slotCorners(sl.x, sl.y);
+    for (let i = 0; i < 6; i++) {
+      const e = [c[i], c[(i + 1) % 6]], k = key(...e);
+      const prev = edges.get(k);
+      edges.set(k, prev ? null : e); // общее ребро двух гексов — внутреннее, не контур
+    }
+  }
+  return [...edges.values()].filter(Boolean);
+}

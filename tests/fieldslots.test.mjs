@@ -15,3 +15,10 @@ test('поле: 19 одинаковых гексов — центр, 6 вокр�
   for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) assert.ok(Math.hypot(s[i].x - s[j].x, s[i].y - s[j].y) >= 1 - 1e-9);
   for (const a of s) for (const [vx, vy] of slotCorners(a.x, a.y)) assert.ok(Math.abs(vx) <= FIELD_W / 2 + 1e-9 && Math.abs(vy) <= FIELD_H / 2 + 1e-9);
 });
+
+test('контуры поля: у внутреннего гекса из 7 — 18 рёбер, у всего поля из 19 — 30', async () => {
+  const { outlineOf } = await import('../js/fieldslots.js');
+  const s = fieldSlots();
+  assert.equal(outlineOf(s.filter((x) => x.ring <= 1)).length, 18);
+  assert.equal(outlineOf(s).length, 30);
+});
