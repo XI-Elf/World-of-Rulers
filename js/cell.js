@@ -45,26 +45,26 @@ function drawMini(world, x, y, w) {
     return `${(cx + Math.cos(a) * r * s).toFixed(3)},${(cy + Math.sin(a) * r * s).toFixed(3)}`;
   }).join(' ');
   const used = new Set();
-  const hexes = hexArea(x, y, 2).map((h) => {
+  const hexes = hexArea(x, y, 3).map((h) => {
     const c = hexCenter(h.x, h.y), cx = c.X - c0.X, cy = -(c.Y - c0.Y); // север вверх
     const { terrain } = terrainAt(world, h.x, h.y);
     let code = ''; try { code = formatCode(h.x, h.y); } catch { /* вне формата */ }
     const name = terrain === 'outside' ? 'за краем карты' : TERRAIN[terrain].name.toLowerCase();
     const tex = textureOf(terrain);
     if (tex) used.add(tex);
-    const poly = `<polygon points="${pts(cx, cy, 0.985)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[terrain]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
+    // гексы чуть внахлёст и без контуров: текстуры читаются одной сплошной поверхностью
+    const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[terrain]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
     return h.ring && code ? `<a href="/map/${code}">${poly}</a>` : poly;
   }).join('');
-  const span = 2.75;
-  $('mini').setAttribute('viewBox', `${-span} ${-span} ${2 * span} ${2 * span}`);
+  // сама мини-карта — гекс вершиной на север (обрезка в CSS), заполненный до краёв
+  const R = 2.6, hw = R * Math.sqrt(3) / 2;
+  $('mini').setAttribute('viewBox', `${-hw} ${-R} ${2 * hw} ${2 * R}`);
   // текстуры: узор привязан к координатам мира (соседняя клетка продолжает тот же рисунок);
   // текстуры бесшовные, плитка — одна картинка
   const TW = 3, TH = (TW * 1533) / 1026;
   const mx = ((c0.X % TW) + TW) % TW, my = ((c0.Y % TH) + TH) % TH;
   const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH.toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})"><image href="${textureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none"/></pattern>`).join('');
-  $('mini').innerHTML = `<defs>${defs}</defs>${hexes}
-    <polygon points="${pts(0, 0)}" class="cur"/>
-    <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
+  $('mini').innerHTML = `<defs>${defs}</defs>${hexes}`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
 }
 
