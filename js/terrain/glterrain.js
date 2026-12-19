@@ -183,7 +183,7 @@ void main() {
   float hgt = texture(uH, T).r, hfw = max(fwidth(hgt), 1e-4);
   vec2 wn = noise2(P / 31.0) * uR.y;
   // падающая тень: идём от точки к солнцу по полю высот и смотрим, не заслоняет ли его склон
-  float cast = 1.0;
+  float castSh = 1.0;
   if (uT.x > 0.0) {
     vec2 dl = normalize(Ld.xy);
     float tanE = Ld.z / length(Ld.xy), ex = uT.z, h0 = hgt * ex, occ = 0.0, d = 1.5;
@@ -192,7 +192,7 @@ void main() {
       occ = max(occ, (hq - h0 - d * tanE) / (0.8 + d * 0.22));
       d *= 1.5;
     }
-    cast = 1.0 - uT.y * smoothstep(0.0, 1.0, occ);
+    castSh = 1.0 - uT.y * smoothstep(0.0, 1.0, occ);
   }
 
   // ближайший гекс (для вида воды)
@@ -263,7 +263,7 @@ void main() {
   col *= mix(vec3(1.0), vec3(1.02, 1.0, 0.97), clamp(mac * 2.0, -1.0, 1.0));
   // влажный грунт у воды
   col = mix(col, col * vec3(0.72, 0.76, 0.78), wet * 0.65);
-  col *= shade * ao * cast;
+  col *= shade * ao * castSh;
 
   // ---- вода ----
   float aa = 0.8 / hexPx;
