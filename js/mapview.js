@@ -104,7 +104,7 @@ export class MapView {
     c = { list: [], cells: new Map() };
     c.promise = !meta ? Promise.resolve(c) : fetch(`${this.objBase}/${meta.file}`).then((r) => r.json()).then((d) => {
       for (const [type, variant, x, y, size] of d.objects) {
-        c.list.push({ type, variant, x, y, size });
+        c.list.push({ type, variant, x, y, size, z: this.heightAt ? this.heightAt(x, y) : 0 }); // z — высота места по полю высот
         const h = hexAt(x, y), k = `${h.x},${h.y}`;
         c.cells.set(k, (c.cells.get(k) || 0) + 1);
       }
@@ -158,6 +158,28 @@ export class MapView {
   }
 
   setSelected(f) { this.selected = f; this.draw(); }
+
+  /**
+   * Ландшафт WebGL (js/terrain/): если задан, он рисует поверхность, рельеф и воду под этим
+   * холстом каждый кадр, а здесь остаются только слои поверх (геология, месторождения,
+   * объекты, прицел). null — прежняя 2D-отрисовка всего.
+   */
+  setTerrain(terrain, heightAt = null) {
+    this.terrain = terrain;
+    this.heightAt = heightAt;
+    this.canvas.classList.toggle('over-terrain', !!terrain);
+    for (const c of this.chunks.values()) for (const o of c.list) o.z = heightAt ? heightAt(o.x, o.y) : 0;
+    this.invalidate(true);
+  }
+
+  /** Ландшафт пересчитал чанки после изменения гексов: высоты объектов рядом и перерисовка. */
+  terrainChanged({ objects }) {
+    if (this.heightAt) for (const h of objects) {
+      const c = hexCenter(h.x, h.y);
+      for (const ch of this.chunks.values()) for (const o of ch.list) if (Math.abs(o.x - c.X) < 3 && Math.abs(o.y - c.Y) < 3) o.z = this.heightAt(o.x, o.y);
+    }
+    this.invalidate();
+  }
 
   /** Сцена (всё, кроме наведения/выделения) устарела: перерисовать кэш (сразу или в простое). */
   invalidate(now = false) {
@@ -220,7 +242,13 @@ export class MapView {
     if (!exact || c.dirty) this.idleTimer = setTimeout(() => { if (!this.target && !this.vel) this.invalidate(); }, 120);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
-    ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
+    if (this.terrain) {
+      const now = performance.now();
+      if (moving && this.lastPaint && now - this.lastPaint < 200) this.terrain.adapt(now - this.lastPaint);
+      this.lastPaint = now;
+      this.terrain.render(cam, W, H);
+      ctx.clearRect(0, 0, W, H);
+    } else { ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H); }
     ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
     this.#paintMarks(cam.s);
   }
@@ -265,6 +293,13 @@ export class MapView {
     this.patterns ||= new WeakMap(); // узоры привязаны к контексту холста
     this.texScale = 2 ** Math.floor(Math.log2(1 / (s * dpr))); // инь на пиксель текстуры
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.terrain) { // поверхность рисует WebGL; здесь — только слои поверх
+      ctx.clearRect(0, 0, W, H);
+      ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      this.#paintOverlays(s);
+      return;
+    }
     ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
     ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
     if (this.tiles.sea) { // море текстурой на всю видимую область
@@ -312,6 +347,12 @@ export class MapView {
     // береговая линия
     ctx.strokeStyle = 'rgba(95,82,45,.7)'; ctx.lineWidth = 1.2 / s; ctx.stroke(this.land);
 
+    this.#paintOverlays(s);
+    // линий сетки гексов (швов) на карте нет: граница поля видна только при удержании пальца/кнопки
+  }
+
+  #paintOverlays(s) {
+    const { ctx } = this;
     if (this.showGeology) {
       ctx.globalAlpha = 0.62;
       for (const g of this.geology) { ctx.fillStyle = GEOLOGY_COLORS[g.kind]; ctx.fill(g.path, 'evenodd'); }
@@ -319,7 +360,6 @@ export class MapView {
     }
     this.#paintObjects(s);
     this.#paintDeposits(s);
-    // линий сетки гексов (швов) на карте нет: граница поля видна только при удержании пальца/кнопки
   }
 
   setGeology(on) { this.showGeology = on; this.invalidate(true); }

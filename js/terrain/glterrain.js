@@ -1,0 +1,510 @@
+// Визуальный слой на WebGL2: один проход по экрану, всё считается от мировых координат,
+// поэтому швов между чанками нет. Входные текстуры — данные гексов и поля из js/terrain/fields.js.
+//
+// Что делает фрагментный шейдер в каждой точке экрана:
+//  1. Мировая точка → лёгкое смещение шумом (domain warping) — только для весов смешивания.
+//  2. Ближний план: три ближайших гекса (треугольник центров), веса 1 − smoothstep(r0, r1, d),
+//     нормированные; у каждого гекса — своя текстура типа поверхности со своим сдвигом и
+//     отражением (вариант гекса по координатам и seed мира) — так узор не повторяется.
+//     Смешивание сохраняет контраст (mean + Σw(c − mean)/√Σw²), чтобы переходы не мылились.
+//  3. Дальний план (гекс мельче нескольких пикселей): цвет из долей типов поверхности
+//     (мип-уровни сглаживают), детали — из текстур по крупной решётке; ближний и дальний
+//     планы плавно смешиваются по масштабу.
+//  4. Цветокоррекция каждого типа (оттенок, насыщенность, яркость, контраст) в линейном
+//     пространстве; крупная вариация цвета шумом.
+//  5. Рельеф: градиент поля высот (+ мелкий шум рельефа по склонам) → нормаль → единое
+//     направленное освещение и затенение впадин.
+//  6. Вода — отдельный слой по точному полю расстояния до кромки: мелководье показывает дно,
+//     глубже — вода; влажный грунт у берега.
+//  7. Горизонтали по поясам высот.
+
+import { DOMAIN, NX1, NY1, NX2, NY2 } from './fields.js';
+
+export const LAYERS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake'];
+
+// Цветокоррекция типов: [оттенок r, g, b, насыщенность, яркость, контраст].
+// Подобрана так, чтобы зелёные не были кислотными, а сухие — жёлтыми.
+export const GRADE = {
+  plain: [1.0, 1.0, 0.98, 0.8, 0.94, 1.0],
+  meadow: [0.99, 1.0, 1.0, 0.74, 0.96, 1.0],
+  steppe: [1.0, 0.99, 0.97, 0.74, 0.9, 1.0],
+  marsh: [1.0, 1.0, 1.0, 0.9, 1.02, 1.0],
+  sand: [1.0, 0.99, 0.97, 0.68, 0.8, 0.95],
+  rock: [1.0, 1.0, 1.0, 0.88, 0.95, 1.05],
+  sea: [1.0, 1.0, 1.0, 0.95, 1.0, 1.0],
+  lake: [1.0, 1.0, 1.0, 0.95, 1.0, 1.0],
+};
+
+export const PARAMS = {
+  blendInner: 0.18,  // радиус «своей» текстуры вокруг центра гекса, инь
+  blendOuter: 0.82,  // дальше гекс не влияет (≤ √3/2, иначе нужен 4-й сосед)
+  warp: 0.22,        // смещение границ шумом, инь (меньше половины гекса — тип не теряется)
+  macro: 0.07,       // крупная вариация яркости
+  exaggeration: 2.6, // вертикальное преувеличение рельефа для освещения
+  shade: 0.85,       // сила освещения
+  micro: 0.35,       // мелкий шум рельефа на склонах
+  ao: 0.9,           // сила затенения впадин
+  lightWarp: 3.0,    // искажение формы освещения, инь — без «шаров» на месте круглых гор
+  texDensity: 1.25,  // размер пикселя текстуры в пикселях экрана
+  coarseCell: 9.0,   // шаг крупной решётки деталей дальнего плана, инь
+  fadeFrom: 2.0, fadeTo: 6.0, // размер гекса в пикселях: переход дальнего плана в ближний
+  wetWidth: 2.5,     // ширина влажного берега, инь
+};
+
+const VS = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); gl_Position = vec4(p, 0.0, 1.0); }`;
+
+const FS = `#version 300 es
+precision highp float; precision highp int;
+precision highp usampler2DArray; precision highp sampler2DArray;
+uniform usampler2DArray uHex; uniform ivec3 uHexDim; // lw, w, h
+uniform sampler2DArray uSdf; uniform ivec3 uSdfDim; // lw, step, layers
+uniform sampler2D uH, uLight, uFracA, uFracB, uNoise;
+uniform sampler2DArray uTex;
+uniform vec3 uCam;        // смещение камеры от uOrigin (x, y) и масштаб (css px на инь)
+uniform vec2 uOrigin;     // опорная точка мира (кратна 1024 иням)
+uniform vec2 uView;       // размер вида, css px
+uniform float uDpr;       // пикселей холста на css px
+uniform vec4 uDomain;
+uniform uint uSeed;
+uniform vec4 uLod0, uLod1; // размер плитки текстуры в инях (xy) и фаза узора в опорной точке (zw)
+uniform float uLodF;
+uniform vec4 uGradeA[8], uGradeB[8];
+uniform vec3 uMean[8];
+uniform vec4 uP, uL, uQ; // см. PARAMS
+uniform float uContour, uFade;
+out vec4 outColor;
+
+const float ROW_H = 0.8660254037844386;
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+uint hash(ivec2 p, uint salt) {
+  uint h = (uint(p.x + 1048576) * 0x27d4eb2du) ^ (uint(p.y + 1048576) * 0x165667b1u) ^ (uSeed + salt);
+  h = (h ^ (h >> 15)) * 0x2c1b3c6du; h = (h ^ (h >> 12)) * 0x297a2d39u;
+  return h ^ (h >> 15);
+}
+uint hexCell(ivec2 h) {
+  if (h.x < 0 || h.y < 0 || h.x >= uHexDim.y || h.y >= uHexDim.z) return 16u; // за краем — море
+  int l = h.x / uHexDim.x;
+  return texelFetch(uHex, ivec3(h.x - l * uHexDim.x, h.y, l), 0).r;
+}
+vec2 uv2(vec2 P) { return (P - uDomain.xy) / uDomain.zw; }
+float sdfAt(vec2 P) {
+  vec2 t = P - uDomain.xy;
+  int l = clamp(int(floor((t.x - 1.0) / float(uSdfDim.y))), 0, uSdfDim.z - 1);
+  vec2 uv = vec2(t.x - float(l * uSdfDim.y), t.y) / vec2(float(uSdfDim.x), uDomain.w);
+  return (texture(uSdf, vec3(uv, float(l))).r * 255.0 - 128.0) / 16.0;
+}
+vec3 grade(vec3 c, int m) {
+  vec4 a = uGradeA[m];
+  c *= a.rgb;
+  c = mix(vec3(dot(c, LUMA)), c, a.w);
+  return max(c * uGradeB[m].x, 0.0);
+}
+vec3 gradedMean(int m) { return grade(uMean[m], m); }
+vec3 gradeSample(vec3 c, int m) { vec3 g = grade(c, m), mu = gradedMean(m); return max(mu + (g - mu) * uGradeB[m].y, 0.0); }
+float decGrad(float b) { float e = (b * 255.0 - 127.5) / 127.5, a = e * e; return sign(e) * a / max(1e-4, 1.0 - a); }
+float noise1(vec2 p) { return texture(uNoise, p).b; }
+vec2 noise2(vec2 p) { return texture(uNoise, p).rg * 2.0 - 1.0; }
+
+// узор текстуры слоя m с вариантом h (сдвиг и отражения), смешение двух соседних масштабов.
+// Производные берутся от непрерывных координат (gU0, gU1), иначе на стыках вариантов
+// выбирался бы мелкий мип-уровень и проступала бы сетка.
+vec2 gU0, gU1, gDx0, gDy0, gDx1, gDy1;
+vec3 texSample(int m, uint h) {
+  vec2 off = vec2(float(h & 0xffffu), float(h >> 16)) / 65536.0;
+  vec2 fl = vec2((h & 0x100u) != 0u ? -1.0 : 1.0, (h & 0x20000u) != 0u ? -1.0 : 1.0);
+  vec3 a = textureGrad(uTex, vec3(gU0 * fl + off, float(m)), gDx0 * fl, gDy0 * fl).rgb;
+  vec3 b = textureGrad(uTex, vec3(gU1 * fl + off.yx, float(m)), gDx1 * fl, gDy1 * fl).rgb;
+  return mix(a, b, uLodF);
+}
+int argmaxFrac(vec4 a, vec2 b) {
+  int m = 0; float v = a.x;
+  if (a.y > v) { v = a.y; m = 1; } if (a.z > v) { v = a.z; m = 2; } if (a.w > v) { v = a.w; m = 3; }
+  if (b.x > v) { v = b.x; m = 4; } if (b.y > v) { v = b.y; m = 5; }
+  return m;
+}
+// треугольник центров решётки гексов (шаг 1), в котором лежит точка: осевые координаты вершин
+void triangle(vec2 P, out ivec2 v[3]) {
+  float r = P.y / ROW_H, q = P.x - r * 0.5;
+  float fq = floor(q), fr = floor(r);
+  ivec2 b = ivec2(int(fq), int(fr));
+  if ((q - fq) + (r - fr) < 1.0) { v[0] = b; v[1] = b + ivec2(1, 0); v[2] = b + ivec2(0, 1); }
+  else { v[0] = b + ivec2(1, 1); v[1] = b + ivec2(1, 0); v[2] = b + ivec2(0, 1); }
+}
+ivec2 axialToOffset(ivec2 a) { return ivec2(a.x + (a.y - (a.y & 1)) / 2, a.y); }
+vec2 axialCenter(ivec2 a) { return vec2(float(a.x) + float(a.y) * 0.5, float(a.y) * ROW_H); }
+
+void main() {
+  vec2 frag = gl_FragCoord.xy / uDpr;
+  vec2 rel = (frag - uView * 0.5) / uCam.z + uCam.xy; // от опорной точки, точно
+  vec2 P = rel + uOrigin;                             // мировые координаты, инь
+  vec2 T = uv2(P);
+  float s = uCam.z, hexPx = s * uDpr;
+  gU0 = rel / uLod0.xy + uLod0.zw; gU1 = rel / uLod1.xy + uLod1.zw;
+  gDx0 = dFdx(gU0); gDy0 = dFdy(gU0); gDx1 = dFdx(gU1); gDy1 = dFdy(gU1);
+
+  // ---- рельеф и освещение ----
+  // искажение формы освещения низкочастотным шумом: круглые горы не читаются шарами
+  vec2 lw = noise2(P / 47.0) * uQ.x + noise2(P / 13.7 + 0.31) * uQ.x * 0.35;
+  vec4 lt = texture(uLight, uv2(P + lw));
+  vec2 g = vec2(decGrad(lt.r), decGrad(lt.g));
+  float slope = length(g);
+  g *= uL.x;
+  // мелкий рельеф на склонах (виден, когда гекс крупнее пары пикселей)
+  vec2 gm = noise2(P / 3.1 + 0.17) + 0.5 * noise2(P / 1.13 + 0.53);
+  g += gm * uL.z * (0.12 + slope) * smoothstep(1.0, 4.0, hexPx);
+  vec3 n = normalize(vec3(-g, 1.0));
+  vec3 Ld = normalize(vec3(-0.62, 0.62, 0.72)); // свет с северо-запада
+  float shade = mix(1.0, clamp(dot(n, Ld) / Ld.z, 0.25, 1.6), uL.y);
+  float ao = mix(1.0, lt.b, uL.w);
+  float D = sdfAt(P);                       // > 0 суша, < 0 вода, инь (±8)
+  float dc = (lt.a * 255.0 - 128.0) / 2.0;  // то же грубо, ±64
+  float wet = (1.0 - smoothstep(0.0, uQ.w, D)) * step(0.0, D);
+  vec4 fA = texture(uFracA, T), fBv = texture(uFracB, T);
+  vec2 fB = fBv.rg;
+  float lake = fBv.b;
+  float hgt = texture(uH, T).r, hfw = max(fwidth(hgt), 1e-4);
+  vec2 wn = noise2(P / 31.0) * 1.5;
+
+  // ближайший гекс (для вида воды)
+  ivec2 tv[3]; triangle(P, tv);
+  ivec2 nearHex = axialToOffset(tv[0]); float nearD = distance(P, axialCenter(tv[0]));
+  for (int k = 1; k < 3; k++) { float d = distance(P, axialCenter(tv[k])); if (d < nearD) { nearD = d; nearHex = axialToOffset(tv[k]); } }
+
+  // ---- ближний план: смешивание текстур трёх ближайших гексов ----
+  vec3 col = vec3(0.0);
+  if (uFade > 0.0) {
+    vec2 Pw = P + noise2(P / 5.3) * uP.z * 0.7 + noise2(P / 1.7 + 0.41) * uP.z * 0.3;
+    ivec2 v[3]; triangle(Pw, v);
+    float ws[3]; vec3 cs[3], ms[3]; float sw = 0.0;
+    for (int k = 0; k < 3; k++) {
+      ivec2 h = axialToOffset(v[k]);
+      vec2 c = axialCenter(v[k]);
+      float w = 1.0 - smoothstep(uP.x, uP.y, distance(Pw, c));
+      uint cell = hexCell(h);
+      int m = int(cell & 15u) - 1;
+      if (m < 0) m = argmaxFrac(textureLod(uFracA, uv2(c), 0.0), textureLod(uFracB, uv2(c), 0.0).rg); // под водой — грунт берега
+      // склон и влажность меняют только вид смешивания, не тип клетки
+      if (m == 5) w *= 1.0 + 2.0 * smoothstep(0.12, 0.6, slope);
+      else if (m <= 1) w *= 1.0 + 0.6 * (1.0 - smoothstep(0.04, 0.3, slope));
+      else if (m == 3) w *= 1.0 + 1.5 * (1.0 - smoothstep(0.0, 10.0, dc));
+      ws[k] = w; sw += w;
+      cs[k] = gradeSample(texSample(m, hash(h, 0u)), m);
+      ms[k] = gradedMean(m);
+    }
+    vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0;
+    for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); mu += w * ms[k]; dev += w * (cs[k] - ms[k]); w2 += w * w; }
+    col = max(mu + dev / sqrt(max(w2, 1e-5)), 0.0);
+  }
+  // ---- дальний план: доли типов + детали по крупной решётке ----
+  if (uFade < 1.0) {
+    vec3 alb = vec3(0.0);
+    float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
+    for (int m = 0; m < 6; m++) alb += fs[m] * gradedMean(m);
+    vec2 Pc = P / uQ.y;
+    ivec2 v[3]; triangle(Pc, v);
+    vec3 r = vec3(0.0); float sw = 0.0, w2 = 0.0; float ws[3]; vec3 rs[3];
+    for (int k = 0; k < 3; k++) {
+      vec2 c = axialCenter(v[k]) * uQ.y;
+      float w = 1.0 - smoothstep(0.0, 0.866, distance(Pc, axialCenter(v[k])));
+      int m = argmaxFrac(textureLod(uFracA, uv2(c), 2.0), textureLod(uFracB, uv2(c), 2.0).rg);
+      rs[k] = gradeSample(texSample(m, hash(v[k], 7919u)), m) / max(gradedMean(m), vec3(1e-3));
+      ws[k] = w; sw += w;
+    }
+    for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); r += w * (rs[k] - 1.0); w2 += w * w; }
+    vec3 far = alb * max(1.0 + r / sqrt(max(w2, 1e-5)), 0.0);
+    col = uFade <= 0.0 ? far : mix(far, col, uFade);
+  }
+
+  // крупная вариация цвета и яркости
+  float mac = noise1(P / 211.0) * 0.6 + noise1(P / 67.3 + 0.37) * 0.4 - 0.5;
+  col *= 1.0 + uP.w * 2.0 * mac;
+  col *= mix(vec3(1.0), vec3(1.02, 1.0, 0.97), clamp(mac * 2.0, -1.0, 1.0));
+  // влажный грунт у воды
+  col = mix(col, col * vec3(0.72, 0.76, 0.78), wet * 0.65);
+  col *= shade * ao;
+
+  // ---- вода ----
+  float aa = 0.8 / hexPx;
+  if (D < aa * 2.0) {
+    uint nc = hexCell(nearHex);
+    bool river = ((nc >> 4) & 3u) == 3u && lake < 0.5;
+    float depth = max(-D, -dc);
+    float scale = river ? 1.4 : mix(9.0, 5.0, lake);
+    vec2 keep0 = gU0, keep1 = gU1;
+    gU0 += wn / uLod0.xy; gU1 += wn / uLod1.xy;
+    vec3 wc = mix(gradeSample(texSample(6, 0u), 6), gradeSample(texSample(7, 0u), 7), lake);
+    gU0 = keep0; gU1 = keep1;
+    wc *= mix(1.0, 0.72, smoothstep(4.0, 48.0, depth));
+    float a = mix(0.42, 1.0, smoothstep(0.0, scale, depth));
+    vec3 water = mix(col * vec3(0.62, 0.74, 0.78), wc, a);
+    col = mix(col, water, smoothstep(-aa, aa, -D));
+  }
+  // береговая линия — тонкая, как раньше
+  float dpx = abs(D) * hexPx;
+  col = mix(col, vec3(0.11, 0.085, 0.027), (1.0 - smoothstep(0.4, 1.4, dpx)) * 0.4 * smoothstep(0.15, 0.6, s));
+
+  // ---- горизонтали ----
+  if (uContour > 0.004 && D > 0.0) {
+    float ln = 0.0;
+    const float LV[6] = float[6](2.0, 5.0, 10.0, 16.0, 24.0, 34.0);
+    for (int i = 0; i < 6; i++) ln = max(ln, 1.0 - smoothstep(0.5, 1.4, abs(hgt - LV[i]) / hfw));
+    col = mix(col, vec3(0.1, 0.06, 0.021), ln * uContour);
+  }
+
+  // линейный цвет → sRGB, лёгкий дизеринг против полос
+  vec3 srgb = mix(col * 12.92, 1.055 * pow(max(col, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
+  float dn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  outColor = vec4(srgb + dn / 255.0, 1.0);
+}`;
+
+function compile(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Шейдер: ' + gl.getShaderInfoLog(s));
+  return s;
+}
+
+const srgbToLin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/** Генерирует бесшовную текстуру шума 256×256 из seed мира (4 независимых канала). */
+export function makeNoise(seed, N = 256, G = 32) {
+  let st = (seed >>> 0) || 1;
+  const rnd = () => { st ^= st << 13; st >>>= 0; st ^= st >>> 17; st ^= st << 5; st >>>= 0; return st / 4294967296; };
+  const out = new Uint8Array(N * N * 4);
+  for (let ch = 0; ch < 4; ch++) {
+    const lat = Float32Array.from({ length: G * G }, rnd);
+    const at = (i, j) => lat[((j % G + G) % G) * G + ((i % G + G) % G)];
+    const k = N / G;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = x / k, fy = y / k, i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const v = (at(i, j) * (1 - sx) + at(i + 1, j) * sx) * (1 - sy) + (at(i, j + 1) * (1 - sx) + at(i + 1, j + 1) * sx) * sy;
+      out[(y * N + x) * 4 + ch] = Math.round(v * 255);
+    }
+  }
+  return out;
+}
+
+export class GLTerrain {
+  /** Бросает ошибку, если WebGL2 или нужные размеры текстур недоступны (тогда работает 2D-карта). */
+  constructor(canvas) {
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 недоступен');
+    this.canvas = canvas; this.gl = gl;
+    this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    if (this.maxTex < Math.max(NX2, NY1)) throw new Error(`Мало MAX_TEXTURE_SIZE: ${this.maxTex}`);
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, VS));
+    gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Программа: ' + gl.getProgramInfoLog(p));
+    this.prog = p;
+    this.u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); this.u[name] = gl.getUniformLocation(p, name); }
+    this.vao = gl.createVertexArray();
+    this.tex = {};
+    this.quality = 1;
+    this.frameTimes = [];
+    this.grade = structuredClone(GRADE);
+    this.params = { ...PARAMS };
+    this.lost = false;
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.onLost?.(); });
+  }
+
+  #make(unit, target, setup) {
+    const gl = this.gl, t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t);
+    setup(gl);
+    return { t, unit, target };
+  }
+
+  #params(gl, target, filter, wrap, mip = false) {
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : filter);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(target, gl.TEXTURE_WRAP_T, wrap);
+  }
+
+  #unpack(rowLen = 0, skipPx = 0, skipRows = 0, align = 1) {
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, rowLen); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, skipPx);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, skipRows); gl.pixelStorei(gl.UNPACK_ALIGNMENT, align);
+  }
+
+  /** Загружает данные гексов и поля целиком. */
+  upload(store, fields) {
+    const gl = this.gl;
+    this.store = store; this.fields = fields;
+    // клетки: R8UI, слоями по ширине (ширина карты может быть больше MAX_TEXTURE_SIZE)
+    const hlw = Math.min(this.maxTex, store.w), hl = Math.ceil(store.w / hlw);
+    this.hexDim = [hlw, store.w, store.h, hl];
+    this.tex.hex = this.#make(0, gl.TEXTURE_2D_ARRAY, (g) => {
+      this.#params(g, g.TEXTURE_2D_ARRAY, g.NEAREST, g.CLAMP_TO_EDGE);
+      g.texStorage3D(g.TEXTURE_2D_ARRAY, 1, g.R8UI, hlw, store.h, hl);
+    });
+    this.#uploadHex(0, 0, store.w, store.h);
+    // точное поле воды: R8, слои с перекрытием в 2 текселя (для линейной фильтрации на стыке)
+    const slw = Math.min(this.maxTex, NX1), step = slw >= NX1 ? slw : slw - 2, sl = slw >= NX1 ? 1 : Math.ceil((NX1 - 2) / step);
+    this.sdfDim = [slw, step, sl];
+    this.tex.sdf = this.#make(1, gl.TEXTURE_2D_ARRAY, (g) => {
+      this.#params(g, g.TEXTURE_2D_ARRAY, g.LINEAR, g.CLAMP_TO_EDGE);
+      g.texStorage3D(g.TEXTURE_2D_ARRAY, 1, g.R8, slw, NY1, sl);
+    });
+    this.#uploadSdf(0, 0, NX1, NY1);
+    const tex2 = (unit, fmt, mip) => this.#make(unit, gl.TEXTURE_2D, (g) => {
+      this.#params(g, g.TEXTURE_2D, g.LINEAR, g.CLAMP_TO_EDGE, mip);
+      g.texStorage2D(g.TEXTURE_2D, mip ? Math.floor(Math.log2(Math.max(NX2, NY2))) + 1 : 1, fmt, NX2, NY2);
+    });
+    this.tex.h = tex2(2, gl.R16F, false);
+    this.tex.light = tex2(3, gl.RGBA8, false);
+    this.tex.fracA = tex2(4, gl.RGBA8, true);
+    this.tex.fracB = tex2(5, gl.RGBA8, true);
+    for (const f of ['heights', 'lighting', 'fractions']) this.#upload2(f, 0, 0, NX2, NY2);
+    this.tex.noise = this.#make(6, gl.TEXTURE_2D, (g) => {
+      this.#params(g, g.TEXTURE_2D, g.LINEAR, g.REPEAT);
+      this.#unpack();
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, makeNoise(store.seed));
+    });
+  }
+
+  #uploadHex(x0, y0, x1, y1) {
+    const gl = this.gl, [lw, w, , layers] = this.hexDim;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex.hex.t);
+    for (let l = 0; l < layers; l++) {
+      const a = Math.max(x0, l * lw), b = Math.min(x1, (l + 1) * lw, w);
+      if (b <= a) continue;
+      this.#unpack(w, a, y0);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, a - l * lw, y0, l, b - a, y1 - y0, 1, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.store.cells);
+    }
+  }
+
+  #uploadSdf(i0, j0, i1, j1) {
+    const gl = this.gl, [lw, step, layers] = this.sdfDim;
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex.sdf.t);
+    for (let l = 0; l < layers; l++) {
+      const a = Math.max(i0, l * step), b = Math.min(i1, l * step + lw, NX1);
+      if (b <= a) continue;
+      this.#unpack(NX1, a, j0);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, a - l * step, j0, l, b - a, j1 - j0, 1, gl.RED, gl.UNSIGNED_BYTE, this.fields.sdf);
+    }
+  }
+
+  #upload2(field, i0, j0, i1, j1) {
+    const gl = this.gl, f = this.fields;
+    const put = (tex, fmt, type, data) => {
+      gl.activeTexture(gl.TEXTURE0 + tex.unit); gl.bindTexture(gl.TEXTURE_2D, tex.t);
+      this.#unpack(NX2, i0, j0);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, i1 - i0, j1 - j0, fmt, type, data);
+    };
+    if (field === 'heights') put(this.tex.h, gl.RED, gl.FLOAT, f.h2);
+    else if (field === 'lighting') put(this.tex.light, gl.RGBA, gl.UNSIGNED_BYTE, f.light);
+    else if (field === 'fractions') {
+      put(this.tex.fracA, gl.RGBA, gl.UNSIGNED_BYTE, f.fracA);
+      put(this.tex.fracB, gl.RGBA, gl.UNSIGNED_BYTE, f.fracB);
+      this.mipsDirty = true;
+    }
+  }
+
+  /** Частичное обновление текстур после пересчёта чанков (ChunkUpdater.flush). */
+  apply({ updates, hexes }) {
+    for (const h of hexes) this.#uploadHex(h.x, h.y, h.x + 1, h.y + 1);
+    for (const { field, rect } of updates) {
+      if (field === 'water') this.#uploadSdf(...rect);
+      else if (field !== 'waterDist') this.#upload2(field, ...rect);
+    }
+  }
+
+  /** Рисованные текстуры поверхности → массив текстур sRGB с мипмапами; средние цвета слоёв. */
+  setTextures(images, size) {
+    const gl = this.gl, [tw, th] = size;
+    this.tile = size;
+    const cv = document.createElement('canvas');
+    cv.width = tw; cv.height = th;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    this.means = [];
+    const levels = Math.floor(Math.log2(Math.max(tw, th))) + 1;
+    this.tex.tex = this.#make(7, gl.TEXTURE_2D_ARRAY, (g) => {
+      this.#params(g, g.TEXTURE_2D_ARRAY, g.LINEAR, g.REPEAT, true);
+      g.texParameterf(g.TEXTURE_2D_ARRAY, 0x84FE, Math.min(4, g.getParameter(0x84FF) || 1)); // анизотропия, если есть
+      g.texStorage3D(g.TEXTURE_2D_ARRAY, levels, g.SRGB8_ALPHA8, tw, th, LAYERS.length);
+    });
+    this.#unpack();
+    LAYERS.forEach((k, l) => {
+      cx.clearRect(0, 0, tw, th);
+      cx.drawImage(images[k], 0, 0, tw, th); // 1026×1533 → ближайший удобный размер, узор остаётся бесшовным
+      const px = cx.getImageData(0, 0, tw, th);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, l, tw, th, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.data);
+      const m = [0, 0, 0], d = px.data;
+      for (let i = 0; i < d.length; i += 16) for (let c = 0; c < 3; c++) m[c] += srgbToLin(d[i + c] / 255);
+      const n = d.length / 16;
+      this.means.push(m.map((v) => v / n));
+    });
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    this.ready = true;
+  }
+
+  /** Кадр. cam — камера MapView (x, y в инях, s — css px на инь), W×H — размер вида в css px. */
+  render(cam, W, H) {
+    if (!this.ready || this.lost) return;
+    const gl = this.gl, P = this.params;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.quality;
+    const cw = Math.max(1, Math.round(W * dpr)), ch = Math.max(1, Math.round(H * dpr));
+    if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
+    const rdpr = cw / W;
+    if (this.mipsDirty) {
+      for (const t of [this.tex.fracA, this.tex.fracB]) { gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.generateMipmap(gl.TEXTURE_2D); }
+      this.mipsDirty = false;
+    }
+    gl.viewport(0, 0, cw, ch);
+    gl.useProgram(this.prog);
+    for (const [name, t] of Object.entries(this.tex)) { gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(t.target, t.t); }
+    const u = this.u;
+    const samp = { uHex: 'hex', uSdf: 'sdf', uH: 'h', uLight: 'light', uFracA: 'fracA', uFracB: 'fracB', uNoise: 'noise', uTex: 'tex' };
+    for (const [n, k] of Object.entries(samp)) gl.uniform1i(u[n], this.tex[k].unit);
+    gl.uniform3i(u.uHexDim, this.hexDim[0], this.hexDim[1], this.hexDim[2]);
+    gl.uniform3i(u.uSdfDim, ...this.sdfDim);
+    // опорная точка мира — в двойной точности на CPU, в шейдер идут малые числа
+    const ox = Math.round(cam.x / 1024) * 1024, oy = Math.round(cam.y / 1024) * 1024;
+    gl.uniform2f(u.uOrigin, ox, oy);
+    gl.uniform3f(u.uCam, cam.x - ox, cam.y - oy, cam.s);
+    gl.uniform2f(u.uView, W, H);
+    gl.uniform1f(u.uDpr, rdpr);
+    gl.uniform4f(u.uDomain, DOMAIN.x0, DOMAIN.y0, DOMAIN.w, DOMAIN.h);
+    gl.uniform1ui(u.uSeed, this.store.seed >>> 0);
+    // масштаб узора: пиксель текстуры ≈ texDensity пикселей экрана, два соседних масштаба степенью двойки
+    const t = P.texDensity / (cam.s * rdpr), L = Math.log2(t), L0 = Math.floor(L);
+    const lod = (lv) => {
+      const sx = 2 ** lv * this.tile[0], sy = 2 ** lv * this.tile[1];
+      const fr = (v, p) => { const q = v / p; return q - Math.floor(q); };
+      return [sx, sy, fr(ox, sx), fr(oy, sy)];
+    };
+    gl.uniform4f(u.uLod0, ...lod(L0)); gl.uniform4f(u.uLod1, ...lod(L0 + 1));
+    gl.uniform1f(u.uLodF, L - L0);
+    const ga = [], gb = [], mm = [];
+    LAYERS.forEach((k, i) => { const g = this.grade[k]; ga.push(g[0], g[1], g[2], g[3]); gb.push(g[4], g[5], 0, 0); mm.push(...this.means[i]); });
+    gl.uniform4fv(u.uGradeA, ga); gl.uniform4fv(u.uGradeB, gb); gl.uniform3fv(u.uMean, mm);
+    gl.uniform4f(u.uP, P.blendInner, P.blendOuter, P.warp, P.macro);
+    gl.uniform4f(u.uL, P.exaggeration, P.shade, P.micro, P.ao);
+    gl.uniform4f(u.uQ, P.lightWarp, P.coarseCell, 0, P.wetWidth);
+    const sm = (a, b, v) => { const x = Math.max(0, Math.min(1, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
+    gl.uniform1f(u.uContour, sm(0.35, 1.2, cam.s) * 0.5);
+    gl.uniform1f(u.uFade, sm(P.fadeFrom, P.fadeTo, cam.s * rdpr));
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** Подстройка разрешения под скорость устройства (во время движения карты). */
+  adapt(frameMs) {
+    const f = this.frameTimes;
+    f.push(frameMs);
+    if (f.length < 24) return false;
+    const avg = f.reduce((a, b) => a + b, 0) / f.length;
+    f.length = 0;
+    const q = this.quality;
+    if (avg > 26 && q > 0.5) this.quality = Math.max(0.5, q - 0.15);
+    else if (avg < 13 && q < 1) this.quality = Math.min(1, q + 0.1);
+    return this.quality !== q;
+  }
+}

@@ -1,0 +1,15 @@
+{
+ "units": "инь",
+ "file": "elevation.bin.gz",
+ "encoding": "uint16le, gzip; строка 0 — юг",
+ "scale": 0.001,
+ "nx": 1571,
+ "ny": 637,
+ "cell": 4.0,
+ "origin": [
+  -238.0,
+  -238.0
+ ],
+ "seed": 20261218,
+ "source": "сглаженное поле высот генератора (gaussian 1.0 ячейки), по нему построены пояса relief_bands_yin"
+}

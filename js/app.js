@@ -5,6 +5,7 @@ import { parseCode, formatCode, fieldPath, hexCenter } from './coords.js';
 import { GEOLOGY_NAMES, RESOURCE_NAMES } from './surface.js';
 import { MapView, GEOLOGY_COLORS, RESOURCE_COLORS } from './mapview.js';
 import { $, fmt, KIND, loadWorld } from './common.js';
+import { startTerrain } from './terrain/terrain.js';
 
 const AT_SCALE = 28; // пикселей на инь при возврате к клетке
 const open = (path) => location.assign(path);
@@ -15,7 +16,8 @@ const GEO_LEGEND = Object.entries(GEOLOGY_NAMES).map(([k, n]) => `<span><i style
 const RES_LEGEND = Object.entries(RESOURCE_NAMES).map(([k, n]) => `<span><i class="dia" style="background:${RESOURCE_COLORS[k]}"></i>${n}</span>`).join('');
 
 if (location.pathname !== '/map') history.replaceState(null, '', '/map' + location.search);
-const { props, grid, sfc, objects } = await loadWorld();
+const world = await loadWorld();
+const { props, grid, sfc, objects } = world;
 
 document.title = 'World of Rulers — карта материка';
 $('content').innerHTML = `
@@ -59,3 +61,10 @@ if (at) {
   view.setSelected({ x: at.x, y: at.y });
   view.flyTo(c.X, c.Y, AT_SCALE, true);
 } else view.fit(true);
+
+// новый ландшафт (WebGL): строится в фоне, до готовности — прежняя карта
+startTerrain(view, world).then((t) => {
+  if (!t) return;
+  // для проверок из консоли разработчика: данные гексов, сохранение изменений
+  window.__world = { store: t.store, updater: t.updater, gl: t.gl, buildMs: t.buildMs, readyMs: t.readyMs };
+});

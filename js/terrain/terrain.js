@@ -1,0 +1,64 @@
+// Подключение нового ландшафта к общей карте. Пока данные строятся в фоне — видна прежняя
+// 2D-карта (js/mapview.js); без WebGL2 или при ошибке она и остаётся. Адрес /map?2d — всегда 2D.
+import { GLTerrain, LAYERS } from './glterrain.js';
+import { buildTerrainData, restore } from './build.js';
+import { ChunkUpdater } from './chunks.js';
+import { heightAt } from './hexstore.js';
+import { loadTexture } from '../textures.js';
+
+function buildData(w, h) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); }
+    catch { buildTerrainData({ w, h }).then(resolve, reject); return; }
+    worker.onmessage = (e) => { worker.terminate(); if (e.data.ok) resolve(e.data.data); else reject(new Error(e.data.error)); };
+    worker.onerror = () => { worker.terminate(); buildTerrainData({ w, h }).then(resolve, reject); }; // нет модульных воркеров
+    worker.postMessage({ w, h });
+  });
+}
+
+/** Запускает ландшафт WebGL поверх карты. Возвращает {store, updater, ...} или null (осталась 2D). */
+export async function startTerrain(view, world) {
+  if (new URLSearchParams(location.search).has('2d')) return null;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'terrain';
+  canvas.setAttribute('aria-hidden', 'true');
+  view.canvas.parentNode.insertBefore(canvas, view.canvas);
+  let gl;
+  try { gl = new GLTerrain(canvas); } catch (e) { canvas.remove(); console.info('Ландшафт WebGL выключен:', e.message); return null; }
+  try {
+    const t0 = performance.now();
+    const coarse = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+    const [imgs, data] = await Promise.all([
+      Promise.all(LAYERS.map(loadTexture)), buildData(world.grid.w, world.grid.h),
+    ]);
+    if (imgs.some((i) => !i)) throw new Error('не загрузились текстуры');
+    const { store, fields } = restore(data, world.sfc);
+    gl.upload(store, fields);
+    // на телефонах текстуры вдвое меньше: узор так же чёткий (масштаб подбирается под экран), памяти — вчетверо меньше
+    gl.setTextures(Object.fromEntries(LAYERS.map((k, i) => [k, imgs[i]])), coarse ? [512, 768] : [1024, 1536]);
+    const err = gl.gl.getError();
+    if (err) throw new Error(`WebGL ошибка ${err}`);
+    const updater = new ChunkUpdater(fields);
+    let queued = false;
+    store.onChange((changes) => {
+      updater.push(changes);
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { // изменения одного кадра — одной пачкой
+        queued = false;
+        const r = updater.flush();
+        gl.apply(r);
+        view.terrainChanged(r);
+      });
+    });
+    gl.onLost = () => { view.setTerrain(null, null); canvas.remove(); };
+    view.setTerrain(gl, (X, Y) => heightAt(store, X, Y));
+    const system = { gl, store, fields, updater, buildMs: data.ms, readyMs: Math.round(performance.now() - t0) };
+    return system;
+  } catch (e) {
+    console.warn('Ландшафт WebGL не запустился, остаётся 2D-карта:', e);
+    canvas.remove();
+    return null;
+  }
+}

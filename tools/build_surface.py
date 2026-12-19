@@ -2,6 +2,7 @@
 
 Вход:  data/continent.geojson — контур суши в инях (не меняется: координаты полей и ссылки сохраняются).
 Выход: data/surface.geojson   — море, озёра, реки, типы поверхности, пояса высот (всё в инях);
+       data/elevation.bin.gz  — поле высот числами (uint16, шаг 0,001 иня) + data/elevation.json — его сетка;
        data/relief.png        — теневая отмывка рельефа для отрисовки (производная от высот);
        data/objects/          — игровые объекты (здания и т. п.), отдельно от поверхности (куски 256×256 иней); сейчас пусто.
 
@@ -476,6 +477,21 @@ for t in BANDS:
     g = clean(mask_to_geom(ndimage.gaussian_filter(elev, 1.0) >= t).intersection(land_v), 10)
     relief_feats.append({"type": "Feature", "properties": {"layer": "relief", "kind": "elevation", "min_yin": t,
                          "name": f"высота от {t} иней"}, "geometry": rnd(g)})
+
+# ---------- поле высот (числа, не картинка) ----------
+# То же сглаженное поле, по которому нарисованы пояса высот выше: значения в центрах ячеек
+# сетки C×C инь, строка 0 — юг. Из него браузер берёт высоту каждого гекса (js/terrain/),
+# поэтому пояса высот и высоты гексов согласованы. uint16, шаг 0,001 иня, gzip.
+elev_s = ndimage.gaussian_filter(elev, 1.0)
+q = np.round(np.clip(elev_s, 0, None) * 1000).clip(0, 65535).astype("<u2")
+import gzip
+(DATA / "elevation.bin.gz").write_bytes(gzip.compress(q.tobytes(), 9, mtime=0))
+(DATA / "elevation.json").write_text(json.dumps({
+    "units": "инь", "file": "elevation.bin.gz", "encoding": "uint16le, gzip; строка 0 — юг",
+    "scale": 0.001, "nx": int(nx), "ny": int(ny), "cell": C,
+    "origin": [x0 + C / 2, y0 + C / 2], "seed": SEED,
+    "source": "сглаженное поле высот генератора (gaussian 1.0 ячейки), по нему построены пояса relief_bands_yin",
+}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 # ---------- вода ----------
 sea = box(x0, y0, x0 + nx * C, y0 + ny * C).difference(land_v)
