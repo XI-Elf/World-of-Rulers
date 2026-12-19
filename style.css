@@ -38,3 +38,14 @@ canvas { touch-action:none; }
 .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; border:1px solid rgba(0,0,0,.15); }
 .zoom button.on { background:var(--ink); color:#fff; }
 .legend i.dia { transform:rotate(45deg) scale(.8); border-radius:1px; }
+
+/* страница клетки */
+body.page { display:block; height:auto; min-height:100%; }
+.topbar { display:flex; flex-direction:row; align-items:baseline; gap:20px; padding:14px 24px; background:#fff; border-bottom:1px solid var(--line); }
+.cell { max-width:1180px; margin:0 auto; padding:20px 24px 40px; display:flex; flex-direction:column; gap:16px; }
+.cell-head h1 { margin:0; font-size:30px; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+.cell-body { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:20px; align-items:start; }
+.cell-map { position:relative; height:520px; border-radius:10px; overflow:hidden; border:1px solid var(--line); }
+#content { display:flex; flex-direction:column; gap:16px; }
+.cell-body #content { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+@media (max-width:900px) { .cell-body { grid-template-columns:1fr; } .cell-map { height:360px; } }

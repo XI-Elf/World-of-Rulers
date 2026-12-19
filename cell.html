@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World of Rulers — клетка</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="page">
+<header class="topbar">
+  <a href="/map" class="home">World of Rulers</a>
+  <a id="back" href="/map">← Общая карта</a>
+</header>
+<div class="cell">
+  <div class="cell-head"><span class="muted small">Клетка</span><h1 id="code">…</h1></div>
+  <div class="cell-body">
+    <section class="cell-map"><canvas id="map"></canvas><div id="hover" class="hover"></div></section>
+    <section id="content"><p class="muted">Загрузка клетки…</p></section>
+  </div>
+</div>
+<script type="module" src="/js/cell.js"></script>
+</body>
+</html>

@@ -9,16 +9,16 @@
 <body>
 <aside id="panel">
   <header>
-    <a href="/map" data-nav class="home">World of Rulers</a>
+    <a href="/map" class="home">World of Rulers</a>
     <span class="sub">карта материка</span>
   </header>
   <div id="content"><p class="muted">Загрузка карты…</p></div>
   <form id="goto" autocomplete="off">
-    <label for="goto-code">Перейти к полю</label>
+    <label for="goto-code">Открыть клетку</label>
     <div class="row"><input id="goto-code" placeholder="02900E01000N" spellcheck="false"><button>Открыть</button></div>
   </form>
-  <p class="muted small">Поле — гекс; центры соседних гексов — 1 инь (引 ≈ 33,33 м).<br>
-  Перетаскивание — сдвиг, колесо или щипок — плавный масштаб, клик — открыть поле. Шаг к соседу: ← → — запад/восток, ↑ ↓ — северо-восток/юго-запад (с Shift — северо-запад/юго-восток), или Q W A D Z X.</p>
+  <p class="muted small">Клетка — гекс; центры соседних клеток — 1 инь (引 ≈ 33,33 м).<br>
+  Перетаскивание — сдвиг, колесо или щипок — плавный масштаб, клик по клетке — открыть её страницу.</p>
 </aside>
 <main>
   <canvas id="map"></canvas>
