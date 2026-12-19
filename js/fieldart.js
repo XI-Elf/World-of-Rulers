@@ -69,17 +69,6 @@ const PAINT = {
     blades(ctx, R, S, 7000, 48, 35, 58, 10, 0.5);
     dots(ctx, R, S, 300, (r) => hsl(30, 20, 30 + r() * 20, 0.6), 2);
   },
-  forest(ctx, R, S) {
-    ctx.fillStyle = hsl(28, 28, 20); ctx.fillRect(0, 0, S, S);
-    blotches(ctx, R, S, 30, [hsl(95, 35, 25, 0.5), hsl(25, 40, 30, 0.4), hsl(20, 20, 12, 0.5)], 25, 90);
-    for (let i = 0; i < 2600; i++) {
-      const x = R() * S, y = R() * S, r = 2 + R() * 4;
-      ctx.fillStyle = R() < 0.6 ? hsl(20 + R() * 25, 45 + R() * 25, 22 + R() * 22, 0.85) : hsl(80 + R() * 30, 30, 22 + R() * 12, 0.8);
-      ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.55, R() * Math.PI, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(40,25,12,0.6)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 40; i++) { const x = R() * S, y = R() * S, a = R() * Math.PI; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 30, y + Math.sin(a) * 30); ctx.stroke(); }
-  },
   marsh(ctx, R, S) {
     ctx.fillStyle = hsl(80, 25, 24); ctx.fillRect(0, 0, S, S);
     for (let i = 0; i < 22; i++) {

@@ -9,7 +9,7 @@ const s = new Surface(fc);
 
 test('GeoJSON поверхности: море, суша, типы, высоты, озёра, реки', () => {
   const kinds = new Set(fc.features.map((f) => `${f.properties.layer}:${f.properties.kind}`));
-  for (const k of ['water:sea', 'land:land', 'surface:forest', 'surface:steppe', 'surface:meadow', 'surface:marsh', 'surface:sand', 'surface:rock', 'relief:elevation', 'water:lake', 'water:river']) {
+  for (const k of ['water:sea', 'land:land', 'surface:steppe', 'surface:meadow', 'surface:marsh', 'surface:sand', 'surface:rock', 'relief:elevation', 'water:lake', 'water:river']) {
     assert.ok(kinds.has(k), k);
   }
 });
@@ -56,4 +56,8 @@ test('суша без другого типа — равнина, луга — �
   assert.equal(s.at(2185.8, 1309).surface, 'meadow');
   const land = fc.features.find((f) => f.properties.layer === 'land');
   assert.match(land.properties.name, /равнина/);
+});
+
+test('лесной почвы нет', () => {
+  assert.ok(!fc.features.some((f) => f.properties.kind === 'forest'));
 });

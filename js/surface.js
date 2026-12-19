@@ -3,7 +3,7 @@
 
 export const GEOLOGY_NAMES = { granite: 'гранит', basalt: 'базальт', limestone: 'известняк', sandstone: 'песчаник', slate: 'сланец', marble: 'мрамор', clay: 'глина', alluvium: 'аллювий (песок и галька)', peat: 'торф' };
 export const RESOURCE_NAMES = { stone: 'камень', iron: 'железная руда', copper: 'медная руда', tin: 'оловянная руда', lead_silver: 'свинцово-серебряная руда', gold: 'золото', coal: 'уголь', salt: 'соль', clay: 'глина', sand: 'песок', gravel: 'гравий', peat: 'торф', guano: 'гуано' };
-export const SURFACE_NAMES = { plain: 'равнина', meadow: 'луг', steppe: 'степь', forest: 'лесная почва', marsh: 'болото', sand: 'песок', rock: 'скалы' };
+export const SURFACE_NAMES = { plain: 'равнина', meadow: 'луг', steppe: 'степь', marsh: 'болото', sand: 'песок', rock: 'скалы' };
 
 function bboxOf(rings) {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;

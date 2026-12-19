@@ -9,7 +9,7 @@ import { paintField } from './fieldart.js';
 import { textureOf, textureUrl } from './textures.js';
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
-const MINI_COLOR = { plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', forest: '#4b6a34', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
+const MINI_COLOR = { plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60; // площадь клетки в цинах (1 цин = 60 кв. иней)
 
 function showError(code, err) {
@@ -57,13 +57,11 @@ function drawMini(world, x, y, w) {
   }).join('');
   const span = 2.75;
   $('mini').setAttribute('viewBox', `${-span} ${-span} ${2 * span} ${2 * span}`);
-  // текстуры: узор привязан к координатам мира (соседняя клетка продолжает тот же рисунок),
-  // плитка 2×2 из зеркальных копий — без швов
+  // текстуры: узор привязан к координатам мира (соседняя клетка продолжает тот же рисунок);
+  // текстуры бесшовные, плитка — одна картинка
   const TW = 3, TH = (TW * 1533) / 1026;
-  const mx = ((c0.X % (2 * TW)) + 2 * TW) % (2 * TW), my = ((c0.Y % (2 * TH)) + 2 * TH) % (2 * TH);
-  const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${2 * TW}" height="${(2 * TH).toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})">${
-    [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => `<image href="${textureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none" transform="translate(${sx < 0 ? 2 * TW : 0} ${sy < 0 ? (2 * TH).toFixed(3) : 0}) scale(${sx} ${sy})"/>`).join('')
-  }</pattern>`).join('');
+  const mx = ((c0.X % TW) + TW) % TW, my = ((c0.Y % TH) + TH) % TH;
+  const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH.toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})"><image href="${textureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none"/></pattern>`).join('');
   $('mini').innerHTML = `<defs>${defs}</defs>${hexes}
     <polygon points="${pts(0, 0)}" class="cur"/>
     <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;

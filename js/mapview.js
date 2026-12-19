@@ -3,18 +3,19 @@
 // нет тайлов, швов и пустых участков: за пределами данных — тот же цвет моря.
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
-import { mirroredTile } from './textures.js';
+import { loadTexture } from './textures.js';
 
 const SEA = '#2f6585';
 const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
 const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI / 3) * HEX_R, Math.sin(Math.PI / 6 + k * Math.PI / 3) * HEX_R]);
-// Рисованные текстуры поверхности заливаются узором в мировых координатах: 1 пиксель
-// уменьшенной текстуры = TEX_YIN иня, плитка (2×2 зеркальных копии) ≈ 160 иней в ширину.
-const TEX_KINDS = ['plain', 'meadow', 'steppe', 'forest', 'marsh', 'sand', 'rock', 'sea', 'lake'];
-const TEX_PX = 320, TEX_YIN = 0.25;
+// Рисованные текстуры поверхности заливаются узором в мировых координатах, в полном
+// разрешении. Размер пикселя текстуры в мире подбирается под масштаб степенью двойки так,
+// чтобы на экране он был не больше одного физического пикселя: текстура чёткая при любом
+// зуме, в том числе на самом крупном (там — 1/256 иня на пиксель текстуры).
+const TEX_KINDS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake'];
 const STYLE = {
   land: '#cfc48a',
-  plain: '#cfc48a', meadow: '#b5c37a', steppe: '#d9c58f', forest: '#93a86a', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
+  plain: '#cfc48a', meadow: '#b5c37a', steppe: '#d9c58f', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
   lake: '#3a7093', river: '#3a7093',
 };
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
@@ -62,7 +63,7 @@ export class MapView {
     this.relief.onload = () => this.invalidate();
     // текстуры подгружаются в фоне; пока их нет — сплошные цвета STYLE
     this.tiles = {};
-    for (const k of TEX_KINDS) mirroredTile(k, TEX_PX).then((t) => { if (t) { this.tiles[k] = t; this.invalidate(); } }).catch(() => {});
+    for (const k of TEX_KINDS) loadTexture(k).then((t) => { if (t) { this.tiles[k] = t; this.invalidate(); } }).catch(() => {});
     this.relief.src = relief;
     this.#bind();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -248,17 +249,21 @@ export class MapView {
     if (!pats[kind]) {
       const p = ctx.createPattern(tile, 'repeat');
       if (!p || typeof p.setTransform !== 'function' || typeof DOMMatrix === 'undefined') return color;
-      // ось y мира смотрит вверх — отражаем, чтобы текстура не была вверх ногами
-      p.setTransform(new DOMMatrix([TEX_YIN, 0, 0, -TEX_YIN, 0, 0]));
-      pats[kind] = p;
+      pats[kind] = { p, scale: 0 };
     }
-    return pats[kind];
+    const e = pats[kind];
+    if (e.scale !== this.texScale) { // ось y мира смотрит вверх — отражаем, чтобы текстура не была вверх ногами
+      e.p.setTransform(new DOMMatrix([this.texScale, 0, 0, -this.texScale, 0, 0]));
+      e.scale = this.texScale;
+    }
+    return e.p;
   }
 
   #paintScene() {
     const { ctx, cam } = this, dpr = pixelRatio(), s = cam.s;
     const W = this.W, H = this.H;
     this.patterns ||= new WeakMap(); // узоры привязаны к контексту холста
+    this.texScale = 2 ** Math.floor(Math.log2(1 / (s * dpr))); // инь на пиксель текстуры
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
     ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));

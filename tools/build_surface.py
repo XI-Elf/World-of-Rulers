@@ -236,6 +236,35 @@ if plain_m.any():
     thr = np.quantile(mscore[plain_m], 1 - MEADOW_SHARE)
     cls[plain_m & (mscore >= thr)] = CLASSES.index("meadow")
 
+# ---------- лесной почвы нет: на её месте пёстрая смесь остальных типов ----------
+# Лес по-прежнему считается выше (так прочие зоны остаются на своих местах), но в данные
+# не идёт: его площадь делится между равниной, лугом, степью, болотом, песком и скалами
+# по местности (болото — в сырых низинах, песок — у воды, скалы — на высоте и склонах,
+# степь — на сухом) с пятнистым шумом из отдельного генератора.
+# cls_geo — прежняя раскладка: по ней считаются геология и месторождения, чтобы они не сдвинулись.
+from shapely import contains_xy
+cls_geo = cls.copy()
+forest_m = landm & (cls == CLASSES.index("forest"))
+if forest_m.any():
+    mix_rng = np.random.default_rng(SEED + 2)
+    patch = lambda: fbm([220, 90, 35], [1, 0.6, 0.35], mix_rng) * 0.9
+    near_water = (dist < 14) | (contains_xy(rivers_union.buffer(8), WX, WY) if not rivers_union.is_empty else False)
+    MIX = ["plain", "meadow", "steppe", "marsh", "sand", "rock"]
+    mix = np.stack([
+        patch(),                                                                   # равнина
+        patch() + 0.35 * wet + 0.1,                                                # луг
+        patch() + 0.6 * dry - 0.1 + 0.03 * np.clip(elev - 8, 0, None),             # степь
+        patch() + 0.9 * wet - 0.6 - 0.25 * np.clip(elev - 4, 0, None),             # болото
+        patch() - 1.0 + 1.3 * near_water - 0.1 * np.clip(elev - 3, 0, None),       # песок
+        patch() - 1.0 + 0.05 * np.clip(elev - 12, 0, None) + slope * 1.2,          # скалы
+    ])
+    pick = np.argmax(mix, axis=0)
+    # чуть сгладить, чтобы не было одиночных клеток растра
+    votes = np.stack([ndimage.uniform_filter((pick == k).astype(float), 3) for k in range(len(MIX))])
+    pick = np.argmax(votes, axis=0)
+    idx = np.array([CLASSES.index(n) for n in MIX])
+    cls[forest_m] = idx[pick[forest_m]]
+
 
 def mask_to_geom(mask, tol=C * 0.25):
     cs = measure.find_contours(np.pad(mask.astype(float), 1), 0.5)
@@ -283,11 +312,11 @@ def rnd(geom, nd=2):
 
 land_v = land.buffer(0)
 surface_feats = []
-NAMES = {"plain": "равнина", "meadow": "луг", "steppe": "степь", "forest": "лесная почва", "marsh": "болото", "sand": "песок", "rock": "скалы"}
+NAMES = {"plain": "равнина", "meadow": "луг", "steppe": "степь", "marsh": "болото", "sand": "песок", "rock": "скалы"}
 surf_geoms = {}
 for k, name in enumerate(CLASSES):
-    if name == "plain":
-        continue  # равнина — подложка всей суши
+    if name in ("plain", "forest"):
+        continue  # равнина — подложка всей суши; лесной почвы больше нет
     g = clean(mask_to_geom(cls == k).intersection(land_v))
     surf_geoms[name] = g
     surface_feats.append({"type": "Feature", "properties": {"layer": "surface", "kind": name, "name": NAMES[name]},
@@ -314,13 +343,14 @@ if not rivers_union.is_empty:
     from shapely import contains_xy
     alluv = contains_xy(rivers_union.buffer(10), WX, WY) & landm & (elev < 12)
     geo[alluv] = GEO.index("alluvium")
-geo[(cls == CLASSES.index("marsh")) & landm] = GEO.index("peat")
-geo[(cls == CLASSES.index("sand")) & landm] = GEO.index("alluvium")
+geo[(cls_geo == CLASSES.index("marsh")) & landm] = GEO.index("peat")
+geo[(cls_geo == CLASSES.index("sand")) & landm] = GEO.index("alluvium")
 HARD = ["granite", "basalt", "limestone", "sandstone", "slate", "marble"]
 HARD_W = np.array([0.24, 0.16, 0.22, 0.16, 0.13, 0.09])
 # Зона месторождения горы или скал повторяет серое пятно «скалы» на карте, а не круг:
 # берём части полигона скал, которые касаются исходной области.
-rock_parts = list(getattr(surf_geoms["rock"], "geoms", [surf_geoms["rock"]]))
+rock_geo = clean(mask_to_geom(cls_geo == CLASSES.index("rock")).intersection(land_v))  # прежние скалы
+rock_parts = list(getattr(rock_geo, "geoms", [rock_geo]))
 
 
 # Если одно пятно скал накрывает несколько гор/скал, делим его между ними по ячейкам

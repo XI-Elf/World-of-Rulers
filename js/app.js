@@ -9,7 +9,7 @@ import { $, fmt, KIND, loadWorld } from './common.js';
 const AT_SCALE = 28; // пикселей на инь при возврате к клетке
 const open = (path) => location.assign(path);
 
-const LEGEND = [['#cfc48a', 'равнина'], ['#b5c37a', 'луг'], ['#d9c58f', 'степь'], ['#93a86a', 'лесная почва'], ['#8f9c84', 'болото'], ['#e8dcae', 'песок'], ['#a49d92', 'скалы'], ['#2f6585', 'вода']]
+const LEGEND = [['#cfc48a', 'равнина'], ['#b5c37a', 'луг'], ['#d9c58f', 'степь'], ['#8f9c84', 'болото'], ['#e8dcae', 'песок'], ['#a49d92', 'скалы'], ['#2f6585', 'вода']]
   .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
 const GEO_LEGEND = Object.entries(GEOLOGY_NAMES).map(([k, n]) => `<span><i style="background:${GEOLOGY_COLORS[k]}"></i>${n}</span>`).join('');
 const RES_LEGEND = Object.entries(RESOURCE_NAMES).map(([k, n]) => `<span><i class="dia" style="background:${RESOURCE_COLORS[k]}"></i>${n}</span>`).join('');
