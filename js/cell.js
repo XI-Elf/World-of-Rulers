@@ -5,7 +5,7 @@ import { parseCode, formatCode, fieldPath, neighbor, hexCenter, stepDistance, st
 import { $, esc, fmt, loadWorld } from './common.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from './cellinfo.js';
-import { paintField } from './fieldart.js';
+import { fieldPhotoUrl, paintField } from './fieldart.js';
 import { textureOf, textureUrl } from './textures.js';
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
@@ -75,7 +75,7 @@ function drawMini(world, x, y, w) {
 }
 
 function drawField(terrain, x, y, bank) {
-  const art = paintField(terrain === 'outside' ? 'sea' : terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
+  const art = fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
   $('field').innerHTML = `
     <div class="field-bg" style="background-image:url(${art})"></div>
     <div class="field-hex"><div class="field-img" style="background-image:url(${art})"></div>

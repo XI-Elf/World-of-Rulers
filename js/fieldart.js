@@ -1,6 +1,21 @@
-// Рисованная «фотография» игрового поля клетки: текстура по типу поверхности, вид сверху.
-// Детерминирована: одна и та же клетка всегда выглядит одинаково.
+// Фотографии игрового поля по типу поверхности и процедурная отрисовка там, где фото нет.
+// Процедурный рисунок детерминирован: одна и та же клетка всегда выглядит одинаково.
 import { hash01 } from './cellinfo.js';
+
+// Эти фотографии предназначены только для большого поля, не для карты и мини-карты.
+const FIELD_PHOTOS = Object.freeze({
+  plain: 'plain', meadow: 'meadow', steppe: 'steppe', marsh: 'marsh',
+  sand: 'sand', rock: 'rock', sea: 'sea', lake: 'lake',
+  forest: 'forest', // запас: лесной почвы пока нет на карте
+  outside: 'sea',
+});
+
+/** URL фотографии поверхности или null для процедурного поля (например, реки). */
+export function fieldPhotoUrl(terrain) {
+  return Object.hasOwn(FIELD_PHOTOS, terrain)
+    ? `/field-photos/${FIELD_PHOTOS[terrain]}.webp`
+    : null;
+}
 
 function rng(seed) {
   let s = (seed >>> 0) || 1;

@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fieldPhotoUrl } from '../js/fieldart.js';
+import { TERRAIN, terrainOf } from '../js/cellinfo.js';
+
+test('большое поле: каждому типу поверхности соответствует отдельный WebP', () => {
+  const types = [...Object.keys(TERRAIN).filter(t => t !== 'river'), 'forest'];
+  const urls = types.map(t => {
+    const url = fieldPhotoUrl(t);
+    assert.equal(url, `/field-photos/${t}.webp`);
+    const bytes = readFileSync(new URL(`..${url}`, import.meta.url));
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
+    return url;
+  });
+  assert.equal(new Set(urls).size, 9);
+});
+
+test('море и озеро различаются; за краем карты море, река остаётся процедурной', () => {
+  assert.notEqual(fieldPhotoUrl(terrainOf({ water: 'sea' })), fieldPhotoUrl(terrainOf({ water: 'lake' })));
+  assert.equal(fieldPhotoUrl('outside'), fieldPhotoUrl('sea'));
+  assert.equal(fieldPhotoUrl('river'), null);
+  assert.equal(fieldPhotoUrl('unknown'), null);
+  assert.equal(fieldPhotoUrl('constructor'), null);
+});
