@@ -53,10 +53,11 @@ landm = np.array(img, dtype=bool)  # [row=y, col=x], row 0 = y0 (юг)
 dist = ndimage.distance_transform_edt(landm) * C  # до берега, инь
 
 
-def fbm(scales, weights):
+def fbm(scales, weights, gen=None):
+    gen = gen or rng
     out = np.zeros((ny, nx))
     for s, w in zip(scales, weights):
-        f = ndimage.gaussian_filter(rng.standard_normal((ny, nx)), s / C, mode="wrap")
+        f = ndimage.gaussian_filter(gen.standard_normal((ny, nx)), s / C, mode="wrap")
         out += w * f / f.std()
     out -= out[landm].mean() if "landm" in globals() else out.mean()
     return out / out.std()
@@ -201,7 +202,9 @@ dry = fbm([700, 260, 90], [1, 0.5, 0.3])
 woods = fbm([380, 150, 50], [1, 0.6, 0.35])
 gy, gx = np.gradient(elev, C)
 slope = np.hypot(gx, gy)
-CLASSES = ["meadow", "steppe", "forest", "marsh", "sand", "rock"]
+# "plain" — равнина: суша без другого типа; "meadow" (луг) не выбирается здесь,
+# а раскладывается пятнами по равнине ниже
+CLASSES = ["plain", "steppe", "forest", "marsh", "sand", "rock", "meadow"]
 score = np.full((len(CLASSES), ny, nx), -9.0)
 score[0] = 0.0
 score[1] = dry * 1.3 - 0.95 - np.clip(elev - 14, 0, None) * 0.05
@@ -220,6 +223,18 @@ for _ in range(2):
     votes = np.stack([ndimage.uniform_filter((cls == k).astype(float), 5) for k in range(len(CLASSES))])
     cls = np.where(landm, np.argmax(votes, axis=0), -1)
     cls[rocky & landm] = CLASSES.index("rock")  # скалы и вершины не размываются
+
+# ---------- луга на равнине ----------
+# Луга — пятна внутри равнины, остальные типы не трогаются. Шум берётся из отдельного
+# генератора, чтобы последовательность rng (геология, месторождения, объекты) не сдвинулась.
+MEADOW_SHARE = 0.3  # доля равнины, которая становится лугом
+meadow_rng = np.random.default_rng(SEED + 1)
+mscore = fbm([260, 110, 40], [1, 0.55, 0.3], meadow_rng) + 0.35 * wet - 0.03 * np.clip(elev - 6, 0, None)
+mscore = ndimage.gaussian_filter(mscore, 1.0)
+plain_m = landm & (cls == CLASSES.index("plain"))
+if plain_m.any():
+    thr = np.quantile(mscore[plain_m], 1 - MEADOW_SHARE)
+    cls[plain_m & (mscore >= thr)] = CLASSES.index("meadow")
 
 
 def mask_to_geom(mask, tol=C * 0.25):
@@ -268,11 +283,11 @@ def rnd(geom, nd=2):
 
 land_v = land.buffer(0)
 surface_feats = []
-NAMES = {"meadow": "луг", "steppe": "степь", "forest": "лесная почва", "marsh": "болото", "sand": "песок", "rock": "скалы"}
+NAMES = {"plain": "равнина", "meadow": "луг", "steppe": "степь", "forest": "лесная почва", "marsh": "болото", "sand": "песок", "rock": "скалы"}
 surf_geoms = {}
 for k, name in enumerate(CLASSES):
-    if name == "meadow":
-        continue  # луг — подложка всей суши
+    if name == "plain":
+        continue  # равнина — подложка всей суши
     g = clean(mask_to_geom(cls == k).intersection(land_v))
     surf_geoms[name] = g
     surface_feats.append({"type": "Feature", "properties": {"layer": "surface", "kind": name, "name": NAMES[name]},
@@ -443,7 +458,7 @@ for f in river_feats:
     f["geometry"] = rnd(shape(f["geometry"]))
 water_feats += river_feats
 
-land_feat = {"type": "Feature", "properties": {"layer": "land", "kind": "land", "name": "суша (луг по умолчанию)"},
+land_feat = {"type": "Feature", "properties": {"layer": "land", "kind": "land", "name": "суша (равнина по умолчанию)"},
              "geometry": land_fc["features"][0]["geometry"]}
 out = {
     "type": "FeatureCollection",

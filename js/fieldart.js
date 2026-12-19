@@ -51,6 +51,12 @@ function water(ctx, R, S, deep, light) {
 }
 
 const PAINT = {
+  plain(ctx, R, S) { // вариация луга: суше, трава ниже, цветов мало
+    ctx.fillStyle = hsl(68, 28, 36); ctx.fillRect(0, 0, S, S);
+    blotches(ctx, R, S, 26, [hsl(48, 32, 52, 0.32), hsl(85, 30, 34, 0.35), hsl(40, 22, 30, 0.3)], 30, 120);
+    blades(ctx, R, S, 7000, 72, 34, 46, 6, 0.25);
+    dots(ctx, R, S, 25, (r) => (r() < 0.5 ? hsl(55, 70, 75) : '#f4f1ea'), 1.8);
+  },
   meadow(ctx, R, S) {
     ctx.fillStyle = hsl(85, 32, 30); ctx.fillRect(0, 0, S, S);
     blotches(ctx, R, S, 26, [hsl(45, 35, 55, 0.35), hsl(95, 40, 38, 0.4), hsl(70, 30, 25, 0.35)], 30, 110);
@@ -109,8 +115,8 @@ const PAINT = {
   },
   sea(ctx, R, S) { water(ctx, R, S, hsl(203, 45, 30), hsl(195, 50, 55)); },
   lake(ctx, R, S) { water(ctx, R, S, hsl(190, 40, 30), hsl(180, 40, 55)); },
-  river(ctx, R, S, bank = 'meadow') {
-    (PAINT[bank] && bank !== 'river' ? PAINT[bank] : PAINT.meadow)(ctx, R, S);
+  river(ctx, R, S, bank = 'plain') {
+    (PAINT[bank] && bank !== 'river' ? PAINT[bank] : PAINT.plain)(ctx, R, S);
     const a = R() * Math.PI, w = S * 0.22, cx = S / 2, cy = S / 2, dx = Math.cos(a), dy = Math.sin(a);
     ctx.save(); ctx.beginPath();
     for (let t = -S; t <= S; t += 16) { const off = Math.sin(t / 90) * 18; const px = cx + dx * t - dy * (off - w / 2), py = cy + dy * t + dx * (off - w / 2); t === -S ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
@@ -121,13 +127,13 @@ const PAINT = {
 };
 
 /** Рисует поле клетки в canvas размером size×size и возвращает его. */
-export function paintField(terrain, x, y, size = 640, bank = 'meadow') {
+export function paintField(terrain, x, y, size = 640, bank = 'plain') {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
   const R = rng(Math.floor(hash01(x, y, 99) * 4294967296));
   ctx.save(); ctx.scale(size / 512, size / 512);
-  (PAINT[terrain] || PAINT.meadow)(ctx, R, 512, bank);
+  (PAINT[terrain] || PAINT.plain)(ctx, R, 512, bank);
   ctx.restore();
   // мягкий свет сверху-слева
   const g = ctx.createLinearGradient(0, 0, size, size);

@@ -9,7 +9,7 @@ const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружн�
 const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI / 3) * HEX_R, Math.sin(Math.PI / 6 + k * Math.PI / 3) * HEX_R]);
 const STYLE = {
   land: '#cfc48a',
-  meadow: '#cfc48a', steppe: '#d9c58f', forest: '#93a86a', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
+  plain: '#cfc48a', meadow: '#b5c37a', steppe: '#d9c58f', forest: '#93a86a', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
   lake: '#3a7093', river: '#3a7093',
 };
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
@@ -242,7 +242,7 @@ export class MapView {
     // мелководье вдоль берега — ширина в инях, поэтому одинакова при любом масштабе
     ctx.strokeStyle = 'rgba(120,180,200,.16)'; ctx.lineWidth = 40; ctx.stroke(this.land);
     ctx.strokeStyle = 'rgba(150,200,215,.22)'; ctx.lineWidth = 14; ctx.stroke(this.land);
-    // суша (луг) и типы поверхности
+    // суша (равнина) и типы поверхности
     ctx.fillStyle = STYLE.land; ctx.fill(this.land, 'evenodd');
     for (const l of this.layers) if (!l.water) { ctx.fillStyle = STYLE[l.kind]; ctx.fill(l.path, 'evenodd'); }
     // пояса высот: чем выше, тем светлее и теплее

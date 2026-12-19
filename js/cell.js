@@ -8,7 +8,7 @@ import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from
 import { paintField } from './fieldart.js';
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
-const MINI_COLOR = { meadow: '#7f9a4c', steppe: '#c2ae68', forest: '#4b6a34', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
+const MINI_COLOR = { plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', forest: '#4b6a34', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60; // площадь клетки в цинах (1 цин = 60 кв. иней)
 
 function showError(code, err) {
@@ -60,7 +60,7 @@ function drawMini(world, x, y, w) {
 }
 
 function drawField(terrain, x, y, bank) {
-  const art = paintField(terrain === 'outside' ? 'sea' : terrain, x, y, 720, bank || 'meadow').toDataURL('image/jpeg', 0.86);
+  const art = paintField(terrain === 'outside' ? 'sea' : terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
   $('field').innerHTML = `
     <div class="field-bg" style="background-image:url(${art})"></div>
     <div class="field-hex"><div class="field-img" style="background-image:url(${art})"></div>
