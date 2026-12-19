@@ -61,6 +61,10 @@ if (at) {
   const c = hexCenter(at.x, at.y);
   view.setSelected({ x: at.x, y: at.y });
   view.flyTo(c.X, c.Y, AT_SCALE, true);
+} else if (matchMedia('(max-width:760px)').matches) {
+  // телефон: материк вытянут вширь, поэтому крупнее — по высоте экрана, с центра материка
+  const h = $('map').clientHeight || innerHeight;
+  view.flyTo(props.width_yin / 2, props.height_yin / 2, h / props.height_yin, true);
 } else view.fit(true);
 
 // новый ландшафт (WebGL): строится в фоне, до готовности — прежняя карта
