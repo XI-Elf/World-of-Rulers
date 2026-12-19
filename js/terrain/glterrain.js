@@ -110,8 +110,9 @@ vec3 grade(vec3 c, int m) {
 vec3 gradedMean(int m) { return grade(uMean[m], m); }
 vec3 gradeSample(vec3 c, int m) { vec3 g = grade(c, m), mu = gradedMean(m); return max(mu + (g - mu) * uGradeB[m].y, 0.0); }
 float decGrad(float b) { float e = (b * 255.0 - 127.5) / 127.5, a = e * e; return sign(e) * a / max(1e-4, 1.0 - a); }
-float noise1(vec2 p) { return texture(uNoise, p).b; }
-vec2 noise2(vec2 p) { return texture(uNoise, p).rg * 2.0 - 1.0; }
+// шум: в текстуре 256×256 узлы решётки через 8 текселей (32 на период); p — в шагах решётки
+float noise1(vec2 p) { return texture(uNoise, p / 32.0).b; }
+vec2 noise2(vec2 p) { return texture(uNoise, p / 32.0).rg * 2.0 - 1.0; }
 
 // узор текстуры слоя m с вариантом h (сдвиг и отражения), смешение двух соседних масштабов.
 // Производные берутся от непрерывных координат (gU0, gU1), иначе на стыках вариантов
