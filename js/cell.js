@@ -1,20 +1,21 @@
-// Страница клетки: /map/XXXXX[E|W]YYYYY[N|S]. Это отдельная страница, а не панель общей карты:
-// переходы к соседям, по ссылкам и с клавиатуры загружают новую страницу в той же вкладке.
-import { parseCode, formatCode, fieldPath, neighbors, neighbor, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
-import { MapView } from './mapview.js';
-import { $, esc, fmt, KIND, loadWorld, surfaceRows } from './common.js';
+// Страница клетки: /map/XXXXX[E|W]YYYYY[N|S]. Отдельная страница в той же вкладке.
+// Слева — мини-карта (клетка и два кольца соседей), посередине — игровое поле клетки,
+// справа — поверхность, описание, качество, погода, материк и домен.
+import { parseCode, formatCode, fieldPath, neighbor, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
+import { $, esc, fmt, loadWorld } from './common.js';
+import { GEOLOGY_NAMES, RESOURCE_NAMES } from './surface.js';
+import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from './cellinfo.js';
+import { paintField } from './fieldart.js';
 
-const CELL_SCALE = 18; // пикселей на инь на карте окрестностей клетки
 const open = (path) => location.assign(path); // новая страница, та же вкладка
+const MINI_COLOR = { meadow: '#7f9a4c', steppe: '#c2ae68', forest: '#4b6a34', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
+const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60; // площадь клетки в цинах (1 цин = 60 кв. иней)
 
 function showError(code, err) {
   document.title = 'World of Rulers — неверный адрес клетки';
   $('code').textContent = code || '—';
-  document.querySelector('.cell-map').hidden = true;
-  $('content').innerHTML = `
-    <div class="error"><b>Клетка не найдена.</b><br>${esc(err.message)}</div>
-    <p class="muted small">Адрес клетки: <code>/map/XXXXX[E|W]YYYYY[N|S]</code> — пять цифр и направление по каждой оси, в инях от юго-западного угла материка.</p>
-    <p><a href="/map">← К общей карте</a></p>`;
+  $('field').innerHTML = `<div class="field-msg"><b>Клетка не найдена.</b><br>${esc(err.message)}<br><br>
+    <span class="hint">Адрес клетки: <code>/map/XXXXX[E|W]YYYYY[N|S]</code> — пять цифр и направление по каждой оси, в инях от юго-западного угла материка.</span></div>`;
 }
 
 const m = /^\/map\/(.*)$/.exec(location.pathname);
@@ -26,44 +27,109 @@ try {
   if (cell.canonical !== raw) history.replaceState(null, '', `/map/${cell.canonical}`);
 } catch (e) { showError(raw, e); }
 
+const stars = (q) => `<div class="stars" style="--q:${q}" title="Качество ${q} из 5">${'<span>★</span>'.repeat(5)}</div>`;
+const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</span>`;
+
+function terrainAt(world, x, y) {
+  if (world.grid.kind(x, y) === 'outside') return { terrain: 'outside', a: null };
+  const c = hexCenter(x, y), a = world.surface.at(c.X, c.Y);
+  return { terrain: terrainOf(a), a };
+}
+
+function drawMini(world, x, y, w) {
+  const r = 1 / Math.sqrt(3); // радиус гекса (вершиной на север), центры соседей — 1 инь
+  const c0 = hexCenter(x, y);
+  const pts = (cx, cy, s = 1) => Array.from({ length: 6 }, (_, i) => {
+    const a = Math.PI / 6 + (i * Math.PI) / 3;
+    return `${(cx + Math.cos(a) * r * s).toFixed(3)},${(cy + Math.sin(a) * r * s).toFixed(3)}`;
+  }).join(' ');
+  const hexes = hexArea(x, y, 2).map((h) => {
+    const c = hexCenter(h.x, h.y), cx = c.X - c0.X, cy = -(c.Y - c0.Y); // север вверх
+    const { terrain } = terrainAt(world, h.x, h.y);
+    let code = ''; try { code = formatCode(h.x, h.y); } catch { /* вне формата */ }
+    const name = terrain === 'outside' ? 'за краем карты' : TERRAIN[terrain].name.toLowerCase();
+    const poly = `<polygon points="${pts(cx, cy, 0.985)}" fill="${MINI_COLOR[terrain]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
+    return h.ring && code ? `<a href="/map/${code}">${poly}</a>` : poly;
+  }).join('');
+  const span = 2.75;
+  $('mini').setAttribute('viewBox', `${-span} ${-span} ${2 * span} ${2 * span}`);
+  $('mini').innerHTML = `${hexes}
+    <polygon points="${pts(0, 0)}" class="cur"/>
+    <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
+  $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
+}
+
+function drawField(terrain, x, y, bank) {
+  const art = paintField(terrain === 'outside' ? 'sea' : terrain, x, y, 720, bank || 'meadow').toDataURL('image/jpeg', 0.86);
+  $('field').innerHTML = `
+    <div class="field-bg" style="background-image:url(${art})"></div>
+    <div class="field-hex"><div class="field-img" style="background-image:url(${art})"></div>
+      <svg viewBox="0 0 86.6 100" preserveAspectRatio="none"><polygon points="43.3,1 85.6,25.5 85.6,74.5 43.3,99 1,74.5 1,25.5"/></svg></div>`;
+}
+
+function info(world, x, y, terrain, a, w) {
+  const { grid, props, domains } = world;
+  const parts = [];
+  if (terrain === 'outside') {
+    parts.push(`<section><h2>За краем карты</h2><p>Материк занимает гексы x от 0 до ${fmt(grid.maxX)} и ряды y от 0 до ${fmt(grid.maxY)}. Здесь только открытое море.</p></section>`);
+  } else {
+    const t = TERRAIN[terrain];
+    const sub = [];
+    if (a.water === 'river' && a.surface) sub.push(`берег: ${esc(TERRAIN[a.surface]?.name.toLowerCase() || '')}`);
+    if (a.elevation) sub.push(a.elevation[1] == null ? `высота от ${a.elevation[0]} иней` : `высота ${a.elevation[0]}–${a.elevation[1]} иней`);
+    const nearRiver = hexArea(x, y, 1).some((h) => h.ring && terrainAt(world, h.x, h.y).terrain === 'river');
+    const q = quality(terrain, a, x, y, nearRiver);
+    const box = [];
+    for (const b of bonuses(terrain, q)) box.push(b.value ? `${esc(b.name)} ${signed(b.value)}` : esc(b.name));
+    const det = [];
+    if (a.geology) det.push(`Порода: ${esc(GEOLOGY_NAMES[a.geology])}`);
+    for (const d of a.deposits) det.push(`Добыча: ${d.resources.map((r) => esc(RESOURCE_NAMES[r])).join(', ')} <span class="dim">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span>`);
+    parts.push(`<section>
+      <h2>${t.name}${sub.length ? ` <small>(${sub.join(', ')})</small>` : ''}</h2>
+      <p class="desc">${t.text}</p>
+      ${q ? stars(q) : '<p class="dim">Качество не оценивается.</p>'}
+      ${box.length ? `<div class="box">${box.join(',<br>')}.</div>` : ''}
+      ${det.length ? `<div class="box">${det.join('<br>')}</div>` : ''}
+    </section>`);
+  }
+  parts.push(`<section><h2>${w.name}</h2><div class="box"><span class="ico">🌡</span>${w.temp > 0 ? '+' : ''}${w.temp} °C. <span class="ico">🙂</span>${signed(w.comfort)}.</div></section>`);
+
+  const dom = domainOf(domains, x, y);
+  if (dom) {
+    const n = (dom.cells || []).length;
+    parts.push(`<section><h2>${esc(dom.name)}</h2>
+      ${dom.kind ? `<p class="dim">${esc(dom.kind)}</p>` : ''}
+      <p>${fmt(n)} ${plural(n, 'клетка', 'клетки', 'клеток')}, ${fmt(n * HEX_AREA_QING, 2)} цин</p></section>`);
+  }
+  const nd = (domains.domains || []).length;
+  parts.push(`<section class="continent"><h2>${esc(props.name || 'Материк')}</h2>
+    <p>${fmt(props.area_qing, 0)} цин (${fmt(props.area_km2, 0)} км²)<br>
+    ${fmt(nd)} ${plural(nd, 'домен', 'домена', 'доменов')}</p>
+    ${dom ? '' : '<p class="dim">Клетка не входит ни в один домен.</p>'}</section>`);
+  $('info').innerHTML = parts.join('');
+}
+
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+}
+
 if (cell) {
   const { x, y } = cell, code = cell.canonical;
   document.title = `World of Rulers — клетка ${code}`;
   $('code').textContent = code;
   $('back').href = `/map?at=${code}`;
-  const world = await loadWorld();
-  const { grid, surface } = world;
-  const kind = grid.kind(x, y), ctr = hexCenter(x, y);
-
-  const nb = neighbors(x, y).map((d) => {
-    let c; try { c = formatCode(d.x, d.y); } catch { return `<span class="${d.key.toLowerCase()}"></span>`; }
-    const k = grid.kind(d.x, d.y);
-    return `<a class="${d.key.toLowerCase()} ${k}" href="/map/${c}" title="${d.name}: ${KIND[k]}"><b>${d.key.replace('N', 'С').replace('S', 'Ю').replace('E', 'В').replace('W', 'З')}</b>${c}</a>`;
-  }).join('');
-  const outside = kind === 'outside'
-    ? `<div class="error"><b>Клетка за краем карты.</b><br>Материк занимает гексы x от 0 до ${grid.maxX} и ряды y от 0 до ${grid.maxY} (00000E00000N … ${formatCode(grid.maxX, grid.maxY)}).</div>` : '';
-  $('content').innerHTML = `
-    ${outside}
-    <dl>
-      <dt>Гекс</dt><dd>x ${fmt(x)}, ряд ${fmt(y)}</dd>
-      <dt>Центр</dt><dd>${fmt(ctr.X, 1)} к востоку, ${fmt(ctr.Y, 1)} к северу, иней</dd>
-      <dt>Тип</dt><dd class="kind-${kind}">${KIND[kind]}</dd>
-      ${kind === 'outside' ? '' : surfaceRows(surface, x, y)}
-      <dt>Объекты</dt><dd id="objs">…</dd>
-      <dt>Размер</dt><dd>гекс, 1 инь между центрами</dd>
-    </dl>
-    <div><label>Соседние клетки (шаг 1 инь)</label><div class="nbrs">${nb}<span class="here">${code.slice(0, 6)}<br>${code.slice(6)}</span></div></div>
-    <div class="row"><button class="ghost" id="copy" type="button">Скопировать ссылку</button></div>
-    <form id="dist" autocomplete="off">
-      <label for="dist-code">Расстояние до клетки</label>
-      <div class="row"><input id="dist-code" placeholder="код клетки"><button>Считать</button></div>
-      <div class="out" id="dist-out"></div>
-    </form>
-    <form id="goto" autocomplete="off">
-      <label for="goto-code">Открыть другую клетку</label>
-      <div class="row"><input id="goto-code" placeholder="02900E01000N" spellcheck="false"><button>Открыть</button></div>
-    </form>
-    <p class="muted small">Шаг к соседу: ← → — запад/восток, ↑ ↓ — северо-восток/юго-запад (с Shift — северо-запад/юго-восток), или Q W A D Z X. Клик по гексу на карте — открыть его страницу.</p>`;
+  const [world, domains] = await Promise.all([
+    loadWorld(),
+    fetch('/data/domains.json').then((r) => (r.ok ? r.json() : { domains: [] })).catch(() => ({ domains: [] })),
+  ]);
+  world.domains = domains;
+  const { terrain, a } = terrainAt(world, x, y);
+  const w = weather(x, y, new Date(), a, terrain === 'outside' ? 'sea' : terrain);
+  if (terrain !== 'outside') document.title = `${TERRAIN[terrain].name} ${code} — World of Rulers`;
+  drawMini(world, x, y, w);
+  drawField(terrain, x, y, a && a.surface);
+  info(world, x, y, terrain, a, w);
 
   $('copy').onclick = async () => {
     const url = location.origin + fieldPath(x, y);
@@ -76,29 +142,15 @@ if (cell) {
       const t = parseCode($('dist-code').value);
       const steps = stepDistance(cell, t), line = straightDistance(cell, t);
       out.innerHTML = `До <a href="/map/${t.canonical}">${t.canonical}</a>:<br>
-        путь по соседним гексам — <b>${fmt(steps)} иней</b> (${fmt(steps)} шагов)<br>
-        по прямой — <b>${fmt(line, 2)} иней</b><br>
-        <span class="muted small">справочно: ${fmt(steps * YIN_IN_METERS / 1000, 2)} км и ${fmt(line * YIN_IN_METERS / 1000, 2)} км</span>`;
-    } catch (err) { out.innerHTML = `<span class="kind-outside">${esc(err.message)}</span>`; }
+        по гексам — <b>${fmt(steps)} иней</b>, по прямой — <b>${fmt(line, 2)} иней</b><br>
+        <span class="hint">≈ ${fmt(steps * YIN_IN_METERS / 1000, 2)} км и ${fmt(line * YIN_IN_METERS / 1000, 2)} км</span>`;
+    } catch (err) { out.innerHTML = `<span class="neg">${esc(err.message)}</span>`; }
   };
   $('goto').onsubmit = (e) => {
     e.preventDefault();
     const v = $('goto-code').value.trim();
     if (v) open(`/map/${encodeURIComponent(v.toUpperCase())}`);
   };
-
-  // окрестности клетки: та же карта, крупно, клетка выделена
-  const view = new MapView($('map'), { grid, surface: world.sfc, objects: world.objects, relief: '/data/relief.png' });
-  window.__view = view;
-  view.flyTo(ctr.X, ctr.Y, CELL_SCALE, true);
-  view.setSelected({ x, y });
-  view.objectsInCell(x, y).then((n) => { $('objs').textContent = n ? String(n) : 'нет'; });
-  view.onHover = (f) => {
-    let c = ''; try { c = f ? formatCode(f.x, f.y) : ''; } catch { /* вне формата */ }
-    $('hover').textContent = c ? `${c} · ${KIND[grid.kind(f.x, f.y)]}` : '';
-  };
-  view.onPick = (f) => { if (f.x === x && f.y === y) return; try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ } };
-
   window.addEventListener('keydown', (e) => {
     if (e.target.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return;
     const keys = { ArrowLeft: 'W', ArrowRight: 'E', ArrowUp: e.shiftKey ? 'NW' : 'NE', ArrowDown: e.shiftKey ? 'SE' : 'SW',
