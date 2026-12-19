@@ -44,7 +44,11 @@ export const PARAMS = {
   shade: 0.85,       // сила освещения
   micro: 0.35,       // мелкий шум рельефа на склонах
   ao: 0.9,           // сила затенения впадин
-  lightWarp: 3.0,    // искажение формы освещения, инь — без «шаров» на месте круглых гор
+  lightWarp: 7.0,    // искажение формы освещения, инь — без «шаров» на месте круглых гор
+  ridges: 1.2,       // сила рельефного шума среднего масштаба на склонах (гребни вместо гладких куполов)
+  contrastKeep: 0.6, // 0 — обычное смешивание, 1 — с полным сохранением контраста узора
+  waterWarp: 0.0,    // волнистость узора воды, инь
+  widen: 0.6,        // на сколько пикселей экрана расширять воду (тонкие реки на общем плане)
   texDensity: 1.25,  // размер пикселя текстуры в пикселях экрана
   coarseCell: 9.0,   // шаг крупной решётки деталей дальнего плана, инь
   fadeFrom: 2.0, fadeTo: 6.0, // размер гекса в пикселях: переход дальнего плана в ближний
@@ -71,7 +75,7 @@ uniform vec4 uLod0, uLod1; // размер плитки текстуры в ин
 uniform float uLodF;
 uniform vec4 uGradeA[8], uGradeB[8];
 uniform vec3 uMean[8];
-uniform vec4 uP, uL, uQ; // см. PARAMS
+uniform vec4 uP, uL, uQ, uR; // см. PARAMS
 uniform float uContour, uFade;
 out vec4 outColor;
 
@@ -146,14 +150,14 @@ void main() {
 
   // ---- рельеф и освещение ----
   // искажение формы освещения низкочастотным шумом: круглые горы не читаются шарами
-  vec2 lw = noise2(P / 47.0) * uQ.x + noise2(P / 13.7 + 0.31) * uQ.x * 0.35;
+  vec2 lw = noise2(P / 61.0) * uQ.x + noise2(P / 19.3 + 0.31) * uQ.x * 0.45;
   vec4 lt = texture(uLight, uv2(P + lw));
   vec2 g = vec2(decGrad(lt.r), decGrad(lt.g));
   float slope = length(g);
   g *= uL.x;
   // мелкий рельеф на склонах (виден, когда гекс крупнее пары пикселей)
-  vec2 gm = noise2(P / 3.1 + 0.17) + 0.5 * noise2(P / 1.13 + 0.53);
-  g += gm * uL.z * (0.12 + slope) * smoothstep(1.0, 4.0, hexPx);
+  vec2 gm = noise2(P / 9.7 + 0.71) * uR.w + noise2(P / 3.1 + 0.17) * smoothstep(1.0, 4.0, hexPx) + 0.5 * noise2(P / 1.13 + 0.53) * smoothstep(3.0, 10.0, hexPx);
+  g += gm * uL.z * (0.12 + slope);
   vec3 n = normalize(vec3(-g, 1.0));
   vec3 Ld = normalize(vec3(-0.62, 0.62, 0.72)); // свет с северо-запада
   float shade = mix(1.0, clamp(dot(n, Ld) / Ld.z, 0.25, 1.6), uL.y);
@@ -165,7 +169,7 @@ void main() {
   vec2 fB = fBv.rg;
   float lake = fBv.b;
   float hgt = texture(uH, T).r, hfw = max(fwidth(hgt), 1e-4);
-  vec2 wn = noise2(P / 31.0) * 1.5;
+  vec2 wn = noise2(P / 31.0) * uR.y;
 
   // ближайший гекс (для вида воды)
   ivec2 tv[3]; triangle(P, tv);
@@ -195,7 +199,7 @@ void main() {
     }
     vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0;
     for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); mu += w * ms[k]; dev += w * (cs[k] - ms[k]); w2 += w * w; }
-    col = max(mu + dev / sqrt(max(w2, 1e-5)), 0.0);
+    col = max(mu + dev / mix(1.0, sqrt(max(w2, 1e-5)), uR.x), 0.0);
   }
   // ---- дальний план: доли типов + детали по крупной решётке ----
   if (uFade < 1.0) {
@@ -213,7 +217,7 @@ void main() {
       ws[k] = w; sw += w;
     }
     for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); r += w * (rs[k] - 1.0); w2 += w * w; }
-    vec3 far = alb * max(1.0 + r / sqrt(max(w2, 1e-5)), 0.0);
+    vec3 far = alb * max(1.0 + r / mix(1.0, sqrt(max(w2, 1e-5)), uR.x), 0.0);
     col = uFade <= 0.0 ? far : mix(far, col, uFade);
   }
 
@@ -227,6 +231,8 @@ void main() {
 
   // ---- вода ----
   float aa = 0.8 / hexPx;
+  float widen = uR.z / hexPx; // тонкие реки и протоки видны и на общем плане
+  D -= widen;
   if (D < aa * 2.0) {
     uint nc = hexCell(nearHex);
     bool river = ((nc >> 4) & 3u) == 3u && lake < 0.5;
@@ -489,6 +495,7 @@ export class GLTerrain {
     gl.uniform4f(u.uP, P.blendInner, P.blendOuter, P.warp, P.macro);
     gl.uniform4f(u.uL, P.exaggeration, P.shade, P.micro, P.ao);
     gl.uniform4f(u.uQ, P.lightWarp, P.coarseCell, 0, P.wetWidth);
+    gl.uniform4f(u.uR, P.contrastKeep, P.waterWarp, P.widen, P.ridges);
     const sm = (a, b, v) => { const x = Math.max(0, Math.min(1, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
     gl.uniform1f(u.uContour, sm(0.35, 1.2, cam.s) * 0.5);
     gl.uniform1f(u.uFade, sm(P.fadeFrom, P.fadeTo, cam.s * rdpr));
