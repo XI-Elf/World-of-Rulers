@@ -59,8 +59,8 @@ function drawMini(world, x, y, w) {
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
 }
 
-function drawField(terrain, x, y, bank) {
-  const art = paintField(terrain === 'outside' ? 'sea' : terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
+async function drawField(terrain, x, y, bank) {
+  const art = (await paintField(terrain === 'outside' ? 'sea' : terrain, x, y, 720, bank || 'plain')).toDataURL('image/jpeg', 0.86);
   $('field').innerHTML = `
     <div class="field-bg" style="background-image:url(${art})"></div>
     <div class="field-hex"><div class="field-img" style="background-image:url(${art})"></div>
