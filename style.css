@@ -133,8 +133,8 @@ canvas.over-terrain { position:relative; background:transparent; }
   .tile-page aside { max-height:none; }
   .tile { display:flex; flex-direction:column; align-items:stretch; gap:0; padding:8px 0 24px; }
   .tile-center { order:0; padding:0 4px; }
-  .tile-right { order:1; padding:12px 12px 0; }
-  .tile-left { order:2; padding:12px 12px 0; display:flex; flex-direction:column; }
+  .tile-page .tile-right { order:1; padding:12px 12px 0; }
+  .tile-page .tile-left { order:2; padding:12px 12px 0; display:flex; flex-direction:column; }
   .tile-left .minimap { width:min(70vw, 320px); margin:0 auto; }
   .tile-left .mini-info { display:none; } /* погода и код уже в строке под вкладками */
   body.tile-page[data-tab="info"] .tile-left, body.tile-page[data-tab="near"] .tile-right { display:none; }
