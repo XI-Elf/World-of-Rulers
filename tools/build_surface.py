@@ -79,6 +79,7 @@ YY, XX = np.mgrid[0:ny, 0:nx]
 WX, WY = x0 + (XX + 0.5) * C, y0 + (YY + 0.5) * C
 mount_id = np.full((ny, nx), -1, dtype=np.int32)
 rocky = np.zeros((ny, nx), dtype=bool)
+rocky_old = np.zeros((ny, nx), dtype=bool)  # скалы при круглых горах: по ним считается геология
 outcrop_id = np.full((ny, nx), -1, dtype=np.int32)
 cand = np.argwhere(landm & (dist > 20))
 
@@ -95,6 +96,87 @@ def scatter(n, min_d, tries=60):
     return pts
 
 
+# Горы — хребты: главный гребень (изогнутая линия с несколькими вершинами) и отроги от него,
+# между отрогами — долины. Форма и направление берутся из отдельного генератора mrng, поэтому
+# последовательность rng (места гор, геология, месторождения) не меняется. Сток и реки по-прежнему
+# считаются по прежним «круглым» горам (elev), а хребты идут только в видимый рельеф elev_vis
+# (пояса высот, поле высот, отмывка, типы поверхности) — реки, берега и месторождения остаются на местах.
+mrng = np.random.default_rng(SEED + 3)
+ridged_hf = (1 - np.abs(fbm([48, 20], [1, 0.5], mrng))).clip(0, 1)
+mb_old = np.zeros((ny, nx))  # вклад прежних круглых гор в elev
+mb_new = np.zeros((ny, nx))  # те же горы хребтами
+
+
+def seg_dist(px, py, ax, ay, bx, by):
+    vx, vy = bx - ax, by - ay
+    t = np.clip(((px - ax) * vx + (py - ay) * vy) / max(vx * vx + vy * vy, 1e-9), 0, 1)
+    return np.hypot(px - ax - t * vx, py - ay - t * vy), t
+
+
+# Направление хребтов следует общей «складчатости» (крупный шум), чтобы соседние горы
+# выстраивались в цепи, а не смотрели кто куда.
+grain = fbm([900, 400], [1, 0.5], mrng)
+hills_m = (fbm([90, 36], [1, 0.5], mrng) * 0.5 + 0.5).clip(0, 1)
+
+
+def ridged_hf_at(px, py):
+    c_ = np.clip(((px - x0) / C - 0.5).round().astype(int), 0, nx - 1)
+    r_ = np.clip(((py - y0) / C - 0.5).round().astype(int), 0, ny - 1)
+    return hills_m[r_, c_]
+
+
+grain_gy, grain_gx = np.gradient(grain)
+
+
+def ridge(mx, my, rad, h, px, py, half_k, w_k, n_spur, spur_k, jitter=0.35):
+    """Высота хребта с центром (mx, my) в точках (px, py): гребень с вершинами и отроги."""
+    cc_, rr_ = to_px(mx, my)
+    rr_, cc_ = min(ny - 1, max(0, int(rr_))), min(nx - 1, max(0, int(cc_)))
+    th = np.arctan2(grain_gy[rr_, cc_], grain_gx[rr_, cc_]) + np.pi / 2 + mrng.normal(0, jitter)
+    ax, ay = np.cos(th), np.sin(th)          # ось хребта
+    nxv, nyv = -ay, ax                       # нормаль
+    half = rad * mrng.uniform(*half_k)
+    bend, wig, ph = mrng.uniform(-0.3, 0.3), mrng.uniform(0.05, 0.12), mrng.uniform(0, 2 * np.pi)
+    peaks, ph2 = mrng.integers(2, 5), mrng.uniform(0, 2 * np.pi)
+    wf = mrng.uniform(*w_k)
+    tk = np.linspace(-1, 1, 11)
+    off = rad * (bend * (tk * tk - 1 / 3) + wig * np.sin(2.3 * np.pi * tk + ph))
+    vx_, vy_ = mx + ax * tk * half + nxv * off, my + ay * tk * half + nyv * off
+    env = (1 - tk * tk).clip(0, 1) ** 0.5
+    hv = env * (0.7 + 0.3 * np.cos(peaks * np.pi * tk + ph2))
+    hv = hv / max(hv.max(), 1e-6)
+    wv = rad * wf * (0.5 + 0.5 * env)
+    f = np.zeros_like(px)
+    for k in range(len(tk) - 1):
+        d, t = seg_dist(px, py, vx_[k], vy_[k], vx_[k + 1], vy_[k + 1])
+        hh, ww = hv[k] + (hv[k + 1] - hv[k]) * t, wv[k] + (wv[k + 1] - wv[k]) * t
+        f = np.maximum(f, hh * np.clip(1 - d / np.maximum(ww, 1e-6), 0, 1) ** 1.3)
+    for _ in range(int(mrng.integers(*n_spur))):
+        k = int(mrng.integers(1, len(tk) - 1))
+        side = 1 if mrng.random() < 0.5 else -1
+        a = mrng.uniform(-0.7, 0.7)
+        dx = side * (nxv * np.cos(a) + ax * np.sin(a))
+        dy = side * (nyv * np.cos(a) + ay * np.sin(a))
+        ln = rad * mrng.uniform(*spur_k) * (0.5 + 0.5 * env[k])
+        kink = mrng.uniform(-0.4, 0.4)
+        mx2, my2 = vx_[k] + dx * ln * 0.5, vy_[k] + dy * ln * 0.5
+        ex = mx2 + (dx * np.cos(kink) - dy * np.sin(kink)) * ln * 0.5
+        ey = my2 + (dx * np.sin(kink) + dy * np.cos(kink)) * ln * 0.5
+        h0, ws = hv[k] * mrng.uniform(0.5, 0.8), wv[k] * mrng.uniform(0.55, 0.75)
+        for (sx, sy, ex_, ey_, ha, hb) in ((vx_[k], vy_[k], mx2, my2, h0, h0 * 0.6), (mx2, my2, ex, ey, h0 * 0.6, h0 * 0.1)):
+            d, t = seg_dist(px, py, sx, sy, ex_, ey_)
+            hh, ww = ha + (hb - ha) * t, ws * (1 - 0.45 * t)
+            f = np.maximum(f, hh * np.clip(1 - d / ww, 0, 1) ** 1.3)
+    # мягкая граница: эллипс вдоль оси хребта
+    qx, qy = px - mx, py - my
+    de = np.hypot((qx * ax + qy * ay) / (half + 0.4 * rad), (qx * nxv + qy * nyv) / (1.05 * rad))
+    # пологие предгорья вокруг гребня, чтобы хребет вырастал из холмов, а не лежал на равнине
+    skirt = np.clip(1 - de / 1.1, 0, 1) ** 2 * (0.75 + 0.5 * ridged_hf_at(px, py))
+    win = 1 - np.clip((de - 0.85) / 0.3, 0, 1)
+    win = win * win * (3 - 2 * win)
+    return h * (f + 0.2 * skirt * (1 - f)) * win
+
+
 mountains = []
 for i, (mx, my, r, c) in enumerate(scatter(240, 120)):
     rad = float(rng.uniform(16, 50))
@@ -105,9 +187,22 @@ for i, (mx, my, r, c) in enumerate(scatter(240, 120)):
     rough = 0.75 + 0.5 * ridged[r0:r1, c0:c1].clip(0, 1)
     bump = h * np.clip(1 - d ** 2, 0, 1) ** 1.6 * rough * landm[r0:r1, c0:c1]
     elev[r0:r1, c0:c1] += bump
+    mb_old[r0:r1, c0:c1] += bump
     core = (bump > 0.55 * h) & landm[r0:r1, c0:c1]
-    mount_id[r0:r1, c0:c1][core] = i
-    rocky[r0:r1, c0:c1] |= core
+    rocky_old[r0:r1, c0:c1] |= core
+    # та же гора хребтом (окно шире: отроги могут выйти чуть за прежний круг)
+    kn = int(np.ceil(rad * 1.9 / C)) + 1
+    s0, s1, t0, t1 = max(0, r - kn), min(ny, r + kn + 1), max(0, c - kn), min(nx, c + kn + 1)
+    lm = landm[s0:s1, t0:t1]
+    rb = 1.15 * ridge(mx, my, rad, h, WX[s0:s1, t0:t1], WY[s0:s1, t0:t1], (1.1, 1.4), (0.28, 0.36), (6, 11), (0.4, 0.8))
+    rb = rb * (0.8 + 0.35 * ridged_hf[s0:s1, t0:t1]) * lm
+    mb_new[s0:s1, t0:t1] = np.maximum(mb_new[s0:s1, t0:t1], rb)
+    core = (rb > 0.5 * rb.max()) & lm if rb.max() > 0 else np.zeros_like(lm)
+    if not core.any():
+        core = (d == d.min()) & landm[r0:r1, c0:c1]
+        s0, s1, t0, t1 = r0, r1, c0, c1
+    mount_id[s0:s1, t0:t1][core] = i
+    rocky[s0:s1, t0:t1] |= core
     mountains.append({"x": mx, "y": my, "r": rad, "h": h})
 
 outcrops = []
@@ -119,9 +214,23 @@ for i, (ox, oy, r, c) in enumerate(scatter(700, 45)):
     m = (d < 1 + 0.25 * hills[r0:r1, c0:c1]) & landm[r0:r1, c0:c1]
     if not m.any():
         m = (d == d.min()) & landm[r0:r1, c0:c1]
-    elev[r0:r1, c0:c1] += np.clip(1 - d, 0, 1) * float(rng.uniform(1.5, 4))
+    oh = float(rng.uniform(1.5, 4))
+    ob = np.clip(1 - d, 0, 1) * oh
+    elev[r0:r1, c0:c1] += ob
+    mb_old[r0:r1, c0:c1] += ob
     outcrop_id[r0:r1, c0:c1][m] = i
-    rocky[r0:r1, c0:c1] |= m
+    rocky_old[r0:r1, c0:c1] |= m
+    # скалы — короткая гряда вместо бугорка
+    kn = int(np.ceil(rad * 2.2 / C)) + 2
+    s0, s1, t0, t1 = max(0, r - kn), min(ny, r + kn + 1), max(0, c - kn), min(nx, c + kn + 1)
+    lm = landm[s0:s1, t0:t1]
+    rb = ridge(ox, oy, rad, oh * 1.1, WX[s0:s1, t0:t1], WY[s0:s1, t0:t1], (1.0, 1.5), (0.45, 0.6), (1, 4), (0.5, 0.9), 0.6) * lm
+    mb_new[s0:s1, t0:t1] = np.maximum(mb_new[s0:s1, t0:t1], rb)
+    mn = (rb > 0.35 * rb.max()) & lm if rb.max() > 0 else np.zeros_like(lm)
+    if mn.any():
+        rocky[s0:s1, t0:t1] |= mn
+    else:
+        rocky[r0:r1, c0:c1] |= m
     outcrops.append({"x": ox, "y": oy, "r": rad})
 
 # ---------- водосток: заполнение впадин и накопление стока ----------
@@ -197,54 +306,76 @@ for i, pts in enumerate(rivers):
                         "width_yin": width}, "geometry": mapping(line)})
 rivers_union = unary_union(river_geoms) if river_geoms else Polygon()
 
+# ---------- видимый рельеф: горы хребтами ----------
+# elev_vis = elev без круглых гор + те же горы хребтами; у рек хребты сходят на нет, чтобы
+# реки (посчитанные по elev) шли по долинам, а не через гребни.
+river_cells = np.zeros((ny, nx), dtype=bool)
+for pts in rivers:
+    for r_, c_ in pts:
+        river_cells[r_, c_] = True
+river_d = ndimage.distance_transform_edt(~river_cells) * C
+fade = np.clip((river_d - 4) / 16, 0, 1)
+fade = fade * fade * (3 - 2 * fade)
+elev_vis = np.where(landm, np.maximum(elev - mb_old + mb_new * fade, 0.05), 0.0)
+
 # ---------- типы поверхности ----------
 wet = fbm([500, 180, 60], [1, 0.5, 0.3])
 dry = fbm([700, 260, 90], [1, 0.5, 0.3])
 woods = fbm([380, 150, 50], [1, 0.6, 0.35])
-gy, gx = np.gradient(elev, C)
-slope = np.hypot(gx, gy)
+beach_n = fbm([200, 60], [1, 0.5])
 # "plain" — равнина: суша без другого типа; "meadow" (луг) не выбирается здесь,
 # а раскладывается пятнами по равнине ниже
 CLASSES = ["plain", "steppe", "forest", "marsh", "sand", "rock", "meadow"]
-score = np.full((len(CLASSES), ny, nx), -9.0)
-score[0] = 0.0
-score[1] = dry * 1.3 - 0.95 - np.clip(elev - 14, 0, None) * 0.05
-score[2] = woods * 1.4 - 0.55 - np.clip(elev - 20, 0, None) * 0.12
-score[3] = wet * 1.6 - 1.45 - np.clip(elev - 4, 0, None) * 0.6 - (dist < 12) * 2
-beach = (dist < 10) & (elev < 1.6) & (fbm([200, 60], [1, 0.5]) > -0.3)
-score[4] = np.where(beach, 3.0, -9.0)
-score[5] = (elev - 24) * 0.25 + slope * 2.5 - 0.8
-for k in range(len(CLASSES)):
-    score[k] = ndimage.gaussian_filter(score[k], 1.2)
-cls = np.argmax(score, axis=0)
-cls[~landm] = -1
-cls[rocky & landm] = CLASSES.index("rock")
-# сгладить мелкие пятна
-for _ in range(2):
-    votes = np.stack([ndimage.uniform_filter((cls == k).astype(float), 5) for k in range(len(CLASSES))])
-    cls = np.where(landm, np.argmax(votes, axis=0), -1)
-    cls[rocky & landm] = CLASSES.index("rock")  # скалы и вершины не размываются
-
-# ---------- луга на равнине ----------
-# Луга — пятна внутри равнины, остальные типы не трогаются. Шум берётся из отдельного
-# генератора, чтобы последовательность rng (геология, месторождения, объекты) не сдвинулась.
 MEADOW_SHARE = 0.3  # доля равнины, которая становится лугом
-meadow_rng = np.random.default_rng(SEED + 1)
-mscore = fbm([260, 110, 40], [1, 0.55, 0.3], meadow_rng) + 0.35 * wet - 0.03 * np.clip(elev - 6, 0, None)
-mscore = ndimage.gaussian_filter(mscore, 1.0)
-plain_m = landm & (cls == CLASSES.index("plain"))
-if plain_m.any():
-    thr = np.quantile(mscore[plain_m], 1 - MEADOW_SHARE)
-    cls[plain_m & (mscore >= thr)] = CLASSES.index("meadow")
+
+
+def classify(ev, rk, thr=None):
+    """Типы поверхности по полю высот ev и маске скал rk; thr — порог лугов (если задан)."""
+    gy, gx = np.gradient(ev, C)
+    slope = np.hypot(gx, gy)
+    score = np.full((len(CLASSES), ny, nx), -9.0)
+    score[0] = 0.0
+    score[1] = dry * 1.3 - 0.95 - np.clip(ev - 14, 0, None) * 0.05
+    score[2] = woods * 1.4 - 0.55 - np.clip(ev - 20, 0, None) * 0.12
+    score[3] = wet * 1.6 - 1.45 - np.clip(ev - 4, 0, None) * 0.6 - (dist < 12) * 2
+    beach = (dist < 10) & (ev < 1.6) & (beach_n > -0.3)
+    score[4] = np.where(beach, 3.0, -9.0)
+    score[5] = (ev - 24) * 0.25 + slope * 2.5 - 0.8
+    for k in range(len(CLASSES)):
+        score[k] = ndimage.gaussian_filter(score[k], 1.2)
+    cls = np.argmax(score, axis=0)
+    cls[~landm] = -1
+    cls[rk & landm] = CLASSES.index("rock")
+    # сгладить мелкие пятна
+    for _ in range(2):
+        votes = np.stack([ndimage.uniform_filter((cls == k).astype(float), 5) for k in range(len(CLASSES))])
+        cls = np.where(landm, np.argmax(votes, axis=0), -1)
+        cls[rk & landm] = CLASSES.index("rock")  # скалы и вершины не размываются
+    # Луга — пятна внутри равнины, остальные типы не трогаются. Шум берётся из отдельного
+    # генератора, чтобы последовательность rng (геология, месторождения, объекты) не сдвинулась.
+    meadow_rng = np.random.default_rng(SEED + 1)
+    mscore = fbm([260, 110, 40], [1, 0.55, 0.3], meadow_rng) + 0.35 * wet - 0.03 * np.clip(ev - 6, 0, None)
+    mscore = ndimage.gaussian_filter(mscore, 1.0)
+    plain_m = landm & (cls == CLASSES.index("plain"))
+    if plain_m.any():
+        if thr is None:
+            thr = np.quantile(mscore[plain_m], 1 - MEADOW_SHARE)
+        cls[plain_m & (mscore >= thr)] = CLASSES.index("meadow")
+    return cls, slope, thr
+
+
+# cls_geo — раскладка при прежних круглых горах: по ней считаются геология и месторождения,
+# чтобы они не сдвинулись; cls — то, что видно на карте (горы хребтами).
+cls_geo, _, meadow_thr = classify(elev, rocky_old)
+cls, slope, _ = classify(elev_vis, rocky, meadow_thr)
+cls_pre = cls.copy()  # видимая раскладка до смеси на месте леса: по ней зоны месторождений гор
 
 # ---------- лесной почвы нет: на её месте пёстрая смесь остальных типов ----------
 # Лес по-прежнему считается выше (так прочие зоны остаются на своих местах), но в данные
 # не идёт: его площадь делится между равниной, лугом, степью, болотом, песком и скалами
 # по местности (болото — в сырых низинах, песок — у воды, скалы — на высоте и склонах,
 # степь — на сухом) с пятнистым шумом из отдельного генератора.
-# cls_geo — прежняя раскладка: по ней считаются геология и месторождения, чтобы они не сдвинулись.
 from shapely import contains_xy
-cls_geo = cls.copy()
 forest_m = landm & (cls == CLASSES.index("forest"))
 if forest_m.any():
     mix_rng = np.random.default_rng(SEED + 2)
@@ -254,10 +385,10 @@ if forest_m.any():
     mix = np.stack([
         patch(),                                                                   # равнина
         patch() + 0.35 * wet + 0.1,                                                # луг
-        patch() + 0.6 * dry - 0.1 + 0.03 * np.clip(elev - 8, 0, None),             # степь
-        patch() + 0.9 * wet - 0.6 - 0.25 * np.clip(elev - 4, 0, None),             # болото
-        patch() - 1.0 + 1.3 * near_water - 0.1 * np.clip(elev - 3, 0, None),       # песок
-        patch() - 1.0 + 0.05 * np.clip(elev - 12, 0, None) + slope * 1.2,          # скалы
+        patch() + 0.6 * dry - 0.1 + 0.03 * np.clip(elev_vis - 8, 0, None),             # степь
+        patch() + 0.9 * wet - 0.6 - 0.25 * np.clip(elev_vis - 4, 0, None),             # болото
+        patch() - 1.0 + 1.3 * near_water - 0.1 * np.clip(elev_vis - 3, 0, None),       # песок
+        patch() - 1.0 + 0.05 * np.clip(elev_vis - 12, 0, None) + slope * 1.2,          # скалы
     ])
     pick = np.argmax(mix, axis=0)
     # чуть сгладить, чтобы не было одиночных клеток растра
@@ -350,7 +481,7 @@ HARD = ["granite", "basalt", "limestone", "sandstone", "slate", "marble"]
 HARD_W = np.array([0.24, 0.16, 0.22, 0.16, 0.13, 0.09])
 # Зона месторождения горы или скал повторяет серое пятно «скалы» на карте, а не круг:
 # берём части полигона скал, которые касаются исходной области.
-rock_geo = clean(mask_to_geom(cls_geo == CLASSES.index("rock")).intersection(land_v))  # прежние скалы
+rock_geo = clean(mask_to_geom(cls_pre == CLASSES.index("rock")).intersection(land_v))  # скалы на карте (без смеси на месте леса)
 rock_parts = list(getattr(rock_geo, "geoms", [rock_geo]))
 
 
@@ -422,6 +553,9 @@ deposit_feats = []
 
 def add_deposit(geom, resources, rock, origin, cx, cy):
     geom = geom.intersection(land_v)
+    if geom.geom_type == "GeometryCollection":  # пересечение может дать линии и точки — берём только площадь
+        polys = [g for g in geom.geoms if g.geom_type in ("Polygon", "MultiPolygon")]
+        geom = unary_union(polys) if polys else Polygon()
     if geom.is_empty or geom.area < 3:
         return
     deposit_feats.append({"type": "Feature", "properties": {
@@ -474,7 +608,7 @@ for isl in land.geoms:
 BANDS = [2, 5, 10, 16, 24, 34]  # пороги высоты, инь
 relief_feats = []
 for t in BANDS:
-    g = clean(mask_to_geom(ndimage.gaussian_filter(elev, 1.0) >= t).intersection(land_v), 10)
+    g = clean(mask_to_geom(ndimage.gaussian_filter(elev_vis, 1.0) >= t).intersection(land_v), 10)
     relief_feats.append({"type": "Feature", "properties": {"layer": "relief", "kind": "elevation", "min_yin": t,
                          "name": f"высота от {t} иней"}, "geometry": rnd(g)})
 
@@ -482,7 +616,7 @@ for t in BANDS:
 # То же сглаженное поле, по которому нарисованы пояса высот выше: значения в центрах ячеек
 # сетки C×C инь, строка 0 — юг. Из него браузер берёт высоту каждого гекса (js/terrain/),
 # поэтому пояса высот и высоты гексов согласованы. uint16, шаг 0,001 иня, gzip.
-elev_s = ndimage.gaussian_filter(elev, 1.0)
+elev_s = ndimage.gaussian_filter(elev_vis, 1.0)
 q = np.round(np.clip(elev_s, 0, None) * 1000).clip(0, 65535).astype("<u2")
 import gzip
 (DATA / "elevation.bin.gz").write_bytes(gzip.compress(q.tobytes(), 9, mtime=0))
@@ -518,7 +652,7 @@ out = {
 (DATA / "surface.geojson").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 # ---------- отмывка рельефа ----------
-e = ndimage.gaussian_filter(elev, 0.8)
+e = ndimage.gaussian_filter(elev_vis, 0.8)
 gy, gx = np.gradient(e * 2.2, C)
 az, alt = np.radians(315), np.radians(40)
 nxv, nyv, nz = -gx, -gy, 1.0
@@ -545,8 +679,8 @@ index = {"version": 1, "units": "инь", "chunk_size_yin": CHUNK, "schema": ["t
          "variants": {"building": []}, "chunks": {}}
 (objdir / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 areas = {n: round(g.area / 60) for n, g in surf_geoms.items()}
-print("elev pct", np.percentile(elev[landm], [10, 50, 90, 99]).round(1))
-print("grid", nx, ny, "max elev", round(float(elev.max()), 1), "rivers", len(rivers), "lakes", len(lakes))
+print("elev pct", np.percentile(elev_vis[landm], [10, 50, 90, 99]).round(1))
+print("grid", nx, ny, "max elev", round(float(elev_vis.max()), 1), "rivers", len(rivers), "lakes", len(lakes))
 print("surface цин:", areas, "land цин:", round(land.area / 60))
 print("mountains", len(mountains), "outcrops", len(outcrops), "deposits", len(deposit_feats))
 import collections
