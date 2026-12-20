@@ -376,10 +376,34 @@ for i, pts in enumerate(rivers):
     allp = np.vstack([l["P"] for l in lines])
     done_pts = (allp, cKDTree(allp))
 
+# устье — в воду: путь по стоку кончается на последней клетке суши сетки 4×4 иня, а настоящая
+# береговая линия бывает на несколько иней дальше; продлеваем русло, пока оно не войдёт в воду
+def into_water(R):
+    if at_grid(sd_land, [R[-1, 0]], [R[-1, 1]])[0] > 12:
+        return R  # конец не у воды (приток кончается на русле другой реки)
+    d = R[-1] - R[max(0, len(R) - 8)]
+    d /= np.hypot(*d) + 1e-9
+    cur, ext = R[-1].copy(), []
+    for _ in range(40):
+        g = np.array([at_grid(sd_land, [cur[0] + 1.5], [cur[1]])[0] - at_grid(sd_land, [cur[0] - 1.5], [cur[1]])[0],
+                      at_grid(sd_land, [cur[0]], [cur[1] + 1.5])[0] - at_grid(sd_land, [cur[0]], [cur[1] - 1.5])[0]])
+        d = 0.6 * d - 0.4 * g / (np.hypot(*g) + 1e-9)  # к ближайшей воде
+        d /= np.hypot(*d) + 1e-9
+        cur = cur + d
+        ext.append(cur.copy())
+        if at_grid(sd_land, [cur[0]], [cur[1]])[0] < -4 and not land.contains(Point(*cur)):
+            break
+    return np.vstack([R, ext]) if ext else R
+
+
+for l in lines:
+    l["P"] = into_water(l["P"])
+    l["acc"] = acc_w(l["P"][:, 0], l["P"][:, 1])
+
 # рукава в устьях больших рек: от точки перед устьем ещё одно русло к морю
-for l in sorted(lines, key=lambda l: -l["acc"][-1])[:8]:
+for l in sorted(lines, key=lambda l: -l["acc"].max())[:8]:
     P = l["P"]
-    if len(P) < 60 or l["acc"][-1] < RIVER_CELLS * 6:
+    if len(P) < 60 or l["acc"].max() < RIVER_CELLS * 6:
         continue
     k = len(P) - int(rrng.uniform(25, 55))
     start = P[k]
@@ -403,12 +427,12 @@ for l in sorted(lines, key=lambda l: -l["acc"][-1])[:8]:
         if at_grid(sd_land, [cur[0]], [cur[1]])[0] >= -1.5 or len(path) < 12:
             continue
         R = meander(np.array(path), 2.0, False)
-        lines.append({"P": R, "acc": np.full(len(R), l["acc"][k] * 0.35), "dry": False, "name": l["name"] + ", рукав"})
+        lines.append({"P": R, "acc": np.full(len(R), l["acc"][:k + 1].max() * 0.35), "dry": False, "name": l["name"] + ", рукав"})
 
 # сухие русла: часть малых рек в сухих местах (вода сюда приходит только в паводок)
 dry_field = fbm([700, 260, 90], [1, 0.5, 0.3], np.random.default_rng(SEED + 5))
 for l in lines:
-    if "рукав" in l["name"] or l["acc"][-1] > RIVER_CELLS * 4:
+    if "рукав" in l["name"] or l["acc"].max() > RIVER_CELLS * 4:
         continue
     mid = l["P"][len(l["P"]) // 2]
     if at_grid(dry_field, [mid[0]], [mid[1]])[0] > 0.15 or rrng.random() < 0.12:

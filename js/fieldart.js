@@ -6,7 +6,7 @@ import { hash01 } from './cellinfo.js';
 const FIELD_PHOTOS = Object.freeze({
   plain: 'plain', meadow: 'meadow', steppe: 'steppe', marsh: 'marsh',
   sand: 'sand', rock: 'rock', sea: 'sea', lake: 'lake',
-  coast: 'sand', bank: 'meadow', drybed: 'sand',
+  drybed: 'sand',
   forest: 'forest', // запас: лесной почвы пока нет на карте
   outside: 'sea',
 });

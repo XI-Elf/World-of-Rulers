@@ -15,6 +15,8 @@ initPage(); // язык: статичные строки и переключат
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
 const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
+// побережье и берег своих рисунков не имеют: выглядят как их поверхность (равнина, луг, степь…)
+const looksAs = (terrain, a) => ((terrain === 'coast' || terrain === 'bank') && a?.surface ? a.surface : terrain);
 const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60; // площадь клетки в цинах (1 цин = 60 кв. иней)
 
 function showError(code, err) {
@@ -64,13 +66,13 @@ function drawMini(world, x, y, w) {
   const cells = hexArea(x, y, 2);
   const hexes = cells.map((h) => {
     const c = hexCenter(h.x, h.y), cx = c.X - c0.X, cy = -(c.Y - c0.Y); // север вверх
-    const { terrain } = terrainAt(world, h.x, h.y);
+    const { terrain, a } = terrainAt(world, h.x, h.y);
     let code = ''; try { code = formatCode(h.x, h.y); } catch { /* вне формата */ }
     const name = terrain === 'outside' ? t('kind.outside') : TERRAIN[terrain].name.toLowerCase();
-    const tex = textureOf(terrain);
+    const tex = textureOf(looksAs(terrain, a));
     if (tex) used.add(tex);
     // гексы чуть внахлёст и без контуров: текстуры читаются одной сплошной поверхностью
-    const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[terrain]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
+    const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[looksAs(terrain, a)]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
     return h.ring && code ? `<a href="/map/${code}">${poly}</a>` : poly;
   }).join('');
   // мини-карта — шестиугольник с прямыми гранями по силуэту группы из 19 клеток (ряды 3-4-5-4-3):
@@ -180,7 +182,7 @@ if (cell) {
     info(world, x, y, terrain, a, w);
   };
   render();
-  drawField(terrain, x, y, a && a.surface);
+  drawField(looksAs(terrain, a), x, y, a && a.surface);
   // смена языка: всё, что собрано из строк, перерисовывается; картинка поля остаётся
   onLangChange(() => {
     render();

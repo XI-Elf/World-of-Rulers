@@ -22,16 +22,14 @@ import { DOMAIN, NX1, NY1, NX2, NY2 } from './fields.js';
 
 export const LAYERS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake'];
 // Слои массива текстур: типы по порядку LAYERS, вторая текстура равнины (из первого набора
-// автора, 19.12.2026) — на карте равнина пятнами смешивает обе (plainMix в шейдере), и scrub —
-// узор клеток «берег» (у рек и озёр). «Побережье» рисуется узором песка.
-export const TEX_LAYERS = [...LAYERS, 'plain_alt', 'scrub'];
+// автора, 19.12.2026) — на карте равнина пятнами смешивает обе (plainMix в шейдере).
+export const TEX_LAYERS = [...LAYERS, 'plain_alt'];
 
 // Цветокоррекция типов: [оттенок r, g, b, насыщенность, яркость, контраст].
 // Подобрана так, чтобы зелёные не были кислотными, а сухие — жёлтыми.
 export const GRADE = {
   plain: [1.0, 1.0, 0.98, 0.8, 0.94, 1.0],
   plain_alt: [1.0, 1.0, 0.98, 0.8, 0.94, 1.0],
-  scrub: [0.99, 1.0, 0.98, 0.8, 0.95, 1.0],
   meadow: [0.99, 1.0, 1.0, 0.74, 0.96, 1.0],
   steppe: [1.0, 0.99, 0.97, 0.74, 0.9, 1.0],
   marsh: [1.0, 1.0, 1.0, 0.9, 1.02, 1.0],
@@ -86,8 +84,8 @@ uniform vec4 uDomain;
 uniform uint uSeed;
 uniform vec4 uLod0, uLod1; // размер плитки текстуры в инях (xy) и фаза узора в опорной точке (zw)
 uniform float uLodF;
-uniform vec4 uGradeA[10], uGradeB[10];
-uniform vec3 uMean[10];
+uniform vec4 uGradeA[9], uGradeB[9];
+uniform vec3 uMean[9];
 uniform vec4 uP, uL, uQ, uR, uS, uT; // см. PARAMS
 uniform float uContour, uFade;
 out vec4 outColor;
@@ -238,8 +236,7 @@ void main() {
       if (m < 0) m = argmaxFrac(textureLod(uFracA, uv2(c), 0.0), textureLod(uFracB, uv2(c), 0.0).rg); // под водой — грунт берега
       float bed = m == 6 ? 0.8 : 1.0; // сухое русло: узор песка, темнее
       if (m == 6) m = 4;
-      uint sh = (cell >> 6) & 3u;
-      int tm = sh == 1u ? 4 : sh == 2u ? 9 : m; // узор: побережье — песок, берег — scrub
+      int tm = m; // побережье и берег рисуются узором своей поверхности (своих рисунков у них нет)
       // склон и влажность меняют только вид смешивания, не тип клетки
       if (m == 5) w *= 1.0 + 2.0 * smoothstep(0.12, 0.6, slope);
       else if (m <= 1) w *= 1.0 + 0.6 * (1.0 - smoothstep(0.04, 0.3, slope));
