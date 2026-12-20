@@ -350,6 +350,8 @@ export class MapView {
       ctx.fillStyle = this.#fillOf(ctx, 'lake', STYLE.lake); ctx.fill(l.path, 'evenodd');
       ctx.strokeStyle = 'rgba(160,205,220,.5)'; ctx.lineWidth = 1.5 / s; ctx.stroke(l.path);
     }
+    // береговая линия (до рек — устье её не перечёркивает)
+    ctx.strokeStyle = 'rgba(95,82,45,.7)'; ctx.lineWidth = 1.2 / s; ctx.stroke(this.land);
     // реки — только по суше: в море и озёрах русла не видно (контур суши с дырами-озёрами)
     ctx.save();
     ctx.clip(this.land, 'evenodd');
@@ -363,8 +365,6 @@ export class MapView {
       ctx.strokeStyle = 'rgba(150,200,215,.22)'; ctx.stroke(r.path);
     }
     ctx.restore();
-    // береговая линия
-    ctx.strokeStyle = 'rgba(95,82,45,.7)'; ctx.lineWidth = 1.2 / s; ctx.stroke(this.land);
 
     this.#paintOverlays(s);
     // линий сетки гексов (швов) на карте нет: граница поля видна только при удержании пальца/кнопки
