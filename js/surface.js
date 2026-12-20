@@ -1,9 +1,11 @@
 // Поверхность карты из data/surface.geojson: море, суша, типы поверхности, пояса высот, озёра, реки.
 // Все координаты — в инях. Здания и другие объекты сюда не входят (data/objects/).
+import { named } from './i18n.js';
 
-export const GEOLOGY_NAMES = { granite: 'гранит', basalt: 'базальт', limestone: 'известняк', sandstone: 'песчаник', slate: 'сланец', marble: 'мрамор', clay: 'глина', alluvium: 'аллювий (песок и галька)', peat: 'торф' };
-export const RESOURCE_NAMES = { stone: 'камень', iron: 'железная руда', copper: 'медная руда', tin: 'оловянная руда', lead_silver: 'свинцово-серебряная руда', gold: 'золото', coal: 'уголь', salt: 'соль', clay: 'глина', sand: 'песок', gravel: 'гравий', peat: 'торф', guano: 'гуано' };
-export const SURFACE_NAMES = { plain: 'равнина', meadow: 'луг', steppe: 'степь', marsh: 'болото', sand: 'песок', rock: 'скалы' };
+// названия на текущем языке интерфейса (js/i18n.js)
+export const GEOLOGY_NAMES = named('geo', ['granite', 'basalt', 'limestone', 'sandstone', 'slate', 'marble', 'clay', 'alluvium', 'peat']);
+export const RESOURCE_NAMES = named('res', ['stone', 'iron', 'copper', 'tin', 'lead_silver', 'gold', 'coal', 'salt', 'clay', 'sand', 'gravel', 'peat', 'guano']);
+export const SURFACE_NAMES = named('surface', ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock']);
 
 function bboxOf(rings) {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;

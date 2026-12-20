@@ -1,0 +1,321 @@
+// Языки интерфейса: английский (по умолчанию), украинский, русский.
+// Выбор хранится в localStorage ('wor-lang'). Переключатель — слово «World» в названии
+// «World of Rulers» (mountLangSwitch). Модуль работает и без DOM (тесты в node).
+
+export const LANGS = [
+  { code: 'en', name: 'English', locale: 'en-US' },
+  { code: 'uk', name: 'Українська', locale: 'uk-UA' },
+  { code: 'ru', name: 'Русский', locale: 'ru-RU' },
+];
+const DEFAULT = 'en';
+const KEY = 'wor-lang';
+
+function stored() {
+  try { return globalThis.localStorage?.getItem(KEY) || null; } catch { return null; }
+}
+let lang = LANGS.some((l) => l.code === stored()) ? stored() : DEFAULT;
+
+export const getLang = () => lang;
+export const locale = () => LANGS.find((l) => l.code === lang).locale;
+
+const D = {
+  en: {
+    'brand.sub': 'continent map',
+    'lang.title': 'Language · Мова · Язык',
+    'title.map': 'World of Rulers — continent map',
+    'menu.title': 'Map details',
+    'loading.map': 'Loading map…',
+    'goto.label': 'Open a cell',
+    'goto.btn': 'Open',
+    'help.map': 'A cell is a hex; centres of neighbouring cells are 1 yin apart (引 ≈ 33.33 m).<br>Drag to pan, wheel or pinch to zoom smoothly, tap or click a cell to open its page.<br>Press and hold on a cell to see its borders; without letting go, move the frame to the cell you want and release. If cells are small, a tap zooms the map in first.',
+    'zoom.in': 'Zoom in', 'zoom.out': 'Zoom out', 'zoom.fit': 'Whole continent', 'zoom.geo': 'Geology layer', 'zoom.geoKey': 'G',
+    'continent': 'Continent', 'width': 'Width', 'height': 'Height', 'area': 'Area', 'landCells': 'Land cells', 'cells': 'Cells',
+    'cellsRange': 'x 0…{x}, rows 0…{y}',
+    'yin': 'yin', 'qing': 'qing', 'km': 'km', 'km2': 'km²',
+    'panel.note': 'Each cell opens as a separate page at its own address, for example {link}. Hold your finger or mouse button on the map to see a cell’s borders.',
+    'legend.geology': 'Geology (“G” button on the map)',
+    'legend.deposits': 'Deposits (diamonds on the map)',
+    'legend.water': 'water',
+    'hover': '{code} · cell x {x}, row {y} · {kind}',
+    'kind.land': 'land', 'kind.water': 'water', 'kind.outside': 'beyond the map edge',
+
+    'title.cell': 'World of Rulers — cell', 'title.cellCode': 'World of Rulers — cell {code}',
+    'title.bad': 'World of Rulers — invalid cell address',
+    'back.title': 'Overall map', 'back.btn': '← Overall map',
+    'mini.aria': 'Mini-map: cell and neighbours',
+    'copy': 'Copy link', 'copied': 'Copied', 'copy.prompt': 'Link to the cell',
+    'tools': 'Go to and distance',
+    'dist.label': 'Distance to a cell', 'dist.ph': 'cell code', 'dist.btn': 'Calculate',
+    'keys': 'Keys: ← → west/east, ↑ ↓ northeast/southwest (with Shift northwest/southeast), or Q W A D Z X.',
+    'loading.cell': 'Loading cell…',
+    'tab.info': 'Details', 'tab.near': 'Surroundings',
+    'err.notFound': 'Cell not found.',
+    'err.hint': 'Cell address: <code>/map/XXXXX[E|W]YYYYY[N|S]</code>: five digits and a direction for each axis, in yin from the south-west corner of the continent.',
+    'err.extra': 'Extra parts in the cell address.',
+    'err.empty': 'Empty cell code. Expected format 00000E00000N.',
+    'err.bad': '“{raw}” is not a valid cell code. Use the format XXXXX[E|W]YYYYY[N|S], for example 02900E01000N.',
+    'err.int': 'Cell coordinates must be whole numbers of yin.',
+    'err.range': 'Coordinate out of range (at most {max} yin either way).',
+    'stars': 'Quality {q} of 5',
+    'field.aria': 'Cell field: 19 places',
+    'outside.h': 'Beyond the map edge',
+    'outside.p': 'The continent covers hexes x 0 to {x} and rows y 0 to {y}. There is only open sea here.',
+    'bank': 'bank: {name}', 'elev.from': 'elevation from {a} yin', 'elev.range': 'elevation {a}–{b} yin',
+    'noQuality': 'Quality is not rated.',
+    'mining': 'Mining: ',
+    'domain.size': '{n} {cells}, {area} qing',
+    'continent.area': '{qing} qing ({km} km²)',
+    'noDomain': 'The cell is not part of any domain.',
+    'dist.out': 'To {link}:<br>by hexes: <b>{steps} yin</b>, straight line: <b>{line} yin</b><br><span class="hint">≈ {km1} km and {km2} km</span>',
+    'pl.cell': { one: 'cell', other: 'cells' },
+    'pl.domain': { one: 'domain', other: 'domains' },
+
+    'surface.plain': 'plain', 'surface.meadow': 'meadow', 'surface.steppe': 'steppe', 'surface.marsh': 'marsh', 'surface.sand': 'sand', 'surface.rock': 'rocks',
+    'geo.granite': 'granite', 'geo.basalt': 'basalt', 'geo.limestone': 'limestone', 'geo.sandstone': 'sandstone', 'geo.slate': 'slate', 'geo.marble': 'marble', 'geo.clay': 'clay', 'geo.alluvium': 'alluvium (sand and gravel)', 'geo.peat': 'peat',
+    'res.stone': 'stone', 'res.iron': 'iron ore', 'res.copper': 'copper ore', 'res.tin': 'tin ore', 'res.lead_silver': 'lead-silver ore', 'res.gold': 'gold', 'res.coal': 'coal', 'res.salt': 'salt', 'res.clay': 'clay', 'res.sand': 'sand', 'res.gravel': 'gravel', 'res.peat': 'peat', 'res.guano': 'guano',
+    'terrain.plain': 'Plain', 'terrain.meadow': 'Meadow', 'terrain.steppe': 'Steppe', 'terrain.marsh': 'Marsh', 'terrain.sand': 'Sand', 'terrain.rock': 'Rocks', 'terrain.river': 'River', 'terrain.lake': 'Lake', 'terrain.sea': 'Sea',
+    'text.plain': 'Flat open land with low grass. Ordinary ground with nothing special about it: good for both ploughing and pasture.',
+    'text.meadow': 'Flat open land covered with grass and wildflowers. Fertile treeless soil: good for grazing livestock, mowing hay and ploughing fields.',
+    'text.steppe': 'Dry plain with low, sun-scorched grass. Summers are hot and water is scarce, but there is plenty of room: steppe suits pastures and riding roads, and is worse for ploughing.',
+    'text.marsh': 'Waterlogged lowland with tussocks, reeds and standing water. Hard to build on and hard to cross, but peat, reeds and bog ore are gathered here.',
+    'text.sand': 'Sandy land: dunes, beaches and drifts. The poor soil yields almost nothing, but sand is needed for glass and building.',
+    'text.rock': 'Stony land with outcrops of bedrock. Farming is impossible, but it is a good place to quarry stone and prospect for ore.',
+    'text.river': 'The bed of a river crossing the cell. The river gives water, fish and a route for boats; crossing it takes a ford or a bridge.',
+    'text.lake': 'A freshwater lake. People fish and draw water here; boats can sail on it.',
+    'text.sea': 'Open sea water around the continent. It can only be crossed by ship; people fish and harvest salt here.',
+    'use.plough': 'Ploughing', 'use.pasture': 'Pasture', 'use.bees': 'Beekeeping', 'use.horses': 'Horse breeding', 'use.forage': 'Foraging', 'use.peat': 'Peat', 'use.reed': 'Reeds', 'use.sanddig': 'Sand digging', 'use.quarry': 'Quarry', 'use.mine': 'Mine', 'use.fishing': 'Fishing', 'use.mill': 'Watermill', 'use.sailing': 'Seafaring',
+    'weather.sun': 'Bright sun', 'weather.clear': 'Clear', 'weather.partly': 'Partly cloudy', 'weather.cloudy': 'Cloudy', 'weather.fog': 'Fog', 'weather.rain': 'Rain', 'weather.storm': 'Thunderstorm', 'weather.snow': 'Snow',
+  },
+  uk: {
+    'brand.sub': 'карта материка',
+    'lang.title': 'Language · Мова · Язык',
+    'title.map': 'World of Rulers — карта материка',
+    'menu.title': 'Відомості про карту',
+    'loading.map': 'Завантаження карти…',
+    'goto.label': 'Відкрити клітинку',
+    'goto.btn': 'Відкрити',
+    'help.map': 'Клітинка — гекс; центри сусідніх клітинок — 1 інь (引 ≈ 33,33 м).<br>Перетягування — зсув, коліщатко або щипок — плавний масштаб, дотик або клік по клітинці — відкрити її сторінку.<br>Утримання на клітинці показує її межі; не відпускаючи, можна довести рамку до потрібної клітинки й відпустити. Якщо клітинки дрібні, дотик спершу наближає карту.',
+    'zoom.in': 'Наблизити', 'zoom.out': 'Віддалити', 'zoom.fit': 'Увесь материк', 'zoom.geo': 'Шар геології', 'zoom.geoKey': 'Г',
+    'continent': 'Материк', 'width': 'Ширина', 'height': 'Висота', 'area': 'Площа', 'landCells': 'Клітинок суходолу', 'cells': 'Клітинки',
+    'cellsRange': 'x 0…{x}, ряди 0…{y}',
+    'yin': 'інь', 'qing': 'цин', 'km': 'км', 'km2': 'км²',
+    'panel.note': 'Кожна клітинка відкривається окремою сторінкою за своєю адресою, наприклад {link}. Утримуйте палець або кнопку миші на карті, щоб побачити межі клітинки.',
+    'legend.geology': 'Геологія (кнопка «Г» на карті)',
+    'legend.deposits': 'Родовища (ромби на карті)',
+    'legend.water': 'вода',
+    'hover': '{code} · клітинка x {x}, ряд {y} · {kind}',
+    'kind.land': 'суходіл', 'kind.water': 'вода', 'kind.outside': 'за краєм карти',
+
+    'title.cell': 'World of Rulers — клітинка', 'title.cellCode': 'World of Rulers — клітинка {code}',
+    'title.bad': 'World of Rulers — невірна адреса клітинки',
+    'back.title': 'Загальна карта', 'back.btn': '← Загальна карта',
+    'mini.aria': 'Міні-карта: клітинка й сусіди',
+    'copy': 'Скопіювати посилання', 'copied': 'Скопійовано', 'copy.prompt': 'Посилання на клітинку',
+    'tools': 'Перехід і відстань',
+    'dist.label': 'Відстань до клітинки', 'dist.ph': 'код клітинки', 'dist.btn': 'Рахувати',
+    'keys': 'Клавіші: ← → — захід/схід, ↑ ↓ — північний схід/південний захід (із Shift — північний захід/південний схід), або Q W A D Z X.',
+    'loading.cell': 'Завантаження клітинки…',
+    'tab.info': 'Відомості', 'tab.near': 'Околиці',
+    'err.notFound': 'Клітинку не знайдено.',
+    'err.hint': 'Адреса клітинки: <code>/map/XXXXX[E|W]YYYYY[N|S]</code> — п’ять цифр і напрямок по кожній осі, в інях від південно-західного кута материка.',
+    'err.extra': 'Зайві частини в адресі клітинки.',
+    'err.empty': 'Порожній код клітинки. Очікується формат 00000E00000N.',
+    'err.bad': '«{raw}» — невірний код клітинки. Потрібен формат XXXXX[E|W]YYYYY[N|S], наприклад 02900E01000N.',
+    'err.int': 'Координати клітинки мають бути цілими числами інь.',
+    'err.range': 'Координата поза форматом (не більше {max} інь за модулем).',
+    'stars': 'Якість {q} з 5',
+    'field.aria': 'Поле клітинки: 19 місць',
+    'outside.h': 'За краєм карти',
+    'outside.p': 'Материк займає гекси x від 0 до {x} і ряди y від 0 до {y}. Тут лише відкрите море.',
+    'bank': 'берег: {name}', 'elev.from': 'висота від {a} інь', 'elev.range': 'висота {a}–{b} інь',
+    'noQuality': 'Якість не оцінюється.',
+    'mining': 'Видобуток: ',
+    'domain.size': '{n} {cells}, {area} цин',
+    'continent.area': '{qing} цин ({km} км²)',
+    'noDomain': 'Клітинка не входить до жодного домену.',
+    'dist.out': 'До {link}:<br>по гексах — <b>{steps} інь</b>, по прямій — <b>{line} інь</b><br><span class="hint">≈ {km1} км і {km2} км</span>',
+    'pl.cell': { one: 'клітинка', few: 'клітинки', many: 'клітинок', other: 'клітинки' },
+    'pl.domain': { one: 'домен', few: 'домени', many: 'доменів', other: 'домену' },
+
+    'surface.plain': 'рівнина', 'surface.meadow': 'луг', 'surface.steppe': 'степ', 'surface.marsh': 'болото', 'surface.sand': 'пісок', 'surface.rock': 'скелі',
+    'geo.granite': 'граніт', 'geo.basalt': 'базальт', 'geo.limestone': 'вапняк', 'geo.sandstone': 'пісковик', 'geo.slate': 'сланець', 'geo.marble': 'мармур', 'geo.clay': 'глина', 'geo.alluvium': 'алювій (пісок і галька)', 'geo.peat': 'торф',
+    'res.stone': 'камінь', 'res.iron': 'залізна руда', 'res.copper': 'мідна руда', 'res.tin': 'олов’яна руда', 'res.lead_silver': 'свинцево-срібна руда', 'res.gold': 'золото', 'res.coal': 'вугілля', 'res.salt': 'сіль', 'res.clay': 'глина', 'res.sand': 'пісок', 'res.gravel': 'гравій', 'res.peat': 'торф', 'res.guano': 'гуано',
+    'terrain.plain': 'Рівнина', 'terrain.meadow': 'Луг', 'terrain.steppe': 'Степ', 'terrain.marsh': 'Болото', 'terrain.sand': 'Пісок', 'terrain.rock': 'Скелі', 'terrain.river': 'Річка', 'terrain.lake': 'Озеро', 'terrain.sea': 'Море',
+    'text.plain': 'Рівна відкрита місцевість із невисокою травою. Звичайна земля без особливостей: годиться і під ріллю, і під пасовище.',
+    'text.meadow': 'Рівна відкрита місцевість, укрита травою й різнотрав’ям. Родючий ґрунт без дерев: тут добре пасти худобу, косити сіно й розорювати поля.',
+    'text.steppe': 'Суха рівнина з низькою вигорілою травою. Улітку спекотно й мало води, зате просторо: степ годиться для пасовищ і кінних доріг, гірше — для ріллі.',
+    'text.marsh': 'Перезволожена низина з купинами, очеретом і стоячою водою. Будувати й ходити важко, зате тут добувають торф, очерет і болотну руду.',
+    'text.sand': 'Піщана місцевість — дюни, пляжі й наноси. Бідний ґрунт майже нічого не родить, зате пісок потрібен для скла й будівництва.',
+    'text.rock': 'Кам’яниста місцевість із виходами корінної породи. Землеробство неможливе, зате тут зручно ламати камінь і шукати руду.',
+    'text.river': 'Русло річки, що перетинає клітинку. Річка дає воду, рибу й шлях для човнів; через неї потрібен брід або міст.',
+    'text.lake': 'Прісноводне озеро. Тут ловлять рибу й беруть воду; по воді можна плавати на човнах.',
+    'text.sea': 'Відкрита морська вода навколо материка. Пройти можна лише кораблем; тут ловлять рибу й добувають сіль.',
+    'use.plough': 'Оранка', 'use.pasture': 'Пасовище', 'use.bees': 'Бджільництво', 'use.horses': 'Конярство', 'use.forage': 'Збиральництво', 'use.peat': 'Торф', 'use.reed': 'Очерет', 'use.sanddig': 'Видобуток піску', 'use.quarry': 'Каменоломня', 'use.mine': 'Рудник', 'use.fishing': 'Рибальство', 'use.mill': 'Водяний млин', 'use.sailing': 'Мореплавство',
+    'weather.sun': 'Яскраве сонце', 'weather.clear': 'Ясно', 'weather.partly': 'Мінлива хмарність', 'weather.cloudy': 'Хмарно', 'weather.fog': 'Туман', 'weather.rain': 'Дощ', 'weather.storm': 'Гроза', 'weather.snow': 'Сніг',
+  },
+  ru: {
+    'brand.sub': 'карта материка',
+    'lang.title': 'Language · Мова · Язык',
+    'title.map': 'World of Rulers — карта материка',
+    'menu.title': 'Сведения о карте',
+    'loading.map': 'Загрузка карты…',
+    'goto.label': 'Открыть клетку',
+    'goto.btn': 'Открыть',
+    'help.map': 'Клетка — гекс; центры соседних клеток — 1 инь (引 ≈ 33,33 м).<br>Перетаскивание — сдвиг, колесо или щипок — плавный масштаб, касание или клик по клетке — открыть её страницу.<br>Удержание на клетке показывает её границы; не отпуская, можно довести рамку до нужной клетки и отпустить. Если клетки мелкие, касание сначала приближает карту.',
+    'zoom.in': 'Приблизить', 'zoom.out': 'Отдалить', 'zoom.fit': 'Весь материк', 'zoom.geo': 'Слой геологии', 'zoom.geoKey': 'Г',
+    'continent': 'Материк', 'width': 'Ширина', 'height': 'Высота', 'area': 'Площадь', 'landCells': 'Клеток суши', 'cells': 'Клетки',
+    'cellsRange': 'x 0…{x}, ряды 0…{y}',
+    'yin': 'иней', 'qing': 'цин', 'km': 'км', 'km2': 'км²',
+    'panel.note': 'Каждая клетка открывается отдельной страницей по своему адресу, например {link}. Удерживайте палец или кнопку мыши на карте, чтобы увидеть границы клетки.',
+    'legend.geology': 'Геология (кнопка «Г» на карте)',
+    'legend.deposits': 'Месторождения (ромбы на карте)',
+    'legend.water': 'вода',
+    'hover': '{code} · клетка x {x}, ряд {y} · {kind}',
+    'kind.land': 'суша', 'kind.water': 'вода', 'kind.outside': 'за краем карты',
+
+    'title.cell': 'World of Rulers — клетка', 'title.cellCode': 'World of Rulers — клетка {code}',
+    'title.bad': 'World of Rulers — неверный адрес клетки',
+    'back.title': 'Общая карта', 'back.btn': '← Общая карта',
+    'mini.aria': 'Мини-карта: клетка и соседи',
+    'copy': 'Скопировать ссылку', 'copied': 'Скопировано', 'copy.prompt': 'Ссылка на клетку',
+    'tools': 'Переход и расстояние',
+    'dist.label': 'Расстояние до клетки', 'dist.ph': 'код клетки', 'dist.btn': 'Считать',
+    'keys': 'Клавиши: ← → — запад/восток, ↑ ↓ — северо-восток/юго-запад (с Shift — северо-запад/юго-восток), или Q W A D Z X.',
+    'loading.cell': 'Загрузка клетки…',
+    'tab.info': 'Сведения', 'tab.near': 'Окрестности',
+    'err.notFound': 'Клетка не найдена.',
+    'err.hint': 'Адрес клетки: <code>/map/XXXXX[E|W]YYYYY[N|S]</code> — пять цифр и направление по каждой оси, в инях от юго-западного угла материка.',
+    'err.extra': 'Лишние части в адресе клетки.',
+    'err.empty': 'Пустой код клетки. Ожидается формат 00000E00000N.',
+    'err.bad': '«{raw}» — неверный код клетки. Нужен формат XXXXX[E|W]YYYYY[N|S], например 02900E01000N.',
+    'err.int': 'Координаты клетки должны быть целыми числами иней.',
+    'err.range': 'Координата вне формата (не больше {max} иней по модулю).',
+    'stars': 'Качество {q} из 5',
+    'field.aria': 'Поле клетки: 19 мест',
+    'outside.h': 'За краем карты',
+    'outside.p': 'Материк занимает гексы x от 0 до {x} и ряды y от 0 до {y}. Здесь только открытое море.',
+    'bank': 'берег: {name}', 'elev.from': 'высота от {a} иней', 'elev.range': 'высота {a}–{b} иней',
+    'noQuality': 'Качество не оценивается.',
+    'mining': 'Добыча: ',
+    'domain.size': '{n} {cells}, {area} цин',
+    'continent.area': '{qing} цин ({km} км²)',
+    'noDomain': 'Клетка не входит ни в один домен.',
+    'dist.out': 'До {link}:<br>по гексам — <b>{steps} иней</b>, по прямой — <b>{line} иней</b><br><span class="hint">≈ {km1} км и {km2} км</span>',
+    'pl.cell': { one: 'клетка', few: 'клетки', many: 'клеток', other: 'клетки' },
+    'pl.domain': { one: 'домен', few: 'домена', many: 'доменов', other: 'домена' },
+
+    'surface.plain': 'равнина', 'surface.meadow': 'луг', 'surface.steppe': 'степь', 'surface.marsh': 'болото', 'surface.sand': 'песок', 'surface.rock': 'скалы',
+    'geo.granite': 'гранит', 'geo.basalt': 'базальт', 'geo.limestone': 'известняк', 'geo.sandstone': 'песчаник', 'geo.slate': 'сланец', 'geo.marble': 'мрамор', 'geo.clay': 'глина', 'geo.alluvium': 'аллювий (песок и галька)', 'geo.peat': 'торф',
+    'res.stone': 'камень', 'res.iron': 'железная руда', 'res.copper': 'медная руда', 'res.tin': 'оловянная руда', 'res.lead_silver': 'свинцово-серебряная руда', 'res.gold': 'золото', 'res.coal': 'уголь', 'res.salt': 'соль', 'res.clay': 'глина', 'res.sand': 'песок', 'res.gravel': 'гравий', 'res.peat': 'торф', 'res.guano': 'гуано',
+    'terrain.plain': 'Равнина', 'terrain.meadow': 'Луг', 'terrain.steppe': 'Степь', 'terrain.marsh': 'Болото', 'terrain.sand': 'Песок', 'terrain.rock': 'Скалы', 'terrain.river': 'Река', 'terrain.lake': 'Озеро', 'terrain.sea': 'Море',
+    'text.plain': 'Ровная открытая местность с невысокой травой. Обычная земля без особенностей: годится и под пашню, и под пастбище.',
+    'text.meadow': 'Ровная открытая местность, покрытая травой и разнотравьем. Плодородная почва без деревьев: здесь хорошо пасти скот, косить сено и распахивать поля.',
+    'text.steppe': 'Сухая равнина с низкой выгоревшей травой. Летом жарко и мало воды, зато просторно: степь годится для пастбищ и конных дорог, хуже — для пашни.',
+    'text.marsh': 'Переувлажнённая низина с кочками, тростником и стоячей водой. Строить и ходить трудно, но здесь добывают торф, тростник и болотную руду.',
+    'text.sand': 'Песчаная местность — дюны, пляжи и наносы. Бедная почва почти ничего не родит, зато песок нужен для стекла и строительства.',
+    'text.rock': 'Каменистая местность с выходами коренной породы. Земледелие невозможно, но здесь удобно ломать камень и искать руду.',
+    'text.river': 'Русло реки, пересекающей клетку. Река даёт воду, рыбу и путь для лодок; через неё нужен брод или мост.',
+    'text.lake': 'Пресноводное озеро. Здесь ловят рыбу и берут воду; по воде можно плавать на лодках.',
+    'text.sea': 'Открытая морская вода вокруг материка. Пройти можно только на корабле; здесь ловят рыбу и добывают соль.',
+    'use.plough': 'Вспашка', 'use.pasture': 'Пастбище', 'use.bees': 'Пчеловодство', 'use.horses': 'Коневодство', 'use.forage': 'Собирательство', 'use.peat': 'Торф', 'use.reed': 'Тростник', 'use.sanddig': 'Добыча песка', 'use.quarry': 'Каменоломня', 'use.mine': 'Рудник', 'use.fishing': 'Рыболовство', 'use.mill': 'Водяная мельница', 'use.sailing': 'Мореплавание',
+    'weather.sun': 'Яркое солнце', 'weather.clear': 'Ясно', 'weather.partly': 'Переменная облачность', 'weather.cloudy': 'Облачно', 'weather.fog': 'Туман', 'weather.rain': 'Дождь', 'weather.storm': 'Гроза', 'weather.snow': 'Снег',
+  },
+};
+export const DICT = D;
+
+/** Строка по ключу с подстановкой {name}. Нет перевода — английский, затем сам ключ. */
+export function t(key, vars) {
+  let s = D[lang][key] ?? D.en[key] ?? key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+  return s;
+}
+
+/** Форма слова для числа n: t-ключ с формами {one, few, many, other}. */
+export function plural(n, key) {
+  const forms = D[lang][key] ?? D.en[key];
+  return forms[new Intl.PluralRules(locale()).select(n)] ?? forms.other;
+}
+
+/**
+ * Объект-словарь с переводом на лету: named('geo', ['granite', …]).granite — название
+ * на текущем языке. Ключи перечислимы, поэтому Object.entries работает как с обычным объектом.
+ */
+export function named(prefix, keys) {
+  const o = {};
+  for (const k of keys) Object.defineProperty(o, k, { enumerable: true, get: () => t(`${prefix}.${k}`) });
+  return o;
+}
+
+const listeners = new Set();
+/** Вызвать fn после каждой смены языка. */
+export const onLangChange = (fn) => listeners.add(fn);
+
+export function setLang(code) {
+  if (!LANGS.some((l) => l.code === code) || code === lang) return;
+  lang = code;
+  try { globalThis.localStorage?.setItem(KEY, code); } catch { /* приватный режим */ }
+  if (typeof document !== 'undefined') applyStatic();
+  for (const fn of listeners) fn(code);
+}
+
+/**
+ * Перевести статичную разметку: data-i18n (текст), data-i18n-html, а также
+ * data-i18n-title, data-i18n-placeholder, data-i18n-aria-label (атрибуты).
+ */
+export function applyStatic(root = document) {
+  document.documentElement.lang = lang;
+  for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of root.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const [attr, ds] of [['title', 'i18nTitle'], ['placeholder', 'i18nPlaceholder'], ['aria-label', 'i18nAriaLabel']]) {
+    for (const el of root.querySelectorAll(`[data-i18n-${attr}]`)) el.setAttribute(attr, t(el.dataset[ds]));
+  }
+}
+
+/**
+ * Переключатель языка на слове «World» в названии: каждая кнопка [data-lang-switch]
+ * открывает список EN / UK / RU под собой.
+ */
+export function mountLangSwitch() {
+  let menu = null, owner = null;
+  const close = () => {
+    if (!menu) return;
+    menu.remove(); menu = null;
+    owner?.setAttribute('aria-expanded', 'false'); owner = null;
+  };
+  const openFor = (btn) => {
+    close();
+    owner = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    menu = document.createElement('div');
+    menu.className = 'lang-menu';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = LANGS.map((l) => `<button type="button" role="menuitemradio" aria-checked="${l.code === lang}" data-lang="${l.code}"><b>${l.code.toUpperCase()}</b> ${l.name}</button>`).join('');
+    document.body.append(menu);
+    const r = btn.getBoundingClientRect();
+    menu.style.left = `${Math.max(4, Math.min(r.left, innerWidth - menu.offsetWidth - 4))}px`;
+    menu.style.top = `${r.bottom + 4}px`;
+    menu.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lang]');
+      if (!b) return;
+      close();
+      setLang(b.dataset.lang);
+    });
+    (menu.querySelector('[aria-checked="true"]') || menu.firstChild).focus({ preventScroll: true });
+  };
+  for (const btn of document.querySelectorAll('[data-lang-switch]')) {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (owner === btn) close(); else openFor(btn);
+    });
+  }
+  document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  addEventListener('resize', close);
+  addEventListener('scroll', close, true);
+}
+
+/** Начальная настройка страницы: язык разметки, статичные строки, переключатель. */
+export function initPage() {
+  applyStatic();
+  mountLangSwitch();
+}

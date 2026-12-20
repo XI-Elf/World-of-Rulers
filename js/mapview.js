@@ -4,6 +4,7 @@
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture } from './textures.js';
+import { RESOURCE_NAMES } from './surface.js';
 
 const SEA = '#2f6585';
 const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
@@ -404,7 +405,7 @@ export class MapView {
       ctx.fillStyle = RESOURCE_COLORS[main]; ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
       if (labels) {
-        const t = d.name;
+        const t = d.resources.map((r) => RESOURCE_NAMES[r]).join(', '); // на языке интерфейса
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.strokeText(t, sx + size + 4, sy);
         ctx.fillStyle = '#2b2418'; ctx.fillText(t, sx + size + 4, sy);
       }
