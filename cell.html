@@ -1,48 +1,49 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>World of Rulers — клетка</title>
+<title>World of Rulers</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="tile-page" data-tab="info">
 <nav class="topbar">
-  <a id="tb-back" class="tb-btn tb-back" href="/map" title="Общая карта">←</a>
-  <a href="/map" class="tb-brand">World of Rulers</a>
+  <a id="tb-back" class="tb-btn tb-back" href="/map" data-i18n-title="back.title" title="Overall map">←</a>
+  <span class="tb-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="Language · Мова · Язык">World</button> <a href="/map">of Rulers</a></span>
 </nav>
 <div class="tile">
   <aside class="tile-left">
+    <header class="tile-brand"><span class="home brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="Language · Мова · Язык">World</button> <a href="/map">of Rulers</a></span></header>
     <div class="minimap" id="minimap">
-      <svg id="mini" aria-label="Мини-карта: клетка и соседи"></svg>
+      <svg id="mini" data-i18n-aria-label="mini.aria" aria-label="Mini-map: cell and neighbours"></svg>
     </div>
     <div class="mini-info">
       <div class="mini-weather" id="mini-weather"></div>
       <div class="mini-code" id="code">…</div>
     </div>
     <nav class="tile-nav">
-      <a id="back" class="btn" href="/map">← Общая карта</a>
-      <button id="copy" class="btn" type="button">Скопировать ссылку</button>
+      <a id="back" class="btn" href="/map" data-i18n="back.btn">← Overall map</a>
+      <button id="copy" class="btn" type="button" data-i18n="copy">Copy link</button>
     </nav>
     <details class="tools">
-      <summary>Переход и расстояние</summary>
+      <summary data-i18n="tools">Go to and distance</summary>
       <form id="goto" autocomplete="off">
-        <label for="goto-code">Открыть клетку</label>
-        <div class="row"><input id="goto-code" placeholder="02900E01000N" spellcheck="false"><button>Открыть</button></div>
+        <label for="goto-code" data-i18n="goto.label">Open a cell</label>
+        <div class="row"><input id="goto-code" placeholder="02900E01000N" spellcheck="false"><button data-i18n="goto.btn">Open</button></div>
       </form>
       <form id="dist" autocomplete="off">
-        <label for="dist-code">Расстояние до клетки</label>
-        <div class="row"><input id="dist-code" placeholder="код клетки"><button>Считать</button></div>
+        <label for="dist-code" data-i18n="dist.label">Distance to a cell</label>
+        <div class="row"><input id="dist-code" data-i18n-placeholder="dist.ph" placeholder="cell code"><button data-i18n="dist.btn">Calculate</button></div>
         <div class="out" id="dist-out"></div>
       </form>
-      <p class="hint">Клавиши: ← → — запад/восток, ↑ ↓ — северо-восток/юго-запад (с Shift — северо-запад/юго-восток), или Q W A D Z X.</p>
+      <p class="hint" data-i18n="keys">Keys: ← → west/east, ↑ ↓ northeast/southwest (with Shift northwest/southeast), or Q W A D Z X.</p>
     </details>
   </aside>
   <main class="tile-center">
-    <div class="field" id="field"><div class="field-msg">Загрузка клетки…</div></div>
+    <div class="field" id="field"><div class="field-msg" data-i18n="loading.cell">Loading cell…</div></div>
     <nav class="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="info" aria-selected="true">Сведения</button>
-      <button type="button" role="tab" data-tab="near" aria-selected="false">Окрестности</button>
+      <button type="button" role="tab" data-tab="info" aria-selected="true" data-i18n="tab.info">Details</button>
+      <button type="button" role="tab" data-tab="near" aria-selected="false" data-i18n="tab.near">Surroundings</button>
     </nav>
     <div class="tab-hint" id="tab-hint"></div>
   </main>

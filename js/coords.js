@@ -10,14 +10,15 @@ export const MAX_ABS = 10 ** DIGITS - 1; // 99999 — предел формат�
 
 const CODE_RE = /^(\d{1,5})([EW])(\d{1,5})([NS])$/;
 
+// key и params — для перевода сообщения на язык интерфейса (err.<key> в js/i18n.js)
 export class CoordError extends Error {
-  constructor(message, kind) { super(message); this.kind = kind; }
+  constructor(message, kind, key = null, params = null) { super(message); this.kind = kind; this.key = key; this.params = params; }
 }
 
 /** Разбирает код поля. Возвращает {x, y, canonical}. Бросает CoordError при неверном формате. */
 export function parseCode(raw) {
   if (typeof raw !== 'string' || raw.trim() === '') {
-    throw new CoordError('Пустой код клетки. Ожидается формат 00000E00000N.', 'format');
+    throw new CoordError('Пустой код клетки. Ожидается формат 00000E00000N.', 'format', 'empty');
   }
   let s;
   try { s = decodeURIComponent(raw.trim()); } catch { s = raw.trim(); }
@@ -25,7 +26,7 @@ export function parseCode(raw) {
   const m = CODE_RE.exec(s);
   if (!m) {
     throw new CoordError(
-      `«${raw}» — неверный код клетки. Нужен формат XXXXX[E|W]YYYYY[N|S], например 02900E01000N.`, 'format');
+      `«${raw}» — неверный код клетки. Нужен формат XXXXX[E|W]YYYYY[N|S], например 02900E01000N.`, 'format', 'bad', { raw });
   }
   const x = (m[2] === 'W' ? -1 : 1) * Number(m[1]);
   const y = (m[4] === 'S' ? -1 : 1) * Number(m[3]);
@@ -35,10 +36,10 @@ export function parseCode(raw) {
 /** Формирует канонический код поля из целых координат в инях. */
 export function formatCode(x, y) {
   if (!Number.isInteger(x) || !Number.isInteger(y)) {
-    throw new CoordError('Координаты клетки должны быть целыми числами иней.', 'range');
+    throw new CoordError('Координаты клетки должны быть целыми числами иней.', 'range', 'int');
   }
   if (Math.abs(x) > MAX_ABS || Math.abs(y) > MAX_ABS) {
-    throw new CoordError(`Координата вне формата (не больше ${MAX_ABS} иней по модулю).`, 'range');
+    throw new CoordError(`Координата вне формата (не больше ${MAX_ABS} иней по модулю).`, 'range', 'range', { max: MAX_ABS });
   }
   const pad = (n) => String(Math.abs(n)).padStart(DIGITS, '0');
   return `${pad(x)}${x < 0 ? 'W' : 'E'}${pad(y)}${y < 0 ? 'S' : 'N'}`;

@@ -3,6 +3,7 @@
 // Качество и погода пока ПРЕДВАРИТЕЛЬНЫЕ: правил для них ещё нет, значения выводятся
 // детерминированно из данных карты, координат и даты, чтобы страница была заполнена.
 import { hexCenter, neighbors, formatCode } from './coords.js';
+import { t, t as tr } from './i18n.js';
 
 /** Устойчивый хеш целых чисел → [0, 1). */
 export function hash01(...nums) {
@@ -22,16 +23,22 @@ export function terrainOf(a) {
   return a.surface || 'sea';
 }
 
+// Названия, описания и занятия — на текущем языке интерфейса (js/i18n.js), здесь только ключи.
+const terrain = (key, base, uses) => ({
+  get name() { return t(`terrain.${key}`); },
+  get text() { return t(`text.${key}`); },
+  base, uses,
+});
 export const TERRAIN = {
-  plain: { name: 'Равнина', text: 'Ровная открытая местность с невысокой травой. Обычная земля без особенностей: годится и под пашню, и под пастбище.', base: 3, uses: ['Вспашка', 'Пастбище'] },
-  meadow: { name: 'Луг', text: 'Ровная открытая местность, покрытая травой и разнотравьем. Плодородная почва без деревьев: здесь хорошо пасти скот, косить сено и распахивать поля.', base: 3, uses: ['Вспашка', 'Пастбище', 'Пчеловодство'] },
-  steppe: { name: 'Степь', text: 'Сухая равнина с низкой выгоревшей травой. Летом жарко и мало воды, зато просторно: степь годится для пастбищ и конных дорог, хуже — для пашни.', base: 2, uses: ['Пастбище', 'Коневодство'] },
-  marsh: { name: 'Болото', text: 'Переувлажнённая низина с кочками, тростником и стоячей водой. Строить и ходить трудно, но здесь добывают торф, тростник и болотную руду.', base: 1, uses: ['Торф', 'Тростник'] },
-  sand: { name: 'Песок', text: 'Песчаная местность — дюны, пляжи и наносы. Бедная почва почти ничего не родит, зато песок нужен для стекла и строительства.', base: 1, uses: ['Добыча песка'] },
-  rock: { name: 'Скалы', text: 'Каменистая местность с выходами коренной породы. Земледелие невозможно, но здесь удобно ломать камень и искать руду.', base: 1, uses: ['Каменоломня', 'Рудник'] },
-  river: { name: 'Река', text: 'Русло реки, пересекающей клетку. Река даёт воду, рыбу и путь для лодок; через неё нужен брод или мост.', base: 3, uses: ['Рыболовство', 'Водяная мельница'] },
-  lake: { name: 'Озеро', text: 'Пресноводное озеро. Здесь ловят рыбу и берут воду; по воде можно плавать на лодках.', base: 2, uses: ['Рыболовство'] },
-  sea: { name: 'Море', text: 'Открытая морская вода вокруг материка. Пройти можно только на корабле; здесь ловят рыбу и добывают соль.', base: 0, uses: ['Рыболовство', 'Мореплавание'] },
+  plain: terrain('plain', 3, ['plough', 'pasture']),
+  meadow: terrain('meadow', 3, ['plough', 'pasture', 'bees']),
+  steppe: terrain('steppe', 2, ['pasture', 'horses']),
+  marsh: terrain('marsh', 1, ['peat', 'reed']),
+  sand: terrain('sand', 1, ['sanddig']),
+  rock: terrain('rock', 1, ['quarry', 'mine']),
+  river: terrain('river', 3, ['fishing', 'mill']),
+  lake: terrain('lake', 2, ['fishing']),
+  sea: terrain('sea', 0, ['fishing', 'sailing']),
 };
 
 /**
@@ -52,28 +59,29 @@ export function quality(terrain, a, x, y, nearRiver = false) {
   return Math.max(1, Math.min(5, q));
 }
 
-const SOIL = new Set(['Вспашка', 'Пастбище', 'Пчеловодство', 'Коневодство', 'Собирательство']);
+const SOIL = new Set(['plough', 'pasture', 'bees', 'horses', 'forage']);
 /** Занятия на клетке; к тем, что зависят от почвы, — бонус по качеству (предварительно). */
 export function bonuses(terrain, q) {
-  const t = TERRAIN[terrain];
-  if (!t || !q) return [];
+  const ter = TERRAIN[terrain];
+  if (!ter || !q) return [];
   const v = (q - 3) * 5; // средняя клетка (3★) — без бонуса
-  return t.uses.map((name) => ({ name, value: SOIL.has(name) ? v : 0 }));
+  return ter.uses.map((id) => ({ id, name: tr(`use.${id}`), value: SOIL.has(id) ? v : 0 }));
 }
 
 const DAY = 86400000;
 /** Номер дня по местной дате (погода меняется раз в сутки). */
 export const dayNumber = (date) => Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / DAY);
 
+const sky = (key, icon, mood) => ({ get name() { return t(`weather.${key}`); }, icon, mood });
 export const WEATHER = {
-  sun: { name: 'Яркое солнце', icon: '☀️', mood: 1 },
-  clear: { name: 'Ясно', icon: '🌤️', mood: 1 },
-  partly: { name: 'Переменная облачность', icon: '⛅', mood: 0 },
-  cloudy: { name: 'Облачно', icon: '☁️', mood: 0 },
-  fog: { name: 'Туман', icon: '🌫️', mood: -1 },
-  rain: { name: 'Дождь', icon: '🌧️', mood: -1 },
-  storm: { name: 'Гроза', icon: '⛈️', mood: -2 },
-  snow: { name: 'Снег', icon: '🌨️', mood: -1 },
+  sun: sky('sun', '☀️', 1),
+  clear: sky('clear', '🌤️', 1),
+  partly: sky('partly', '⛅', 0),
+  cloudy: sky('cloudy', '☁️', 0),
+  fog: sky('fog', '🌫️', -1),
+  rain: sky('rain', '🌧️', -1),
+  storm: sky('storm', '⛈️', -2),
+  snow: sky('snow', '🌨️', -1),
 };
 
 /**
@@ -104,7 +112,7 @@ export function weather(x, y, date = new Date(), a = null, terrain = 'plain') {
   const w = WEATHER[key];
   // настроение жителей: тепло и солнце радуют
   const comfort = Math.round(Math.max(-20, Math.min(20, 14 - Math.abs(t - 20) * 0.8 + w.mood * 4)));
-  return { key, ...w, temp: t, comfort };
+  return { key, get name() { return tr(`weather.${key}`); }, icon: w.icon, mood: w.mood, temp: t, comfort }; // название — на текущем языке
 }
 
 /** Клетки в радиусе R шагов (по умолчанию центр + два кольца = 19 клеток), с расстоянием. */

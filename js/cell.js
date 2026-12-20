@@ -8,28 +8,32 @@ import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from
 import { fieldPhotoUrl, paintField } from './fieldart.js';
 import { textureOf, textureUrl } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
+import { t, plural, initPage, onLangChange } from './i18n.js';
+
+initPage(); // язык: статичные строки и переключатель на слове «World»
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
 const MINI_COLOR = { plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60; // площадь клетки в цинах (1 цин = 60 кв. иней)
 
 function showError(code, err) {
-  document.title = 'World of Rulers — неверный адрес клетки';
+  document.title = t('title.bad');
   $('code').textContent = code || '—';
-  $('field').innerHTML = `<div class="field-msg"><b>Клетка не найдена.</b><br>${esc(err.message)}<br><br>
-    <span class="hint">Адрес клетки: <code>/map/XXXXX[E|W]YYYYY[N|S]</code> — пять цифр и направление по каждой оси, в инях от юго-западного угла материка.</span></div>`;
+  const msg = err.key ? t(`err.${err.key}`, err.params) : err.message;
+  $('field').innerHTML = `<div class="field-msg"><b>${t('err.notFound')}</b><br>${esc(msg)}<br><br>
+    <span class="hint">${t('err.hint')}</span></div>`;
 }
 
 const m = /^\/map\/(.*)$/.exec(location.pathname);
 const raw = m ? decodeURIComponent(m[1]) : '';
 let cell = null;
 try {
-  if (raw.includes('/')) throw new CoordError('Лишние части в адресе клетки.', 'format');
+  if (raw.includes('/')) throw new CoordError('Лишние части в адресе клетки.', 'format', 'extra');
   cell = parseCode(raw);
   if (cell.canonical !== raw) history.replaceState(null, '', `/map/${cell.canonical}`);
-} catch (e) { showError(raw, e); }
+} catch (e) { showError(raw, e); onLangChange(() => showError(raw, e)); }
 
-const stars = (q) => `<div class="stars" style="--q:${q}" title="Качество ${q} из 5">${'<span>★</span>'.repeat(5)}</div>`;
+const stars = (q) => `<div class="stars" style="--q:${q}" title="${t('stars', { q })}">${'<span>★</span>'.repeat(5)}</div>`;
 const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</span>`;
 
 function terrainAt(world, x, y) {
@@ -51,7 +55,7 @@ function drawMini(world, x, y, w) {
     const c = hexCenter(h.x, h.y), cx = c.X - c0.X, cy = -(c.Y - c0.Y); // север вверх
     const { terrain } = terrainAt(world, h.x, h.y);
     let code = ''; try { code = formatCode(h.x, h.y); } catch { /* вне формата */ }
-    const name = terrain === 'outside' ? 'за краем карты' : TERRAIN[terrain].name.toLowerCase();
+    const name = terrain === 'outside' ? t('kind.outside') : TERRAIN[terrain].name.toLowerCase();
     const tex = textureOf(terrain);
     if (tex) used.add(tex);
     // гексы чуть внахлёст и без контуров: текстуры читаются одной сплошной поверхностью
@@ -90,7 +94,7 @@ function drawField(terrain, x, y, bank) {
   const line = (segs) => segs.map(([[ax, ay], [bx, by]]) => `M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}`).join('');
   const W2 = FIELD_W / 2, H2 = FIELD_H / 2;
   const cells = slots.map((sl) => `<polygon class="slot" data-slot="${sl.id}" data-ring="${sl.ring}" points="${pts(sl)}"/>`).join('');
-  $('field').innerHTML = `<svg class="field-svg" viewBox="${-W2} ${-H2} ${FIELD_W} ${FIELD_H}" aria-label="Поле клетки: 19 мест">
+  $('field').innerHTML = `<svg class="field-svg" viewBox="${-W2} ${-H2} ${FIELD_W} ${FIELD_H}" aria-label="${t('field.aria')}">
     <defs><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
@@ -105,22 +109,22 @@ function info(world, x, y, terrain, a, w) {
   const { grid, props, domains } = world;
   const parts = [];
   if (terrain === 'outside') {
-    parts.push(`<section><h2>За краем карты</h2><p>Материк занимает гексы x от 0 до ${fmt(grid.maxX)} и ряды y от 0 до ${fmt(grid.maxY)}. Здесь только открытое море.</p></section>`);
+    parts.push(`<section><h2>${t('outside.h')}</h2><p>${t('outside.p', { x: fmt(grid.maxX), y: fmt(grid.maxY) })}</p></section>`);
   } else {
-    const t = TERRAIN[terrain];
+    const ter = TERRAIN[terrain];
     const sub = [];
-    if (a.water === 'river' && a.surface) sub.push(`берег: ${esc(TERRAIN[a.surface]?.name.toLowerCase() || '')}`);
-    if (a.elevation) sub.push(a.elevation[1] == null ? `высота от ${a.elevation[0]} иней` : `высота ${a.elevation[0]}–${a.elevation[1]} иней`);
+    if (a.water === 'river' && a.surface) sub.push(t('bank', { name: esc(TERRAIN[a.surface]?.name.toLowerCase() || '') }));
+    if (a.elevation) sub.push(a.elevation[1] == null ? t('elev.from', { a: a.elevation[0] }) : t('elev.range', { a: a.elevation[0], b: a.elevation[1] }));
     const nearRiver = hexArea(x, y, 1).some((h) => h.ring && terrainAt(world, h.x, h.y).terrain === 'river');
     const q = quality(terrain, a, x, y, nearRiver);
     const box = [];
     for (const b of bonuses(terrain, q)) box.push(b.value ? `${esc(b.name)} ${signed(b.value)}` : esc(b.name));
     const det = [];
-    for (const d of a.deposits) det.push(`Добыча: ${d.resources.map((r) => esc(RESOURCE_NAMES[r])).join(', ')} <span class="dim">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span>`);
+    for (const d of a.deposits) det.push(`${t('mining')}${d.resources.map((r) => esc(RESOURCE_NAMES[r])).join(', ')} <span class="dim">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span>`);
     parts.push(`<section>
-      <h2>${t.name}${sub.length ? ` <small>(${sub.join(', ')})</small>` : ''}</h2>
-      <p class="desc">${t.text}</p>
-      ${q ? stars(q) : '<p class="dim">Качество не оценивается.</p>'}
+      <h2>${ter.name}${sub.length ? ` <small>(${sub.join(', ')})</small>` : ''}</h2>
+      <p class="desc">${ter.text}</p>
+      ${q ? stars(q) : `<p class="dim">${t('noQuality')}</p>`}
       ${box.length ? `<div class="box">${box.join(',<br>')}.</div>` : ''}
       ${det.length ? `<div class="box">${det.join('<br>')}</div>` : ''}
     </section>`);
@@ -132,24 +136,21 @@ function info(world, x, y, terrain, a, w) {
     const n = (dom.cells || []).length;
     parts.push(`<section><h2>${esc(dom.name)}</h2>
       ${dom.kind ? `<p class="dim">${esc(dom.kind)}</p>` : ''}
-      <p>${fmt(n)} ${plural(n, 'клетка', 'клетки', 'клеток')}, ${fmt(n * HEX_AREA_QING, 2)} цин</p></section>`);
+      <p>${t('domain.size', { n: fmt(n), cells: plural(n, 'pl.cell'), area: fmt(n * HEX_AREA_QING, 2) })}</p></section>`);
   }
   const nd = (domains.domains || []).length;
-  parts.push(`<section class="continent"><h2>${esc(props.name || 'Материк')}</h2>
-    <p>${fmt(props.area_qing, 0)} цин (${fmt(props.area_km2, 0)} км²)<br>
-    ${fmt(nd)} ${plural(nd, 'домен', 'домена', 'доменов')}</p>
-    ${dom ? '' : '<p class="dim">Клетка не входит ни в один домен.</p>'}</section>`);
+  // «Материк» в данных — общее слово, а не имя собственное: переводится
+  const cname = !props.name || props.name === 'Материк' ? t('continent') : esc(props.name);
+  parts.push(`<section class="continent"><h2>${cname}</h2>
+    <p>${t('continent.area', { qing: fmt(props.area_qing, 0), km: fmt(props.area_km2, 0) })}<br>
+    ${fmt(nd)} ${plural(nd, 'pl.domain')}</p>
+    ${dom ? '' : `<p class="dim">${t('noDomain')}</p>`}</section>`);
   $('info').innerHTML = parts.join('');
-}
-
-function plural(n, one, few, many) {
-  const a = n % 10, b = n % 100;
-  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
 }
 
 if (cell) {
   const { x, y } = cell, code = cell.canonical;
-  document.title = `World of Rulers — клетка ${code}`;
+  document.title = t('title.cellCode', { code });
   $('code').textContent = code;
   $('back').href = `/map?at=${code}`;
   $('tb-back').href = `/map?at=${code}`;
@@ -160,11 +161,21 @@ if (cell) {
   world.domains = domains;
   const { terrain, a } = terrainAt(world, x, y);
   const w = weather(x, y, new Date(), a, terrain === 'outside' ? 'sea' : terrain);
-  if (terrain !== 'outside') document.title = `${TERRAIN[terrain].name} ${code} — World of Rulers`;
-  drawMini(world, x, y, w);
-  $('tab-hint').innerHTML = `<span class="wi">${w.icon}</span> ${w.temp > 0 ? '+' : ''}${w.temp} °C · <b>${code}</b>`;
+  const render = () => {
+    document.title = terrain !== 'outside' ? `${TERRAIN[terrain].name} ${code} — World of Rulers` : t('title.cellCode', { code });
+    drawMini(world, x, y, w);
+    $('tab-hint').innerHTML = `<span class="wi">${w.icon}</span> ${w.temp > 0 ? '+' : ''}${w.temp} °C · <b>${code}</b>`;
+    info(world, x, y, terrain, a, w);
+  };
+  render();
   drawField(terrain, x, y, a && a.surface);
-  info(world, x, y, terrain, a, w);
+  // смена языка: всё, что собрано из строк, перерисовывается; картинка поля остаётся
+  onLangChange(() => {
+    render();
+    document.querySelector('.field-svg')?.setAttribute('aria-label', t('field.aria'));
+    $('copy').textContent = t('copy');
+    $('dist-out').innerHTML = '';
+  });
 
   // телефон: вкладки под полем переключают, какой блок показан (на широком экране видны все)
   document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => {
@@ -174,18 +185,17 @@ if (cell) {
 
   $('copy').onclick = async () => {
     const url = location.origin + fieldPath(x, y);
-    try { await navigator.clipboard.writeText(url); $('copy').textContent = 'Скопировано'; } catch { prompt('Ссылка на клетку', url); }
+    try { await navigator.clipboard.writeText(url); $('copy').textContent = t('copied'); } catch { prompt(t('copy.prompt'), url); }
   };
   $('dist').onsubmit = (e) => {
     e.preventDefault();
     const out = $('dist-out');
     try {
-      const t = parseCode($('dist-code').value);
-      const steps = stepDistance(cell, t), line = straightDistance(cell, t);
-      out.innerHTML = `До <a href="/map/${t.canonical}">${t.canonical}</a>:<br>
-        по гексам — <b>${fmt(steps)} иней</b>, по прямой — <b>${fmt(line, 2)} иней</b><br>
-        <span class="hint">≈ ${fmt(steps * YIN_IN_METERS / 1000, 2)} км и ${fmt(line * YIN_IN_METERS / 1000, 2)} км</span>`;
-    } catch (err) { out.innerHTML = `<span class="neg">${esc(err.message)}</span>`; }
+      const to = parseCode($('dist-code').value);
+      const steps = stepDistance(cell, to), line = straightDistance(cell, to);
+      out.innerHTML = t('dist.out', { link: `<a href="/map/${to.canonical}">${to.canonical}</a>`, steps: fmt(steps), line: fmt(line, 2),
+        km1: fmt(steps * YIN_IN_METERS / 1000, 2), km2: fmt(line * YIN_IN_METERS / 1000, 2) });
+    } catch (err) { out.innerHTML = `<span class="neg">${esc(err.key ? t(`err.${err.key}`, err.params) : err.message)}</span>`; }
   };
   $('goto').onsubmit = (e) => {
     e.preventDefault();

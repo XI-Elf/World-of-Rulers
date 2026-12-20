@@ -3,45 +3,53 @@
 // /map?at=<код>: карта приближается к этой клетке и выделяет её.
 import { parseCode, formatCode, fieldPath, hexCenter, hexAt } from './coords.js';
 import { terrainOf, weather } from './cellinfo.js';
-import { GEOLOGY_NAMES, RESOURCE_NAMES } from './surface.js';
+import { GEOLOGY_NAMES, RESOURCE_NAMES, SURFACE_NAMES } from './surface.js';
 import { MapView, GEOLOGY_COLORS, RESOURCE_COLORS } from './mapview.js';
 import { $, fmt, KIND, loadWorld } from './common.js';
 import { startTerrain } from './terrain/terrain.js';
+import { t, initPage, onLangChange } from './i18n.js';
+
+initPage(); // язык: статичные строки и переключатель на слове «World»
 
 const AT_SCALE = 28; // пикселей на инь при возврате к клетке
 const open = (path) => location.assign(path);
 
-const LEGEND = [['#cfc48a', 'равнина'], ['#b5c37a', 'луг'], ['#d9c58f', 'степь'], ['#8f9c84', 'болото'], ['#e8dcae', 'песок'], ['#a49d92', 'скалы'], ['#2f6585', 'вода']]
+const LEGEND = () => [['#cfc48a', 'plain'], ['#b5c37a', 'meadow'], ['#d9c58f', 'steppe'], ['#8f9c84', 'marsh'], ['#e8dcae', 'sand'], ['#a49d92', 'rock']]
+  .map(([c, k]) => [c, SURFACE_NAMES[k]]).concat([['#2f6585', t('legend.water')]])
   .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
-const GEO_LEGEND = Object.entries(GEOLOGY_NAMES).map(([k, n]) => `<span><i style="background:${GEOLOGY_COLORS[k]}"></i>${n}</span>`).join('');
-const RES_LEGEND = Object.entries(RESOURCE_NAMES).map(([k, n]) => `<span><i class="dia" style="background:${RESOURCE_COLORS[k]}"></i>${n}</span>`).join('');
+const GEO_LEGEND = () => Object.entries(GEOLOGY_NAMES).map(([k, n]) => `<span><i style="background:${GEOLOGY_COLORS[k]}"></i>${n}</span>`).join('');
+const RES_LEGEND = () => Object.entries(RESOURCE_NAMES).map(([k, n]) => `<span><i class="dia" style="background:${RESOURCE_COLORS[k]}"></i>${n}</span>`).join('');
 
 if (location.pathname !== '/map') history.replaceState(null, '', '/map' + location.search);
 const world = await loadWorld();
 const { props, grid, sfc, objects } = world;
 
-document.title = 'World of Rulers — карта материка';
-$('content').innerHTML = `
-  <h2>Материк</h2>
+function renderPanel() {
+  document.title = t('title.map');
+  $('content').innerHTML = `
+  <h2>${t('continent')}</h2>
   <dl>
-    <dt>Ширина</dt><dd>${fmt(props.width_yin, 2)} иней</dd>
-    <dt>Высота</dt><dd>${fmt(props.height_yin, 2)} иней</dd>
-    <dt>Площадь</dt><dd>${fmt(props.area_qing, 1)} цин</dd>
-    <dt>Клеток суши</dt><dd>${fmt(grid.landCount)}</dd>
-    <dt>Клетки</dt><dd>x 0…${grid.maxX}, ряды 0…${grid.maxY}</dd>
+    <dt>${t('width')}</dt><dd>${fmt(props.width_yin, 2)} ${t('yin')}</dd>
+    <dt>${t('height')}</dt><dd>${fmt(props.height_yin, 2)} ${t('yin')}</dd>
+    <dt>${t('area')}</dt><dd>${fmt(props.area_qing, 1)} ${t('qing')}</dd>
+    <dt>${t('landCells')}</dt><dd>${fmt(grid.landCount)}</dd>
+    <dt>${t('cells')}</dt><dd>${t('cellsRange', { x: grid.maxX, y: grid.maxY })}</dd>
   </dl>
-  <p class="muted small">Каждая клетка открывается отдельной страницей по своему адресу, например
-    <a href="/map/02900E01000N">/map/02900E01000N</a>. Удерживайте палец или кнопку мыши на карте, чтобы увидеть границы клетки.</p>
-  <div class="legend">${LEGEND}</div>
-  <div><label>Геология (кнопка «Г» на карте)</label><div class="legend">${GEO_LEGEND}</div></div>
-  <div><label>Месторождения (ромбы на карте)</label><div class="legend">${RES_LEGEND}</div></div>`;
+  <p class="muted small">${t('panel.note', { link: '<a href="/map/02900E01000N">/map/02900E01000N</a>' })}</p>
+  <div class="legend">${LEGEND()}</div>
+  <div><label>${t('legend.geology')}</label><div class="legend">${GEO_LEGEND()}</div></div>
+  <div><label>${t('legend.deposits')}</label><div class="legend">${RES_LEGEND()}</div></div>`;
+}
+renderPanel();
 
 const view = new MapView($('map'), { grid, surface: sfc, objects, relief: '/data/relief.png' });
 window.__view = view; // для замеров производительности
+let lastHover = null;
 view.onHover = (f) => {
+  lastHover = f;
   if (!f) { $('hover').textContent = ''; return; }
   let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }
-  $('hover').textContent = code ? `${code} · клетка x ${fmt(f.x)}, ряд ${fmt(f.y)} · ${KIND[grid.kind(f.x, f.y)]}` : '';
+  $('hover').textContent = code ? t('hover', { code, x: fmt(f.x), y: fmt(f.y), kind: KIND[grid.kind(f.x, f.y)] }) : '';
 };
 view.onPick = (f) => { try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ } };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
@@ -80,6 +88,8 @@ $('menu').addEventListener('click', () => {
   $('menu').setAttribute('aria-expanded', String(on));
 });
 let hudKey = '';
+// смена языка: панель, подпись под курсором, подписи месторождений на карте
+onLangChange(() => { renderPanel(); view.onHover(lastHover); hudKey = ''; view.invalidate(true); });
 setInterval(() => {
   if (!$('hud').offsetParent) return; // на широком экране блок скрыт
   const h = hexAt(view.cam.x, view.cam.y), key = `${h.x},${h.y}`;

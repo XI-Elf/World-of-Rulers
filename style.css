@@ -145,3 +145,17 @@ canvas.over-terrain { position:relative; background:transparent; }
   .tabs button[aria-selected="true"] { background:rgba(255,255,255,.12); color:#fff; }
   .tab-hint { display:block; padding:9px 12px; background:rgba(0,0,0,.2); border-bottom:1px solid rgba(255,255,255,.12); color:#ddd6c6; font-variant-numeric:tabular-nums; }
 }
+
+/* ---------- язык: переключатель на слове «World» в названии ---------- */
+.brand { white-space:nowrap; }
+.brand a, .tile-page .brand a { color:inherit; text-decoration:none; }
+.brand .lang-btn { display:inline; margin:0; padding:0; border:0; border-radius:3px; background:none; color:inherit; font:inherit; cursor:pointer; }
+.brand .lang-btn:hover, .brand .lang-btn[aria-expanded="true"] { text-decoration:underline dotted; text-underline-offset:3px; }
+.lang-menu { position:fixed; z-index:100; display:flex; flex-direction:column; min-width:160px; padding:4px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.25); font:14px/1.3 system-ui, sans-serif; }
+.lang-menu button { padding:9px 10px; border:0; border-radius:5px; background:none; color:var(--ink); text-align:left; }
+.lang-menu button b { display:inline-block; width:28px; color:var(--muted); font-weight:600; }
+.lang-menu button:hover, .lang-menu button:focus-visible { background:#eef0ec; outline:none; }
+.lang-menu button[aria-checked="true"] { background:#e2e6df; font-weight:600; }
+.lang-menu button[aria-checked="true"] b { color:var(--ink); }
+.tile-brand .home { color:#f3eee2; font:600 20px/1.2 Georgia, 'Times New Roman', serif; }
+@media (max-width:760px) { .tile-brand { display:none; } }

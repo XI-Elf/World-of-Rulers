@@ -2,11 +2,12 @@
 import { hexCenter } from './coords.js';
 import { FieldGrid } from './land.js';
 import { Surface, SURFACE_NAMES, RESOURCE_NAMES } from './surface.js';
+import { named, locale } from './i18n.js';
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const fmt = (n, d = 0) => n.toLocaleString('ru-RU', { maximumFractionDigits: d, minimumFractionDigits: d });
-export const KIND = { land: 'суша', water: 'вода', outside: 'за краем карты' };
+export const fmt = (n, d = 0) => n.toLocaleString(locale(), { maximumFractionDigits: d, minimumFractionDigits: d });
+export const KIND = named('kind', ['land', 'water', 'outside']);
 
 const load = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
 
