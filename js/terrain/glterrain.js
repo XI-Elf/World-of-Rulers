@@ -21,11 +21,15 @@
 import { DOMAIN, NX1, NY1, NX2, NY2 } from './fields.js';
 
 export const LAYERS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake'];
+// Слои массива текстур: типы по порядку LAYERS и вторая текстура равнины (из первого набора
+// автора, 19.12.2026) — на карте равнина пятнами смешивает обе (plainMix в шейдере).
+export const TEX_LAYERS = [...LAYERS, 'plain_alt'];
 
 // Цветокоррекция типов: [оттенок r, g, b, насыщенность, яркость, контраст].
 // Подобрана так, чтобы зелёные не были кислотными, а сухие — жёлтыми.
 export const GRADE = {
   plain: [1.0, 1.0, 0.98, 0.8, 0.94, 1.0],
+  plain_alt: [1.0, 1.0, 0.98, 0.8, 0.94, 1.0],
   meadow: [0.99, 1.0, 1.0, 0.74, 0.96, 1.0],
   steppe: [1.0, 0.99, 0.97, 0.74, 0.9, 1.0],
   marsh: [1.0, 1.0, 1.0, 0.9, 1.02, 1.0],
@@ -80,8 +84,8 @@ uniform vec4 uDomain;
 uniform uint uSeed;
 uniform vec4 uLod0, uLod1; // размер плитки текстуры в инях (xy) и фаза узора в опорной точке (zw)
 uniform float uLodF;
-uniform vec4 uGradeA[8], uGradeB[8];
-uniform vec3 uMean[8];
+uniform vec4 uGradeA[9], uGradeB[9];
+uniform vec3 uMean[9];
 uniform vec4 uP, uL, uQ, uR, uS, uT; // см. PARAMS
 uniform float uContour, uFade;
 out vec4 outColor;
@@ -130,6 +134,22 @@ vec3 texSample(int m, uint h) {
   vec3 b = textureGrad(uTex, vec3(gU1 * fl + off.yx, float(m)), gDx1 * fl, gDy1 * fl).rgb;
   return mix(a, b, uLodF);
 }
+// равнина: две текстуры (слои 0 и 8) пятнами по мировым координатам, с мягкими переходами
+float plainK;
+float plainMix(vec2 P) {
+  float n = noise1(P / 97.0) * 0.6 + noise1(P / 31.0 + 0.47) * 0.4;
+  return smoothstep(0.4, 0.6, n);
+}
+vec3 matSample(int m, uint h) {
+  vec3 c = gradeSample(texSample(m, h), m);
+  if (m == 0 && plainK > 0.0) c = mix(c, gradeSample(texSample(8, h), 8), plainK);
+  return c;
+}
+vec3 matMean(int m) {
+  vec3 c = gradedMean(m);
+  if (m == 0) c = mix(c, gradedMean(8), plainK);
+  return c;
+}
 int argmaxFrac(vec4 a, vec2 b) {
   int m = 0; float v = a.x;
   if (a.y > v) { v = a.y; m = 1; } if (a.z > v) { v = a.z; m = 2; } if (a.w > v) { v = a.w; m = 3; }
@@ -152,6 +172,7 @@ void main() {
   vec2 rel = (frag - uView * 0.5) / uCam.z + uCam.xy; // от опорной точки, точно
   vec2 P = rel + uOrigin;                             // мировые координаты, инь
   vec2 T = uv2(P);
+  plainK = plainMix(P);
   float s = uCam.z, hexPx = s * uDpr;
   gU0 = rel / uLod0.xy + uLod0.zw; gU1 = rel / uLod1.xy + uLod1.zw;
   gDx0 = dFdx(gU0); gDy0 = dFdy(gU0); gDx1 = dFdx(gU1); gDy1 = dFdy(gU1);
@@ -223,8 +244,8 @@ void main() {
       uint hv = hash(h, 0u);
       vec3 vt = 1.0 + uS.y * (vec3(float(hv & 255u), float((hv >> 8) & 255u), float((hv >> 16) & 255u)) / 127.5 - 1.0) * vec3(1.0, 0.6, 0.6).xxx;
       vt = mix(vec3(vt.x), vt, 0.3);
-      cs[k] = gradeSample(texSample(m, uint(m) * 0x9E3779B9u), m) * vt;
-      ms[k] = gradedMean(m) * vt;
+      cs[k] = matSample(m, uint(m) * 0x9E3779B9u) * vt;
+      ms[k] = matMean(m) * vt;
     }
     vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0, wmax = 0.0;
     for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); mu += w * ms[k]; dev += w * (cs[k] - ms[k]); w2 += w * w; wmax = max(wmax, w); }
@@ -233,7 +254,7 @@ void main() {
     // (поле долей 2 иня, билинейно), детали узора остаются от своих гексов
     vec3 alb = vec3(0.0);
     float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
-    for (int m = 0; m < 6; m++) alb += fs[m] * gradedMean(m);
+    for (int m = 0; m < 6; m++) alb += fs[m] * matMean(m);
     // в центре гекса (вес своего гекса ≈ 1) — свой тип без примеси: одиночный гекс не теряется
     col *= mix(vec3(1.0), clamp(alb / max(mu, vec3(1e-3)), 0.5, 2.0), uS.z * step(0.0, D) * clamp(2.0 * (1.0 - wmax), 0.0, 1.0));
   }
@@ -241,7 +262,7 @@ void main() {
   if (uFade < 1.0) {
     vec3 alb = vec3(0.0);
     float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
-    for (int m = 0; m < 6; m++) alb += fs[m] * gradedMean(m);
+    for (int m = 0; m < 6; m++) alb += fs[m] * matMean(m);
     vec2 Pc = P / uQ.y;
     ivec2 v[3]; triangle(Pc, v);
     vec3 r = vec3(0.0); float sw = 0.0, w2 = 0.0; float ws[3]; vec3 rs[3];
@@ -249,7 +270,7 @@ void main() {
       vec2 c = axialCenter(v[k]) * uQ.y;
       float w = 1.0 - smoothstep(0.0, 0.866, distance(Pc, axialCenter(v[k])));
       int m = argmaxFrac(textureLod(uFracA, uv2(c), 2.0), textureLod(uFracB, uv2(c), 2.0).rg);
-      rs[k] = gradeSample(texSample(m, hash(v[k], 7919u)), m) / max(gradedMean(m), vec3(1e-3));
+      rs[k] = matSample(m, hash(v[k], 7919u)) / max(matMean(m), vec3(1e-3));
       ws[k] = w; sw += w;
     }
     for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); r += w * (rs[k] - 1.0); w2 += w * w; }
@@ -474,10 +495,10 @@ export class GLTerrain {
       this.#params(g, g.TEXTURE_2D_ARRAY, g.LINEAR, g.REPEAT, true);
       const an = g.getExtension('EXT_texture_filter_anisotropic'); // анизотропия, если есть
       if (an) g.texParameterf(g.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, g.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-      g.texStorage3D(g.TEXTURE_2D_ARRAY, levels, g.SRGB8_ALPHA8, tw, th, LAYERS.length);
+      g.texStorage3D(g.TEXTURE_2D_ARRAY, levels, g.SRGB8_ALPHA8, tw, th, TEX_LAYERS.length);
     });
     this.#unpack();
-    LAYERS.forEach((k, l) => {
+    TEX_LAYERS.forEach((k, l) => {
       cx.clearRect(0, 0, tw, th);
       cx.drawImage(images[k], 0, 0, tw, th); // 1026×1533 → ближайший удобный размер, узор остаётся бесшовным
       const px = cx.getImageData(0, 0, tw, th);
@@ -529,7 +550,7 @@ export class GLTerrain {
     gl.uniform4f(u.uLod0, ...lod(L0)); gl.uniform4f(u.uLod1, ...lod(L0 + 1));
     gl.uniform1f(u.uLodF, L - L0);
     const ga = [], gb = [], mm = [];
-    LAYERS.forEach((k, i) => { const g = this.grade[k]; ga.push(g[0], g[1], g[2], g[3]); gb.push(g[4], g[5], 0, 0); mm.push(...this.means[i]); });
+    TEX_LAYERS.forEach((k, i) => { const g = this.grade[k]; ga.push(g[0], g[1], g[2], g[3]); gb.push(g[4], g[5], 0, 0); mm.push(...this.means[i]); });
     gl.uniform4fv(u.uGradeA, ga); gl.uniform4fv(u.uGradeB, gb); gl.uniform3fv(u.uMean, mm);
     gl.uniform4f(u.uP, P.blendInner, P.blendOuter, P.warp, P.macro);
     gl.uniform4f(u.uL, P.exaggeration, P.shade, P.micro, P.ao);

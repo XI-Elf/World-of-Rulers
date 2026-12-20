@@ -1,6 +1,6 @@
 // Подключение нового ландшафта к общей карте. Пока данные строятся в фоне — видна прежняя
 // 2D-карта (js/mapview.js); без WebGL2 или при ошибке она и остаётся. Адрес /map?2d — всегда 2D.
-import { GLTerrain, LAYERS } from './glterrain.js';
+import { GLTerrain, LAYERS, TEX_LAYERS } from './glterrain.js';
 import { buildTerrainData, restore } from './build.js';
 import { ChunkUpdater } from './chunks.js';
 import { heightAt } from './hexstore.js';
@@ -40,13 +40,13 @@ export async function startTerrain(view, world) {
     const t0 = performance.now();
     const coarse = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
     const [imgs, data] = await Promise.all([
-      Promise.all(LAYERS.map(loadTexture)), buildData(world.grid.w, world.grid.h),
+      Promise.all(TEX_LAYERS.map(loadTexture)), buildData(world.grid.w, world.grid.h),
     ]);
     if (imgs.some((i) => !i)) throw new Error('не загрузились текстуры');
     const { store, fields } = restore(data, world.sfc);
     gl.upload(store, fields);
     // на телефонах текстуры вдвое меньше: узор так же чёткий (масштаб подбирается под экран), памяти — вчетверо меньше
-    gl.setTextures(Object.fromEntries(LAYERS.map((k, i) => [k, imgs[i]])), coarse ? [512, 768] : [1024, 1536]);
+    gl.setTextures(Object.fromEntries(TEX_LAYERS.map((k, i) => [k, imgs[i]])), coarse ? [512, 768] : [1024, 1536]);
     const err = gl.gl.getError();
     if (err) throw new Error(`WebGL ошибка ${err}`);
     const updater = new ChunkUpdater(fields);
