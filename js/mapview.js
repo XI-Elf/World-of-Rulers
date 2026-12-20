@@ -314,7 +314,18 @@ export class MapView {
     ctx.strokeStyle = 'rgba(150,200,215,.22)'; ctx.lineWidth = 14; ctx.stroke(this.land);
     // суша (равнина) и типы поверхности
     ctx.fillStyle = this.#fillOf(ctx, 'plain', STYLE.land); ctx.fill(this.land, 'evenodd');
-    for (const l of this.layers) if (!l.water) { ctx.fillStyle = this.#fillOf(ctx, l.kind, STYLE[l.kind]); ctx.fill(l.path, 'evenodd'); }
+    // мягкие края областей: та же текстура полупрозрачными полосами наружу от края (в инях),
+    // поэтому переходы плавные и между соседними областями не остаётся щелей; всё внутри суши
+    ctx.save();
+    ctx.clip(this.land, 'evenodd');
+    for (const l of this.layers) if (!l.water) {
+      const fill = this.#fillOf(ctx, l.kind, STYLE[l.kind]);
+      ctx.strokeStyle = fill;
+      for (const [w, a] of [[9, 0.16], [6, 0.2], [3, 0.3]]) { ctx.globalAlpha = a; ctx.lineWidth = w; ctx.stroke(l.path); }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = fill; ctx.fill(l.path, 'evenodd');
+    }
+    ctx.restore();
     // поверх текстур автора не кладём тонировку: высоту показывают отмывка и горизонтали
     // отмывка рельефа — одна гладкая растровая подложка на всю карту
     if (this.relief.complete && this.relief.naturalWidth) {
