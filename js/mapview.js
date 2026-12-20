@@ -354,7 +354,14 @@ export class MapView {
     ctx.save();
     ctx.clip(this.land, 'evenodd');
     const riverFill = this.#fillOf(ctx, 'sea', STYLE.river); // тот же узор воды, что у моря: устье сливается с морем
-    for (const r of this.rivers) { ctx.strokeStyle = r.dry ? STYLE.drybed : riverFill; ctx.lineWidth = Math.max(r.width, 1.4 / s); ctx.stroke(r.path); }
+    for (const r of this.rivers) {
+      ctx.lineWidth = Math.max(r.width, 1.4 / s);
+      if (r.dry) { ctx.strokeStyle = STYLE.drybed; ctx.stroke(r.path); continue; }
+      ctx.strokeStyle = riverFill; ctx.stroke(r.path);
+      // тот же оттенок мелководья, что у моря у берега, — устье не отличается по цвету от моря
+      ctx.strokeStyle = 'rgba(120,180,200,.16)'; ctx.stroke(r.path);
+      ctx.strokeStyle = 'rgba(150,200,215,.22)'; ctx.stroke(r.path);
+    }
     ctx.restore();
     // береговая линия
     ctx.strokeStyle = 'rgba(95,82,45,.7)'; ctx.lineWidth = 1.2 / s; ctx.stroke(this.land);
