@@ -1,6 +1,7 @@
 """Генерация поверхности материка: рельеф, типы поверхности, водоёмы (GeoJSON) и слой объектов.
 
-Вход:  data/continent.geojson — контур суши в инях (не меняется: координаты полей и ссылки сохраняются).
+Вход:  data/continent.geojson — контур суши в инях (изрезанный берег; рамка карты и координаты клеток не меняются);
+       data/continent_base.geojson — обведённый контур без изрезанности: по нему выбираются места гор и скал.
 Выход: data/surface.geojson   — море, озёра, реки, типы поверхности, пояса высот (всё в инях);
        data/elevation.bin.gz  — поле высот числами (uint16, шаг 0,001 иня) + data/elevation.json — его сетка;
        data/relief.png        — теневая отмывка рельефа для отрисовки (производная от высот);
@@ -15,7 +16,7 @@ import pathlib
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
-from shapely.geometry import Polygon, MultiPolygon, LineString, box, mapping, shape
+from shapely.geometry import Polygon, MultiPolygon, LineString, Point, box, mapping, shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 from skimage import measure
@@ -27,7 +28,8 @@ C = 4.0          # размер ячейки расчётной сетки, ин
 M = 240.0        # поле моря вокруг материка, инь
 rng = np.random.default_rng(SEED)
 
-land_fc = json.loads((DATA / "continent.geojson").read_text(encoding="utf-8"))
+# изрезанный берег от tools/build_map.py; озёра на реках вырезаются ниже, итог — data/continent.geojson
+land_fc = json.loads((DATA / "land_coast.geojson").read_text(encoding="utf-8"))
 land = shape(land_fc["features"][0]["geometry"])
 P = land_fc["features"][0]["properties"]
 W, H = P["width_yin"], P["height_yin"]
@@ -81,7 +83,18 @@ mount_id = np.full((ny, nx), -1, dtype=np.int32)
 rocky = np.zeros((ny, nx), dtype=bool)
 rocky_old = np.zeros((ny, nx), dtype=bool)  # скалы при круглых горах: по ним считается геология
 outcrop_id = np.full((ny, nx), -1, dtype=np.int32)
-cand = np.argwhere(landm & (dist > 20))
+# Места гор и скал выбираются по обведённому контуру без изрезанности (continent_base.geojson):
+# изрезанный берег не сдвигает их по всей карте.
+_base = shape(json.loads((DATA / "continent_base.geojson").read_text(encoding="utf-8"))["features"][0]["geometry"])
+_img = Image.new("L", (nx, ny), 0)
+_dr = ImageDraw.Draw(_img)
+for poly in _base.geoms:
+    _dr.polygon([to_px(*p) for p in poly.exterior.coords], fill=1)
+    for hole in poly.interiors:
+        _dr.polygon([to_px(*p) for p in hole.coords], fill=0)
+landm_base = np.array(_img, dtype=bool)
+dist_base = ndimage.distance_transform_edt(landm_base) * C
+cand = np.argwhere(landm_base & (dist_base > 20))
 
 
 def scatter(n, min_d, tries=60):
@@ -180,7 +193,7 @@ def ridge(mx, my, rad, h, px, py, half_k, w_k, n_spur, spur_k, jitter=0.35):
 mountains = []
 for i, (mx, my, r, c) in enumerate(scatter(240, 120)):
     rad = float(rng.uniform(16, 50))
-    h = float(rng.uniform(6, 20)) * (0.6 + 0.4 * min(1.0, dist[r, c] / 120))
+    h = float(rng.uniform(6, 20)) * (0.6 + 0.4 * min(1.0, dist_base[r, c] / 120))
     k = int(np.ceil(rad / C)) + 1
     r0, r1, c0, c1 = max(0, r - k), min(ny, r + k + 1), max(0, c - k), min(nx, c + k + 1)
     d = np.hypot(WX[r0:r1, c0:c1] - mx, WY[r0:r1, c0:c1] - my) / rad
@@ -259,7 +272,7 @@ for r, c in reversed(order):
     d = downstream.get((r, c))
     if d:
         acc[d] += acc[r, c]
-RIVER_CELLS = 2600  # площадь бассейна (в ячейках 4×4 инь), с которой начинается река
+RIVER_CELLS = 1100  # площадь бассейна (в ячейках 4×4 инь), с которой начинается река
 rivers = []
 seen = set()
 src = [(acc[r, c], r, c) for (r, c) in order if acc[r, c] >= RIVER_CELLS]
@@ -293,30 +306,198 @@ def chaikin(coords, n=2):
     return pts
 
 
+# ---------- реки: извилистые русла, притоки, рукава в устьях, озёра на реках, сухие русла ----------
+# Путь каждой реки — по стоку (вниз к морю, озеру или другой реке), затем он сглаживается и
+# получает излучины (меандры) переменной длины волны; у истока и в месте впадения излучины сходят
+# на нет, приток заканчивается точно на русле реки, в которую впадает. Ширина растёт вниз по
+# течению (от одной клетки); река делится на отрезки своей ширины. Отдельный генератор rrng —
+# основной rng (места гор, геология, месторождения) от рек не зависит.
+from scipy.ndimage import gaussian_filter1d, map_coordinates
+from scipy.spatial import cKDTree
+rrng = np.random.default_rng(SEED + 4)
+sd_land = (ndimage.distance_transform_edt(landm) - ndimage.distance_transform_edt(~landm)) * C  # + на суше
+
+
+def at_grid(arr, xs, ys, order=1):
+    cc = (np.asarray(xs) - x0) / C - 0.5
+    rr = (np.asarray(ys) - y0) / C - 0.5
+    return map_coordinates(arr, [rr, cc], order=order, mode="nearest")
+
+
+def resample(P, step=1.0):
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    n = max(2, int(d[-1] / step) + 1)
+    s = np.linspace(0, d[-1], n)
+    return np.c_[np.interp(s, d, P[:, 0]), np.interp(s, d, P[:, 1])], s
+
+
+def meander(P, width, joins):
+    """Извилистое русло по сглаженному пути P (истоком вперёд)."""
+    P, s = resample(P, 1.0)
+    if len(P) < 8:
+        return P
+    Q = P.copy()
+    Q[1:-1] = gaussian_filter1d(P, 12, axis=0, mode="nearest")[1:-1]  # убрать ступеньки сетки
+    T = np.gradient(Q, axis=0)
+    T /= np.maximum(np.hypot(T[:, 0], T[:, 1]), 1e-9)[:, None]
+    N = np.c_[-T[:, 1], T[:, 0]]
+    L = s[-1]
+    # длина волны и размах излучин «плывут» вдоль реки: где-то петли, где-то почти прямой плёс
+    walk = lambda sig, sm: gaussian_filter1d(rrng.normal(0, sig, len(s)), sm) * np.sqrt(sm)
+    lam = np.clip(14 * width + 22, 28, 110) * np.exp(np.clip(walk(0.35, 30), -0.8, 0.8))
+    phase = np.cumsum(2 * np.pi / lam) + rrng.uniform(0, 2 * np.pi)
+    k = np.clip(0.18 + walk(0.12, 40), 0.02, 0.38)  # размах в долях длины волны
+    amp = np.minimum(lam * k, 6 * width + 10)
+    env = np.clip(s / 18, 0, 1) * np.clip((L - s) / (10 if joins else 18), 0, 1)
+    wave = np.sin(phase) + 0.28 * np.sin(2 * phase + 1.1)  # несимметричные петли
+    off = amp * env * wave + walk(0.9, 6) * env
+    R = Q + N * off[:, None]
+    # излучина не выходит в море: там, где точка оказалась бы у самой воды, излучина гасится
+    inland = np.clip((at_grid(sd_land, R[:, 0], R[:, 1]) - 2) / 4, 0, 1)
+    inland[-3:] = 1
+    R = Q + N * (off * gaussian_filter1d(inland, 4))[:, None]
+    R[0], R[-1] = P[0], P[-1]
+    return R
+
+
+acc_w = lambda X, Y: at_grid(acc, X, Y, order=0)
+lines = []  # {"P": Nx2 (исток → устье), "acc": N, "dry": bool, "name": str}
+done_pts = None
+for i, pts in enumerate(rivers):
+    xy = np.array([to_world(r + 0.5, c + 0.5) for r, c in pts])
+    joins = len(lines) > 0 and pts[-1] in set(q for prev in rivers[:i] for q in prev)
+    a_end = float(acc[pts[-1]])
+    width0 = float(np.clip(1.3 + 2.6 * np.log10(a_end / RIVER_CELLS + 1), 1.3, 7))
+    R = meander(xy, width0, joins)
+    if joins and done_pts is not None:  # приток — точно в русло главной реки
+        d, k = done_pts[1].query(R[-1])
+        R = np.vstack([R, done_pts[0][k]])
+    lines.append({"P": R, "acc": acc_w(R[:, 0], R[:, 1]), "dry": False, "name": f"река {i + 1}"})
+    allp = np.vstack([l["P"] for l in lines])
+    done_pts = (allp, cKDTree(allp))
+
+# рукава в устьях больших рек: от точки перед устьем ещё одно русло к морю
+for l in sorted(lines, key=lambda l: -l["acc"][-1])[:8]:
+    P = l["P"]
+    if len(P) < 60 or l["acc"][-1] < RIVER_CELLS * 6:
+        continue
+    k = len(P) - int(rrng.uniform(25, 55))
+    start = P[k]
+    T = P[min(k + 5, len(P) - 1)] - P[max(k - 5, 0)]
+    T /= np.hypot(*T) + 1e-9
+    for side in (1, -1):
+        if rrng.random() < 0.35:
+            continue
+        a = side * rrng.uniform(0.5, 0.9)
+        dvec = np.array([T[0] * np.cos(a) - T[1] * np.sin(a), T[0] * np.sin(a) + T[1] * np.cos(a)])
+        path, cur = [start], start.copy()
+        for _ in range(140):  # идёт до моря, слегка отклоняясь к ближайшей воде
+            g = np.array([at_grid(sd_land, [cur[0] + 2], [cur[1]])[0] - at_grid(sd_land, [cur[0] - 2], [cur[1]])[0],
+                          at_grid(sd_land, [cur[0]], [cur[1] + 2])[0] - at_grid(sd_land, [cur[0]], [cur[1] - 2])[0]])
+            dvec = dvec - 0.15 * g / (np.hypot(*g) + 1e-9)
+            dvec /= np.hypot(*dvec) + 1e-9
+            cur = cur + dvec * 1.0
+            path.append(cur.copy())
+            if at_grid(sd_land, [cur[0]], [cur[1]])[0] < -1.5:
+                break
+        if at_grid(sd_land, [cur[0]], [cur[1]])[0] >= -1.5 or len(path) < 12:
+            continue
+        R = meander(np.array(path), 2.0, False)
+        lines.append({"P": R, "acc": np.full(len(R), l["acc"][k] * 0.35), "dry": False, "name": l["name"] + ", рукав"})
+
+# сухие русла: часть малых рек в сухих местах (вода сюда приходит только в паводок)
+dry_field = fbm([700, 260, 90], [1, 0.5, 0.3], np.random.default_rng(SEED + 5))
+for l in lines:
+    if "рукав" in l["name"] or l["acc"][-1] > RIVER_CELLS * 4:
+        continue
+    mid = l["P"][len(l["P"]) // 2]
+    if at_grid(dry_field, [mid[0]], [mid[1]])[0] > 0.15 or rrng.random() < 0.12:
+        l["dry"] = True
+        l["name"] = l["name"].replace("река", "сухое русло")
+
+# озёра на реках: расширения русла на ровных участках средних и больших рек
+lake_polys = []
+land_in = land.buffer(-6)
+gy_e, gx_e = np.gradient(elev, C)
+slope_e = np.hypot(gx_e, gy_e)
+for l in sorted([l for l in lines if not l["dry"] and "рукав" not in l["name"]], key=lambda l: -len(l["P"])):
+    P = l["P"]
+    if len(P) < 80 or len(lake_polys) >= 16:
+        continue
+    for _ in range(int(rrng.integers(1, 3))):
+        k = int(rrng.uniform(0.25, 0.75) * len(P))
+        cx, cy = P[k]
+        if at_grid(sd_land, [cx], [cy])[0] < 40 or at_grid(slope_e, [cx], [cy])[0] > 0.12:
+            continue
+        if any(lp.distance(Point(cx, cy)) < 60 for lp in lake_polys):
+            continue
+        T = P[min(k + 6, len(P) - 1)] - P[max(k - 6, 0)]
+        th = np.arctan2(T[1], T[0])
+        ra, rb = rrng.uniform(10, 34), rrng.uniform(6, 16)
+        ang = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+        wob = 1 + gaussian_filter1d(rrng.normal(0, 0.22, 48), 2, mode="wrap")
+        ex, ey = ra * np.cos(ang) * wob, rb * np.sin(ang) * wob
+        poly = Polygon(np.c_[cx + ex * np.cos(th) - ey * np.sin(th), cy + ex * np.sin(th) + ey * np.cos(th)]).buffer(0)
+        poly = poly.intersection(land_in)
+        if poly.is_empty or poly.area < 60 or rocky[int(to_px(cx, cy)[1]), int(to_px(cx, cy)[0])]:
+            continue
+        lake_polys.append(poly if poly.geom_type == "Polygon" else max(poly.geoms, key=lambda g: g.area))
+
+# в данные: каждая река — отрезки по ~40 иней со своей шириной (растёт вниз по течению)
 river_feats = []
 river_geoms = []
-for i, pts in enumerate(rivers):
-    xy = [to_world(r + 0.5, c + 0.5) for r, c in pts]
-    a_end = acc[pts[-1]]
-    width = round(float(np.clip(1.2 + 3.2 * np.log10(a_end / RIVER_CELLS + 1), 1.5, 6)), 1)
-    line = LineString(chaikin(xy, 3)).simplify(0.6)
-    poly = line.buffer(width / 2, cap_style=1).intersection(land.buffer(width))
-    river_geoms.append(poly)
-    river_feats.append({"type": "Feature", "properties": {"layer": "water", "kind": "river", "name": f"река {i + 1}",
-                        "width_yin": width}, "geometry": mapping(line)})
+for l in lines:
+    P, A = l["P"], l["acc"]
+    wid = np.clip(1.3 + 2.6 * np.log10(np.maximum(A, 1) / RIVER_CELLS + 1), 1.3, 7)
+    wid = np.maximum.accumulate(gaussian_filter1d(wid, 10))  # вниз по течению не сужается
+    if l["dry"]:
+        wid = np.minimum(wid, 2.2)
+    n = len(P)
+    cuts = list(range(0, n - 1, 40)) + [n - 1]
+    for a_, b_ in zip(cuts[:-1], cuts[1:]):
+        seg = LineString(P[a_:b_ + 1]).simplify(0.25)
+        width = round(float(wid[(a_ + b_) // 2]), 1)
+        props = {"layer": "water", "kind": "river", "name": l["name"], "width_yin": width}
+        if l["dry"]:
+            props["dry"] = True
+        river_feats.append({"type": "Feature", "properties": props, "geometry": mapping(seg)})
+        if not l["dry"]:
+            river_geoms.append(seg.buffer(width / 2, cap_style=1).intersection(land.buffer(width)))
 rivers_union = unary_union(river_geoms) if river_geoms else Polygon()
+lakes_union = unary_union(lake_polys) if lake_polys else Polygon()
+# озёра на реках — тоже вода: из суши их вырезаем (как прежние озёра — дыры в контуре материка)
+if lake_polys:
+    land = land.difference(lakes_union)
+    land = MultiPolygon([g for g in getattr(land, "geoms", [land]) if g.geom_type == "Polygon" and g.area >= 2])
+    lm_img = Image.new("L", (nx, ny), 0)
+    lm_dr = ImageDraw.Draw(lm_img)
+    for lp in lake_polys:
+        lm_dr.polygon([to_px(*q) for q in lp.exterior.coords], fill=1)
+    landm &= ~np.array(lm_img, dtype=bool)
 
 # ---------- видимый рельеф: горы хребтами ----------
 # elev_vis = elev без круглых гор + те же горы хребтами; у рек хребты сходят на нет, чтобы
 # реки (посчитанные по elev) шли по долинам, а не через гребни.
+allP = np.vstack([l["P"] for l in lines])
 river_cells = np.zeros((ny, nx), dtype=bool)
-for pts in rivers:
-    for r_, c_ in pts:
-        river_cells[r_, c_] = True
+pc, pr = to_px(allP[:, 0], allP[:, 1])
+river_cells[np.clip(pr.astype(int), 0, ny - 1), np.clip(pc.astype(int), 0, nx - 1)] = True
 river_d = ndimage.distance_transform_edt(~river_cells) * C
 fade = np.clip((river_d - 4) / 16, 0, 1)
 fade = fade * fade * (3 - 2 * fade)
 elev_vis = np.where(landm, np.maximum(elev - mb_old + mb_new * fade, 0.05), 0.0)
+# русла текут под уклон: высота вдоль реки не растёт к устью, рядом с руслом — пологая долина
+prof_pts, prof_h = [], []
+for l in lines:
+    hh = at_grid(elev_vis, l["P"][:, 0], l["P"][:, 1])
+    prof_pts.append(l["P"]); prof_h.append(np.minimum.accumulate(hh) - (0.25 if not l["dry"] else 0.1))
+prof_pts, prof_h = np.vstack(prof_pts), np.concatenate(prof_h)
+tree = cKDTree(prof_pts)
+near = landm & (river_d < 40)
+rr_, cc_ = np.nonzero(near)
+d_, k_ = tree.query(np.c_[WX[rr_, cc_], WY[rr_, cc_]])
+valley = np.maximum(prof_h[k_], 0.05) + 0.12 * np.maximum(d_ - 1.5, 0)
+elev_vis[rr_, cc_] = np.minimum(elev_vis[rr_, cc_], valley)
 
 # ---------- типы поверхности ----------
 wet = fbm([500, 180, 60], [1, 0.5, 0.3])
@@ -630,6 +811,17 @@ import gzip
 # ---------- вода ----------
 sea = box(x0, y0, x0 + nx * C, y0 + ny * C).difference(land_v)
 lakes = [Polygon(h) for p in land.geoms for h in p.interiors]
+# окончательный контур материка: изрезанный берег без озёр на реках (см. tools/build_map.py)
+cont_props = dict(land_fc["features"][0]["properties"])
+YIN2_PER_QING, M_PER_YIN, M_PER_MILE = 60, 100 / 3, 1609.344
+cont_props.update({"area_yin2": round(land.area, 0), "area_qing": round(land.area / YIN2_PER_QING, 1),
+                   "area_km2": round(land.area * M_PER_YIN ** 2 / 1e6, 2),
+                   "area_mi2": round(land.area * (M_PER_YIN / M_PER_MILE) ** 2, 2),
+                   "lakes": "озёра на реках вырезаны генератором поверхности (tools/build_surface.py)"})
+cont_geom = rnd(land)
+(DATA / "continent.geojson").write_text(json.dumps({"type": "FeatureCollection", "name": "World of Rulers — материк",
+    "features": [{"type": "Feature", "properties": cont_props, "geometry": cont_geom}]},
+    ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 water_feats = [{"type": "Feature", "properties": {"layer": "water", "kind": "sea", "name": "море"}, "geometry": rnd(sea)}]
 for i, l in enumerate(lakes):
     water_feats.append({"type": "Feature", "properties": {"layer": "water", "kind": "lake", "name": f"озеро {i + 1}"},
@@ -639,7 +831,7 @@ for f in river_feats:
 water_feats += river_feats
 
 land_feat = {"type": "Feature", "properties": {"layer": "land", "kind": "land", "name": "суша (равнина по умолчанию)"},
-             "geometry": land_fc["features"][0]["geometry"]}
+             "geometry": cont_geom}
 out = {
     "type": "FeatureCollection",
     "name": "World of Rulers — поверхность",
@@ -680,7 +872,7 @@ index = {"version": 1, "units": "инь", "chunk_size_yin": CHUNK, "schema": ["t
 (objdir / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 areas = {n: round(g.area / 60) for n, g in surf_geoms.items()}
 print("elev pct", np.percentile(elev_vis[landm], [10, 50, 90, 99]).round(1))
-print("grid", nx, ny, "max elev", round(float(elev_vis.max()), 1), "rivers", len(rivers), "lakes", len(lakes))
+print("grid", nx, ny, "max elev", round(float(elev_vis.max()), 1), "rivers", len(lines), "dry", sum(l["dry"] for l in lines), "lakes", len(lakes))
 print("surface цин:", areas, "land цин:", round(land.area / 60))
 print("mountains", len(mountains), "outcrops", len(outcrops), "deposits", len(deposit_feats))
 import collections

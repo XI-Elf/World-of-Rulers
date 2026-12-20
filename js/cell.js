@@ -1,10 +1,11 @@
 // Страница клетки: /map/XXXXX[E|W]YYYYY[N|S]. Отдельная страница в той же вкладке.
 // Слева — мини-карта (клетка и два кольца соседей), посередине — игровое поле клетки,
 // справа — поверхность, описание, качество, погода, материк и домен.
-import { parseCode, formatCode, fieldPath, neighbor, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
+import { parseCode, formatCode, fieldPath, neighbor, neighbors, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { $, esc, fmt, loadWorld } from './common.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from './cellinfo.js';
+import { shoreKind, NO_SHORE } from './shore.js';
 import { fieldPhotoUrl, paintField } from './fieldart.js';
 import { textureOf, textureUrl } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
@@ -13,7 +14,7 @@ import { t, plural, initPage, onLangChange } from './i18n.js';
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
-const MINI_COLOR = { plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
+const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60; // площадь клетки в цинах (1 цин = 60 кв. иней)
 
 function showError(code, err) {
@@ -39,7 +40,17 @@ const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v >
 function terrainAt(world, x, y) {
   if (world.grid.kind(x, y) === 'outside') return { terrain: 'outside', a: null };
   const c = hexCenter(x, y), a = world.surface.at(c.X, c.Y);
-  return { terrain: terrainOf(a), a };
+  // побережье и берег — по воде шести соседей (то же правило, что на карте: js/shore.js)
+  let shore = null;
+  if (a.surface && !a.water && !NO_SHORE.has(a.surface)) {
+    const around = neighbors(x, y).map((n) => {
+      if (world.grid.kind(n.x, n.y) === 'outside') return 'sea';
+      const p = hexCenter(n.x, n.y);
+      return world.surface.at(p.X, p.Y).water;
+    });
+    shore = shoreKind(a, around);
+  }
+  return { terrain: shore || terrainOf(a), a };
 }
 
 function drawMini(world, x, y, w) {
@@ -114,6 +125,7 @@ function info(world, x, y, terrain, a, w) {
     const ter = TERRAIN[terrain];
     const sub = [];
     if (a.water === 'river' && a.surface) sub.push(t('bank', { name: esc(TERRAIN[a.surface]?.name.toLowerCase() || '') }));
+    if ((terrain === 'coast' || terrain === 'bank') && a.surface) sub.push(esc(TERRAIN[a.surface]?.name.toLowerCase() || ''));
     if (a.elevation) sub.push(a.elevation[1] == null ? t('elev.from', { a: a.elevation[0] }) : t('elev.range', { a: a.elevation[0], b: a.elevation[1] }));
     const nearRiver = hexArea(x, y, 1).some((h) => h.ring && terrainAt(world, h.x, h.y).terrain === 'river');
     const q = quality(terrain, a, x, y, nearRiver);

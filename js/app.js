@@ -14,7 +14,7 @@ initPage(); // язык: статичные строки и переключат
 const AT_SCALE = 28; // пикселей на инь при возврате к клетке
 const open = (path) => location.assign(path);
 
-const LEGEND = () => [['#cfc48a', 'plain'], ['#b5c37a', 'meadow'], ['#d9c58f', 'steppe'], ['#8f9c84', 'marsh'], ['#e8dcae', 'sand'], ['#a49d92', 'rock']]
+const LEGEND = () => [['#cfc48a', 'plain'], ['#b5c37a', 'meadow'], ['#d9c58f', 'steppe'], ['#8f9c84', 'marsh'], ['#e8dcae', 'sand'], ['#a49d92', 'rock'], ['#dccb93', 'coast'], ['#a8b585', 'bank'], ['#b99a6a', 'drybed']]
   .map(([c, k]) => [c, SURFACE_NAMES[k]]).concat([['#2f6585', t('legend.water')]])
   .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
 const GEO_LEGEND = () => Object.entries(GEOLOGY_NAMES).map(([k, n]) => `<span><i style="background:${GEOLOGY_COLORS[k]}"></i>${n}</span>`).join('');

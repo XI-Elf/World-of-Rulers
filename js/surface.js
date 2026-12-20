@@ -5,7 +5,7 @@ import { named } from './i18n.js';
 // названия на текущем языке интерфейса (js/i18n.js)
 export const GEOLOGY_NAMES = named('geo', ['granite', 'basalt', 'limestone', 'sandstone', 'slate', 'marble', 'clay', 'alluvium', 'peat']);
 export const RESOURCE_NAMES = named('res', ['stone', 'iron', 'copper', 'tin', 'lead_silver', 'gold', 'coal', 'salt', 'clay', 'sand', 'gravel', 'peat', 'guano']);
-export const SURFACE_NAMES = named('surface', ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock']);
+export const SURFACE_NAMES = named('surface', ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'coast', 'bank', 'drybed']);
 
 function bboxOf(rings) {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
@@ -60,11 +60,13 @@ export class Surface {
 
   /** Что находится в точке (центр поля): {water, surface, elevation, geology, deposits} */
   at(x, y) {
-    let water = null, surface = null, elevMin = 0, geology = null;
+    let water = null, surface = null, elevMin = 0, geology = null, dry = false;
     const deposits = [];
     for (const l of this.layers) {
       if (l.layer === 'water' && l.kind === 'river') {
-        if (this.#hit(l, x, y, l.width_yin) && distToLine(l.geometry.coordinates, x, y) <= l.width_yin / 2) water = water || 'river';
+        if (this.#hit(l, x, y, l.width_yin) && distToLine(l.geometry.coordinates, x, y) <= l.width_yin / 2) {
+          if (l.dry) dry = true; else water = water || 'river'; // сухое русло — суша
+        }
         continue;
       }
       if (!this.#hit(l, x, y) || !l.polys.length || !inPolys(l.polys, x, y)) continue;
@@ -76,6 +78,7 @@ export class Surface {
       else if (l.layer === 'deposit') deposits.push({ resources: l.resources, rock: l.rock, origin: l.origin, richness: l.richness });
     }
     if (water === 'sea' || water === 'lake') surface = null;
+    else if (dry && surface && !water) surface = 'drybed';
     const next = this.bands.find((b) => b > elevMin) ?? null;
     return { water, surface, elevation: surface ? [elevMin, next] : null, geology: surface ? geology : null, deposits: surface ? deposits : [] };
   }

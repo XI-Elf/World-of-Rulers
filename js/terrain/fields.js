@@ -80,7 +80,7 @@ export class WaterGeometry {
       if (p.layer === 'land') {
         this.landRings = g.type === 'Polygon' ? g.coordinates : g.coordinates.flat(1);
         for (const ring of this.landRings) for (let i = 1; i < ring.length; i++) this.coast.add(...ring[i - 1], ...ring[i]);
-      } else if (p.layer === 'water' && p.kind === 'river') {
+      } else if (p.layer === 'water' && p.kind === 'river' && !p.dry) { // сухое русло — не вода
         const c = g.coordinates;
         for (let i = 1; i < c.length; i++) this.rivers.add(...c[i - 1], ...c[i], p.width_yin / 2);
       }
@@ -289,7 +289,7 @@ export class VisualFields {
         const ii = Math.floor((X - DOMAIN.x0) / C2) - a0;
         if (ii < 0 || ii >= w) continue;
         const k = jj * w + ii, b = cells[y * sw + x], sf = b & 15, wt = (b >> 4) & 3;
-        if (sf) { fr[k * 6 + sf - 1]++; cnt[k]++; }
+        if (sf) { fr[k * 6 + (sf === 7 ? 5 : sf) - 1]++; cnt[k]++; } // сухое русло — в долю песка
         if (wt === 1 || wt === 2) { nw[k]++; if (wt === 2) nl[k]++; }
       }
     }

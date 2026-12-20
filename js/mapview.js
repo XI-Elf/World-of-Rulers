@@ -17,7 +17,7 @@ const TEX_KINDS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 
 const STYLE = {
   land: '#cfc48a',
   plain: '#cfc48a', meadow: '#b5c37a', steppe: '#d9c58f', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
-  lake: '#3a7093', river: '#3a7093',
+  lake: '#3a7093', river: '#3a7093', drybed: '#b99a6a',
 };
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
 export const RESOURCE_COLORS = { stone: '#8c8577', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead_silver: '#5f6b7a', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };
@@ -86,7 +86,7 @@ export class MapView {
       else if (p.layer === 'surface') this.layers.push({ kind: p.kind, path });
       else if (p.layer === 'relief') this.bands.push({ min: p.min_yin, path });
       else if (p.kind === 'lake') this.layers.push({ kind: 'lake', path, water: true });
-      else if (p.kind === 'river') this.rivers.push({ width: p.width_yin, path });
+      else if (p.kind === 'river') this.rivers.push({ width: p.width_yin, path, dry: !!p.dry });
       else if (p.layer === 'geology') this.geology.push({ kind: p.kind, path });
       else if (p.layer === 'deposit') this.deposits.push({ ...p, path });
     }
@@ -344,7 +344,7 @@ export class MapView {
       ctx.strokeStyle = 'rgba(160,205,220,.5)'; ctx.lineWidth = 1.5 / s; ctx.stroke(l.path);
     }
     ctx.strokeStyle = STYLE.river;
-    for (const r of this.rivers) { ctx.lineWidth = Math.max(r.width, 1.4 / s); ctx.stroke(r.path); }
+    for (const r of this.rivers) { ctx.strokeStyle = r.dry ? STYLE.drybed : STYLE.river; ctx.lineWidth = Math.max(r.width, 1.4 / s); ctx.stroke(r.path); }
     // береговая линия
     ctx.strokeStyle = 'rgba(95,82,45,.7)'; ctx.lineWidth = 1.2 / s; ctx.stroke(this.land);
 

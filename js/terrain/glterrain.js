@@ -21,15 +21,17 @@
 import { DOMAIN, NX1, NY1, NX2, NY2 } from './fields.js';
 
 export const LAYERS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake'];
-// Слои массива текстур: типы по порядку LAYERS и вторая текстура равнины (из первого набора
-// автора, 19.12.2026) — на карте равнина пятнами смешивает обе (plainMix в шейдере).
-export const TEX_LAYERS = [...LAYERS, 'plain_alt'];
+// Слои массива текстур: типы по порядку LAYERS, вторая текстура равнины (из первого набора
+// автора, 19.12.2026) — на карте равнина пятнами смешивает обе (plainMix в шейдере), и scrub —
+// узор клеток «берег» (у рек и озёр). «Побережье» рисуется узором песка.
+export const TEX_LAYERS = [...LAYERS, 'plain_alt', 'scrub'];
 
 // Цветокоррекция типов: [оттенок r, g, b, насыщенность, яркость, контраст].
 // Подобрана так, чтобы зелёные не были кислотными, а сухие — жёлтыми.
 export const GRADE = {
   plain: [1.0, 1.0, 0.98, 0.8, 0.94, 1.0],
   plain_alt: [1.0, 1.0, 0.98, 0.8, 0.94, 1.0],
+  scrub: [0.99, 1.0, 0.98, 0.8, 0.95, 1.0],
   meadow: [0.99, 1.0, 1.0, 0.74, 0.96, 1.0],
   steppe: [1.0, 0.99, 0.97, 0.74, 0.9, 1.0],
   marsh: [1.0, 1.0, 1.0, 0.9, 1.02, 1.0],
@@ -84,8 +86,8 @@ uniform vec4 uDomain;
 uniform uint uSeed;
 uniform vec4 uLod0, uLod1; // размер плитки текстуры в инях (xy) и фаза узора в опорной точке (zw)
 uniform float uLodF;
-uniform vec4 uGradeA[9], uGradeB[9];
-uniform vec3 uMean[9];
+uniform vec4 uGradeA[10], uGradeB[10];
+uniform vec3 uMean[10];
 uniform vec4 uP, uL, uQ, uR, uS, uT; // см. PARAMS
 uniform float uContour, uFade;
 out vec4 outColor;
@@ -234,6 +236,10 @@ void main() {
       uint cell = hexCell(h);
       int m = int(cell & 15u) - 1;
       if (m < 0) m = argmaxFrac(textureLod(uFracA, uv2(c), 0.0), textureLod(uFracB, uv2(c), 0.0).rg); // под водой — грунт берега
+      float bed = m == 6 ? 0.8 : 1.0; // сухое русло: узор песка, темнее
+      if (m == 6) m = 4;
+      uint sh = (cell >> 6) & 3u;
+      int tm = sh == 1u ? 4 : sh == 2u ? 9 : m; // узор: побережье — песок, берег — scrub
       // склон и влажность меняют только вид смешивания, не тип клетки
       if (m == 5) w *= 1.0 + 2.0 * smoothstep(0.12, 0.6, slope);
       else if (m <= 1) w *= 1.0 + 0.6 * (1.0 - smoothstep(0.04, 0.3, slope));
@@ -244,8 +250,8 @@ void main() {
       uint hv = hash(h, 0u);
       vec3 vt = 1.0 + uS.y * (vec3(float(hv & 255u), float((hv >> 8) & 255u), float((hv >> 16) & 255u)) / 127.5 - 1.0) * vec3(1.0, 0.6, 0.6).xxx;
       vt = mix(vec3(vt.x), vt, 0.3);
-      cs[k] = matSample(m, uint(m) * 0x9E3779B9u) * vt;
-      ms[k] = matMean(m) * vt;
+      cs[k] = matSample(tm, uint(tm) * 0x9E3779B9u) * vt * bed;
+      ms[k] = matMean(tm) * vt * bed;
     }
     vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0, wmax = 0.0;
     for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); mu += w * ms[k]; dev += w * (cs[k] - ms[k]); w2 += w * w; wmax = max(wmax, w); }
@@ -475,7 +481,8 @@ export class GLTerrain {
 
   /** Частичное обновление текстур после пересчёта чанков (ChunkUpdater.flush). */
   apply({ updates, hexes }) {
-    for (const h of hexes) this.#uploadHex(h.x, h.y, h.x + 1, h.y + 1);
+    // соседи тоже: у них могло смениться побережье/берег
+    for (const h of hexes) this.#uploadHex(Math.max(0, h.x - 1), Math.max(0, h.y - 1), Math.min(this.store.w, h.x + 2), Math.min(this.store.h, h.y + 2));
     for (const { field, rect } of updates) {
       if (field === 'water') this.#uploadSdf(...rect);
       else if (field !== 'waterDist') this.#upload2(field, ...rect);

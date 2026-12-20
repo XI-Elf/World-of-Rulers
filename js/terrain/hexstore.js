@@ -12,15 +12,47 @@
 // Изменение одного гекса меняет только его данные; соседи меняются лишь визуально.
 
 import { ROW_H, hexCenter, formatCode } from '../coords.js';
+import { shoreKind } from '../shore.js';
 
-export const SURFACES = [null, 'plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock'];
+// drybed — сухое русло: суша по руслу реки, где воды нет (вода бывает только в паводок)
+export const SURFACES = [null, 'plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'drybed'];
 export const WATERS = [null, 'sea', 'lake', 'river'];
 export const SURF_ID = Object.fromEntries(SURFACES.map((s, i) => [s, i]).filter(([s]) => s));
 export const WATER_ID = Object.fromEntries(WATERS.map((s, i) => [s, i]).filter(([s]) => s));
-// Байт клетки: младшие 4 бита — тип поверхности, биты 4–5 — вода.
+export const SHORE = [null, 'coast', 'bank'];
+// Байт клетки: младшие 4 бита — тип поверхности, биты 4–5 — вода, биты 6–7 — побережье/берег
+// (выводятся из соседей правилом js/shore.js, в сохранения не пишутся).
 export const packCell = (surf, water) => (surf & 15) | ((water & 3) << 4);
 export const cellSurf = (b) => b & 15;
 export const cellWater = (b) => (b >> 4) & 3;
+export const cellShore = (b) => (b >> 6) & 3;
+const LOGIC = 63; // биты, которые задают данные клетки (без побережья)
+
+/** Пересчитывает побережье/берег в прямоугольнике [x0, x1) × [y0, y1) по соседям. */
+export function applyShore(cells, w, h, x0 = 0, y0 = 0, x1 = w, y1 = h) {
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w, x1); y1 = Math.min(h, y1);
+  const around = new Array(6);
+  for (let y = y0; y < y1; y++) {
+    const odd = y & 1;
+    for (let x = x0; x < x1; x++) {
+      const i = y * w + x, c = cells[i];
+      const surf = SURFACES[c & 15], wt = (c >> 4) & 3;
+      let sh = 0;
+      if (surf && !wt) {
+        // соседи в смещённых рядах (нечётные ряды сдвинуты на полгекса вправо, как в hexCenter)
+        const dx = odd ? 0 : -1;
+        const nb = [[x - 1, y], [x + 1, y], [x + dx, y - 1], [x + dx + 1, y - 1], [x + dx, y + 1], [x + dx + 1, y + 1]];
+        for (let k = 0; k < 6; k++) {
+          const [nx, ny] = nb[k];
+          around[k] = nx < 0 || ny < 0 || nx >= w || ny >= h ? 'sea' : WATERS[(cells[ny * w + nx] >> 4) & 3];
+        }
+        sh = SHORE.indexOf(shoreKind({ surface: surf, water: null }, around));
+        if (sh < 0) sh = 0;
+      }
+      cells[i] = (c & LOGIC) | (sh << 6);
+    }
+  }
+}
 
 export const SAVE_FORMAT = 'world-of-rulers/hex-overrides';
 export const SAVE_VERSION = 1;
@@ -88,7 +120,7 @@ export const HEX_ROWS = { origin: 0, step: ROW_H, off: hexRowOff };
 
 /** Клетки сетки w×h из GeoJSON поверхности — по тому же правилу, что Surface.at в центре гекса. */
 export function rasterizeCells(fc, w, h) {
-  const surf = new Uint8Array(w * h), water = new Uint8Array(w * h);
+  const surf = new Uint8Array(w * h), water = new Uint8Array(w * h), dry = new Uint8Array(w * h);
   const clampFill = (arr, v, only0) => (y, a, b) => {
     a = Math.max(0, a); b = Math.min(w, b);
     const row = y * w;
@@ -98,7 +130,7 @@ export function rasterizeCells(fc, w, h) {
   const rivers = [];
   for (const f of fc.features) {
     const p = f.properties, g = f.geometry;
-    if (p.layer === 'water' && p.kind === 'river') { rivers.push({ coords: g.coordinates, width: p.width_yin }); continue; }
+    if (p.layer === 'water' && p.kind === 'river') { rivers.push({ coords: g.coordinates, width: p.width_yin, dry: !!p.dry }); continue; }
     if (p.layer === 'land') scanRings(ringsOf(g), HEX_ROWS, clampFill(surf, SURF_ID.plain, true), 0, h);
     else if (p.layer === 'surface' && SURF_ID[p.kind]) scanRings(ringsOf(g), HEX_ROWS, clampFill(surf, SURF_ID[p.kind], false), 0, h);
   }
@@ -115,7 +147,7 @@ export function rasterizeCells(fc, w, h) {
         for (let x = x0; x <= x1; x++) {
           const X = x + off;
           const t = l2 ? Math.max(0, Math.min(1, ((X - ax) * dx + (Y - ay) * dy) / l2)) : 0;
-          if (Math.hypot(X - ax - t * dx, Y - ay - t * dy) <= half) water[y * w + x] = WATER_ID.river;
+          if (Math.hypot(X - ax - t * dx, Y - ay - t * dy) <= half) { if (r.dry) dry[y * w + x] = 1; else water[y * w + x] = WATER_ID.river; }
         }
       }
     }
@@ -129,8 +161,9 @@ export function rasterizeCells(fc, w, h) {
   const cells = new Uint8Array(w * h);
   for (let i = 0; i < cells.length; i++) {
     const wt = water[i];
-    cells[i] = packCell(wt === 1 || wt === 2 ? 0 : surf[i], wt);
+    cells[i] = packCell(wt === 1 || wt === 2 ? 0 : dry[i] && !wt && surf[i] ? SURF_ID.drybed : surf[i], wt);
   }
+  applyShore(cells, w, h);
   return cells;
 }
 
@@ -215,6 +248,8 @@ export class HexStore {
   cell(x, y) { return this.inBounds(x, y) ? this.cells[y * this.w + x] : packCell(0, WATER_ID.sea); }
   surface(x, y) { return SURFACES[cellSurf(this.cell(x, y))]; }
   water(x, y) { return WATERS[cellWater(this.cell(x, y))]; }
+  /** 'coast' (побережье), 'bank' (берег) или null — выводится из соседей. */
+  shore(x, y) { return this.inBounds(x, y) ? SHORE[cellShore(this.cell(x, y))] : null; }
 
   /** Высота гекса над морем, инь: изменение игрока или поле высот в центре гекса. */
   height(x, y) {
@@ -233,7 +268,7 @@ export class HexStore {
     let code = null; try { code = formatCode(x, y); } catch { /* вне формата */ }
     return {
       id: this.inBounds(x, y) ? y * this.w + x : null, code, x, y,
-      surface: this.surface(x, y), water: this.water(x, y), height: this.height(x, y),
+      surface: this.surface(x, y), water: this.water(x, y), shore: this.shore(x, y), height: this.height(x, y),
       variant: this.variant(x, y), owner: o?.owner ?? null, objects: o?.objects ?? [],
       changed: !!o,
     };
@@ -268,7 +303,8 @@ export class HexStore {
     }
     const cell = packCell(surf, water);
     this.cells[i] = cell;
-    if (cell !== this.base[i]) { o.surface = SURFACES[surf]; o.water = WATERS[water]; }
+    applyShore(this.cells, this.w, this.h, x - 1, y - 1, x + 2, y + 2); // побережье себя и соседей
+    if (cell !== (this.base[i] & LOGIC)) { o.surface = SURFACES[surf]; o.water = WATERS[water]; }
     else { delete o.surface; delete o.water; }
     if ('height' in patch) {
       if (patch.height == null) delete o.height;

@@ -5,7 +5,10 @@ import { fieldPhotoUrl } from '../js/fieldart.js';
 import { TERRAIN, terrainOf } from '../js/cellinfo.js';
 
 test('большое поле: каждому типу поверхности соответствует отдельный WebP', () => {
-  const types = [...Object.keys(TERRAIN).filter(t => t !== 'river'), 'forest'];
+  // побережье, берег и сухое русло своих фотографий не имеют — берут песок и луг (новых картинок нет)
+  const REUSE = { coast: 'sand', bank: 'meadow', drybed: 'sand' };
+  for (const [k, v] of Object.entries(REUSE)) assert.equal(fieldPhotoUrl(k), `/field-photos/${v}.webp`);
+  const types = [...Object.keys(TERRAIN).filter(t => t !== 'river' && !REUSE[t]), 'forest'];
   const urls = types.map(t => {
     const url = fieldPhotoUrl(t);
     assert.equal(url, `/field-photos/${t}.webp`);
