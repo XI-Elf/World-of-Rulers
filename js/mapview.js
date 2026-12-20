@@ -353,7 +353,8 @@ export class MapView {
     // реки — только по суше: в море и озёрах русла не видно (контур суши с дырами-озёрами)
     ctx.save();
     ctx.clip(this.land, 'evenodd');
-    for (const r of this.rivers) { ctx.strokeStyle = r.dry ? STYLE.drybed : STYLE.river; ctx.lineWidth = Math.max(r.width, 1.4 / s); ctx.stroke(r.path); }
+    const riverFill = this.#fillOf(ctx, 'sea', STYLE.river); // тот же узор воды, что у моря: устье сливается с морем
+    for (const r of this.rivers) { ctx.strokeStyle = r.dry ? STYLE.drybed : riverFill; ctx.lineWidth = Math.max(r.width, 1.4 / s); ctx.stroke(r.path); }
     ctx.restore();
     // береговая линия
     ctx.strokeStyle = 'rgba(95,82,45,.7)'; ctx.lineWidth = 1.2 / s; ctx.stroke(this.land);
