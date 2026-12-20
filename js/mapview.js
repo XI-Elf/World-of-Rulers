@@ -315,11 +315,7 @@ export class MapView {
     // суша (равнина) и типы поверхности
     ctx.fillStyle = this.#fillOf(ctx, 'plain', STYLE.land); ctx.fill(this.land, 'evenodd');
     for (const l of this.layers) if (!l.water) { ctx.fillStyle = this.#fillOf(ctx, l.kind, STYLE[l.kind]); ctx.fill(l.path, 'evenodd'); }
-    // пояса высот: чем выше, тем светлее и теплее
-    for (const b of this.bands) {
-      ctx.fillStyle = `rgba(120,95,60,${0.035 + b.min * 0.0016})`;
-      ctx.fill(b.path, 'evenodd');
-    }
+    // поверх текстур автора не кладём тонировку: высоту показывают отмывка и горизонтали
     // отмывка рельефа — одна гладкая растровая подложка на всю карту
     if (this.relief.complete && this.relief.naturalWidth) {
       const [x0, y0, x1, y1] = this.bbox;
@@ -343,8 +339,11 @@ export class MapView {
       ctx.fillStyle = this.#fillOf(ctx, 'lake', STYLE.lake); ctx.fill(l.path, 'evenodd');
       ctx.strokeStyle = 'rgba(160,205,220,.5)'; ctx.lineWidth = 1.5 / s; ctx.stroke(l.path);
     }
-    ctx.strokeStyle = STYLE.river;
+    // реки — только по суше: в море и озёрах русла не видно (контур суши с дырами-озёрами)
+    ctx.save();
+    ctx.clip(this.land, 'evenodd');
     for (const r of this.rivers) { ctx.strokeStyle = r.dry ? STYLE.drybed : STYLE.river; ctx.lineWidth = Math.max(r.width, 1.4 / s); ctx.stroke(r.path); }
+    ctx.restore();
     // береговая линия
     ctx.strokeStyle = 'rgba(95,82,45,.7)'; ctx.lineWidth = 1.2 / s; ctx.stroke(this.land);
 
