@@ -184,3 +184,6 @@ body.enc-page { display:block; height:auto; min-height:100%; padding-top:48px; c
 .enc-link { display:block; text-align:center; padding:8px 10px; border-radius:6px; color:#f3eee2 !important; text-decoration:none;
   font:600 15px/1.25 Georgia, 'Times New Roman', serif; background:#5a2a22 linear-gradient(#6b332a, #4a221c); }
 .enc-link:hover { background:#6b332a linear-gradient(#7c3c31, #57281f); }
+.enc-art { margin:0; padding:12px 16px; border-radius:10px; background:#2b2620; border:1px solid #4a4136; }
+.enc-art h2 { margin:0 0 6px; color:#f3eee2; font:600 18px/1.25 Georgia, 'Times New Roman', serif; }
+.enc-art p { margin:0; color:#d8d1c2; }
