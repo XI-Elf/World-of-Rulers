@@ -642,6 +642,7 @@ quarry = np.zeros((ny, nx), dtype=bool)
 quarry_id = np.full((ny, nx), -1, dtype=np.int32)
 quarries = []
 pit_n = fbm([30, 12], [1, 0.5], qrng)
+lrng = np.random.default_rng(SEED + 9)  # очертания карьеров
 for _ in range(2000):
     if len(quarries) >= 9 or not len(q_cand):
         break
@@ -652,12 +653,18 @@ for _ in range(2000):
     rad = float(qrng.uniform(26, 42))
     depth = float(qrng.uniform(5.0, 8.0))
     th, asp = float(qrng.uniform(0, np.pi)), float(qrng.uniform(0.72, 1.0))
-    k = int(np.ceil(rad * 1.5 / C)) + 2
+    k = int(np.ceil(rad * 2.0 / C)) + 2
     r0, r1, c0, c1 = max(0, r_ - k), min(ny, r_ + k + 1), max(0, c_ - k), min(nx, c_ + k + 1)
     qx_, qy_ = WX[r0:r1, c0:c1] - qx, WY[r0:r1, c0:c1] - qy
     u = (qx_ * np.cos(th) + qy_ * np.sin(th)) / rad
     v = (-qx_ * np.sin(th) + qy_ * np.cos(th)) / (rad * asp)
-    d = np.hypot(u, v) * (1 + 0.1 * pit_n[r0:r1, c0:c1])
+    # неровный край (просьба автора игры, 2026-12-21): выступы и заливы по контуру — гармоники
+    # по углу из своего генератора lrng — плюс мелкая неровность шумом
+    ang = np.arctan2(v, u)
+    lobe = np.ones_like(ang)
+    for kk in range(2, 7):
+        lobe += lrng.uniform(0.05, 0.16) / (kk - 1) ** 0.5 * np.cos(kk * ang + lrng.uniform(0, 2 * np.pi))
+    d = np.hypot(u, v) / np.clip(lobe, 0.6, 1.5) * (1 + 0.16 * pit_n[r0:r1, c0:c1])
     lm = landm[r0:r1, c0:c1]
     if (d < 1.2).sum() and not lm[d < 1.2].all():
         continue
@@ -681,41 +688,24 @@ for _ in range(2000):
 # сходит на нет. Тип поверхности внутри не меняется (равнина, луг, степь), меняется только рельеф
 # (elev_vis). Отдельный генератор crng.
 crng = np.random.default_rng(SEED + 8)
+# Места и размеры кратеров закреплены (выложены на /map 21.12.2026): первоначально подобраны
+# случайно на ровных равнинах вдали от рек, гор и карьеров; от других правок карты не сдвигаются.
+CRATERS = [  # x, y (центр, инь), радиус, глубина, высота вала
+    (4074.0, 1782.0, 45.7, 3.3, 2.2),
+    (1914.0, 878.0, 51.6, 4.0, 1.7),
+    (3538.0, 1482.0, 50.8, 4.0, 2.1),
+    (2826.0, 1206.0, 45.3, 4.1, 2.2),
+]
 craters = []
-c_ok = (landm & (dist_now > 130) & (river_d > 60) & (elev_vis > 3) & (elev_vis < 25)
-        & (ndimage.gaussian_filter(wet, 3) < 0.45) & (ndimage.gaussian_filter(woods, 3) < 0.35))
-c_ok &= ndimage.maximum_filter(flat, size=int(60 / C)) < 0.15
-c_cand = np.argwhere(c_ok)
 crater_n = fbm([40, 16], [1, 0.5], crng)
-for _ in range(3000):
-    if len(craters) >= 6 or not len(c_cand):
-        break
-    r_, c_ = c_cand[crng.integers(len(c_cand))]
-    cx, cy = to_world(r_ + 0.5, c_ + 0.5)
-    rad = float(crng.uniform(45, 80))
-    if river_d[r_, c_] < rad * 1.3 or dist_now[r_, c_] < rad * 2.0:
-        rad = float(min(river_d[r_, c_] / 1.3, dist_now[r_, c_] / 2.0))
-        if rad < 40:
-            continue
-    if any(np.hypot(cx - q["x"], cy - q["y"]) < rad + q["r"] + 120 for q in quarries + craters):
-        continue
-    if any(np.hypot(cx - c["x"], cy - c["y"]) < 380 for c in craters):
-        continue
+for cx, cy, rad, depth, rim_h in CRATERS:
+    r_, c_ = cell_of(cx, cy)
     k = int(np.ceil(rad * 2.0 / C)) + 2
     r0, r1, c0, c1 = max(0, r_ - k), min(ny, r_ + k + 1), max(0, c_ - k), min(nx, c_ + k + 1)
     d = np.hypot(WX[r0:r1, c0:c1] - cx, WY[r0:r1, c0:c1] - cy) / rad
     d = d * (1 + 0.05 * crater_n[r0:r1, c0:c1])
     lm = landm[r0:r1, c0:c1]
-    if (d < 1.9).sum() and not lm[d < 1.9].all():
-        continue
-    # мелкие скалы могут остаться внутри кратера; горы и базальтовая цепь — нет
-    if quarry[r0:r1, c0:c1][d < 1.9].any() or (mount_id[r0:r1, c0:c1] >= 0)[d < 1.4].any() or (range_id[r0:r1, c0:c1] >= 0)[d < 1.6].any():
-        continue
-    depth = float(crng.uniform(3.0, 5.0))
-    rim_h = float(crng.uniform(1.4, 2.4))
     base = float(np.median(elev_vis[r0:r1, c0:c1][(d > 1.8) & (d < 2.0)]))
-    if base - depth < 0.6:
-        continue
     bowl = base - depth * (1 - np.clip((d - 0.45) / 0.55, 0, 1) ** 2)       # ровное дно и стенка
     rim = rim_h * np.exp(-((d - 1.0) / 0.12) ** 2)                          # вал по краю
     ejecta = rim_h * 0.55 * np.clip(1 - (d - 1.0) / 0.9, 0, 1) ** 2 * (d > 1.0)  # пологий внешний склон
@@ -724,7 +714,7 @@ for _ in range(3000):
     e = elev_vis[r0:r1, c0:c1]
     e_new = np.where(d < 1.0, shape_, e + (shape_ - base))
     elev_vis[r0:r1, c0:c1] = np.where(lm, e * (1 - w) + e_new * w, e)
-    craters.append({"x": cx, "y": cy, "r": rad, "depth": round(depth, 1), "rim": round(rim_h, 1)})
+    craters.append({"x": cx, "y": cy, "r": rad, "depth": depth, "rim": rim_h})
 
 # "plain" — равнина: суша без другого типа; "meadow" (луг) не выбирается здесь,
 # а раскладывается пятнами по равнине ниже
@@ -1100,7 +1090,7 @@ water_feats += river_feats
 
 # формы рельефа (только для справки: на тип клеток не влияют) — кратеры на равнинах
 landform_feats = [{"type": "Feature", "properties": {"layer": "landform", "kind": "crater", "name": f"кратер {i + 1}",
-                   "radius_yin": round(c["r"], 1), "depth_yin": c["depth"], "rim_yin": c["rim"]},
+                   "radius_yin": c["r"], "depth_yin": c["depth"], "rim_yin": c["rim"]},
                    "geometry": rnd(Point(c["x"], c["y"]).buffer(c["r"], 32))} for i, c in enumerate(craters)]
 land_feat = {"type": "Feature", "properties": {"layer": "land", "kind": "land", "name": "суша (равнина по умолчанию)"},
              "geometry": cont_geom}
