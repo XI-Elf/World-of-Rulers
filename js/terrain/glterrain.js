@@ -23,7 +23,11 @@ import { DOMAIN, NX1, NY1, NX2, NY2 } from './fields.js';
 export const LAYERS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake'];
 // Слои массива текстур: типы по порядку LAYERS, вторая текстура равнины (из первого набора
 // автора, 19.12.2026) — на карте равнина пятнами смешивает обе (plainMix в шейдере).
-export const TEX_LAYERS = [...LAYERS, 'plain_alt'];
+// Дальше — горы по породам и мраморный карьер (2026-12-21); пока у них нет рисунков автора,
+// они берут картинку скал (js/textures.js, PENDING), а в память видеокарты одна картинка
+// грузится один раз: материалы с одной картинкой делят слой массива (uLayer).
+export const TEX_LAYERS = [...LAYERS, 'plain_alt', 'granite', 'basalt', 'limestone', 'sandstone', 'marble'];
+const NMAT = TEX_LAYERS.length;
 
 // Цветокоррекция типов: [оттенок r, g, b, насыщенность, яркость, контраст].
 // Сейчас все нейтральные: текстуры автора показываются без подкраски.
@@ -32,6 +36,7 @@ const AS_IS = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
 export const GRADE = {
   plain: AS_IS, plain_alt: AS_IS, meadow: AS_IS, steppe: AS_IS, marsh: AS_IS,
   sand: AS_IS, rock: AS_IS, sea: AS_IS, lake: AS_IS,
+  granite: AS_IS, basalt: AS_IS, limestone: AS_IS, sandstone: AS_IS, marble: AS_IS,
 };
 
 export const PARAMS = {
@@ -79,8 +84,9 @@ uniform vec4 uDomain;
 uniform uint uSeed;
 uniform vec4 uLod0, uLod1; // размер плитки текстуры в инях (xy) и фаза узора в опорной точке (zw)
 uniform float uLodF;
-uniform vec4 uGradeA[9], uGradeB[9];
-uniform vec3 uMean[9];
+uniform vec4 uGradeA[${NMAT}], uGradeB[${NMAT}];
+uniform vec3 uMean[${NMAT}];
+uniform int uLayer[${NMAT}]; // материал → слой массива текстур
 uniform vec4 uP, uL, uQ, uR, uS, uT; // см. PARAMS
 uniform float uContour, uFade;
 out vec4 outColor;
@@ -125,8 +131,9 @@ vec2 gU0, gU1, gDx0, gDy0, gDx1, gDy1;
 vec3 texSample(int m, uint h) {
   vec2 off = vec2(float(h & 0xffffu), float(h >> 16)) / 65536.0;
   vec2 fl = vec2((h & 0x100u) != 0u ? -1.0 : 1.0, (h & 0x20000u) != 0u ? -1.0 : 1.0);
-  vec3 a = textureGrad(uTex, vec3(gU0 * fl + off, float(m)), gDx0 * fl, gDy0 * fl).rgb;
-  vec3 b = textureGrad(uTex, vec3(gU1 * fl + off.yx, float(m)), gDx1 * fl, gDy1 * fl).rgb;
+  float L = float(uLayer[m]);
+  vec3 a = textureGrad(uTex, vec3(gU0 * fl + off, L), gDx0 * fl, gDy0 * fl).rgb;
+  vec3 b = textureGrad(uTex, vec3(gU1 * fl + off.yx, L), gDx1 * fl, gDy1 * fl).rgb;
   return mix(a, b, uLodF);
 }
 // равнина: две текстуры (слои 0 и 8) пятнами по мировым координатам, с мягкими переходами
@@ -215,6 +222,9 @@ void main() {
   ivec2 tv[3]; triangle(P, tv);
   ivec2 nearHex = axialToOffset(tv[0]); float nearD = distance(P, axialCenter(tv[0]));
   for (int k = 1; k < 3; k++) { float d = distance(P, axialCenter(tv[k])); if (d < nearD) { nearD = d; nearHex = axialToOffset(tv[k]); } }
+  // доля скал на дальнем плане — материалом породы ближайшего гекса (гранит, базальт…)
+  int nearM = int(hexCell(nearHex) & 15u) - 1;
+  int rockM = nearM >= 7 ? nearM + 2 : 5;
 
   // ---- ближний план: смешивание текстур трёх ближайших гексов ----
   vec3 col = vec3(0.0);
@@ -231,9 +241,10 @@ void main() {
       if (m < 0) m = argmaxFrac(textureLod(uFracA, uv2(c), 0.0), textureLod(uFracB, uv2(c), 0.0).rg); // под водой — грунт берега
       float bed = m == 6 ? 0.8 : 1.0; // сухое русло: узор песка, темнее
       if (m == 6) m = 4;
+      else if (m >= 7) m += 2; // породы (гранит, базальт, известняк, песчаник, мрамор) — материалы 9–13
       int tm = m; // побережье и берег рисуются узором своей поверхности (своих рисунков у них нет)
       // склон и влажность меняют только вид смешивания, не тип клетки
-      if (m == 5) w *= 1.0 + 2.0 * smoothstep(0.12, 0.6, slope);
+      if (m == 5 || m >= 9) w *= 1.0 + 2.0 * smoothstep(0.12, 0.6, slope);
       else if (m <= 1) w *= 1.0 + 0.6 * (1.0 - smoothstep(0.04, 0.3, slope));
       else if (m == 3) w *= 1.0 + 1.5 * (1.0 - smoothstep(0.0, 10.0, dc));
       ws[k] = w; sw += w;
@@ -252,7 +263,7 @@ void main() {
     // (поле долей 2 иня, билинейно), детали узора остаются от своих гексов
     vec3 alb = vec3(0.0);
     float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
-    for (int m = 0; m < 6; m++) alb += fs[m] * matMean(m);
+    for (int m = 0; m < 6; m++) alb += fs[m] * matMean(m == 5 ? rockM : m);
     // в центре гекса (вес своего гекса ≈ 1) — свой тип без примеси: одиночный гекс не теряется
     col *= mix(vec3(1.0), clamp(alb / max(mu, vec3(1e-3)), 0.5, 2.0), uS.z * step(0.0, D) * clamp(2.0 * (1.0 - wmax), 0.0, 1.0));
   }
@@ -260,7 +271,7 @@ void main() {
   if (uFade < 1.0) {
     vec3 alb = vec3(0.0);
     float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
-    for (int m = 0; m < 6; m++) alb += fs[m] * matMean(m);
+    for (int m = 0; m < 6; m++) alb += fs[m] * matMean(m == 5 ? rockM : m);
     vec2 Pc = P / uQ.y;
     ivec2 v[3]; triangle(Pc, v);
     vec3 r = vec3(0.0); float sw = 0.0, w2 = 0.0; float ws[3]; vec3 rs[3];
@@ -268,6 +279,7 @@ void main() {
       vec2 c = axialCenter(v[k]) * uQ.y;
       float w = 1.0 - smoothstep(0.0, 0.866, distance(Pc, axialCenter(v[k])));
       int m = argmaxFrac(textureLod(uFracA, uv2(c), 2.0), textureLod(uFracB, uv2(c), 2.0).rg);
+      if (m == 5) m = rockM;
       rs[k] = matSample(m, hash(v[k], 7919u)) / max(matMean(m), vec3(1e-3));
       ws[k] = w; sw += w;
     }
@@ -488,25 +500,28 @@ export class GLTerrain {
     const cv = document.createElement('canvas');
     cv.width = tw; cv.height = th;
     const cx = cv.getContext('2d', { willReadFrequently: true });
-    this.means = [];
+    // одинаковые картинки (породы без своих рисунков) — один слой
+    const uniq = [];
+    this.layerOf = TEX_LAYERS.map((k) => { let l = uniq.indexOf(images[k]); if (l < 0) { l = uniq.length; uniq.push(images[k]); } return l; });
     const levels = Math.floor(Math.log2(Math.max(tw, th))) + 1;
     this.tex.tex = this.#make(7, gl.TEXTURE_2D_ARRAY, (g) => {
       this.#params(g, g.TEXTURE_2D_ARRAY, g.LINEAR, g.REPEAT, true);
       const an = g.getExtension('EXT_texture_filter_anisotropic'); // анизотропия, если есть
       if (an) g.texParameterf(g.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, g.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-      g.texStorage3D(g.TEXTURE_2D_ARRAY, levels, g.SRGB8_ALPHA8, tw, th, TEX_LAYERS.length);
+      g.texStorage3D(g.TEXTURE_2D_ARRAY, levels, g.SRGB8_ALPHA8, tw, th, uniq.length);
     });
     this.#unpack();
-    TEX_LAYERS.forEach((k, l) => {
+    const layerMean = uniq.map((img, l) => {
       cx.clearRect(0, 0, tw, th);
-      cx.drawImage(images[k], 0, 0, tw, th); // 1026×1533 → ближайший удобный размер, узор остаётся бесшовным
+      cx.drawImage(img, 0, 0, tw, th); // 1026×1533 → ближайший удобный размер, узор остаётся бесшовным
       const px = cx.getImageData(0, 0, tw, th);
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, l, tw, th, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.data);
       const m = [0, 0, 0], d = px.data;
       for (let i = 0; i < d.length; i += 16) for (let c = 0; c < 3; c++) m[c] += srgbToLin(d[i + c] / 255);
       const n = d.length / 16;
-      this.means.push(m.map((v) => v / n));
+      return m.map((v) => v / n);
     });
+    this.means = this.layerOf.map((l) => layerMean[l]);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     this.ready = true;
   }
@@ -551,6 +566,7 @@ export class GLTerrain {
     const ga = [], gb = [], mm = [];
     TEX_LAYERS.forEach((k, i) => { const g = this.grade[k]; ga.push(g[0], g[1], g[2], g[3]); gb.push(g[4], g[5], 0, 0); mm.push(...this.means[i]); });
     gl.uniform4fv(u.uGradeA, ga); gl.uniform4fv(u.uGradeB, gb); gl.uniform3fv(u.uMean, mm);
+    gl.uniform1iv(u.uLayer, this.layerOf);
     gl.uniform4f(u.uP, P.blendInner, P.blendOuter, P.warp, P.macro);
     gl.uniform4f(u.uL, P.exaggeration, P.shade, P.micro, P.ao);
     gl.uniform4f(u.uQ, P.lightWarp, P.coarseCell, 0, P.wetWidth);

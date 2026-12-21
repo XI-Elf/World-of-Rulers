@@ -9,7 +9,7 @@ const s = new Surface(fc);
 
 test('GeoJSON поверхности: море, суша, типы, высоты, озёра, реки', () => {
   const kinds = new Set(fc.features.map((f) => `${f.properties.layer}:${f.properties.kind}`));
-  for (const k of ['water:sea', 'land:land', 'surface:steppe', 'surface:meadow', 'surface:marsh', 'surface:sand', 'surface:rock', 'relief:elevation', 'water:lake', 'water:river']) {
+  for (const k of ['water:sea', 'land:land', 'surface:steppe', 'surface:meadow', 'surface:marsh', 'surface:sand', 'surface:granite', 'surface:basalt', 'surface:limestone', 'surface:sandstone', 'surface:marble', 'relief:elevation', 'water:lake', 'water:river']) {
     assert.ok(kinds.has(k), k);
   }
 });
@@ -39,13 +39,16 @@ test('объекты хранятся отдельно от поверхност
 
 test('геология покрывает сушу, месторождения есть по всей карте', () => {
   const geo = fc.features.filter((f) => f.properties.layer === 'geology').map((f) => f.properties.kind);
-  for (const k of ['granite', 'basalt', 'limestone', 'sandstone', 'slate', 'marble', 'clay', 'alluvium', 'peat']) assert.ok(geo.includes(k), k);
+  for (const k of ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay', 'alluvium', 'peat']) assert.ok(geo.includes(k), k);
+  assert.ok(!geo.includes('slate'), 'камень — пять пород, сланца нет');
   const dep = fc.features.filter((f) => f.properties.layer === 'deposit');
   assert.ok(dep.length > 500, String(dep.length));
   const res = new Set(dep.flatMap((f) => f.properties.resources));
-  for (const r of ['stone', 'iron', 'copper', 'tin', 'gold', 'coal', 'salt', 'clay', 'sand', 'peat']) assert.ok(res.has(r), r);
+  for (const r of ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'iron', 'copper', 'tin', 'gold', 'coal', 'salt', 'clay', 'sand', 'peat']) assert.ok(res.has(r), r);
+  assert.ok(!res.has('stone'), 'камень — по породам');
   // горы и скалы разбросаны по всему материку: в каждой полосе по 600 иней с запада на восток есть месторождение камня
-  const xs = dep.filter((f) => f.properties.resources.includes('stone')).map((f) => f.properties.center[0]);
+  const STONE = ['granite', 'basalt', 'limestone', 'sandstone', 'marble'];
+  const xs = dep.filter((f) => f.properties.resources.some((r) => STONE.includes(r))).map((f) => f.properties.center[0]);
   for (let x = 0; x < 5400; x += 600) assert.ok(xs.some((v) => v >= x && v < x + 600), `полоса ${x}`);
   const g = s.at(2900, 866);
   assert.ok(g.geology);
@@ -60,4 +63,33 @@ test('суша без другого типа — равнина, луга — �
 
 test('лесной почвы нет', () => {
   assert.ok(!fc.features.some((f) => f.properties.kind === 'forest'));
+});
+
+// размер многоугольника: наибольшее расстояние между его вершинами (по внешнему кольцу)
+function extent(ring) {
+  let best = 0;
+  const step = Math.max(1, Math.floor(ring.length / 400));
+  for (let i = 0; i < ring.length; i += step) for (let j = i + step; j < ring.length; j += step) {
+    best = Math.max(best, Math.hypot(ring[i][0] - ring[j][0], ring[i][1] - ring[j][1]));
+  }
+  return best;
+}
+const partsOf = (g) => (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []);
+
+test('горы по породам: базальт — самая длинная гора, мрамор — только карьеры', () => {
+  const surf = (k) => fc.features.find((f) => f.properties.layer === 'surface' && f.properties.kind === k);
+  const longest = (k) => Math.max(...partsOf(surf(k).geometry).map((p) => extent(p[0])));
+  const basalt = longest('basalt');
+  for (const k of ['granite', 'limestone', 'sandstone', 'marble']) assert.ok(basalt > 2 * longest(k), `${k}: ${longest(k)} против ${basalt}`);
+  assert.ok(basalt > 1000, String(basalt));
+  // мрамор не бывает горой: его месторождения — только карьеры, а карьеры — большие впадины
+  const dep = fc.features.filter((f) => f.properties.layer === 'deposit');
+  const marble = dep.filter((f) => f.properties.resources.includes('marble'));
+  assert.ok(marble.length >= 5, String(marble.length));
+  for (const f of marble) assert.equal(f.properties.origin, 'мраморный карьер');
+  const pits = partsOf(surf('marble').geometry);
+  assert.ok(pits.length >= 5 && pits.every((p) => extent(p[0]) > 30), 'карьеры большие');
+  // клетка в середине карьера — мраморный карьер
+  const q = marble[0].properties.center;
+  assert.equal(s.at(q[0], q[1]).surface, 'marble');
 });

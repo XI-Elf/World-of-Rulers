@@ -141,11 +141,22 @@ def ridged_hf_at(px, py):
 grain_gy, grain_gx = np.gradient(grain)
 
 
-def ridge(mx, my, rad, h, px, py, half_k, w_k, n_spur, spur_k, jitter=0.35):
-    """Высота хребта с центром (mx, my) в точках (px, py): гребень с вершинами и отроги."""
+def ridge(mx, my, rad, h, px, py, half_k, w_k, n_spur, spur_k, jitter=0.35, th=None, gen=None):
+    """Высота хребта с центром (mx, my) в точках (px, py): гребень с вершинами и отроги.
+    th — направление оси (по умолчанию — по «складчатости» grain); gen — генератор случайностей."""
+    global mrng
+    keep, mrng = mrng, (gen or mrng)
+    try:
+        return _ridge(mx, my, rad, h, px, py, half_k, w_k, n_spur, spur_k, jitter, th)
+    finally:
+        mrng = keep
+
+
+def _ridge(mx, my, rad, h, px, py, half_k, w_k, n_spur, spur_k, jitter, th):
     cc_, rr_ = to_px(mx, my)
     rr_, cc_ = min(ny - 1, max(0, int(rr_))), min(nx - 1, max(0, int(cc_)))
-    th = np.arctan2(grain_gy[rr_, cc_], grain_gx[rr_, cc_]) + np.pi / 2 + mrng.normal(0, jitter)
+    if th is None:
+        th = np.arctan2(grain_gy[rr_, cc_], grain_gx[rr_, cc_]) + np.pi / 2 + mrng.normal(0, jitter)
     ax, ay = np.cos(th), np.sin(th)          # ось хребта
     nxv, nyv = -ay, ax                       # нормаль
     half = rad * mrng.uniform(*half_k)
@@ -499,6 +510,91 @@ if lake_polys:
         lm_dr.polygon([to_px(*q) for q in lp.exterior.coords], fill=1)
     landm &= ~np.array(lm_img, dtype=bool)
 
+# ---------- базальтовая цепь: самая длинная гора материка ----------
+# По решению автора игры (2026-12-21) базальт — самая длинная гора. Цепь идёт по «складчатости»
+# (тому же полю grain, что задаёт направление остальных хребтов) через глубину материка и
+# собирается из перекрывающихся хребтов. Только видимый рельеф (mb_new): реки остаются на местах
+# и прорезают цепь ущельями. Отдельный генератор brng — прочие случайности не сдвигаются.
+brng = np.random.default_rng(SEED + 6)
+dist_now = ndimage.distance_transform_edt(landm) * C  # до моря и озёр, инь
+axis_f = np.arctan2(grain_gy, grain_gx) + np.pi / 2
+dgy, dgx = np.gradient(ndimage.gaussian_filter(dist_now, 6))
+wrap = lambda a: (a + np.pi) % (2 * np.pi) - np.pi
+
+
+def cell_of(x, y):
+    c_, r_ = to_px(x, y)
+    return min(ny - 1, max(0, int(r_))), min(nx - 1, max(0, int(c_)))
+
+
+def trace(x, y, th, max_len, step=10.0):
+    th0 = th
+    pts = [(x, y)]
+    L = 0.0
+    while L < max_len:
+        r_, c_ = cell_of(x, y)
+        a = axis_f[r_, c_]
+        if np.cos(a - th) < 0:
+            a += np.pi
+        th = th + 0.12 * wrap(a - th) + brng.normal(0, 0.03)
+        if dist_now[r_, c_] < 90:  # у берега — поворот вглубь суши
+            th = th + 0.3 * wrap(np.arctan2(dgy[r_, c_], dgx[r_, c_]) - th)
+        # цепь не разворачивается назад: не больше 60° от начального направления
+        dv = wrap(th - th0)
+        th = th0 + np.clip(dv, -np.pi / 3, np.pi / 3)
+        x2, y2 = x + np.cos(th) * step, y + np.sin(th) * step
+        r2, c2 = cell_of(x2, y2)
+        if not landm[r2, c2] or dist_now[r2, c2] < 45:
+            break
+        x, y = x2, y2
+        pts.append((x, y))
+        L += step
+    return pts, L
+
+
+best = None
+deep = np.argwhere(landm & (dist_now > 220))
+for _ in range(60):
+    r_, c_ = deep[brng.integers(len(deep))]
+    x, y = to_world(r_ + 0.5, c_ + 0.5)
+    th0 = axis_f[r_, c_]
+    a_, la = trace(x, y, th0, 900)
+    b_, lb = trace(x, y, th0 + np.pi, 900)
+    if best is None or la + lb > best[1]:
+        best = (b_[::-1] + a_[1:], la + lb)
+range_path = gaussian_filter1d(np.array(best[0]), 3, axis=0, mode="nearest")
+range_path, range_s = resample(range_path, 1.0)
+RANGE_LEN = float(range_s[-1])
+range_id = np.full((ny, nx), -1, dtype=np.int32)
+range_segs = []
+STEP_R = 46.0
+ks = np.linspace(0, RANGE_LEN, max(2, int(RANGE_LEN / STEP_R) + 1))
+# ширина цепи «плывёт» вдоль неё: где-то узкий гребень, где-то широкий массив
+width_walk = np.exp(np.clip(gaussian_filter1d(brng.normal(0, 1, len(ks)), 2.5) * 1.4, -0.45, 0.45))
+for i, sk in enumerate(ks):
+    k = int(min(len(range_path) - 1, sk))
+    u = sk / RANGE_LEN
+    taper = 0.45 + 0.55 * np.sin(np.pi * np.clip(u, 0.02, 0.98)) ** 0.6
+    mx, my = range_path[k]
+    T = range_path[min(k + 8, len(range_path) - 1)] - range_path[max(k - 8, 0)]
+    th = float(np.arctan2(T[1], T[0]))
+    rad = float(brng.uniform(42, 54)) * (0.7 + 0.3 * taper) * float(width_walk[i])
+    h = float(brng.uniform(16, 24)) * taper
+    r_, c_ = cell_of(mx, my)
+    kn = int(np.ceil(rad * 1.9 / C)) + 1
+    s0, s1, t0, t1 = max(0, r_ - kn), min(ny, r_ + kn + 1), max(0, c_ - kn), min(nx, c_ + kn + 1)
+    lm = landm[s0:s1, t0:t1]
+    rb = 1.15 * ridge(mx, my, rad, h, WX[s0:s1, t0:t1], WY[s0:s1, t0:t1], (1.05, 1.3), (0.3, 0.38), (5, 9), (0.4, 0.8),
+                      th=th + brng.normal(0, 0.08), gen=brng)
+    rb = rb * (0.8 + 0.35 * ridged_hf[s0:s1, t0:t1]) * lm
+    mb_new[s0:s1, t0:t1] = np.maximum(mb_new[s0:s1, t0:t1], rb)
+    # неровный край: порог скал меняется шумом, отроги местами тоже выходят скалами
+    thr_r = 0.16 + 0.3 * hills_m[s0:s1, t0:t1]
+    core = (rb > thr_r * rb.max()) & lm if rb.max() > 0 else np.zeros_like(lm)
+    range_id[s0:s1, t0:t1][core & (range_id[s0:s1, t0:t1] < 0)] = i
+    rocky[s0:s1, t0:t1] |= core
+    range_segs.append({"x": float(mx), "y": float(my), "r": rad, "h": h, "rock": "basalt"})
+
 # ---------- видимый рельеф: горы хребтами ----------
 # elev_vis = elev без круглых гор + те же горы хребтами; у рек хребты сходят на нет, чтобы
 # реки (посчитанные по elev) шли по долинам, а не через гребни.
@@ -528,6 +624,57 @@ wet = fbm([500, 180, 60], [1, 0.5, 0.3])
 dry = fbm([700, 260, 90], [1, 0.5, 0.3])
 woods = fbm([380, 150, 50], [1, 0.6, 0.35])
 beach_n = fbm([200, 60], [1, 0.5])
+
+# ---------- мраморные карьеры: большие впадины на равнинах ----------
+# По решению автора игры (2026-12-21) мрамор — не гора, а карьер: большая впадина с уступами,
+# похожая на кратер. Места — ровные низины вдали от воды, гор и рек. Только видимый рельеф
+# (elev_vis), отдельный генератор qrng.
+qrng = np.random.default_rng(SEED + 7)
+gy_v, gx_v = np.gradient(ndimage.gaussian_filter(elev_vis, 2), C)
+flat = np.hypot(gx_v, gy_v)
+rock_d = ndimage.distance_transform_edt(~rocky) * C
+# равнина, луг или степь: не сырая низина (болото) и не бывший лес (там пёстрая смесь типов)
+q_ok = (landm & (dist_now > 75) & (river_d > 50) & (rock_d > 55) & (elev_vis < 16)
+        & (ndimage.gaussian_filter(wet, 3) < 0.45) & (ndimage.gaussian_filter(woods, 3) < 0.35))
+q_ok &= ndimage.maximum_filter(flat, size=int(30 / C)) < 0.09  # ровно на всю ширину карьера
+q_cand = np.argwhere(q_ok)
+quarry = np.zeros((ny, nx), dtype=bool)
+quarry_id = np.full((ny, nx), -1, dtype=np.int32)
+quarries = []
+pit_n = fbm([30, 12], [1, 0.5], qrng)
+for _ in range(2000):
+    if len(quarries) >= 9 or not len(q_cand):
+        break
+    r_, c_ = q_cand[qrng.integers(len(q_cand))]
+    qx, qy = to_world(r_ + 0.5, c_ + 0.5)
+    if any(np.hypot(qx - q["x"], qy - q["y"]) < 420 for q in quarries):
+        continue
+    rad = float(qrng.uniform(26, 42))
+    depth = float(qrng.uniform(3.5, 6.0))
+    th, asp = float(qrng.uniform(0, np.pi)), float(qrng.uniform(0.72, 1.0))
+    k = int(np.ceil(rad * 1.5 / C)) + 2
+    r0, r1, c0, c1 = max(0, r_ - k), min(ny, r_ + k + 1), max(0, c_ - k), min(nx, c_ + k + 1)
+    qx_, qy_ = WX[r0:r1, c0:c1] - qx, WY[r0:r1, c0:c1] - qy
+    u = (qx_ * np.cos(th) + qy_ * np.sin(th)) / rad
+    v = (-qx_ * np.sin(th) + qy_ * np.cos(th)) / (rad * asp)
+    d = np.hypot(u, v) * (1 + 0.1 * pit_n[r0:r1, c0:c1])
+    lm = landm[r0:r1, c0:c1]
+    if (d < 1.2).sum() and not lm[d < 1.2].all():
+        continue
+    # уступы: глубина ступенями (как в карьере), стенки между ступенями крутые, дно ровное
+    f = 1 - np.clip((d - 0.45) / 0.55, 0, 1)
+    steps = 4
+    fs = (np.floor(f * steps) + np.clip((f * steps - np.floor(f * steps) - 0.7) / 0.3, 0, 1)) / steps
+    rim = float(np.median(elev_vis[r0:r1, c0:c1][(d > 0.95) & (d < 1.15)]))
+    pit = np.maximum(rim - depth * fs, 0.3)
+    spoil = 0.6 * np.clip(1 - np.abs(d - 1.12) / 0.14, 0, 1)  # отвалы по краю
+    e = elev_vis[r0:r1, c0:c1]
+    elev_vis[r0:r1, c0:c1] = np.where(d < 1.0, np.minimum(e, pit), e + spoil * lm)
+    m = (d < 0.98) & lm
+    quarry[r0:r1, c0:c1] |= m
+    quarry_id[r0:r1, c0:c1][m] = len(quarries)
+    quarries.append({"x": qx, "y": qy, "r": rad, "depth": depth, "rock": "marble"})
+
 # "plain" — равнина: суша без другого типа; "meadow" (луг) не выбирается здесь,
 # а раскладывается пятнами по равнине ниже
 CLASSES = ["plain", "steppe", "forest", "marsh", "sand", "rock", "meadow"]
@@ -648,42 +795,32 @@ def rnd(geom, nd=2):
 
 
 land_v = land.buffer(0)
-surface_feats = []
-NAMES = {"plain": "равнина", "meadow": "луг", "steppe": "степь", "marsh": "болото", "sand": "песок", "rock": "скалы"}
-surf_geoms = {}
-for k, name in enumerate(CLASSES):
-    if name in ("plain", "forest"):
-        continue  # равнина — подложка всей суши; лесной почвы больше нет
-    g = clean(mask_to_geom(cls == k).intersection(land_v))
-    surf_geoms[name] = g
-    surface_feats.append({"type": "Feature", "properties": {"layer": "surface", "kind": name, "name": NAMES[name]},
-                          "geometry": rnd(g)})
 
 # ---------- геология: коренные породы и месторождения ----------
-GEO = ["granite", "basalt", "limestone", "sandstone", "slate", "marble", "clay", "alluvium", "peat"]
+# Камень в игре — пять пород (решение автора игры, 2026-12-21): гранит, базальт, известняк,
+# песчаник — горы и скалы; мрамор — только карьеры. Сланца больше нет: его пояс отошёл граниту.
+GEO = ["granite", "basalt", "limestone", "sandstone", "marble", "clay", "alluvium", "peat"]
 GEO_NAMES = {"granite": "гранит", "basalt": "базальт", "limestone": "известняк", "sandstone": "песчаник",
-             "slate": "сланец", "marble": "мрамор", "clay": "глина", "alluvium": "аллювий (песок и галька)", "peat": "торф"}
+             "marble": "мрамор", "clay": "глина", "alluvium": "аллювий (песок и галька)", "peat": "торф"}
 ga, gb, gc = fbm([1500, 600, 220], [1, 0.5, 0.25]), fbm([1300, 500, 200], [1, 0.5, 0.25]), fbm([900, 350], [1, 0.5])
 gscore = np.stack([
-    ga * 1.3 - 0.6,                      # гранит — древние массивы
+    np.maximum(ga * 1.3 - 0.6, ga * 0.6 + gc * 1.1 - 0.95),  # гранит — древние массивы и пояс вокруг них
     gb * 1.4 - 0.9,                      # базальт — вулканические поля
     -ga * 0.9 + gc * 0.4 - 0.05,         # известняк — морские осадки
     -gb * 0.8 - gc * 0.5 - 0.15,         # песчаник
-    ga * 0.6 + gc * 1.1 - 0.95,          # сланец — метаморфический пояс у гранитов
-    ga * 0.5 - gc * 1.2 - 1.15,          # мрамор — метаморфизованный известняк
     -elev * 0.2 + ndimage.gaussian_filter(wet, 2) * 0.7 + 0.25,  # глина — низины
 ])
 for k in range(gscore.shape[0]):
     gscore[k] = ndimage.gaussian_filter(gscore[k], 2.0)
-geo = np.argmax(gscore, axis=0)
+geo = np.array([0, 1, 2, 3, 5])[np.argmax(gscore, axis=0)]
 if not rivers_union.is_empty:
     from shapely import contains_xy
     alluv = contains_xy(rivers_union.buffer(10), WX, WY) & landm & (elev < 12)
     geo[alluv] = GEO.index("alluvium")
 geo[(cls_geo == CLASSES.index("marsh")) & landm] = GEO.index("peat")
 geo[(cls_geo == CLASSES.index("sand")) & landm] = GEO.index("alluvium")
-HARD = ["granite", "basalt", "limestone", "sandstone", "slate", "marble"]
-HARD_W = np.array([0.24, 0.16, 0.22, 0.16, 0.13, 0.09])
+HARD = ["granite", "basalt", "limestone", "sandstone"]  # породы гор и скал (мрамор — карьеры)
+HARD_W = np.array([0.30, 0.18, 0.28, 0.24])
 # Зона месторождения горы или скал повторяет серое пятно «скалы» на карте, а не круг:
 # берём части полигона скал, которые касаются исходной области.
 rock_geo = clean(mask_to_geom(cls_pre == CLASSES.index("rock")).intersection(land_v))  # скалы на карте (без смеси на месте леса)
@@ -694,7 +831,7 @@ rock_parts = list(getattr(rock_geo, "geoms", [rock_geo]))
 # Вороного: каждой — ближайшая к её центру часть пятна, границы идут по цвету и между ними.
 from shapely.ops import voronoi_diagram
 from shapely.geometry import MultiPoint, Point
-_centers = [(m["x"], m["y"]) for m in mountains] + [(o["x"], o["y"]) for o in outcrops]
+_centers = [(m["x"], m["y"]) for m in mountains] + [(o["x"], o["y"]) for o in outcrops] + [(g["x"], g["y"]) for g in range_segs]
 _cells = {}
 for cell in voronoi_diagram(MultiPoint(_centers), envelope=land_v.envelope.buffer(500)).geoms:
     for c in _centers:
@@ -729,7 +866,51 @@ for o in outcrops:
     b = GEO[geo[int(rr), int(cc)]]
     o["rock"] = b if b in HARD else HARD[rng.choice(len(HARD), p=HARD_W)]
     geo[(outcrop_id >= 0) & (outcrop_id == outcrops.index(o))] = GEO.index(o["rock"])
+# Порода каждой клетки скал на карте: та гора, скала или звено базальтовой цепи, к которой клетка
+# ближе всего (с учётом их размера); вдали от них (пятна скал на месте бывшего леса) — коренная
+# порода местности. Та же порода — в слое геологии, так что тип клетки и геология согласованы.
+feat = mountains + outcrops + range_segs
+f_xy = np.array([(f["x"], f["y"]) for f in feat])
+f_r = np.array([f["r"] for f in feat])
+f_rock = np.array([HARD.index(f["rock"]) for f in feat])
+rock_m = landm & (cls == CLASSES.index("rock")) & ~quarry
+rr_, cc_ = np.nonzero(rock_m)
+dd_, kk_ = cKDTree(f_xy).query(np.c_[WX[rr_, cc_], WY[rr_, cc_]], k=8)
+rel = dd_ / f_r[kk_]
+pick = np.argmin(rel, axis=1)
+own = kk_[np.arange(len(kk_)), pick]
+near_ok = rel[np.arange(len(kk_)), pick] < 3.0
+regional = np.argmax(gscore[:4], axis=0)[rr_, cc_]
+rtype = np.full((ny, nx), -1, dtype=np.int8)
+rtype[rr_, cc_] = np.where(near_ok, f_rock[own], regional)
+rtype[range_id >= 0] = HARD.index("basalt")
+rtype[~rock_m] = -1
+geo[rtype >= 0] = np.array([GEO.index(h) for h in HARD])[rtype[rtype >= 0]]
+geo[quarry] = GEO.index("marble")
 geo = np.where(landm, geo, -1)
+
+# ---------- типы поверхности в данные ----------
+surface_feats = []
+NAMES = {"plain": "равнина", "meadow": "луг", "steppe": "степь", "marsh": "болото", "sand": "песок",
+         "granite": "гранитные горы", "basalt": "базальтовые горы", "limestone": "известняковые горы",
+         "sandstone": "песчаниковые горы", "marble": "мраморный карьер"}
+surf_geoms = {}
+
+
+def add_surface(name, mask):
+    g = clean(mask_to_geom(mask).intersection(land_v))
+    surf_geoms[name] = g
+    surface_feats.append({"type": "Feature", "properties": {"layer": "surface", "kind": name, "name": NAMES[name]},
+                          "geometry": rnd(g)})
+
+
+for k, name in enumerate(CLASSES):
+    if name in ("plain", "forest", "rock"):
+        continue  # равнина — подложка всей суши; лесной почвы больше нет; скалы — по породам ниже
+    add_surface(name, (cls == k) & ~quarry)
+for k, name in enumerate(HARD):
+    add_surface(name, rtype == k)
+add_surface("marble", quarry)
 
 geology_feats = []
 for k, name in enumerate(GEO):
@@ -741,7 +922,8 @@ for k, name in enumerate(GEO):
 
 # месторождения: что можно добывать и где
 RES = {
-    "stone": "камень", "iron": "железная руда", "copper": "медная руда", "tin": "оловянная руда",
+    "stone": "камень",  # прежний общий камень; теперь камень — по породам (ниже)
+    "granite": "гранит", "basalt": "базальт", "limestone": "известняк", "sandstone": "песчаник", "marble": "мрамор", "iron": "железная руда", "copper": "медная руда", "tin": "оловянная руда",
     "lead_silver": "свинцово-серебряная руда", "gold": "золото", "coal": "уголь", "salt": "соль",
     "clay": "глина", "sand": "песок", "gravel": "гравий", "peat": "торф", "guano": "гуано",
 }
@@ -750,7 +932,6 @@ ORES = {  # вероятность руды в горе данной пород�
     "basalt": [("iron", 0.35), ("copper", 0.22)],
     "limestone": [("lead_silver", 0.15), ("iron", 0.18)],
     "sandstone": [("coal", 0.30), ("iron", 0.15), ("salt", 0.08)],
-    "slate": [("copper", 0.15), ("gold", 0.10), ("lead_silver", 0.10)],
     "marble": [("lead_silver", 0.08)],
 }
 deposit_feats = []
@@ -770,13 +951,13 @@ def add_deposit(geom, resources, rock, origin, cx, cy):
 
 
 for i, m in enumerate(mountains):
-    res = ["stone"] + [r for r, p in ORES[m["rock"]] if rng.random() < p]
+    res = [m["rock"]] + [r for r, p in ORES[m["rock"]] if rng.random() < p]  # камень горы — её порода
     area = clean(mask_to_geom(mount_id == i), 3)
     if area.is_empty:
         area = shape({"type": "Point", "coordinates": [m["x"], m["y"]]}).buffer(m["r"] * 0.4)
     add_deposit(rock_patch(area, m["x"], m["y"]), res, m["rock"], "гора", m["x"], m["y"])
 for i, o in enumerate(outcrops):
-    res = ["stone"] + [r for r, p in ORES[o["rock"]] if rng.random() < p * 0.35]
+    res = [o["rock"]] + [r for r, p in ORES[o["rock"]] if rng.random() < p * 0.35]
     area = shape({"type": "Point", "coordinates": [o["x"], o["y"]]}).buffer(o["r"], 12)
     add_deposit(rock_patch(area, o["x"], o["y"]), res, o["rock"], "скалы", o["x"], o["y"])
 
@@ -809,6 +990,18 @@ for isl in land.geoms:
     if rng.random() < 0.5:
         c = isl.representative_point()
         add_deposit(isl.buffer(-1.5) if isl.buffer(-1.5).area > 3 else isl, ["guano"], "basalt", "птичий базар", c.x, c.y)
+
+# базальтовая цепь и мраморные карьеры — в конце, чтобы прежние месторождения не сдвинулись
+for i, g in enumerate(range_segs):
+    area = clean(mask_to_geom(range_id == i), 3)
+    if area.is_empty:
+        continue
+    res = ["basalt"] + [r for r, p in ORES["basalt"] if rng.random() < p * 0.6]
+    add_deposit(rock_patch(area, g["x"], g["y"]), res, "basalt", "гора", g["x"], g["y"])
+for i, q in enumerate(quarries):
+    area = clean(mask_to_geom(quarry_id == i), 3)
+    if not area.is_empty:
+        add_deposit(area, ["marble"], "marble", "мраморный карьер", q["x"], q["y"])
 
 BANDS = [2, 5, 10, 16, 24, 34]  # пороги высоты, инь
 relief_feats = []
@@ -899,6 +1092,8 @@ print("elev pct", np.percentile(elev_vis[landm], [10, 50, 90, 99]).round(1))
 print("grid", nx, ny, "max elev", round(float(elev_vis.max()), 1), "rivers", len(lines), "dry", sum(l["dry"] for l in lines), "lakes", len(lakes))
 print("surface цин:", areas, "land цин:", round(land.area / 60))
 print("mountains", len(mountains), "outcrops", len(outcrops), "deposits", len(deposit_feats))
+print("basalt range", round(RANGE_LEN), "yin,", len(range_segs), "segments; quarries", len(quarries), [round(q["r"]) for q in quarries])
+print("longest other mountain (yin, approx)", round(max(2 * 1.4 * m["r"] for m in mountains)))
 import collections
 print("geology цин:", {f["properties"]["kind"]: round(shape(f["geometry"]).area / 60) for f in geology_feats})
 print("resources:", collections.Counter(r for f in deposit_feats for r in f["properties"]["resources"]))

@@ -14,8 +14,13 @@
 import { ROW_H, hexCenter, formatCode } from '../coords.js';
 import { shoreKind } from '../shore.js';
 
-// drybed — сухое русло: суша по руслу реки, где воды нет (вода бывает только в паводок)
-export const SURFACES = [null, 'plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'drybed'];
+// drybed — сухое русло: суша по руслу реки, где воды нет (вода бывает только в паводок).
+// granite, basalt, limestone, sandstone — горы и скалы по породе камня; marble — мраморный карьер
+// (решение автора игры, 2026-12-21). rock — прежние скалы без породы: на карте их больше нет,
+// номер оставлен, чтобы старые сохранения читались.
+export const SURFACES = [null, 'plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'drybed', 'granite', 'basalt', 'limestone', 'sandstone', 'marble'];
+/** Горы и скалы по породе (и карьер мрамора): на дальнем плане карты — в доле скал. */
+export const STONE = ['granite', 'basalt', 'limestone', 'sandstone', 'marble'];
 export const WATERS = [null, 'sea', 'lake', 'river'];
 export const SURF_ID = Object.fromEntries(SURFACES.map((s, i) => [s, i]).filter(([s]) => s));
 export const WATER_ID = Object.fromEntries(WATERS.map((s, i) => [s, i]).filter(([s]) => s));

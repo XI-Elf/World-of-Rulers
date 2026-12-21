@@ -4,7 +4,7 @@
 import { parseCode, formatCode, fieldPath, neighbor, neighbors, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { $, esc, fmt, loadWorld } from './common.js';
 import { RESOURCE_NAMES } from './surface.js';
-import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf } from './cellinfo.js';
+import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf, hash01 } from './cellinfo.js';
 import { shoreKind, NO_SHORE } from './shore.js';
 import { fieldPhotoUrl, paintField } from './fieldart.js';
 import { textureOf, textureUrl } from './textures.js';
@@ -14,9 +14,10 @@ import { t, plural, initPage, onLangChange } from './i18n.js';
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
-const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
+const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#8c877e', basalt: '#8c877e', limestone: '#8c877e', sandstone: '#8c877e', marble: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 // побережье и берег своих рисунков не имеют: выглядят как их поверхность (равнина, луг, степь…)
 const looksAs = (terrain, a) => ((terrain === 'coast' || terrain === 'bank') && a?.surface ? a.surface : terrain);
+const MINI_NOISE = 0.07; // наибольшая разница яркости клетки на мини-карте (доля белого или чёрного)
 const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60; // площадь клетки в цинах (1 цин = 60 кв. иней)
 
 function showError(code, err) {
@@ -73,7 +74,11 @@ function drawMini(world, x, y, w) {
     if (tex) used.add(tex);
     // гексы чуть внахлёст и без контуров: текстуры читаются одной сплошной поверхностью
     const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[looksAs(terrain, a)]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
-    return h.ring && code ? `<a href="/map/${code}">${poly}</a>` : poly;
+    // лёгкий шум по клеткам (просьба автора игры, 2026-12-21): каждая клетка чуть светлее или темнее
+    // соседних, чтобы соседние клетки одного типа различались; постоянный для клетки
+    const v = hash01(h.x, h.y, 31) * 2 - 1;
+    const tint = `<polygon points="${pts(cx, cy)}" fill="${v > 0 ? '#fff' : '#000'}" fill-opacity="${(Math.abs(v) * MINI_NOISE).toFixed(3)}" pointer-events="none"/>`;
+    return h.ring && code ? `<a href="/map/${code}">${poly}${tint}</a>` : poly + tint;
   }).join('');
   // мини-карта — шестиугольник с прямыми гранями по силуэту группы из 19 клеток (ряды 3-4-5-4-3):
   // плоский верх и низ, вершины слева и справа в крайних клетках среднего ряда. Радиус 7/3 —

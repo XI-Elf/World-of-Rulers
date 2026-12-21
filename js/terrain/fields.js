@@ -289,7 +289,7 @@ export class VisualFields {
         const ii = Math.floor((X - DOMAIN.x0) / C2) - a0;
         if (ii < 0 || ii >= w) continue;
         const k = jj * w + ii, b = cells[y * sw + x], sf = b & 15, wt = (b >> 4) & 3;
-        if (sf) { fr[k * 6 + (sf === 7 ? 5 : sf) - 1]++; cnt[k]++; } // сухое русло — в долю песка
+        if (sf) { fr[k * 6 + (sf === 7 ? 4 : sf >= 8 ? 5 : sf - 1)]++; cnt[k]++; } // сухое русло — в долю песка, породы — в долю скал
         if (wt === 1 || wt === 2) { nw[k]++; if (wt === 2) nl[k]++; }
       }
     }

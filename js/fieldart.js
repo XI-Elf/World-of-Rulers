@@ -7,6 +7,8 @@ const FIELD_PHOTOS = Object.freeze({
   plain: 'plain', meadow: 'meadow', steppe: 'steppe', marsh: 'marsh',
   sand: 'sand', rock: 'rock', sea: 'sea', lake: 'lake',
   drybed: 'sand',
+  // горы по породам и карьер мрамора: своих фото пока нет — фото скал
+  granite: 'rock', basalt: 'rock', limestone: 'rock', sandstone: 'rock', marble: 'rock',
   forest: 'forest', // запас: лесной почвы пока нет на карте
   outside: 'sea',
 });

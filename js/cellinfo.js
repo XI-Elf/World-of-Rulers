@@ -35,7 +35,12 @@ export const TERRAIN = {
   steppe: terrain('steppe', 2, ['pasture', 'horses']),
   marsh: terrain('marsh', 1, ['peat', 'reed']),
   sand: terrain('sand', 1, ['sanddig']),
-  rock: terrain('rock', 1, ['quarry', 'mine']),
+  rock: terrain('rock', 1, ['quarry', 'mine']), // прежние скалы без породы (старые сохранения)
+  granite: terrain('granite', 1, ['quarry', 'mine']),
+  basalt: terrain('basalt', 1, ['quarry', 'mine']),
+  limestone: terrain('limestone', 1, ['quarry', 'mine']),
+  sandstone: terrain('sandstone', 1, ['quarry', 'mine']),
+  marble: terrain('marble', 1, ['quarry']),
   coast: terrain('coast', 2, ['fishing', 'sailing', 'pasture']),
   bank: terrain('bank', 3, ['fishing', 'mill', 'pasture', 'plough']),
   drybed: terrain('drybed', 1, ['sanddig', 'pasture']),
