@@ -48,8 +48,15 @@ export function parsePath(pathname) {
   return r;
 }
 
-/** Первое предложение текста — короткое описание в строке списка. */
-export function firstSentence(s) {
+/**
+ * Первое предложение текста — короткое описание в строке списка. Если текст начинается
+ * с названия («Гранитные горы: твёрдая…»), название рядом уже есть, и оно отбрасывается.
+ */
+export function firstSentence(s, title = '') {
+  if (title && s.startsWith(`${title}:`)) {
+    const rest = s.slice(title.length + 1).trimStart();
+    s = rest.charAt(0).toLocaleUpperCase() + rest.slice(1);
+  }
   const m = /^.*?[.!?](?=\s|$)/s.exec(s);
   return m ? m[0] : s;
 }

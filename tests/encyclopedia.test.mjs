@@ -51,6 +51,7 @@ test('энциклопедия: дерево разделов, адреса и �
   assert.equal(parsePath('/encyclopedia/units/x').path, '/encyclopedia/units');
   assert.equal(parsePath('/encyclopedia/chronology').path, '/encyclopedia');
   assert.equal(firstSentence('Flat land. More text.'), 'Flat land.');
+  assert.equal(firstSentence('Гранитные горы: твёрдая порода. Ещё.', 'Гранитные горы'), 'Твёрдая порода.');
 });
 
 test('энциклопедия: картинки предметов существуют', async () => {

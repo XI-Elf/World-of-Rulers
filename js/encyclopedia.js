@@ -22,14 +22,14 @@ const pic = (item, big) => {
 function sectionPage(sec) {
   const node = TREE[sec];
   if (!node) return `<p class="enc-empty">${t('enc.empty')}</p>`;
-  const shots = node.subs.flatMap((s) => s.items).filter((i) => i.thumb).slice(0, 3);
+  const shots = node.subs.map((s) => s.items.find((i) => i.thumb)).filter(Boolean).slice(0, 3); // по одной из подразделов
   return `${shots.length ? `<div class="enc-strip">${shots.map((i) => pic(i)).join('')}</div>` : ''}
     <p class="enc-intro">${t(node.intro)}</p>
     ${node.subs.map((s) => link(`/encyclopedia/${sec}/${s.key}`, 'enc-btn', t(`enc.sub.${s.key}`))).join('')}`;
 }
 
 const subPage = (sec, sub) => `<div class="enc-list">${sub.items.map((i) => link(`/encyclopedia/${sec}/${sub.key}/${i.key}`, 'enc-row',
-  `${pic(i)}<span class="enc-row-t"><b>${t(i.title)}</b><span>${firstSentence(t(i.text))}</span></span>`)).join('')}</div>`;
+  `${pic(i)}<span class="enc-row-t"><b>${t(i.title)}</b><span>${firstSentence(t(i.text), t(i.title))}</span></span>`)).join('')}</div>`;
 
 const itemPage = (item) => `${pic(item, true)}<p class="enc-text">${t(item.text)}</p>`;
 
