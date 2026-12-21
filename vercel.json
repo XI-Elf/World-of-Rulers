@@ -1,6 +1,8 @@
 {
   "rewrites": [
     { "source": "/map", "destination": "/index.html" },
-    { "source": "/map/:path*", "destination": "/cell.html" }
+    { "source": "/map/:path*", "destination": "/cell.html" },
+    { "source": "/encyclopedia", "destination": "/encyclopedia.html" },
+    { "source": "/encyclopedia/:path*", "destination": "/encyclopedia.html" }
   ]
 }
