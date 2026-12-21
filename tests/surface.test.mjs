@@ -93,3 +93,24 @@ test('горы по породам: базальт — самая длинная
   const q = marble[0].properties.center;
   assert.equal(s.at(q[0], q[1]).surface, 'marble');
 });
+
+test('кратеры на равнинах: чаша ниже вала, тип поверхности не меняется', async () => {
+  const { gunzipSync } = await import('node:zlib');
+  const meta = read('elevation.json');
+  const buf = gunzipSync(readFileSync(new URL('../data/elevation.bin.gz', import.meta.url)));
+  const q = new Uint16Array(buf.buffer, buf.byteOffset, buf.length / 2);
+  const h = (x, y) => {
+    const i = Math.round((x - meta.origin[0]) / meta.cell), j = Math.round((y - meta.origin[1]) / meta.cell);
+    return q[j * meta.nx + i] * meta.scale;
+  };
+  const craters = fc.features.filter((f) => f.properties.layer === 'landform' && f.properties.kind === 'crater');
+  assert.ok(craters.length >= 3, String(craters.length));
+  for (const f of craters) {
+    const ring = f.geometry.coordinates[0];
+    const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length, cy = ring.reduce((a, p) => a + p[1], 0) / ring.length;
+    const r = f.properties.radius_yin;
+    const rim = Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => h(cx + Math.cos(k * Math.PI / 4) * r, cy + Math.sin(k * Math.PI / 4) * r)));
+    assert.ok(rim - h(cx, cy) > 2, `${f.properties.name}: вал ${rim}, дно ${h(cx, cy)}`);
+    assert.ok(!['granite', 'basalt', 'limestone', 'sandstone', 'marble'].includes(s.at(cx, cy).surface));
+  }
+});

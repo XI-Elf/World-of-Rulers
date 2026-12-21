@@ -675,6 +675,57 @@ for _ in range(2000):
     quarry_id[r0:r1, c0:c1][m] = len(quarries)
     quarries.append({"x": qx, "y": qy, "r": rad, "depth": round(rim - float(pit.min()), 1), "rock": "marble"})
 
+# ---------- кратеры на равнинах ----------
+# По просьбе автора игры (2026-12-21): кроме мраморных карьеров — несколько больших кратеров.
+# Круглая чаша с ровным дном, крутой внутренней стенкой и валом по краю, снаружи вал полого
+# сходит на нет. Тип поверхности внутри не меняется (равнина, луг, степь), меняется только рельеф
+# (elev_vis). Отдельный генератор crng.
+crng = np.random.default_rng(SEED + 8)
+craters = []
+c_ok = (landm & (dist_now > 130) & (river_d > 60) & (elev_vis > 3) & (elev_vis < 25)
+        & (ndimage.gaussian_filter(wet, 3) < 0.45) & (ndimage.gaussian_filter(woods, 3) < 0.35))
+c_ok &= ndimage.maximum_filter(flat, size=int(60 / C)) < 0.15
+c_cand = np.argwhere(c_ok)
+crater_n = fbm([40, 16], [1, 0.5], crng)
+for _ in range(3000):
+    if len(craters) >= 6 or not len(c_cand):
+        break
+    r_, c_ = c_cand[crng.integers(len(c_cand))]
+    cx, cy = to_world(r_ + 0.5, c_ + 0.5)
+    rad = float(crng.uniform(45, 80))
+    if river_d[r_, c_] < rad * 1.3 or dist_now[r_, c_] < rad * 2.0:
+        rad = float(min(river_d[r_, c_] / 1.3, dist_now[r_, c_] / 2.0))
+        if rad < 40:
+            continue
+    if any(np.hypot(cx - q["x"], cy - q["y"]) < rad + q["r"] + 120 for q in quarries + craters):
+        continue
+    if any(np.hypot(cx - c["x"], cy - c["y"]) < 380 for c in craters):
+        continue
+    k = int(np.ceil(rad * 2.0 / C)) + 2
+    r0, r1, c0, c1 = max(0, r_ - k), min(ny, r_ + k + 1), max(0, c_ - k), min(nx, c_ + k + 1)
+    d = np.hypot(WX[r0:r1, c0:c1] - cx, WY[r0:r1, c0:c1] - cy) / rad
+    d = d * (1 + 0.05 * crater_n[r0:r1, c0:c1])
+    lm = landm[r0:r1, c0:c1]
+    if (d < 1.9).sum() and not lm[d < 1.9].all():
+        continue
+    # мелкие скалы могут остаться внутри кратера; горы и базальтовая цепь — нет
+    if quarry[r0:r1, c0:c1][d < 1.9].any() or (mount_id[r0:r1, c0:c1] >= 0)[d < 1.4].any() or (range_id[r0:r1, c0:c1] >= 0)[d < 1.6].any():
+        continue
+    depth = float(crng.uniform(3.0, 5.0))
+    rim_h = float(crng.uniform(1.4, 2.4))
+    base = float(np.median(elev_vis[r0:r1, c0:c1][(d > 1.8) & (d < 2.0)]))
+    if base - depth < 0.6:
+        continue
+    bowl = base - depth * (1 - np.clip((d - 0.45) / 0.55, 0, 1) ** 2)       # ровное дно и стенка
+    rim = rim_h * np.exp(-((d - 1.0) / 0.12) ** 2)                          # вал по краю
+    ejecta = rim_h * 0.55 * np.clip(1 - (d - 1.0) / 0.9, 0, 1) ** 2 * (d > 1.0)  # пологий внешний склон
+    shape_ = np.where(d < 1.0, bowl + rim, base + np.maximum(rim, ejecta))
+    w = np.clip((1.95 - d) / 0.15, 0, 1)  # мягко сшить с местностью на краю
+    e = elev_vis[r0:r1, c0:c1]
+    e_new = np.where(d < 1.0, shape_, e + (shape_ - base))
+    elev_vis[r0:r1, c0:c1] = np.where(lm, e * (1 - w) + e_new * w, e)
+    craters.append({"x": cx, "y": cy, "r": rad, "depth": round(depth, 1), "rim": round(rim_h, 1)})
+
 # "plain" — равнина: суша без другого типа; "meadow" (луг) не выбирается здесь,
 # а раскладывается пятнами по равнине ниже
 CLASSES = ["plain", "steppe", "forest", "marsh", "sand", "rock", "meadow"]
@@ -1047,6 +1098,10 @@ for f in river_feats:
     f["geometry"] = rnd(shape(f["geometry"]))
 water_feats += river_feats
 
+# формы рельефа (только для справки: на тип клеток не влияют) — кратеры на равнинах
+landform_feats = [{"type": "Feature", "properties": {"layer": "landform", "kind": "crater", "name": f"кратер {i + 1}",
+                   "radius_yin": round(c["r"], 1), "depth_yin": c["depth"], "rim_yin": c["rim"]},
+                   "geometry": rnd(Point(c["x"], c["y"]).buffer(c["r"], 32))} for i, c in enumerate(craters)]
 land_feat = {"type": "Feature", "properties": {"layer": "land", "kind": "land", "name": "суша (равнина по умолчанию)"},
              "geometry": cont_geom}
 out = {
@@ -1056,7 +1111,7 @@ out = {
     "bbox": [x0, y0, round(x0 + nx * C, 2), round(y0 + ny * C, 2)],
     "relief_bands_yin": BANDS,
     "seed": SEED,
-    "features": water_feats[:1] + [land_feat] + surface_feats + relief_feats + water_feats[1:] + geology_feats + deposit_feats,
+    "features": water_feats[:1] + [land_feat] + surface_feats + relief_feats + water_feats[1:] + geology_feats + deposit_feats + landform_feats,
 }
 (DATA / "surface.geojson").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
@@ -1093,6 +1148,7 @@ print("grid", nx, ny, "max elev", round(float(elev_vis.max()), 1), "rivers", len
 print("surface цин:", areas, "land цин:", round(land.area / 60))
 print("mountains", len(mountains), "outcrops", len(outcrops), "deposits", len(deposit_feats))
 print("basalt range", round(RANGE_LEN), "yin,", len(range_segs), "segments; quarries", len(quarries), [(round(q["r"]), q["depth"]) for q in quarries])
+print("craters", [(round(c["r"]), c["depth"], c["rim"]) for c in craters])
 print("longest other mountain (yin, approx)", round(max(2 * 1.4 * m["r"] for m in mountains)))
 import collections
 print("geology цин:", {f["properties"]["kind"]: round(shape(f["geometry"]).area / 60) for f in geology_feats})
