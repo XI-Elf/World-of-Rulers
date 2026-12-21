@@ -4,13 +4,16 @@
 // Скрэб, солончак и дюны лежат про запас: на карте этих типов пока нет.
 // plain_alt — равнина из первого набора автора: на общей карте (WebGL) смешивается пятнами с plain.
 export const TEXTURES = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake', 'scrub', 'saltmarsh', 'dunes', 'plain_alt'];
-// Горы по породам и мраморный карьер (2026-12-21): своих рисунков автора у них пока нет, поэтому
-// они временно показываются текстурой скал. Когда автор пришлёт рисунок породы, файл кладётся
-// в textures/<порода>.webp, а строка породы убирается отсюда.
-export const PENDING = { granite: 'rock', basalt: 'rock', limestone: 'rock', sandstone: 'rock', marble: 'rock' };
+// Горы по породам и мраморный карьер: рисунки автора (21.12.2026). На мини-карте у них свои,
+// более крупные и простые рисунки (textures/mini/), на общей карте — textures/<порода>.webp.
 TEXTURES.push('granite', 'basalt', 'limestone', 'sandstone', 'marble');
+const MINI = new Set(['granite', 'basalt', 'limestone', 'sandstone', 'marble']);
+// Тип без своего рисунка может временно брать чужой: PENDING = { тип: 'rock' }. Сейчас таких нет.
+export const PENDING = {};
 const fileOf = (key) => PENDING[key] || key;
 export const textureUrl = (key) => `/textures/${fileOf(key)}.webp`;
+/** Рисунок для мини-карты страницы клетки: свой, если есть, иначе тот же, что на общей карте. */
+export const miniTextureUrl = (key) => (MINI.has(key) ? `/textures/mini/${key}.webp` : textureUrl(key));
 /** Тип клетки → текстура: река на карте и мини-карте — вода моря. */
 // река — узором моря; сухое русло — песка. Побережье и берег своих текстур не имеют —
 // мини-карта берёт текстуру их поверхности (js/cell.js).

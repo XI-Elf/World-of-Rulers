@@ -7,14 +7,14 @@ import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf, hash01 } from './cellinfo.js';
 import { shoreKind, NO_SHORE } from './shore.js';
 import { fieldPhotoUrl, paintField } from './fieldart.js';
-import { textureOf, textureUrl } from './textures.js';
+import { textureOf, miniTextureUrl } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
 const open = (path) => location.assign(path); // новая страница, та же вкладка
-const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#8c877e', basalt: '#8c877e', limestone: '#8c877e', sandstone: '#8c877e', marble: '#8c877e', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
+const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#977f76', basalt: '#3d3c3d', limestone: '#dbc2a2', sandstone: '#c27647', marble: '#e7e7ea', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 // побережье и берег своих рисунков не имеют: выглядят как их поверхность (равнина, луг, степь…)
 const looksAs = (terrain, a) => ((terrain === 'coast' || terrain === 'bank') && a?.surface ? a.surface : terrain);
 const MINI_NOISE = 0.07; // наибольшая разница яркости клетки на мини-карте (доля белого или чёрного)
@@ -91,7 +91,7 @@ function drawMini(world, x, y, w) {
   // текстуры бесшовные, плитка — одна картинка
   const TW = 3, TH = (TW * 1533) / 1026;
   const mx = ((c0.X % TW) + TW) % TW, my = ((c0.Y % TH) + TH) % TH;
-  const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH.toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})"><image href="${textureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none"/></pattern>`).join('');
+  const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH.toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})"><image href="${miniTextureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none"/></pattern>`).join('');
   $('mini').innerHTML = `<defs>${defs}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}</g>
     <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;

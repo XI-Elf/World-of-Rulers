@@ -13,14 +13,13 @@ const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI 
 // разрешении. Размер пикселя текстуры в мире подбирается под масштаб степенью двойки так,
 // чтобы на экране он был не больше одного физического пикселя: текстура чёткая при любом
 // зуме, в том числе на самом крупном (там — 1/256 иня на пиксель текстуры).
-// горы по породам и карьер мрамора пока берут картинку скал (js/textures.js, PENDING)
 const TEX_KINDS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake', 'granite', 'basalt', 'limestone', 'sandstone', 'marble'];
 const STYLE = {
   land: '#cfc48a',
   plain: '#cfc48a', meadow: '#b5c37a', steppe: '#d9c58f', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
   lake: '#3a7093', river: '#3a7093', drybed: '#b99a6a',
-  // цвет — только пока текстура не загрузилась: тот же, что у скал
-  granite: '#a49d92', basalt: '#a49d92', limestone: '#a49d92', sandstone: '#a49d92', marble: '#a49d92',
+  // цвет — пока текстура не загрузилась (средний цвет рисунка автора)
+  granite: '#9c8c7d', basalt: '#3c3b3a', limestone: '#bfaa8a', sandstone: '#bc7d4c', marble: '#d7d7d8',
 };
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
 export const RESOURCE_COLORS = { stone: '#8c8577', granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', marble: '#f2eee8', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead_silver: '#5f6b7a', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };

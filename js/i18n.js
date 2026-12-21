@@ -36,7 +36,6 @@ const D = {
     'legend.geology': 'Geology (“G” button on the map)',
     'legend.deposits': 'Deposits (diamonds on the map)',
     'legend.water': 'water',
-    'legend.stone': 'mountains and marble quarries',
     'hover': '{code} · cell x {x}, row {y} · {kind}',
     'kind.land': 'land', 'kind.water': 'water', 'kind.outside': 'beyond the map edge',
 
@@ -115,7 +114,6 @@ const D = {
     'legend.geology': 'Геологія (кнопка «Г» на карті)',
     'legend.deposits': 'Родовища (ромби на карті)',
     'legend.water': 'вода',
-    'legend.stone': 'гори та мармурові кар’єри',
     'hover': '{code} · клітинка x {x}, ряд {y} · {kind}',
     'kind.land': 'суходіл', 'kind.water': 'вода', 'kind.outside': 'за краєм карти',
 
@@ -194,7 +192,6 @@ const D = {
     'legend.geology': 'Геология (кнопка «Г» на карте)',
     'legend.deposits': 'Месторождения (ромбы на карте)',
     'legend.water': 'вода',
-    'legend.stone': 'горы и мраморные карьеры',
     'hover': '{code} · клетка x {x}, ряд {y} · {kind}',
     'kind.land': 'суша', 'kind.water': 'вода', 'kind.outside': 'за краем карты',
 
