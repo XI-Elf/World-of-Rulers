@@ -634,7 +634,7 @@ gy_v, gx_v = np.gradient(ndimage.gaussian_filter(elev_vis, 2), C)
 flat = np.hypot(gx_v, gy_v)
 rock_d = ndimage.distance_transform_edt(~rocky) * C
 # равнина, луг или степь: не сырая низина (болото) и не бывший лес (там пёстрая смесь типов)
-q_ok = (landm & (dist_now > 75) & (river_d > 50) & (rock_d > 55) & (elev_vis < 16)
+q_ok = (landm & (dist_now > 75) & (river_d > 50) & (rock_d > 55) & (elev_vis > 4) & (elev_vis < 18)  # есть куда углубиться
         & (ndimage.gaussian_filter(wet, 3) < 0.45) & (ndimage.gaussian_filter(woods, 3) < 0.35))
 q_ok &= ndimage.maximum_filter(flat, size=int(30 / C)) < 0.09  # ровно на всю ширину карьера
 q_cand = np.argwhere(q_ok)
@@ -650,7 +650,7 @@ for _ in range(2000):
     if any(np.hypot(qx - q["x"], qy - q["y"]) < 420 for q in quarries):
         continue
     rad = float(qrng.uniform(26, 42))
-    depth = float(qrng.uniform(3.5, 6.0))
+    depth = float(qrng.uniform(5.0, 8.0))
     th, asp = float(qrng.uniform(0, np.pi)), float(qrng.uniform(0.72, 1.0))
     k = int(np.ceil(rad * 1.5 / C)) + 2
     r0, r1, c0, c1 = max(0, r_ - k), min(ny, r_ + k + 1), max(0, c_ - k), min(nx, c_ + k + 1)
@@ -673,7 +673,7 @@ for _ in range(2000):
     m = (d < 0.98) & lm
     quarry[r0:r1, c0:c1] |= m
     quarry_id[r0:r1, c0:c1][m] = len(quarries)
-    quarries.append({"x": qx, "y": qy, "r": rad, "depth": depth, "rock": "marble"})
+    quarries.append({"x": qx, "y": qy, "r": rad, "depth": round(rim - float(pit.min()), 1), "rock": "marble"})
 
 # "plain" — равнина: суша без другого типа; "meadow" (луг) не выбирается здесь,
 # а раскладывается пятнами по равнине ниже
@@ -1092,7 +1092,7 @@ print("elev pct", np.percentile(elev_vis[landm], [10, 50, 90, 99]).round(1))
 print("grid", nx, ny, "max elev", round(float(elev_vis.max()), 1), "rivers", len(lines), "dry", sum(l["dry"] for l in lines), "lakes", len(lakes))
 print("surface цин:", areas, "land цин:", round(land.area / 60))
 print("mountains", len(mountains), "outcrops", len(outcrops), "deposits", len(deposit_feats))
-print("basalt range", round(RANGE_LEN), "yin,", len(range_segs), "segments; quarries", len(quarries), [round(q["r"]) for q in quarries])
+print("basalt range", round(RANGE_LEN), "yin,", len(range_segs), "segments; quarries", len(quarries), [(round(q["r"]), q["depth"]) for q in quarries])
 print("longest other mountain (yin, approx)", round(max(2 * 1.4 * m["r"] for m in mountains)))
 import collections
 print("geology цин:", {f["properties"]["kind"]: round(shape(f["geometry"]).area / 60) for f in geology_feats})
