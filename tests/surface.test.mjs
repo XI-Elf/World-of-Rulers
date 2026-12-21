@@ -9,7 +9,7 @@ const s = new Surface(fc);
 
 test('GeoJSON поверхности: море, суша, типы, высоты, озёра, реки', () => {
   const kinds = new Set(fc.features.map((f) => `${f.properties.layer}:${f.properties.kind}`));
-  for (const k of ['water:sea', 'land:land', 'surface:steppe', 'surface:meadow', 'surface:marsh', 'surface:sand', 'surface:granite', 'surface:basalt', 'surface:limestone', 'surface:sandstone', 'surface:marble', 'relief:elevation', 'water:lake', 'water:river']) {
+  for (const k of ['water:sea', 'land:land', 'surface:steppe', 'surface:meadow', 'surface:marsh', 'surface:sand', 'surface:granite', 'surface:basalt', 'surface:limestone', 'surface:sandstone', 'surface:marble', 'surface:clay', 'relief:elevation', 'water:lake', 'water:river']) {
     assert.ok(kinds.has(k), k);
   }
 });
@@ -46,6 +46,7 @@ test('геология покрывает сушу, месторождения �
   const res = new Set(dep.flatMap((f) => f.properties.resources));
   for (const r of ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'iron', 'copper', 'tin', 'gold', 'coal', 'salt', 'clay', 'sand', 'peat']) assert.ok(res.has(r), r);
   assert.ok(!res.has('stone'), 'камень — по породам');
+  assert.ok(!res.has('gravel'), 'гравия нет');
   // горы и скалы разбросаны по всему материку: в каждой полосе по 600 иней с запада на восток есть месторождение камня
   const STONE = ['granite', 'basalt', 'limestone', 'sandstone', 'marble'];
   const xs = dep.filter((f) => f.properties.resources.some((r) => STONE.includes(r))).map((f) => f.properties.center[0]);
@@ -113,4 +114,11 @@ test('кратеры на равнинах: чаша ниже вала, тип �
     assert.ok(rim - h(cx, cy) > 2, `${f.properties.name}: вал ${rim}, дно ${h(cx, cy)}`);
     assert.ok(!['granite', 'basalt', 'limestone', 'sandstone', 'marble'].includes(s.at(cx, cy).surface));
   }
+});
+
+test('глина — тип поверхности: клетки в местах добычи глины', () => {
+  const clay = fc.features.filter((f) => f.properties.layer === 'deposit' && f.properties.origin === 'глиняный карьер');
+  assert.ok(clay.length >= 20, String(clay.length));
+  const hits = clay.filter((f) => s.at(...f.properties.center).surface === 'clay').length;
+  assert.ok(hits >= clay.length * 0.8, `${hits} из ${clay.length}`);
 });

@@ -5,8 +5,8 @@ import { named } from './i18n.js';
 // названия на текущем языке интерфейса (js/i18n.js)
 // камень — пять пород (2026-12-21); сланца и общего «камня» в данных больше нет (их ключи в i18n оставлены)
 export const GEOLOGY_NAMES = named('geo', ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay', 'alluvium', 'peat']);
-export const RESOURCE_NAMES = named('res', ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'iron', 'copper', 'tin', 'lead_silver', 'gold', 'coal', 'salt', 'clay', 'sand', 'gravel', 'peat', 'guano']);
-export const SURFACE_NAMES = named('surface', ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'coast', 'bank', 'drybed', 'granite', 'basalt', 'limestone', 'sandstone', 'marble']);
+export const RESOURCE_NAMES = named('res', ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'iron', 'copper', 'tin', 'lead_silver', 'gold', 'coal', 'salt', 'clay', 'sand', 'peat', 'guano']); // гравия в игре нет (2026-12-21)
+export const SURFACE_NAMES = named('surface', ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'coast', 'bank', 'drybed', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay']);
 
 function bboxOf(rings) {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;

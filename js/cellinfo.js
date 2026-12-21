@@ -41,6 +41,7 @@ export const TERRAIN = {
   limestone: terrain('limestone', 1, ['quarry', 'mine']),
   sandstone: terrain('sandstone', 1, ['quarry', 'mine']),
   marble: terrain('marble', 1, ['quarry']),
+  clay: terrain('clay', 2, ['claydig']),
   coast: terrain('coast', 2, ['fishing', 'sailing', 'pasture']),
   bank: terrain('bank', 3, ['fishing', 'mill', 'pasture', 'plough']),
   drybed: terrain('drybed', 1, ['sanddig', 'pasture']),

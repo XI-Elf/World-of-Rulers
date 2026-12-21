@@ -978,17 +978,20 @@ ORES = {  # вероятность руды в горе данной пород�
 deposit_feats = []
 
 
-def add_deposit(geom, resources, rock, origin, cx, cy):
+def add_deposit(geom, resources, rock, origin, cx, cy, keep=True):
+    """keep=False — место считается (случайности расходуются как прежде), но в данные не идёт."""
     geom = geom.intersection(land_v)
     if geom.geom_type == "GeometryCollection":  # пересечение может дать линии и точки — берём только площадь
         polys = [g for g in geom.geoms if g.geom_type in ("Polygon", "MultiPolygon")]
         geom = unary_union(polys) if polys else Polygon()
     if geom.is_empty or geom.area < 3:
         return
-    deposit_feats.append({"type": "Feature", "properties": {
+    f = {"type": "Feature", "properties": {
         "layer": "deposit", "kind": resources[0], "resources": resources,
         "name": ", ".join(RES[r] for r in resources), "rock": rock, "origin": origin,
-        "richness": int(rng.integers(1, 4)), "center": [round(cx, 1), round(cy, 1)]}, "geometry": rnd(geom)})
+        "richness": int(rng.integers(1, 4)), "center": [round(cx, 1), round(cy, 1)]}, "geometry": rnd(geom)}
+    if keep:
+        deposit_feats.append(f)
 
 
 for i, m in enumerate(mountains):
@@ -1003,7 +1006,7 @@ for i, o in enumerate(outcrops):
     add_deposit(rock_patch(area, o["x"], o["y"]), res, o["rock"], "скалы", o["x"], o["y"])
 
 
-def spots(mask, n, rmin, rmax, res, rock, origin, min_d=60):
+def spots(mask, n, rmin, rmax, res, rock, origin, min_d=60, keep=True):
     idx = np.argwhere(mask)
     placed = []
     for _ in range(n * 30):
@@ -1015,12 +1018,13 @@ def spots(mask, n, rmin, rmax, res, rock, origin, min_d=60):
             continue
         placed.append((x, y))
         g = shape({"type": "Point", "coordinates": [x, y]}).buffer(float(rng.uniform(rmin, rmax)), 12)
-        add_deposit(g, res, rock, origin, x, y)
+        add_deposit(g, res, rock, origin, x, y, keep)
 
 
 spots((geo == GEO.index("clay")) & landm, 140, 6, 16, ["clay"], "clay", "глиняный карьер")
 spots((geo == GEO.index("alluvium")) & landm & (dist < 14), 70, 5, 12, ["sand"], "alluvium", "песчаный берег")
-spots((geo == GEO.index("alluvium")) & landm & (dist >= 14), 60, 5, 12, ["gravel"], "alluvium", "речная галька")
+# гравия в игре нет (решение автора игры, 2026-12-21): места считаются, чтобы прочие не сдвинулись, но в данные не идут
+spots((geo == GEO.index("alluvium")) & landm & (dist >= 14), 60, 5, 12, ["gravel"], "alluvium", "речная галька", keep=False)
 spots((geo == GEO.index("alluvium")) & landm & (dist >= 14) & (elev > 3), 8, 4, 8, ["gold"], "alluvium", "россыпное золото", 300)
 spots((geo == GEO.index("peat")) & landm, 70, 6, 15, ["peat"], "peat", "торфяник")
 spots(landm & (dist < 8) & (elev < 1.2) & (dry > 0.3), 22, 5, 10, ["salt"], "clay", "соляные выпарки", 150)
@@ -1043,6 +1047,17 @@ for i, q in enumerate(quarries):
     area = clean(mask_to_geom(quarry_id == i), 3)
     if not area.is_empty:
         add_deposit(area, ["marble"], "marble", "мраморный карьер", q["x"], q["y"])
+
+# глина — отдельный тип поверхности (решение автора игры, 2026-12-21): пятна глиняных карьеров
+# становятся клетками «глина» (и остаются местом добычи глины); на горах и в карьерах мрамора её нет
+clay_g = unary_union([shape(f["geometry"]) for f in deposit_feats if f["properties"]["origin"] == "глиняный карьер"])
+for k in HARD + ["marble"]:
+    clay_g = clay_g.difference(surf_geoms[k].buffer(0.5))
+clay_g = clean(clay_g.intersection(land_v), 3)
+surf_geoms["clay"] = clay_g
+NAMES["clay"] = "глина"
+surface_feats.append({"type": "Feature", "properties": {"layer": "surface", "kind": "clay", "name": "глина"},
+                      "geometry": rnd(clay_g)})
 
 BANDS = [2, 5, 10, 16, 24, 34]  # пороги высоты, инь
 relief_feats = []

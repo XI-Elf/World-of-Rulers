@@ -6,10 +6,10 @@
 export const TEXTURES = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake', 'scrub', 'saltmarsh', 'dunes', 'plain_alt'];
 // Горы по породам и мраморный карьер: рисунки автора (21.12.2026). На мини-карте у них свои,
 // более крупные и простые рисунки (textures/mini/), на общей карте — textures/<порода>.webp.
-TEXTURES.push('granite', 'basalt', 'limestone', 'sandstone', 'marble');
+TEXTURES.push('granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay');
 const MINI = new Set(['granite', 'basalt', 'limestone', 'sandstone', 'marble']);
-// Тип без своего рисунка может временно брать чужой: PENDING = { тип: 'rock' }. Сейчас таких нет.
-export const PENDING = {};
+// Тип без своего рисунка временно берёт чужой. Глина (2026-12-21) — рисунком песка, пока автор не пришлёт свой.
+export const PENDING = { clay: 'sand' };
 const fileOf = (key) => PENDING[key] || key;
 export const textureUrl = (key) => `/textures/${fileOf(key)}.webp`;
 /** Рисунок для мини-карты страницы клетки: свой, если есть, иначе тот же, что на общей карте. */

@@ -25,7 +25,7 @@ export const LAYERS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'se
 // автора, 19.12.2026) — на карте равнина пятнами смешивает обе (plainMix в шейдере).
 // Дальше — горы по породам и мраморный карьер (рисунки автора, 21.12.2026). Одна картинка грузится
 // в память видеокарты один раз: материалы с одной картинкой делят слой массива (uLayer).
-export const TEX_LAYERS = [...LAYERS, 'plain_alt', 'granite', 'basalt', 'limestone', 'sandstone', 'marble'];
+export const TEX_LAYERS = [...LAYERS, 'plain_alt', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay'];
 const NMAT = TEX_LAYERS.length;
 
 // Цветокоррекция типов: [оттенок r, g, b, насыщенность, яркость, контраст].
@@ -35,7 +35,7 @@ const AS_IS = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
 export const GRADE = {
   plain: AS_IS, plain_alt: AS_IS, meadow: AS_IS, steppe: AS_IS, marsh: AS_IS,
   sand: AS_IS, rock: AS_IS, sea: AS_IS, lake: AS_IS,
-  granite: AS_IS, basalt: AS_IS, limestone: AS_IS, sandstone: AS_IS, marble: AS_IS,
+  granite: AS_IS, basalt: AS_IS, limestone: AS_IS, sandstone: AS_IS, marble: AS_IS, clay: AS_IS,
 };
 
 export const PARAMS = {
@@ -223,7 +223,7 @@ void main() {
   for (int k = 1; k < 3; k++) { float d = distance(P, axialCenter(tv[k])); if (d < nearD) { nearD = d; nearHex = axialToOffset(tv[k]); } }
   // доля скал на дальнем плане — материалом породы ближайшего гекса (гранит, базальт…)
   int nearM = int(hexCell(nearHex) & 15u) - 1;
-  int rockM = nearM >= 7 ? nearM + 2 : 5;
+  int rockM = nearM >= 7 && nearM <= 11 ? nearM + 2 : 5;
 
   // ---- ближний план: смешивание текстур трёх ближайших гексов ----
   vec3 col = vec3(0.0);
@@ -240,10 +240,10 @@ void main() {
       if (m < 0) m = argmaxFrac(textureLod(uFracA, uv2(c), 0.0), textureLod(uFracB, uv2(c), 0.0).rg); // под водой — грунт берега
       float bed = m == 6 ? 0.8 : 1.0; // сухое русло: узор песка, темнее
       if (m == 6) m = 4;
-      else if (m >= 7) m += 2; // породы (гранит, базальт, известняк, песчаник, мрамор) — материалы 9–13
+      else if (m >= 7) m += 2; // породы (гранит, базальт, известняк, песчаник, мрамор) — материалы 9–13, глина — 14
       int tm = m; // побережье и берег рисуются узором своей поверхности (своих рисунков у них нет)
       // склон и влажность меняют только вид смешивания, не тип клетки
-      if (m == 5 || m >= 9) w *= 1.0 + 2.0 * smoothstep(0.12, 0.6, slope);
+      if (m == 5 || (m >= 9 && m <= 13)) w *= 1.0 + 2.0 * smoothstep(0.12, 0.6, slope);
       else if (m <= 1) w *= 1.0 + 0.6 * (1.0 - smoothstep(0.04, 0.3, slope));
       else if (m == 3) w *= 1.0 + 1.5 * (1.0 - smoothstep(0.0, 10.0, dc));
       ws[k] = w; sw += w;
