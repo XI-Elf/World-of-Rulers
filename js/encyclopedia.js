@@ -1,35 +1,59 @@
-// Энциклопедия: /encyclopedia — список разделов, /encyclopedia/<раздел> — раздел.
+// Энциклопедия: /encyclopedia — список разделов; /encyclopedia/<раздел> — вступление и подразделы;
+// /encyclopedia/<раздел>/<подраздел> — список (картинка, название, коротко);
+// /encyclopedia/<раздел>/<подраздел>/<предмет> — страница предмета (картинка и полный текст).
 // Переходы внутри страницы без перезагрузки (history), кнопка «назад» браузера работает.
-import { ALMANAC, SECTIONS, sectionFromPath } from './encsections.js';
-import { ARTICLES } from './encarticles.js';
+import { ALMANAC, SECTIONS } from './encsections.js';
+import { TREE, parsePath, firstSentence } from './enctree.js';
+import { esc } from './common.js';
 import { t, initPage, onLangChange } from './i18n.js';
 
 initPage();
 
 const root = document.getElementById('enc');
-const btn = (key) => `<a class="enc-btn" href="/encyclopedia/${key}" data-section="${key}">${t(`enc.${key}`)}</a>`;
+const link = (href, cls, html) => `<a class="${cls}" href="${href}" data-nav>${html}</a>`;
+const back = (href, label) => link(href, 'enc-back', `← ${esc(label)}`);
+const pic = (item, big) => {
+  const src = big ? item.img : item.thumb;
+  return src
+    ? `<img class="${big ? 'enc-pic' : 'enc-thumb'}" src="${src}" alt="" loading="lazy">`
+    : `<div class="${big ? 'enc-pic' : 'enc-thumb'} enc-none" style="background:${item.swatch}">${big ? `<span>${t('enc.noPicture')}</span>` : ''}</div>`;
+};
 
-// статьи раздела: заголовок и текст; раздел без статей — «пока пусто»
-const body = (sec) => (ARTICLES[sec]?.length
-  ? ARTICLES[sec].map((k) => `<article class="enc-art" id="${k}"><h2>${t(k)}</h2><p>${t(`${k}.text`)}</p></article>`).join('')
-  : `<p class="enc-empty">${t('enc.empty')}</p>`);
+function sectionPage(sec) {
+  const node = TREE[sec];
+  if (!node) return `<p class="enc-empty">${t('enc.empty')}</p>`;
+  const shots = node.subs.flatMap((s) => s.items).filter((i) => i.thumb).slice(0, 3);
+  return `${shots.length ? `<div class="enc-strip">${shots.map((i) => pic(i)).join('')}</div>` : ''}
+    <p class="enc-intro">${t(node.intro)}</p>
+    ${node.subs.map((s) => link(`/encyclopedia/${sec}/${s.key}`, 'enc-btn', t(`enc.sub.${s.key}`))).join('')}`;
+}
+
+const subPage = (sec, sub) => `<div class="enc-list">${sub.items.map((i) => link(`/encyclopedia/${sec}/${sub.key}/${i.key}`, 'enc-row',
+  `${pic(i)}<span class="enc-row-t"><b>${t(i.title)}</b><span>${firstSentence(t(i.text))}</span></span>`)).join('')}</div>`;
+
+const itemPage = (item) => `${pic(item, true)}<p class="enc-text">${t(item.text)}</p>`;
 
 function render() {
-  const sec = sectionFromPath(location.pathname);
-  if (!sec && location.pathname !== '/encyclopedia') history.replaceState(null, '', '/encyclopedia');
-  document.title = sec ? `${t(`enc.${sec}`)} — ${t('enc.pageTitle')}` : t('enc.pageTitle');
-  root.innerHTML = sec
-    ? `<a class="enc-back" href="/encyclopedia" data-section="">${t('enc.back')}</a>
-       <h1 class="enc-h">${t(`enc.${sec}`)}</h1>
-       ${body(sec)}`
-    : `<h1 class="enc-h">${t('enc.title')}</h1>
-       ${btn(ALMANAC)}
-       <div class="enc-sub">${t('enc.sections')}</div>
-       ${SECTIONS.map(btn).join('')}`;
+  const p = parsePath(location.pathname);
+  if (p.path !== location.pathname) history.replaceState(null, '', p.path);
+  const { section: sec, sub, item } = p;
+  const title = item ? t(item.title) : sub ? t(`enc.sub.${sub.key}`) : sec ? t(`enc.${sec}`) : null;
+  document.title = title ? `${title} — ${t('enc.pageTitle')}` : t('enc.pageTitle');
+  if (!sec) {
+    root.innerHTML = `<h1 class="enc-h">${t('enc.title')}</h1>
+      ${link(`/encyclopedia/${ALMANAC}`, 'enc-btn', t(`enc.${ALMANAC}`))}
+      <div class="enc-sub">${t('enc.sections')}</div>
+      ${SECTIONS.map((k) => link(`/encyclopedia/${k}`, 'enc-btn', t(`enc.${k}`))).join('')}`;
+    return;
+  }
+  const up = item ? back(`/encyclopedia/${sec}/${sub.key}`, t(`enc.sub.${sub.key}`))
+    : sub ? back(`/encyclopedia/${sec}`, t(`enc.${sec}`))
+      : link('/encyclopedia', 'enc-back', t('enc.back'));
+  root.innerHTML = `${up}<h1 class="enc-h">${title}</h1>${item ? itemPage(item) : sub ? subPage(sec, sub) : sectionPage(sec)}`;
 }
 
 root.addEventListener('click', (e) => {
-  const a = e.target.closest('a[data-section]');
+  const a = e.target.closest('a[data-nav]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
   e.preventDefault();
   history.pushState(null, '', a.getAttribute('href'));
