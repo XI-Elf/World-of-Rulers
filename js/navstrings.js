@@ -1,0 +1,38 @@
+// Разделы сайта для полосы вкладок (компьютер) и их подписи на трёх языках.
+// Модуль без DOM: подписи добавляются в общий словарь i18n при импорте (тесты в node).
+import { DICT } from './i18n.js';
+
+/** Вкладки по порядку: ключ, адрес, проверка «эта вкладка открыта». */
+export const TABS = [
+  { key: 'map', href: '/map', match: (p) => p === '/' || p === '/map' || p.startsWith('/map/') || p === '/index.html' || p === '/cell.html' },
+  { key: 'forum', href: '/forum', match: (p) => p === '/forum' || p.startsWith('/forum/') },
+  { key: 'encyclopedia', href: '/encyclopedia', match: (p) => p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html' },
+  { key: 'rating', href: '/rating', match: (p) => p === '/rating' || p.startsWith('/rating/') },
+  { key: 'armorial', href: '/armorial', match: (p) => p === '/armorial' || p.startsWith('/armorial/') },
+];
+
+/** Ключ открытой вкладки по адресу страницы (или null). */
+export const activeTab = (pathname) => TABS.find((tab) => tab.match(pathname))?.key ?? null;
+
+/** Разделы, которые открывает страница section.html. */
+export const PAGES = ['forum', 'rating', 'armorial'];
+export const pageFromPath = (pathname) => {
+  const m = /^\/([a-z]+)\/?$/.exec(pathname);
+  return m && PAGES.includes(m[1]) ? m[1] : null;
+};
+
+const STRINGS = {
+  en: {
+    'nav.aria': 'Sections', 'nav.map': 'Map', 'nav.forum': 'Forum', 'nav.encyclopedia': 'Encyclopedia', 'nav.rating': 'Rating', 'nav.armorial': 'Armorial',
+    'page.empty': 'Nothing here yet.', 'page.houses': 'Houses', 'page.noArms': 'No coat of arms yet',
+  },
+  uk: {
+    'nav.aria': 'Розділи', 'nav.map': 'Мапа', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Енциклопедія', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник',
+    'page.empty': 'Поки що порожньо.', 'page.houses': 'Доми', 'page.noArms': 'Герба поки немає',
+  },
+  ru: {
+    'nav.aria': 'Разделы', 'nav.map': 'Карта', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Энциклопедия', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник',
+    'page.empty': 'Пока пусто.', 'page.houses': 'Дома', 'page.noArms': 'Герба пока нет',
+  },
+};
+for (const [lang, s] of Object.entries(STRINGS)) Object.assign(DICT[lang], s);

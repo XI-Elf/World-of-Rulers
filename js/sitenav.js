@@ -1,0 +1,48 @@
+// Полоса вкладок для компьютера (шире 760 px): название игры, вкладки разделов
+// (карта, форум, энциклопедия, рейтинг, гербовник), дата и время. На телефоне она
+// скрыта стилями (sitenav.css) — там остаётся прежняя узкая полоса кнопок.
+// Подключается отдельным <script type="module"> перед скриптом страницы, чтобы кнопка
+// языка на слове «World» уже была на месте, когда страница вызывает initPage().
+import { TABS, activeTab } from './navstrings.js';
+import { t, getLang, locale, onLangChange } from './i18n.js';
+
+const ICON = {
+  map: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/><path d="M12 6.5l1.2 4.3L17.5 12l-4.3 1.2L12 17.5l-1.2-4.3L6.5 12l4.3-1.2z" fill="currentColor" stroke="none" opacity=".55"/>',
+  forum: '<path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
+  encyclopedia: '<path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/>',
+  rating: '<path d="M8 20c-3.5-2-5.5-5.5-5-10M16 20c3.5-2 5.5-5.5 5-10"/><path d="M4.2 14.5c1.4-.2 2.4.3 3 1.3M3.1 10.8c1.4.2 2.2 1 2.4 2.2M5.6 17.6c1.2-.6 2.3-.5 3.1.3M19.8 14.5c-1.4-.2-2.4.3-3 1.3M20.9 10.8c-1.4.2-2.2 1-2.4 2.2M18.4 17.6c-1.2-.6-2.3-.5-3.1.3"/><path d="M12 5.5l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z"/>',
+  armorial: '<path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z"/>',
+};
+const svg = (key) => `<svg class="sn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICON[key]}</svg>`;
+
+function build() {
+  let nav = document.getElementById('sitenav');
+  if (!nav) {
+    nav = document.createElement('div');
+    nav.id = 'sitenav';
+    document.body.prepend(nav);
+  }
+  nav.className = 'sitenav';
+  const here = activeTab(location.pathname);
+  nav.innerHTML = `
+    <span class="sn-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="${t('lang.title')}">World</button> <a href="/map">of Rulers</a></span>
+    <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
+      ${TABS.map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-i18n-title="nav.${key}" title="${t(`nav.${key}`)}">${svg(key)}<span data-i18n="nav.${key}">${t(`nav.${key}`)}</span></a>`).join('')}
+    </nav>
+    <div class="sn-clock" aria-live="off"><span class="sn-date"></span><span class="sn-time"></span></div>`;
+  return nav;
+}
+
+/** Дата «22 декабря 2026» на языке интерфейса и время «13:22:58». */
+function tick(nav) {
+  const now = new Date();
+  const loc = getLang() === 'en' ? 'en-GB' : locale();
+  const dm = now.toLocaleDateString(loc, { day: 'numeric', month: 'long' });
+  nav.querySelector('.sn-date').textContent = `${dm} ${now.getFullYear()}`;
+  nav.querySelector('.sn-time').textContent = now.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+}
+
+const nav = build();
+tick(nav);
+setTimeout(function loop() { tick(nav); setTimeout(loop, 1000 - (Date.now() % 1000)); }, 1000 - (Date.now() % 1000));
+onLangChange(() => tick(nav));

@@ -1,0 +1,33 @@
+/* ---------- полоса вкладок для компьютера (js/sitenav.js); на телефоне скрыта ---------- */
+.sitenav { display:none; }
+@media (min-width:761px) {
+  :root { --sn-h:56px; }
+  .sitenav { display:flex; flex-direction:row; align-items:center; gap:22px; position:fixed; top:0; left:0; right:0; height:var(--sn-h); z-index:40; padding:0 18px;
+    color:#f3eee2; background:#5a2a22 linear-gradient(#6b332a, #4a221c); border-bottom:1px solid rgba(0,0,0,.35); box-shadow:0 1px 6px rgba(0,0,0,.4);
+    font:14px/1.2 system-ui, sans-serif; }
+  .sitenav .sn-brand { flex:none; color:#f3eee2; font:600 22px/1 Georgia, 'Times New Roman', serif; letter-spacing:.01em; }
+  .sn-tabs { display:flex; align-items:stretch; gap:6px; height:100%; padding:9px 0; }
+  .sitenav a.sn-tab { display:flex; align-items:center; gap:7px; padding:0 12px; border-radius:6px; color:#f3eee2; text-decoration:none;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); white-space:nowrap; }
+  .sitenav a.sn-tab:hover, .sitenav a.sn-tab:focus-visible { background:rgba(255,255,255,.18); outline:none; }
+  .sitenav a.sn-tab[aria-current="page"] { background:#f3eee2; color:#4a221c; border-color:#f3eee2; font-weight:600; }
+  .sn-ico { width:21px; height:21px; flex:none; }
+  .sn-clock { margin-left:auto; display:flex; flex-direction:column; align-items:center; font-variant-numeric:tabular-nums; }
+  .sn-date { font-size:12px; color:#e2d6c6; }
+  .sn-time { font-size:19px; font-weight:600; letter-spacing:.02em; }
+  @media (max-width:1060px) { .sitenav a.sn-tab span { display:none; } .sitenav a.sn-tab { padding:0 10px; } } /* узко: только значки, подпись во всплывающей подсказке */
+
+  /* место под полосой на всех страницах */
+  body { padding-top:var(--sn-h); }
+  body.enc-page { padding-top:var(--sn-h); }
+  .enc-page .topbar { display:none; } /* прежняя узкая полоса энциклопедии — только на телефоне */
+  /* повторы, которые теперь в полосе: название и ссылка на энциклопедию в боковых панелях */
+  body > aside > header, aside .enc-link, .tile-brand, .tile-nav .enc-link { display:none; }
+}
+
+/* ---------- страницы разделов: форум, рейтинг, гербовник (section.html) ---------- */
+.arm-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }
+.arm-row { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:10px; background:#2b2620; border:1px solid #4a4136; }
+.arm-shield { flex:none; width:40px; height:46px; color:#6f6455; }
+.arm-row b { color:#f3eee2; font:600 17px/1.25 Georgia, 'Times New Roman', serif; }
+.sec-page .enc { max-width:760px; }
