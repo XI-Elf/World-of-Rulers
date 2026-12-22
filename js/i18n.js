@@ -70,6 +70,8 @@ const D = {
     'noDomain': 'The cell is not part of any domain.',
     'dist.out': 'To {link}:<br>by hexes: <b>{steps} yin</b>, straight line: <b>{line} yin</b><br><span class="hint">≈ {km1} km and {km2} km</span>',
     'pl.cell': { one: 'cell', other: 'cells' },
+    'pl.tree': { one: 'tree', other: 'trees' },
+    'trees.climate': 'Grows from {a} to {b} °C.',
     'pl.domain': { one: 'domain', other: 'domains' },
 
     'surface.plain': 'plain', 'surface.meadow': 'meadow', 'surface.steppe': 'steppe', 'surface.marsh': 'marsh', 'surface.sand': 'sand', 'surface.rock': 'rocks', 'surface.coast': 'coast', 'surface.bank': 'bank', 'surface.drybed': 'dry riverbed',
@@ -151,6 +153,8 @@ const D = {
     'noDomain': 'Клітинка не входить до жодного домену.',
     'dist.out': 'До {link}:<br>по гексах — <b>{steps} інь</b>, по прямій — <b>{line} інь</b><br><span class="hint">≈ {km1} км і {km2} км</span>',
     'pl.cell': { one: 'клітинка', few: 'клітинки', many: 'клітинок', other: 'клітинки' },
+    'pl.tree': { one: 'дерево', few: 'дерева', many: 'дерев', other: 'дерева' },
+    'trees.climate': 'Росте від {a} до {b} °C.',
     'pl.domain': { one: 'домен', few: 'домени', many: 'доменів', other: 'домену' },
 
     'surface.plain': 'рівнина', 'surface.meadow': 'луг', 'surface.steppe': 'степ', 'surface.marsh': 'болото', 'surface.sand': 'пісок', 'surface.rock': 'скелі', 'surface.coast': 'узбережжя', 'surface.bank': 'берег', 'surface.drybed': 'сухе русло',
@@ -232,6 +236,8 @@ const D = {
     'noDomain': 'Клетка не входит ни в один домен.',
     'dist.out': 'До {link}:<br>по гексам — <b>{steps} иней</b>, по прямой — <b>{line} иней</b><br><span class="hint">≈ {km1} км и {km2} км</span>',
     'pl.cell': { one: 'клетка', few: 'клетки', many: 'клеток', other: 'клетки' },
+    'pl.tree': { one: 'дерево', few: 'дерева', many: 'деревьев', other: 'дерева' },
+    'trees.climate': 'Растёт от {a} до {b} °C.',
     'pl.domain': { one: 'домен', few: 'домена', many: 'доменов', other: 'домена' },
 
     'surface.plain': 'равнина', 'surface.meadow': 'луг', 'surface.steppe': 'степь', 'surface.marsh': 'болото', 'surface.sand': 'песок', 'surface.rock': 'скалы', 'surface.coast': 'побережье', 'surface.bank': 'берег', 'surface.drybed': 'сухое русло',
