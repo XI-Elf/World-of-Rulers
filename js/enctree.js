@@ -64,19 +64,19 @@ export function firstSentence(s, title = '') {
 const STRINGS = {
   en: {
     'enc.geology.intro': 'The type of land decides what can be built, grown and mined on each cell. Here are all the kinds of land on the continent: plains, mountains, water and shores.',
-    'enc.resources.intro': 'Resources are what people take from the land: stone, ore and more. Ores lie hidden in the rock: a cell shows its ore only once it is part of a domain, so look for the signs described here.',
+    'enc.resources.intro': 'Resources are what people take from the land: stone, ore and more.',
     'enc.sub.plains': 'Plains and steppes', 'enc.sub.mountains': 'Mountains and rocks', 'enc.sub.water': 'Water', 'enc.sub.shores': 'Shores and wetlands', 'enc.sub.ores': 'Ores',
     'enc.noPicture': 'No picture yet',
   },
   uk: {
     'enc.geology.intro': 'Тип місцевості визначає, що можна будувати, вирощувати й добувати на кожній клітинці. Тут зібрано всі види місцевості материка: рівнини, гори, воду й береги.',
-    'enc.resources.intro': 'Ресурси — це те, що люди беруть від землі: камінь, руду та інше. Руди сховані в породі: клітинка показує свою руду, лише коли входить до домену, тож шукайте ознаки, описані тут.',
+    'enc.resources.intro': 'Ресурси — це те, що люди беруть від землі: камінь, руду та інше.',
     'enc.sub.plains': 'Рівнини й степи', 'enc.sub.mountains': 'Гори й скелі', 'enc.sub.water': 'Вода', 'enc.sub.shores': 'Береги й болота', 'enc.sub.ores': 'Руди',
     'enc.noPicture': 'Зображення поки немає',
   },
   ru: {
     'enc.geology.intro': 'Тип местности определяет, что можно строить, выращивать и добывать на каждой клетке. Здесь собраны все виды местности материка: равнины, горы, вода и берега.',
-    'enc.resources.intro': 'Ресурсы — это то, что люди берут у земли: камень, руду и другое. Руды спрятаны в породе: клетка показывает свою руду, только когда входит в домен, поэтому ищите приметы, описанные здесь.',
+    'enc.resources.intro': 'Ресурсы — это то, что люди берут у земли: камень, руду и другое.',
     'enc.sub.plains': 'Равнины и степи', 'enc.sub.mountains': 'Горы и скалы', 'enc.sub.water': 'Вода', 'enc.sub.shores': 'Берега и болота', 'enc.sub.ores': 'Руды',
     'enc.noPicture': 'Изображения пока нет',
   },
