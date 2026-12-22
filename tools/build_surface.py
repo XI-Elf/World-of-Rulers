@@ -1053,8 +1053,13 @@ def add_deposit(geom, resources, rock, origin, cx, cy, keep=True, out=None):
     if geom.is_empty or geom.area < 3:
         return
     if out is not None:
-        geom = out
-        keep = keep and not geom.is_empty
+        if not out.is_empty:
+            geom = out
+        else:
+            # своей породы горы на карте не видно (её место заняла другая порода): камня горы нет,
+            # но руды остаются на прежнем месте, на любой породе (решение автора игры, 2026-12-22)
+            resources = [r for r in resources if r not in HARD + ["marble"]] or [rock]
+            keep = keep and resources != [rock]
     f = {"type": "Feature", "properties": {
         "layer": "deposit", "kind": resources[0], "resources": resources,
         "name": ", ".join(RES[r] for r in resources), "rock": rock, "origin": origin,
