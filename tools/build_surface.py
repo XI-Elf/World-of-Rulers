@@ -1142,6 +1142,57 @@ for f in deposit_feats:
     p["resources"], p["kind"] = res, res[0]
     p["name"] = ", ".join(RES[r] for r in res)
 
+# Руды не только в горах (просьба автора игры, 2026-12-22): часть месторождений лежит среди
+# равнин и в кратерах. Свой генератор orng и своё «богатство», без общего rng — остальные
+# месторождения и вся карта не сдвигаются.
+#  - болотная железная руда в болотах (так железо и добывали в средние века);
+#  - железистые выходы на равнине и в степи;
+#  - медь в степи (медистые красноцветы);
+#  - оловянные россыпи на речных наносах;
+#  - руда в трёх из четырёх ударных кратеров: железо, медь, золото.
+orng = np.random.default_rng(SEED + 9)
+
+
+def add_ore(geom, resources, rock, origin, cx, cy):
+    geom = geom.intersection(land_v)
+    if geom.geom_type == "GeometryCollection":
+        polys = [g for g in geom.geoms if g.geom_type in ("Polygon", "MultiPolygon")]
+        geom = unary_union(polys) if polys else Polygon()
+    if geom.is_empty or geom.area < 3:
+        return False
+    deposit_feats.append({"type": "Feature", "properties": {
+        "layer": "deposit", "kind": resources[0], "resources": resources,
+        "name": ", ".join(RES[r] for r in resources), "rock": rock, "origin": origin,
+        "richness": int(orng.integers(1, 4)), "center": [round(cx, 1), round(cy, 1)]}, "geometry": rnd(geom)})
+    return True
+
+
+def ore_spots(mask, n, rmin, rmax, res, rock, origin, min_d=120):
+    idx = np.argwhere(mask)
+    others = [tuple(f["properties"]["center"]) for f in deposit_feats]  # не вплотную к другим месторождениям
+    own = []  # и не кучей: свои места — не ближе min_d
+    for _ in range(n * 60):
+        if len(own) >= n or not len(idx):
+            break
+        r, c = idx[orng.integers(len(idx))]
+        x, y = to_world(r + 0.5, c + 0.5)
+        if any((x - a) ** 2 + (y - b) ** 2 < min_d ** 2 for a, b in own) \
+                or any((x - a) ** 2 + (y - b) ** 2 < 30 ** 2 for a, b in others):
+            continue
+        g = shape({"type": "Point", "coordinates": [x, y]}).buffer(float(orng.uniform(rmin, rmax)), 12)
+        if add_ore(g, res, rock, origin, x, y):
+            own.append((x, y))
+            others.append((x, y))
+
+
+flat = landm & (elev_vis < 16) & ~quarry & (dist > 4)
+ore_spots(flat & (cls == CLASSES.index("marsh")), 18, 5, 10, ["iron"], "marsh", "болотная руда")
+ore_spots(flat & np.isin(cls, [CLASSES.index("plain"), CLASSES.index("steppe")]), 12, 5, 9, ["iron"], "plain", "железистые выходы")
+ore_spots(flat & (cls == CLASSES.index("steppe")), 8, 5, 9, ["copper"], "plain", "медистые выходы")
+ore_spots(flat & (geo == GEO.index("alluvium")) & (dist >= 14), 6, 4, 8, ["tin"], "alluvium", "оловянная россыпь")
+for (cx, cy, rad, *_), ore in zip(CRATERS[1:], ["iron", "copper", "gold"]):
+    add_ore(shape({"type": "Point", "coordinates": [cx, cy]}).buffer(rad * 0.6, 24), [ore], "crater", "ударный кратер", cx, cy)
+
 BANDS = [2, 5, 10, 16, 24, 34]  # пороги высоты, инь
 relief_feats = []
 for t in BANDS:
