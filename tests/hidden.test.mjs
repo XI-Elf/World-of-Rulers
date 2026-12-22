@@ -14,7 +14,7 @@ test('без домена руды и уголь скрыты, камень и �
   const v = visibleDeposits(deps);
   assert.deepEqual(v.map((d) => d.resources), [['basalt'], ['clay']]);
   assert.deepEqual(deps[0].resources, ['basalt', 'iron'], 'исходные данные не меняются');
-  for (const r of ['iron', 'copper', 'tin', 'lead', 'silver', 'lead_silver', 'gold', 'coal']) assert.ok(isHidden(r), r);
+  for (const r of ['iron', 'copper', 'tin', 'lead', 'silver', 'gold', 'coal']) assert.ok(isHidden(r), r);
   for (const r of ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay', 'sand', 'peat', 'guano', 'salt']) assert.ok(!isHidden(r), r);
 });
 
@@ -42,7 +42,7 @@ test('ни одна страница не рисует месторождени�
     const src = readFileSync(new URL(f, import.meta.url), 'utf8');
     if (/deposits/.test(src)) assert.match(src, /visibleDeposits/, f);
   }
-  assert.ok(HIDDEN_RESOURCES.size >= 8);
+  assert.equal(HIDDEN_RESOURCES.size, 7);
 });
 
 test('рисунок руды на месторождении', async () => {
@@ -51,10 +51,12 @@ test('рисунок руды на месторождении', async () => {
   assert.equal(oreOf({ resources: ['basalt', 'iron', 'copper'] }), 'iron');
   assert.equal(oreOf({ resources: ['granite'] }), null);
   assert.equal(oreOf({ resources: ['sandstone', 'coal'] }), null, 'у угля рисунка пока нет');
-  const ls = [];
-  for (let i = 0; i < 40; i++) ls.push(oreOf({ resources: ['limestone', 'lead_silver'], center: [i * 37, i * 11] }));
-  assert.ok(ls.includes('lead') && ls.includes('silver'), 'прежняя свинцово-серебряная — то свинец, то серебро');
-  assert.equal(oreOf({ resources: ['lead_silver'], center: [5, 7] }), oreOf({ resources: ['lead_silver'], center: [5, 7] }));
+  assert.equal(oreOf({ resources: ['limestone', 'lead', 'silver'] }), 'lead');
+  // свинцово-серебряной руды больше нет: в данных свинец и серебро — отдельные руды
+  const fc = JSON.parse(readFileSync(new URL('../data/surface.geojson', import.meta.url)));
+  const res = fc.features.filter((f) => f.properties.layer === 'deposit').flatMap((f) => f.properties.resources);
+  assert.ok(!res.includes('lead_silver'));
+  assert.ok(res.includes('lead') && res.includes('silver'));
   for (const k of ORE_TEXTURES) {
     const ore = k.slice(4);
     assert.equal(textureUrl(k), `/textures/ore/${ore}.webp`);

@@ -8,8 +8,8 @@
 // скрытие в интерфейсе, а не тайна. Настоящая тайна — когда месторождения будет отдавать сервер
 // только владельцу домена.
 
-/** Ключи скрытых ресурсов. lead_silver — прежняя общая руда; lead и silver — раздельные. */
-export const HIDDEN_RESOURCES = new Set(['iron', 'copper', 'tin', 'lead', 'silver', 'lead_silver', 'gold', 'coal']);
+/** Ключи скрытых ресурсов. Свинец и серебро — отдельные руды (общей свинцово-серебряной нет с 2026-12-22). */
+export const HIDDEN_RESOURCES = new Set(['iron', 'copper', 'tin', 'lead', 'silver', 'gold', 'coal']);
 
 export const isHidden = (r) => HIDDEN_RESOURCES.has(r);
 
@@ -30,20 +30,5 @@ export const visibleResourceKeys = (keys) => keys.filter((r) => !isHidden(r));
 /** Руды со своим рисунком на карте (textures/ore/, рисунки автора 22.12.2026). У угля рисунка пока нет. */
 export const ORE_PICTURES = ['iron', 'copper', 'tin', 'lead', 'silver', 'gold'];
 
-/**
- * Какой рисунок руды лежит на месторождении: первая руда с рисунком. Прежняя общая
- * свинцово-серебряная руда — свинцом или серебром, устойчиво по месту (center), пока в данных
- * её не разделили. null — на месторождении нет руды с рисунком.
- */
-export function oreOf(d) {
-  for (const r of d.resources || []) {
-    if (r === 'lead_silver') {
-      const [x = 0, y = 0] = d.center || [];
-      let h = Math.imul(Math.round(x), 0x27d4eb2d) ^ Math.imul(Math.round(y), 0x165667b1);
-      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-      return (h >>> 16) & 1 ? 'silver' : 'lead';
-    }
-    if (ORE_PICTURES.includes(r)) return r;
-  }
-  return null;
-}
+/** Какой рисунок руды лежит на месторождении: первая руда с рисунком; null — такой руды нет. */
+export const oreOf = (d) => (d.resources || []).find((r) => ORE_PICTURES.includes(r)) || null;

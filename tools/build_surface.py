@@ -965,10 +965,11 @@ for k, name in enumerate(GEO):
 RES = {
     "stone": "камень",  # прежний общий камень; теперь камень — по породам (ниже)
     "granite": "гранит", "basalt": "базальт", "limestone": "известняк", "sandstone": "песчаник", "marble": "мрамор", "iron": "железная руда", "copper": "медная руда", "tin": "оловянная руда",
-    "lead_silver": "свинцово-серебряная руда", "gold": "золото", "coal": "уголь", "salt": "соль",
+    "lead_silver": "свинцово-серебряная руда",  # только в броске rng, ниже делится
+    "lead": "свинцовая руда", "silver": "серебряная руда", "gold": "золото", "coal": "уголь", "salt": "соль",
     "clay": "глина", "sand": "песок", "gravel": "гравий", "peat": "торф", "guano": "гуано",
 }
-ORES = {  # вероятность руды в горе данной породы
+ORES = {  # вероятность руды в горе данной породы (lead_silver ниже делится на свинец и серебро)
     "granite": [("tin", 0.25), ("copper", 0.18), ("gold", 0.10), ("lead_silver", 0.08)],
     "basalt": [("iron", 0.35), ("copper", 0.22)],
     "limestone": [("lead_silver", 0.15), ("iron", 0.18)],
@@ -1123,6 +1124,23 @@ for ty in np.arange(np.floor(by0 / TILE) * TILE, by1, TILE):
             "layer": "deposit", "kind": "clay", "resources": ["clay"], "name": RES["clay"], "rock": "clay",
             "origin": "глиняный карьер", "richness": int(np.clip(part.area // 400 + 1, 1, 3)),
             "center": [round(c.x, 1), round(c.y, 1)]}, "geometry": rnd(MultiPolygon(polys) if len(polys) > 1 else polys[0])})
+
+# Свинец и серебро — отдельные руды (решение автора игры, 2026-12-22). В броске rng выше это одна
+# руда «lead_silver» (чтобы остальные месторождения не сдвинулись); здесь она без rng делится по
+# вмещающей породе: в известняке и мраморе — свинцовый блеск, бедный серебром (свинцовая руда);
+# в граните — жилы с серебром (серебряная руда). Богатое месторождение (●●●) несёт и вторую руду:
+# серебро часто лежит рядом со свинцом.
+for f in deposit_feats:
+    p = f["properties"]
+    if "lead_silver" not in p["resources"]:
+        continue
+    main_ore, other = ("silver", "lead") if p["rock"] == "granite" else ("lead", "silver")
+    split = [main_ore] + ([other] if p["richness"] == 3 else [])
+    res = []
+    for r in p["resources"]:
+        res += split if r == "lead_silver" else [r]
+    p["resources"], p["kind"] = res, res[0]
+    p["name"] = ", ".join(RES[r] for r in res)
 
 BANDS = [2, 5, 10, 16, 24, 34]  # пороги высоты, инь
 relief_feats = []
