@@ -195,7 +195,8 @@ body.enc-page { display:block; height:auto; min-height:100%; padding-top:48px; c
 .enc-thumb { flex:none; width:64px; height:64px; border-radius:8px; object-fit:cover; border:1px solid rgba(255,255,255,.15); }
 .enc-row-t { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .enc-row-t b { color:#f3eee2; font:600 17px/1.25 Georgia, 'Times New Roman', serif; }
-.enc-row-t span { color:#b9b2a3; font-size:14px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.enc-row-t span { color:#b9b2a3; font-size:14px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
 .enc-pic { display:block; width:100%; aspect-ratio:3 / 2; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,.15); }
 .enc-none { display:flex; align-items:center; justify-content:center; }
 .enc-none span { padding:4px 10px; border-radius:6px; background:rgba(0,0,0,.45); color:#e8e2d4; font-size:14px; }
+.enc-row::after { content:'›'; flex:none; margin-left:auto; padding:0 4px; color:#8a8070; font-size:26px; line-height:1; }
