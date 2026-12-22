@@ -151,12 +151,15 @@ vec3 matMean(int m) {
   if (m == 0) c = mix(c, gradedMean(8), plainK);
   return c;
 }
-int argmaxFrac(vec4 a, vec2 b) {
+// доли: 0 равнина, 1 луг, 2 степь, 3 болото, 4 песок, 5 скалы (fracB.g), 6 глина (fracB.a)
+int argmaxFrac(vec4 a, vec4 b) {
   int m = 0; float v = a.x;
   if (a.y > v) { v = a.y; m = 1; } if (a.z > v) { v = a.z; m = 2; } if (a.w > v) { v = a.w; m = 3; }
-  if (b.x > v) { v = b.x; m = 4; } if (b.y > v) { v = b.y; m = 5; }
+  if (b.x > v) { v = b.x; m = 4; } if (b.y > v) { v = b.y; m = 5; } if (b.a > v) { v = b.a; m = 6; }
   return m;
 }
+// материал доли (скалы — порода ближайшего гекса rockM, глина — свой материал 14)
+int fracMat(int f, int rockM) { return f == 5 ? rockM : f == 6 ? 14 : f; }
 // треугольник центров решётки гексов (шаг 1), в котором лежит точка: осевые координаты вершин
 void triangle(vec2 P, out ivec2 v[3]) {
   float r = P.y / ROW_H, q = P.x - r * 0.5;
@@ -237,7 +240,7 @@ void main() {
       float w = 1.0 - smoothstep(uP.x, uP.y, distance(Pw, c));
       uint cell = hexCell(h);
       int m = int(cell & 15u) - 1;
-      if (m < 0) m = argmaxFrac(textureLod(uFracA, uv2(c), 0.0), textureLod(uFracB, uv2(c), 0.0).rg); // под водой — грунт берега
+      if (m < 0) { m = argmaxFrac(textureLod(uFracA, uv2(c), 0.0), textureLod(uFracB, uv2(c), 0.0)); if (m == 6) m = 12; } // под водой — грунт берега (глина — тип 12)
       float bed = m == 6 ? 0.8 : 1.0; // сухое русло: узор песка, темнее
       if (m == 6) m = 4;
       else if (m >= 7) m += 2; // породы (гранит, базальт, известняк, песчаник, мрамор) — материалы 9–13, глина — 14
@@ -261,24 +264,23 @@ void main() {
     // широкие природные переходы: оттенок плавно тянется к сглаженным долям типов вокруг
     // (поле долей 2 иня, билинейно), детали узора остаются от своих гексов
     vec3 alb = vec3(0.0);
-    float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
-    for (int m = 0; m < 6; m++) alb += fs[m] * matMean(m == 5 ? rockM : m);
+    float fs[7] = float[7](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y, fBv.a);
+    for (int m = 0; m < 7; m++) alb += fs[m] * matMean(fracMat(m, rockM));
     // в центре гекса (вес своего гекса ≈ 1) — свой тип без примеси: одиночный гекс не теряется
     col *= mix(vec3(1.0), clamp(alb / max(mu, vec3(1e-3)), 0.5, 2.0), uS.z * step(0.0, D) * clamp(2.0 * (1.0 - wmax), 0.0, 1.0));
   }
   // ---- дальний план: доли типов + детали по крупной решётке ----
   if (uFade < 1.0) {
     vec3 alb = vec3(0.0);
-    float fs[6] = float[6](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y);
-    for (int m = 0; m < 6; m++) alb += fs[m] * matMean(m == 5 ? rockM : m);
+    float fs[7] = float[7](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y, fBv.a);
+    for (int m = 0; m < 7; m++) alb += fs[m] * matMean(fracMat(m, rockM));
     vec2 Pc = P / uQ.y;
     ivec2 v[3]; triangle(Pc, v);
     vec3 r = vec3(0.0); float sw = 0.0, w2 = 0.0; float ws[3]; vec3 rs[3];
     for (int k = 0; k < 3; k++) {
       vec2 c = axialCenter(v[k]) * uQ.y;
       float w = 1.0 - smoothstep(0.0, 0.866, distance(Pc, axialCenter(v[k])));
-      int m = argmaxFrac(textureLod(uFracA, uv2(c), 2.0), textureLod(uFracB, uv2(c), 2.0).rg);
-      if (m == 5) m = rockM;
+      int m = fracMat(argmaxFrac(textureLod(uFracA, uv2(c), 2.0), textureLod(uFracB, uv2(c), 2.0)), rockM);
       rs[k] = matSample(m, hash(v[k], 7919u)) / max(matMean(m), vec3(1e-3));
       ws[k] = w; sw += w;
     }

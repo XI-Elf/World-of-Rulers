@@ -69,12 +69,22 @@ export function quality(terrain, a, x, y, nearRiver = false) {
 }
 
 const SOIL = new Set(['plough', 'pasture', 'bees', 'horses', 'forage']);
-/** Занятия на клетке; к тем, что зависят от почвы, — бонус по качеству (предварительно). */
-export function bonuses(terrain, q) {
+/** Добыча из самой поверхности: на побережье и береге она остаётся от поверхности под ними. */
+export const EXTRACT = new Set(['claydig', 'sanddig']);
+/**
+ * Занятия на клетке; к тем, что зависят от почвы, — бонус по качеству (предварительно).
+ * base — поверхность под побережьем или берегом (глина, песок…): её добыча сохраняется (аудит карты,
+ * 2026-12-22: прибрежная глина теряла «Добычу глины», хотя месторождение глины на ней есть).
+ */
+export function bonuses(terrain, q, base = null) {
   const ter = TERRAIN[terrain];
   if (!ter || !q) return [];
   const v = (q - 3) * 5; // средняя клетка (3★) — без бонуса
-  return ter.uses.map((id) => ({ id, name: tr(`use.${id}`), value: SOIL.has(id) ? v : 0 }));
+  const uses = [...ter.uses];
+  if ((terrain === 'coast' || terrain === 'bank') && TERRAIN[base]) {
+    for (const u of TERRAIN[base].uses) if (EXTRACT.has(u) && !uses.includes(u)) uses.push(u);
+  }
+  return uses.map((id) => ({ id, name: tr(`use.${id}`), value: SOIL.has(id) ? v : 0 }));
 }
 
 const DAY = 86400000;
