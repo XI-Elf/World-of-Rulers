@@ -28,7 +28,7 @@
     <div class="st-card" id="screen-login" hidden>
       <h2 data-i18n="start.login.h">Sign in</h2>
       <form class="st-form" data-form="login" novalidate>
-        <label><span data-i18n="start.login.name">Player name or email</span><input name="login" autocomplete="username" required spellcheck="false"></label>
+        <label><span data-i18n="start.login.name">Email</span><input name="login" type="email" autocomplete="email" required spellcheck="false"></label>
         <label><span data-i18n="start.login.pass">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
         <p class="st-msg" role="status" hidden></p>
         <button class="st-btn st-primary" type="submit" data-i18n="start.login.btn">Sign in</button>
@@ -43,7 +43,6 @@
       <form class="st-form" data-form="register" novalidate>
         <fieldset>
           <legend data-i18n="start.reg.account">Account</legend>
-          <label><span data-i18n="start.reg.name">Player name</span><input name="name" autocomplete="username" required spellcheck="false" maxlength="40"></label>
           <label><span data-i18n="start.reg.email">Email</span><input name="email" type="email" autocomplete="email" required spellcheck="false"></label>
           <label><span data-i18n="start.reg.pass">Password</span><input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
           <label><span data-i18n="start.reg.pass2">Repeat password</span><input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>

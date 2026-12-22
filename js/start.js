@@ -108,7 +108,7 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       if (kind === 'login') res = await login(v);
       else if (kind === 'forgot') res = await forgot(v);
       else if (kind === 'newpass') res = await newPassword(v);
-      else res = await register({ name: v.name, email: v.email, password: v.password, captcha: captchaToken,
+      else res = await register({ email: v.email, password: v.password, captcha: captchaToken,
         character: { name: v.charName, house: v.house, sex: v.sex } });
     } finally {
       delete form.dataset.busy;

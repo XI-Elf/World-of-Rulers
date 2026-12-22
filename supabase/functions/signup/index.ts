@@ -1,6 +1,6 @@
 // Edge Function "signup" (World of Rulers), same principle as Amber Tails:
 // the server creates an email+password account that is confirmed at once (no waiting for a letter),
-// the player's row with their public player name, and their first character (name, house, sex) from the form.
+// the player's row (public player name only if sent), and their first character (name, house, sex) from the form.
 // Anti-bot: allowed sites only, a hidden honeypot field, limits per IP and in total (public.signup_rate),
 // and the Cloudflare Turnstile check when TURNSTILE_SECRET_KEY is set.
 // Answers carry an error code (`code`); the site shows the text in the player's language.
@@ -32,7 +32,7 @@ async function turnstileOk(token: string, ip: string) {
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 2, ready: READY, captcha: !!TURNSTILE_SECRET });
+  if (req.method === "GET") return json({ version: 3, ready: READY, captcha: !!TURNSTILE_SECRET });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "closed" }, 503);
   const origin = req.headers.get("origin");
@@ -48,7 +48,8 @@ Deno.serve(async (req) => {
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
   const name = cleanName(body.name);
-  if (!NAME_RE.test(name) || name.includes("@")) return json({ code: "bad_name" }, 400);
+  // The player name is optional (the registration form has none since 22.12.2026); when sent, it must be valid.
+  if (name && (!NAME_RE.test(name) || name.includes("@"))) return json({ code: "bad_name" }, 400);
   if (email.length > 254 || !EMAIL_RE.test(email)) return json({ code: "bad_email" }, 400);
   if (password.length < 8 || password.length > 72) return json({ code: "bad_password" }, 400);
   const ch = body.character && typeof body.character === "object" ? body.character as Record<string, unknown> : null;
@@ -62,9 +63,11 @@ Deno.serve(async (req) => {
   const ip = clientIp(req);
   if (!(await turnstileOk(String(body.captcha ?? ""), ip))) return json({ code: "captcha" }, 400);
 
-  const { data: free, error: fe } = await admin.rpc("player_name_free", { p_name: name });
-  if (fe) { console.error("player_name_free", fe); return json({ code: "server" }, 500); }
-  if (!free) return json({ code: "name_taken" }, 400);
+  if (name) {
+    const { data: free, error: fe } = await admin.rpc("player_name_free", { p_name: name });
+    if (fe) { console.error("player_name_free", fe); return json({ code: "server" }, 500); }
+    if (!free) return json({ code: "name_taken" }, 400);
+  }
 
   const { data: allowed, error: rateErr } = await admin.rpc("signup_rate", { p_ip: ip || "?" });
   if (rateErr) { console.error("signup_rate", rateErr); return json({ code: "server" }, 500); }
