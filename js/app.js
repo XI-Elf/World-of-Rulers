@@ -3,9 +3,7 @@
 // /map?at=<код>: карта приближается к этой клетке и выделяет её.
 import { parseCode, formatCode, fieldPath, hexCenter, hexAt } from './coords.js';
 import { terrainOf, weather } from './cellinfo.js';
-import { GEOLOGY_NAMES, RESOURCE_NAMES, SURFACE_NAMES } from './surface.js';
 import { MapView } from './mapview.js';
-import { isHidden } from './hidden.js';
 import { $, fmt, KIND, loadWorld } from './common.js';
 import { startTerrain } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
@@ -15,34 +13,11 @@ initPage(); // язык: статичные строки и переключат
 const AT_SCALE = 28; // пикселей на инь при возврате к клетке
 const open = (path) => location.assign(path);
 
-// Легенда — только названия, без цветных значков (решение автора игры, 2026-12-21)
-const names = (list) => list.map((n) => `<span>${n}</span>`).join('');
-const LEGEND = () => names(['plain', 'meadow', 'steppe', 'marsh', 'sand', 'coast', 'bank', 'drybed', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay']
-  .map((k) => SURFACE_NAMES[k]).concat([t('legend.water')]));
-const GEO_LEGEND = () => names(Object.values(GEOLOGY_NAMES));
-const RES_LEGEND = () => names(Object.entries(RESOURCE_NAMES).filter(([k]) => !isHidden(k)).map(([, n]) => n));
-
 if (location.pathname !== '/map') history.replaceState(null, '', '/map' + location.search);
 const world = await loadWorld();
 const { props, grid, sfc, objects } = world;
 
-function renderPanel() {
-  document.title = t('title.map');
-  $('content').innerHTML = `
-  <h2>${t('continent')}</h2>
-  <dl>
-    <dt>${t('width')}</dt><dd>${fmt(props.width_yin, 2)} ${t('yin')}</dd>
-    <dt>${t('height')}</dt><dd>${fmt(props.height_yin, 2)} ${t('yin')}</dd>
-    <dt>${t('area')}</dt><dd>${fmt(props.area_qing, 1)} ${t('qing')}</dd>
-    <dt>${t('landCells')}</dt><dd>${fmt(grid.landCount)}</dd>
-    <dt>${t('cells')}</dt><dd>${t('cellsRange', { x: grid.maxX, y: grid.maxY })}</dd>
-  </dl>
-  <p class="muted small">${t('panel.note', { link: '<a href="/map/02900E01000N">/map/02900E01000N</a>' })}</p>
-  <div class="legend">${LEGEND()}</div>
-  <div><label>${t('legend.geology')}</label><div class="legend">${GEO_LEGEND()}</div></div>
-  <div><label>${t('legend.deposits')}</label><div class="legend">${RES_LEGEND()}</div></div>`;
-}
-renderPanel();
+document.title = t('title.map'); // боковой панели сведений больше нет (решение автора игры, 2026-12-22)
 
 const view = new MapView($('map'), { grid, surface: sfc, objects, relief: '/data/relief.png' });
 window.__view = view; // для замеров производительности
@@ -58,11 +33,6 @@ document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('clic
 document.querySelector('[data-fit]').addEventListener('click', () => view.fit());
 const geoBtn = document.querySelector('[data-geology]');
 geoBtn.addEventListener('click', () => { const on = !view.showGeology; view.setGeology(on); geoBtn.classList.toggle('on', on); });
-$('goto').onsubmit = (e) => {
-  e.preventDefault();
-  const v = $('goto-code').value.trim();
-  if (v) open(`/map/${encodeURIComponent(v.toUpperCase())}`);
-};
 
 // возврат со страницы клетки: /map?at=<код>
 let at = null;
@@ -84,14 +54,10 @@ startTerrain(view, world).then((t) => {
   window.__world = { store: t.store, updater: t.updater, gl: t.gl, buildMs: t.buildMs, readyMs: t.readyMs };
 });
 
-// телефон: меню открывает панель сведений поверх карты; в углу — погода и код клетки в центре экрана
-$('menu').addEventListener('click', () => {
-  const on = document.body.classList.toggle('panel-open');
-  $('menu').setAttribute('aria-expanded', String(on));
-});
+// телефон: в углу — погода и код клетки в центре экрана
 let hudKey = '';
-// смена языка: панель, подпись под курсором, подписи месторождений на карте
-onLangChange(() => { renderPanel(); view.onHover(lastHover); hudKey = ''; view.invalidate(true); });
+// смена языка: заголовок, подпись под курсором, подписи месторождений на карте
+onLangChange(() => { document.title = t('title.map'); view.onHover(lastHover); hudKey = ''; view.invalidate(true); });
 setInterval(() => {
   if (!$('hud').offsetParent) return; // на широком экране блок скрыт
   const h = hexAt(view.cam.x, view.cam.y), key = `${h.x},${h.y}`;
