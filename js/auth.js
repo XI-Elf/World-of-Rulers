@@ -19,8 +19,8 @@ export async function login({ login, password }) {
 }
 
 /** Регистрация: учётная запись и первый персонаж; после неё игрок сразу вошёл. */
-export async function register({ name, email, password, character, website = '' }) {
-  try { const user = await account.signUp({ name, email, password, character, website }); return { ok: true, user }; } catch (e) { return fail(e); }
+export async function register({ name, email, password, character, captcha = '', website = '' }) {
+  try { const user = await account.signUp({ name, email, password, character, captcha, website }); return { ok: true, user }; } catch (e) { return fail(e); }
 }
 
 /** Письмо со ссылкой для нового пароля (ответ одинаковый, есть такой адрес или нет). */

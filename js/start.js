@@ -7,6 +7,7 @@ import { loadLobby, validTopic } from './lobby.js';
 import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, signOut, checkRegistration } from './auth.js';
 import { esc, fmt } from './common.js';
 import './accountstrings.js';
+import { TURNSTILE_SITE_KEY } from './serverconfig.js';
 import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i18n.js';
 
 initPage();
@@ -66,6 +67,25 @@ function message(form, key, kind = 'err') {
 }
 const ERR = { 'not-ready': 'start.notReady' };
 
+// ---------- капча при регистрации (Cloudflare Turnstile), только если задан ключ сайта ----------
+let captchaToken = '';
+let captchaWidget = null;
+function resetCaptcha() { captchaToken = ''; if (captchaWidget !== null) window.turnstile?.reset(captchaWidget); }
+if (TURNSTILE_SITE_KEY) {
+  const box = $('captcha');
+  box.hidden = false;
+  window.onTurnstileLoad = () => {
+    captchaWidget = window.turnstile.render(box, {
+      sitekey: TURNSTILE_SITE_KEY, theme: 'dark', language: getLang(),
+      callback: (tok) => { captchaToken = tok; }, 'expired-callback': () => { captchaToken = ''; }, 'error-callback': () => { captchaToken = ''; },
+    });
+  };
+  const sc = document.createElement('script');
+  sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit';
+  sc.async = true;
+  document.head.append(sc);
+}
+
 for (const form of document.querySelectorAll('form[data-form]')) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -78,6 +98,7 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       const bad = checkRegistration(v);
       if (bad) return message(form, bad);
     }
+    if (kind === 'register' && TURNSTILE_SITE_KEY && !captchaToken) return message(form, 'acc.err.captcha');
     const btn = form.querySelector('button[type="submit"]');
     form.dataset.busy = '1';
     btn.disabled = true;
@@ -87,13 +108,14 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       if (kind === 'login') res = await login(v);
       else if (kind === 'forgot') res = await forgot(v);
       else if (kind === 'newpass') res = await newPassword(v);
-      else res = await register({ name: v.name, email: v.email, password: v.password,
+      else res = await register({ name: v.name, email: v.email, password: v.password, captcha: captchaToken,
         character: { name: v.charName, house: v.house, sex: v.sex } });
     } finally {
       delete form.dataset.busy;
       btn.disabled = false;
       btn.removeAttribute('aria-busy');
     }
+    if (kind === 'register') resetCaptcha(); // токен капчи одноразовый
     if (!res.ok) return message(form, ERR[res.error] || res.message || 'start.notReady', res.error === 'not-ready' ? 'info' : 'err');
     if (kind === 'forgot') return message(form, res.message, 'info');
     if (kind === 'newpass') { form.reset(); show('me', true); showMe(); return; }
