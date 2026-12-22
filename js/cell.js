@@ -229,10 +229,23 @@ if (cell) {
   });
 
   // телефон: вкладки под полем переключают, какой блок показан (на широком экране видны все)
-  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => {
-    document.body.dataset.tab = b.dataset.tab;
-    document.querySelectorAll('.tabs [data-tab]').forEach((o) => o.setAttribute('aria-selected', String(o === b)));
-  }));
+  // выбранная вкладка помнится в пределах вкладки браузера: переход на соседнюю клетку
+  // (мини-карта, клавиши) не сбрасывает «Окрестности» обратно на «Сведения»
+  const TAB_KEY = 'wor-cell-tab', MINI_KEY = 'wor-cell-mini';
+  const store = (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* без хранилища */ } };
+  const stored = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+  const setTab = (tab) => {
+    document.body.dataset.tab = tab;
+    document.querySelectorAll('.tabs [data-tab]').forEach((o) => o.setAttribute('aria-selected', String(o.dataset.tab === tab)));
+  };
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => { setTab(b.dataset.tab); store(TAB_KEY, b.dataset.tab); }));
+  if (stored(TAB_KEY) === 'near') setTab('near');
+  // пришли с мини-карты — на телефоне сразу показываем мини-карту, а не верх страницы
+  $('mini').addEventListener('click', (e) => { if (e.target.closest('a')) store(MINI_KEY, '1'); });
+  if (stored(MINI_KEY)) {
+    store(MINI_KEY, null);
+    if (document.body.dataset.tab === 'near' && matchMedia('(max-width:760px)').matches) $('minimap').scrollIntoView({ block: 'center' });
+  }
 
   $('copy').onclick = async () => {
     const url = location.origin + fieldPath(x, y);
