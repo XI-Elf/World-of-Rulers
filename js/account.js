@@ -107,7 +107,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
 
     /**
      * Регистрация через серверную функцию signup; затем сразу вход.
-     * name — имя игрока (обязательно), character — первый персонаж { name, house, sex: 'm' | 'f' } (можно не давать).
+     * name — имя игрока (обязательно), character — первый персонаж { name, house, sex: 'm' | 'f', look: код внешности из lordlook.js } (можно не давать).
      */
     async signUp({ email, password, name, character, captcha = '', website = '' }) {
       const { ok, status, j } = await call('/functions/v1/signup', { body: { email, password, name, character, captcha, website } });
