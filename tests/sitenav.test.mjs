@@ -33,3 +33,14 @@ test('vercel.json: адреса разделов ведут на section.html', 
   const v = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url)));
   for (const p of PAGES) assert.ok(v.rewrites.some((r) => r.source === `/${p}` && r.destination === '/section.html'), p);
 });
+
+test('поиск: статьи энциклопедии и код клетки', async () => {
+  const { search } = await import('../js/sitesearch.js');
+  assert.deepEqual(search('  '), []);
+  const g = search('gran');
+  assert.equal(g[0].href, '/encyclopedia/geology/mountains/granite');
+  const c = search('2900e1000n');
+  assert.equal(c[0].href, '/map/02900E01000N');
+  assert.ok(search('zzzzqq').length === 0);
+  for (const { code } of LANGS) for (const k of ['title', 'ph', 'hint', 'none', 'cell']) assert.ok(DICT[code][`search.${k}`], `${code} search.${k}`);
+});

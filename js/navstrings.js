@@ -25,14 +25,17 @@ const STRINGS = {
   en: {
     'nav.aria': 'Sections', 'nav.map': 'Map', 'nav.forum': 'Forum', 'nav.encyclopedia': 'Encyclopedia', 'nav.rating': 'Rating', 'nav.armorial': 'Armorial',
     'page.empty': 'Nothing here yet.',
+    'search.title': 'Search', 'search.ph': 'Search', 'search.hint': 'Encyclopedia articles, or a cell code such as 02900E01000N', 'search.none': 'Nothing found', 'search.cell': 'Open cell',
   },
   uk: {
     'nav.aria': 'Розділи', 'nav.map': 'Мапа', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Енциклопедія', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник',
     'page.empty': 'Поки що порожньо.',
+    'search.title': 'Пошук', 'search.ph': 'Пошук', 'search.hint': 'Статті енциклопедії або код клітинки, наприклад 02900E01000N', 'search.none': 'Нічого не знайдено', 'search.cell': 'Відкрити клітинку',
   },
   ru: {
     'nav.aria': 'Разделы', 'nav.map': 'Карта', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Энциклопедия', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник',
     'page.empty': 'Пока пусто.',
+    'search.title': 'Поиск', 'search.ph': 'Поиск', 'search.hint': 'Статьи энциклопедии или код клетки, например 02900E01000N', 'search.none': 'Ничего не найдено', 'search.cell': 'Открыть клетку',
   },
 };
 for (const [lang, s] of Object.entries(STRINGS)) Object.assign(DICT[lang], s);
