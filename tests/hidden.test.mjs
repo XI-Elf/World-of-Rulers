@@ -85,3 +85,13 @@ test('на каменной клетке с рудой добывается и �
   }
   assert.ok(checked > 50, String(checked));
 });
+
+test('руды видны только вблизи: наибольшее приближение и три шага от него', () => {
+  const src = readFileSync(new URL('../js/mapview.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const step = Number(/data-zoom="([\d.]+)"/.exec(html)[1]);
+  assert.match(src, /MAX_SCALE = 120, ZOOM_STEP = 1\.6/);
+  assert.equal(step, 1.6, 'кнопка «+» приближает в ZOOM_STEP раз');
+  assert.match(src, /ORE_MIN_SCALE = MAX_SCALE \/ ZOOM_STEP \*\* 3/);
+  assert.match(src, /ORE_TEX_SCALE = 1 \/ 128/, 'масштаб узора руды постоянный');
+});

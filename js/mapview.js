@@ -25,6 +25,12 @@ const STYLE = {
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
 export const RESOURCE_COLORS = { stone: '#8c8577', granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', marble: '#f2eee8', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead: '#5f6b7a', silver: '#c7ccd3', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Руды (просьба автора, 2026-12-22): видны только на наибольшем приближении (MAX_SCALE) и ещё три
+// нажатия «−» (каждое — в ZOOM_STEP раз) от него; масштаб узора руды постоянный — 1/128 иня на
+// пиксель картинки (плитка ≈ 8 × 12 иней), поэтому рисунок не смещается при приближении.
+export const MAX_SCALE = 120, ZOOM_STEP = 1.6;
+export const ORE_MIN_SCALE = MAX_SCALE / ZOOM_STEP ** 3;
+const ORE_TEX_SCALE = 1 / 128;
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
 // больше по площади, а разница на глаз не видна.
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -154,7 +160,7 @@ export class MapView {
   fit(instant = false) { this.flyTo(this.grid.maxX / 2, (this.grid.maxY * ROW_H) / 2, this.fitScale(), instant); }
 
   flyTo(x, y, s, instant = false) {
-    s = clamp(s, this.minScale, 120);
+    s = clamp(s, this.minScale, MAX_SCALE);
     if (instant || !this.W) { Object.assign(this.cam, { x, y, s }); this.target = null; this.draw(); return; }
     this.target = { x, y, s, from: { ...this.cam }, t0: performance.now(), dur: 650, anchor: null };
     this.draw();
@@ -163,7 +169,7 @@ export class MapView {
   /** Плавный зум относительно точки экрана (по умолчанию — центр). */
   zoomBy(k, sx = this.W / 2, sy = this.H / 2) {
     const base = this.target && this.target.anchor ? this.target : { s: this.cam.s };
-    const s = clamp(base.s * k, this.minScale, 120);
+    const s = clamp(base.s * k, this.minScale, MAX_SCALE);
     const [wx, wy] = this.toWorld(sx, sy);
     this.target = { s, anchor: { wx, wy, sx, sy } };
     this.draw();
@@ -385,19 +391,38 @@ export class MapView {
 
   /** Руды: прозрачный рисунок (только ржавчина, жилы, блёстки) поверх поверхности, мягкий край.
    *  Видны всем: так руду ищут глазами. Названия руд при этом скрыты (js/hidden.js). */
+  /** Узор руды в постоянном масштабе мира: при приближении рисунок не «плавает» относительно клеток. */
+  #orePattern(ctx, kind) {
+    const tile = this.tiles[kind];
+    if (!tile) return null;
+    let pats = this.orePats.get(ctx);
+    if (!pats) { pats = {}; this.orePats.set(ctx, pats); }
+    if (!pats[kind]) {
+      const p = ctx.createPattern(tile, 'repeat');
+      if (!p || typeof p.setTransform !== 'function' || typeof DOMMatrix === 'undefined') return null;
+      p.setTransform(new DOMMatrix([ORE_TEX_SCALE, 0, 0, -ORE_TEX_SCALE, 0, 0]));
+      pats[kind] = p;
+    }
+    return pats[kind];
+  }
+
+  /** Руды видны только вблизи: на наибольшем приближении и ещё три нажатия «−» от него. */
   #paintOres(ctx) {
     if (!this.land || !this.ores.length) return;
+    const k = smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s);
+    if (k <= 0.01) return;
+    this.orePats ||= new WeakMap();
     ctx.save();
     ctx.clip(this.land, 'evenodd'); // мягкий край не заходит в море и озёра
     const [ox0, oy0, ox1, oy1] = this.#visible(120);
     for (const o of this.ores) {
       const [cx, cy] = o.center;
       if (cx < ox0 || cx > ox1 || cy < oy0 || cy > oy1) continue;
-      const fill = this.tiles[o.kind] && this.#fillOf(ctx, o.kind, null);
+      const fill = this.#orePattern(ctx, o.kind);
       if (!fill) continue;
       ctx.strokeStyle = fill;
-      for (const [w, a] of [[6, 0.25], [3, 0.5]]) { ctx.globalAlpha = a * ORE_ALPHA; ctx.lineWidth = w; ctx.stroke(o.path); }
-      ctx.globalAlpha = ORE_ALPHA; ctx.fillStyle = fill; ctx.fill(o.path, 'evenodd');
+      for (const [w, a] of [[6, 0.25], [3, 0.5]]) { ctx.globalAlpha = a * ORE_ALPHA * k; ctx.lineWidth = w; ctx.stroke(o.path); }
+      ctx.globalAlpha = ORE_ALPHA * k; ctx.fillStyle = fill; ctx.fill(o.path, 'evenodd');
     }
     ctx.restore();
   }
@@ -531,7 +556,7 @@ export class MapView {
       if (pinch && this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
         const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const s = clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, this.minScale, 120);
+        const s = clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, this.minScale, MAX_SCALE);
         this.cam.s = s;
         this.cam.x = pinch.w[0] - (mid[0] - this.W / 2) / s;
         this.cam.y = pinch.w[1] + (mid[1] - this.H / 2) / s;
