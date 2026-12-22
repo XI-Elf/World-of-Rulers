@@ -1,0 +1,92 @@
+// Полоса вкладок для компьютера (шире 760 px): название игры, вкладки разделов значками
+// без подписей (карта, форум, энциклопедия, рейтинг, гербовник; название — во всплывающей
+// подсказке), поиск (лупа), дата и время. На телефоне она
+// скрыта стилями (sitenav.css) — там остаётся прежняя узкая полоса кнопок.
+// Подключается отдельным <script type="module"> перед скриптом страницы, чтобы кнопка
+// языка на слове «World» уже была на месте, когда страница вызывает initPage().
+import { TABS, activeTab } from './navstrings.js';
+import { t, getLang, locale, onLangChange } from './i18n.js';
+
+const ICON = {
+  map: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/><path d="M12 6.5l1.2 4.3L17.5 12l-4.3 1.2L12 17.5l-1.2-4.3L6.5 12l4.3-1.2z" fill="currentColor" stroke="none" opacity=".55"/>',
+  forum: '<path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
+  encyclopedia: '<path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/>',
+  rating: '<path d="M8 20c-3.5-2-5.5-5.5-5-10M16 20c3.5-2 5.5-5.5 5-10"/><path d="M4.2 14.5c1.4-.2 2.4.3 3 1.3M3.1 10.8c1.4.2 2.2 1 2.4 2.2M5.6 17.6c1.2-.6 2.3-.5 3.1.3M19.8 14.5c-1.4-.2-2.4.3-3 1.3M20.9 10.8c-1.4.2-2.2 1-2.4 2.2M18.4 17.6c-1.2-.6-2.3-.5-3.1.3"/><path d="M12 5.5l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z"/>',
+  armorial: '<path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5" stroke-width="2.4"/>',
+};
+const svg = (key) => `<svg class="sn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICON[key]}</svg>`;
+
+function build() {
+  let nav = document.getElementById('sitenav');
+  if (!nav) {
+    nav = document.createElement('div');
+    nav.id = 'sitenav';
+    document.body.prepend(nav);
+  }
+  nav.className = 'sitenav';
+  const here = activeTab(location.pathname);
+  nav.innerHTML = `
+    <span class="sn-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="${t('lang.title')}">World</button> <a href="/map">of Rulers</a></span>
+    <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
+      ${TABS.map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-i18n-title="nav.${key}" title="${t(`nav.${key}`)}" data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('')}
+    </nav>
+    <div class="sn-search">
+      <button type="button" class="sn-search-btn" aria-haspopup="dialog" aria-expanded="false" data-i18n-title="search.title" title="${t('search.title')}" data-i18n-aria-label="search.title" aria-label="${t('search.title')}">${svg('search')}</button>
+      <div class="sn-search-pop" hidden>
+        <input type="search" class="sn-search-in" autocomplete="off" spellcheck="false" data-i18n-placeholder="search.ph" placeholder="${t('search.ph')}" data-i18n-aria-label="search.title" aria-label="${t('search.title')}">
+        <div class="sn-search-res" role="listbox"></div>
+      </div>
+    </div>
+    <div class="sn-clock" aria-live="off"><span class="sn-date"></span><span class="sn-time"></span></div>`;
+  return nav;
+}
+
+/** Дата «22 декабря 2026» на языке интерфейса и время «13:22:58». */
+function tick(nav) {
+  const now = new Date();
+  const loc = getLang() === 'en' ? 'en-GB' : locale();
+  const dm = now.toLocaleDateString(loc, { day: 'numeric', month: 'long' });
+  nav.querySelector('.sn-date').textContent = `${dm} ${now.getFullYear()}`;
+  nav.querySelector('.sn-time').textContent = now.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+}
+
+/** Поиск: кнопка-лупа открывает поле и список; модуль поиска грузится при первом открытии. */
+function mountSearch(nav) {
+  const btn = nav.querySelector('.sn-search-btn'), pop = nav.querySelector('.sn-search-pop');
+  const input = pop.querySelector('input'), list = pop.querySelector('.sn-search-res');
+  let mod = null, sel = 0, hits = [];
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const draw = () => {
+    if (!input.value.trim()) { list.innerHTML = `<div class="sn-hint">${esc(t('search.hint'))}</div>`; hits = []; return; }
+    hits = mod ? mod.search(input.value) : [];
+    sel = Math.min(sel, Math.max(0, hits.length - 1));
+    list.innerHTML = hits.length
+      ? hits.map((h, i) => `<a class="sn-hit" role="option" href="${h.href}"${i === sel ? ' aria-selected="true"' : ''}><b>${esc(h.title)}</b><span>${esc(h.where)}</span></a>`).join('')
+      : `<div class="sn-hint">${esc(t('search.none'))}</div>`;
+  };
+  const open = async () => {
+    pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    input.focus(); draw();
+    if (!mod) { mod = await import('./sitesearch.js'); draw(); }
+  };
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (pop.hidden) open(); else close(); });
+  input.addEventListener('input', () => { sel = 0; draw(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (hits.length) { sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; draw(); }
+    } else if (e.key === 'Enter' && hits[sel]) {
+      e.preventDefault(); location.assign(hits[sel].href);
+    } else if (e.key === 'Escape') { close(); btn.focus(); }
+  });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !nav.querySelector('.sn-search').contains(e.target)) close(); });
+  onLangChange(() => { if (!pop.hidden) draw(); });
+}
+
+const nav = build();
+mountSearch(nav);
+tick(nav);
+setTimeout(function loop() { tick(nav); setTimeout(loop, 1000 - (Date.now() % 1000)); }, 1000 - (Date.now() % 1000));
+onLangChange(() => tick(nav));

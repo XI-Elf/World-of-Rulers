@@ -86,3 +86,9 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
   .st-card { padding:16px 14px 18px; }
   .st-counts dt { text-align:left; }
 }
+
+/* компьютер: сверху общая полоса вкладок (sitenav.css), своя узкая полоса и повтор названия не нужны */
+@media (min-width:761px) {
+  body.start-page { padding-top:var(--sn-h); }
+  .start-page .topbar, .st-title { display:none; }
+}

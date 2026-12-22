@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TABS, activeTab, PAGES, pageFromPath } from '../js/navstrings.js';
+import { DICT, LANGS } from '../js/i18n.js';
+
+test('полоса вкладок: разделы по порядку', () => {
+  assert.deepEqual(TABS.map((x) => x.key), ['map', 'forum', 'encyclopedia', 'rating', 'armorial']);
+});
+
+test('полоса вкладок: открытая вкладка по адресу', () => {
+  assert.equal(activeTab('/map'), 'map');
+  assert.equal(activeTab('/map/02900E01000N'), 'map');
+  assert.equal(activeTab('/'), null); // начальная страница — не карта
+  assert.equal(activeTab('/map.html'), 'map');
+  assert.equal(activeTab('/encyclopedia/geology/mountains/granite'), 'encyclopedia');
+  assert.equal(activeTab('/forum'), 'forum');
+  assert.equal(activeTab('/rating'), 'rating');
+  assert.equal(activeTab('/armorial'), 'armorial');
+  assert.equal(activeTab('/mapx'), null);
+  assert.equal(pageFromPath('/armorial/'), 'armorial');
+  assert.equal(pageFromPath('/map'), null);
+});
+
+test('полоса вкладок и разделы: подписи на всех языках', () => {
+  for (const { code } of LANGS) {
+    for (const k of ['aria', ...TABS.map((x) => x.key)]) assert.ok(DICT[code][`nav.${k}`], `${code} nav.${k}`);
+    for (const k of ['empty']) assert.ok(DICT[code][`page.${k}`], `${code} page.${k}`);
+  }
+  assert.deepEqual(PAGES, ['forum', 'rating', 'armorial']);
+});
+
+test('vercel.json: адреса разделов ведут на section.html', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const v = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url)));
+  for (const p of PAGES) assert.ok(v.rewrites.some((r) => r.source === `/${p}` && r.destination === '/section.html'), p);
+});
+
+test('поиск: статьи энциклопедии и код клетки', async () => {
+  const { search } = await import('../js/sitesearch.js');
+  assert.deepEqual(search('  '), []);
+  const g = search('gran');
+  assert.equal(g[0].href, '/encyclopedia/geology/mountains/granite');
+  const c = search('2900e1000n');
+  assert.equal(c[0].href, '/map/02900E01000N');
+  assert.ok(search('zzzzqq').length === 0);
+  for (const { code } of LANGS) for (const k of ['title', 'ph', 'hint', 'none', 'cell']) assert.ok(DICT[code][`search.${k}`], `${code} search.${k}`);
+});
