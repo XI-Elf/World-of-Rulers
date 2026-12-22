@@ -74,3 +74,12 @@ export async function startTerrain(view, world) {
     return null;
   }
 }
+
+/** 2D-карта без WebGL: строит в фоне те же данные гексов, чтобы на карте были деревья (js/trees.js). */
+export async function startTreeCells(view, world) {
+  try {
+    const data = await buildData(world.grid.w, world.grid.h);
+    const { store } = restore(data, world.sfc);
+    view.setTreeFallback(store);
+  } catch (e) { console.warn('Гексы для деревьев не построились:', e); }
+}

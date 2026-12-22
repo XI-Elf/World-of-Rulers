@@ -184,6 +184,9 @@ export class MapView {
    * холстом каждый кадр, а здесь остаются только слои поверх (геология, месторождения,
    * объекты, прицел). null — прежняя 2D-отрисовка всего.
    */
+  /** Гексы для деревьев на 2D-карте (без WebGL): HexStore из js/terrain/terrain.js startTreeCells. */
+  setTreeFallback(cells) { this.treeFallback = cells; this.invalidate(true); }
+
   setTerrain(terrain, heightAt = null, store = null) {
     this.terrain = terrain;
     this.heightAt = heightAt;
@@ -349,6 +352,7 @@ export class MapView {
     }
     this.#paintOres(ctx);
     ctx.restore();
+    this.#paintTrees(ctx);
     // поверх текстур автора не кладём тонировку: высоту показывают отмывка и горизонтали
     // отмывка рельефа — одна гладкая растровая подложка на всю карту
     if (this.relief.complete && this.relief.naturalWidth) {
@@ -434,7 +438,7 @@ export class MapView {
   /** Деревья (js/trees.js): ячейка атласа породы (строка — стадия, столбец — число деревьев) на гекс.
    *  Видны с того же приближения, что и руды. Нужны гексы ландшафта WebGL; в 2D-карте деревьев нет. */
   #paintTrees(ctx) {
-    const st = this.treeStore;
+    const st = this.treeStore || this.treeFallback;
     if (!st) return;
     const k = smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s);
     if (k <= 0.01) return;

@@ -115,3 +115,4 @@ export function treeAt(x, y, surface, water = null, shore = null) {
   if (count === 1 && stage >= 4 && h32(x, y, 15) < 0.25) stage = 2;
   return { species: best, stage, count };
 }
+

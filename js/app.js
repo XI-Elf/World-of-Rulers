@@ -5,7 +5,7 @@ import { parseCode, formatCode, fieldPath, hexCenter, hexAt } from './coords.js'
 import { terrainOf, weather } from './cellinfo.js';
 import { MapView } from './mapview.js';
 import { $, fmt, KIND, loadWorld } from './common.js';
-import { startTerrain } from './terrain/terrain.js';
+import { startTerrain, startTreeCells } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
@@ -49,7 +49,7 @@ if (at) {
 
 // новый ландшафт (WebGL): строится в фоне, до готовности — прежняя карта
 startTerrain(view, world).then((t) => {
-  if (!t) return;
+  if (!t) { startTreeCells(view, world); return; } // 2D-карта: гексы для деревьев всё равно строим в фоне
   // для проверок из консоли разработчика: данные гексов, сохранение изменений
   window.__world = { store: t.store, updater: t.updater, gl: t.gl, buildMs: t.buildMs, readyMs: t.readyMs };
 });
