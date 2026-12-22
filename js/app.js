@@ -16,7 +16,7 @@ const AT_SCALE = 28; // пикселей на инь при возврате к 
 const open = (path) => location.assign(path);
 
 const LEGEND = () => [['#cfc48a', 'plain'], ['#b5c37a', 'meadow'], ['#d9c58f', 'steppe'], ['#8f9c84', 'marsh'], ['#e8dcae', 'sand'], ['#dccb93', 'coast'], ['#a8b585', 'bank'], ['#b99a6a', 'drybed'],
-  ['#9c8c7d', 'granite'], ['#3c3b3a', 'basalt'], ['#bfaa8a', 'limestone'], ['#bc7d4c', 'sandstone'], ['#d7d7d8', 'marble'], ['#b9744f', 'clay']]
+  ['#9c8c7d', 'granite'], ['#3c3b3a', 'basalt'], ['#bfaa8a', 'limestone'], ['#bc7d4c', 'sandstone'], ['#d7d7d8', 'marble'], ['#b1542b', 'clay']]
   .map(([c, k]) => [c, SURFACE_NAMES[k]])
   .concat([['#2f6585', t('legend.water')]])
   .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');

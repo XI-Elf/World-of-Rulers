@@ -9,7 +9,7 @@ const FIELD_PHOTOS = Object.freeze({
   drybed: 'sand',
   // горы по породам и мраморный карьер — фото автора (21.12.2026)
   granite: 'granite', basalt: 'basalt', limestone: 'limestone', sandstone: 'sandstone', marble: 'marble',
-  clay: 'sand', // глина: своего фото пока нет — фото песка
+  clay: 'clay', // глина — фото автора (22.12.2026)
   forest: 'forest', // запас: лесной почвы пока нет на карте
   outside: 'sea',
 });

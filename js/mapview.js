@@ -20,7 +20,7 @@ const STYLE = {
   plain: '#cfc48a', meadow: '#b5c37a', steppe: '#d9c58f', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
   lake: '#3a7093', river: '#3a7093', drybed: '#b99a6a',
   // цвет — пока текстура не загрузилась (средний цвет рисунка автора)
-  granite: '#9c8c7d', basalt: '#3c3b3a', limestone: '#bfaa8a', sandstone: '#bc7d4c', marble: '#d7d7d8', clay: '#b9744f',
+  granite: '#9c8c7d', basalt: '#3c3b3a', limestone: '#bfaa8a', sandstone: '#bc7d4c', marble: '#d7d7d8', clay: '#b1542b',
 };
 export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', slate: '#7d8fa3', marble: '#f2eee8', clay: '#b9744f', alluvium: '#d8c99a', peat: '#6b5a44' };
 export const RESOURCE_COLORS = { stone: '#8c8577', granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', marble: '#f2eee8', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead_silver: '#5f6b7a', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };

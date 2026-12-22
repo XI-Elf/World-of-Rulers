@@ -91,7 +91,7 @@ const D = {
     'text.limestone': 'Limestone mountains: pale, soft rock with caves and sinkholes. Farming is impossible; limestone is easy to cut and burns into lime.',
     'text.sandstone': 'Sandstone mountains: layered yellow and red rock, worn by wind into cliffs. Farming is impossible; sandstone is easy to cut, and coal is sometimes found in it.',
     'text.marble': 'Marble quarry: a wide pit with stepped walls where white marble is cut. Nothing grows here; it is a place to quarry stone.',
-    'text.clay': '', // описание глины даст автор игры
+    'text.clay': 'Clay: a fine-grained natural earth made of particles smaller than about 0.002 mm; it is plastic when wet and hardens when fired.',
     'surface.granite': 'granite mountains', 'surface.basalt': 'basalt mountains', 'surface.limestone': 'limestone mountains', 'surface.sandstone': 'sandstone mountains', 'surface.marble': 'marble quarry',
     'terrain.granite': 'Granite mountains', 'terrain.basalt': 'Basalt mountains', 'terrain.limestone': 'Limestone mountains', 'terrain.sandstone': 'Sandstone mountains', 'terrain.marble': 'Marble quarry', 'terrain.clay': 'Clay', 'surface.clay': 'clay',
     'res.granite': 'granite', 'res.basalt': 'basalt', 'res.limestone': 'limestone', 'res.sandstone': 'sandstone', 'res.marble': 'marble',
@@ -170,7 +170,7 @@ const D = {
     'text.limestone': 'Вапнякові гори: світла м’яка порода з печерами й провалами. Землеробство неможливе; вапняк легко різати, з нього випалюють вапно.',
     'text.sandstone': 'Пісковикові гори: шаруваті жовті й червоні скелі, обточені вітром. Землеробство неможливе; пісковик легко різати, у ньому трапляється вугілля.',
     'text.marble': 'Мармуровий кар’єр: широка впадина з уступами, де видобувають білий мармур. Тут нічого не росте; це місце для каменоломні.',
-    'text.clay': '', // описание глины даст автор игры
+    'text.clay': 'Глина: дрібнозерниста природна порода з частинок, менших за 0,002 мм; у вологому стані пластична, після випалу твердне.',
     'surface.granite': 'гранітні гори', 'surface.basalt': 'базальтові гори', 'surface.limestone': 'вапнякові гори', 'surface.sandstone': 'пісковикові гори', 'surface.marble': 'мармуровий кар’єр',
     'terrain.granite': 'Гранітні гори', 'terrain.basalt': 'Базальтові гори', 'terrain.limestone': 'Вапнякові гори', 'terrain.sandstone': 'Пісковикові гори', 'terrain.marble': 'Мармуровий кар’єр', 'terrain.clay': 'Глина', 'surface.clay': 'глина',
     'res.granite': 'граніт', 'res.basalt': 'базальт', 'res.limestone': 'вапняк', 'res.sandstone': 'пісковик', 'res.marble': 'мармур',
@@ -250,7 +250,7 @@ const D = {
     'text.limestone': 'Известняковые горы: горы из осадочного известняка; в таких породах могут образовываться карстовые формы, например пещеры.',
     'text.sandstone': 'Песчаниковые горы: горы из песчаника — осадочной породы, образованной из сцементированных песчинок.',
     'text.marble': 'Мраморный карьер: открытое место добычи мрамора. Мрамор образуется из известняка или доломита под воздействием метаморфизма.',
-    'text.clay': '', // описание глины даст автор игры
+    'text.clay': 'Глина: мелкозернистая природная порода из частиц мельче 0,002 мм; во влажном состоянии пластична, после обжига твердеет.',
     'surface.granite': 'гранитные горы', 'surface.basalt': 'базальтовые горы', 'surface.limestone': 'известняковые горы', 'surface.sandstone': 'песчаниковые горы', 'surface.marble': 'мраморный карьер',
     'terrain.granite': 'Гранитные горы', 'terrain.basalt': 'Базальтовые горы', 'terrain.limestone': 'Известняковые горы', 'terrain.sandstone': 'Песчаниковые горы', 'terrain.marble': 'Мраморный карьер', 'terrain.clay': 'Глина', 'surface.clay': 'глина',
     'res.granite': 'гранит', 'res.basalt': 'базальт', 'res.limestone': 'известняк', 'res.sandstone': 'песчаник', 'res.marble': 'мрамор',

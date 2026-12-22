@@ -4,12 +4,12 @@
 // Скрэб, солончак и дюны лежат про запас: на карте этих типов пока нет.
 // plain_alt — равнина из первого набора автора: на общей карте (WebGL) смешивается пятнами с plain.
 export const TEXTURES = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake', 'scrub', 'saltmarsh', 'dunes', 'plain_alt'];
-// Горы по породам и мраморный карьер: рисунки автора (21.12.2026). На мини-карте у них свои,
+// Горы по породам и мраморный карьер: рисунки автора (21.12.2026), глина — 22.12.2026. На мини-карте у них свои,
 // более крупные и простые рисунки (textures/mini/), на общей карте — textures/<порода>.webp.
 TEXTURES.push('granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay');
-const MINI = new Set(['granite', 'basalt', 'limestone', 'sandstone', 'marble']);
-// Тип без своего рисунка временно берёт чужой. Глина (2026-12-21) — рисунком песка, пока автор не пришлёт свой.
-export const PENDING = { clay: 'sand' };
+const MINI = new Set(['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay']);
+// Тип без своего рисунка временно берёт чужой. Сейчас таких нет: глина получила рисунки автора 22.12.2026.
+export const PENDING = {};
 const fileOf = (key) => PENDING[key] || key;
 export const textureUrl = (key) => `/textures/${fileOf(key)}.webp`;
 /** Рисунок для мини-карты страницы клетки: свой, если есть, иначе тот же, что на общей карте. */
