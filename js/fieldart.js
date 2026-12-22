@@ -1,6 +1,7 @@
 // Фотографии игрового поля по типу поверхности и процедурная отрисовка там, где фото нет.
 // Процедурный рисунок детерминирован: одна и та же клетка всегда выглядит одинаково.
 import { hash01 } from './cellinfo.js';
+import { AWAITED } from './textures.js';
 
 // Эти фотографии предназначены только для большого поля, не для карты и мини-карты.
 const FIELD_PHOTOS = Object.freeze({
@@ -10,13 +11,14 @@ const FIELD_PHOTOS = Object.freeze({
   // горы по породам и мраморный карьер — фото автора (21.12.2026)
   granite: 'granite', basalt: 'basalt', limestone: 'limestone', sandstone: 'sandstone', marble: 'marble',
   clay: 'clay', // глина — фото автора (22.12.2026)
+  coast: 'coast', bank: 'bank', // побережье и берег — фото автора; пока их нет, см. AWAITED в js/textures.js
   forest: 'forest', // запас: лесной почвы пока нет на карте
   outside: 'sea',
 });
 
 /** URL фотографии поверхности или null для процедурного поля (например, реки). */
 export function fieldPhotoUrl(terrain) {
-  return Object.hasOwn(FIELD_PHOTOS, terrain)
+  return Object.hasOwn(FIELD_PHOTOS, terrain) && !AWAITED.has(terrain)
     ? `/field-photos/${FIELD_PHOTOS[terrain]}.webp`
     : null;
 }

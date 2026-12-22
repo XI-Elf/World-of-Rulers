@@ -29,3 +29,20 @@ test('море и озеро различаются; за краем карты 
   assert.equal(fieldPhotoUrl('unknown'), null);
   assert.equal(fieldPhotoUrl('constructor'), null);
 });
+
+test('побережье и берег: пока своих рисунков нет, показывается их поверхность; потом — свои', async () => {
+  const { AWAITED, hasOwnArt, miniTextureUrl } = await import('../js/textures.js');
+  for (const k of ['coast', 'bank']) {
+    if (AWAITED.has(k)) {
+      assert.equal(hasOwnArt(k), false);
+      assert.equal(fieldPhotoUrl(k), null);
+    } else {
+      assert.equal(hasOwnArt(k), true);
+      assert.equal(fieldPhotoUrl(k), `/field-photos/${k}.webp`);
+      assert.equal(miniTextureUrl(k), `/textures/mini/${k}.webp`);
+      for (const f of [`../textures/${k}.webp`, `../textures/mini/${k}.webp`, `../field-photos/${k}.webp`]) {
+        assert.equal(readFileSync(new URL(f, import.meta.url)).toString('ascii', 8, 12), 'WEBP');
+      }
+    }
+  }
+});
