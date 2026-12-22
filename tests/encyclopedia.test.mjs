@@ -31,3 +31,33 @@ test('энциклопедия: статьи о шести рудах на вс�
   }
   assert.match(DICT.ru['ore.iron.text'], /рыжими ржавыми пятнами/);
 });
+
+test('энциклопедия: дерево разделов, адреса и тексты на всех языках', async () => {
+  const { TREE, parsePath, firstSentence } = await import('../js/enctree.js');
+  assert.deepEqual(TREE.geology.subs.map((s) => s.key), ['plains', 'mountains', 'water', 'shores']);
+  const terrains = TREE.geology.subs.flatMap((s) => s.items.map((i) => i.key));
+  assert.equal(new Set(terrains).size, 17);
+  for (const { code } of LANGS) {
+    for (const [sec, node] of Object.entries(TREE)) {
+      assert.ok(DICT[code][node.intro], `${code} ${sec} intro`);
+      for (const s of node.subs) {
+        assert.ok(DICT[code][`enc.sub.${s.key}`], `${code} sub ${s.key}`);
+        for (const i of s.items) { assert.ok(DICT[code][i.title], `${code} ${i.title}`); assert.ok(DICT[code][i.text], `${code} ${i.text}`); }
+      }
+    }
+  }
+  assert.equal(parsePath('/encyclopedia/geology/mountains/granite').item.key, 'granite');
+  assert.equal(parsePath('/encyclopedia/geology/mountains/xyz').path, '/encyclopedia/geology/mountains');
+  assert.equal(parsePath('/encyclopedia/units/x').path, '/encyclopedia/units');
+  assert.equal(parsePath('/encyclopedia/chronology').path, '/encyclopedia');
+  assert.equal(firstSentence('Flat land. More text.'), 'Flat land.');
+  assert.equal(firstSentence('Гранитные горы: твёрдая порода. Ещё.', 'Гранитные горы'), 'Твёрдая порода.');
+});
+
+test('энциклопедия: картинки предметов существуют', async () => {
+  const { existsSync } = await import('node:fs');
+  const { TREE } = await import('../js/enctree.js');
+  for (const node of Object.values(TREE)) for (const s of node.subs) for (const i of s.items) {
+    for (const u of [i.img, i.thumb]) if (u) assert.ok(existsSync(new URL(`..${u}`, import.meta.url)), u);
+  }
+});
