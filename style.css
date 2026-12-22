@@ -35,9 +35,7 @@ canvas.dragging { cursor:grabbing; }
 @media (max-width:760px) { body { flex-direction:column; } aside { width:auto; border-right:0; border-bottom:1px solid var(--line); max-height:48vh; } main { height:52vh; flex:none; } }
 canvas { touch-action:none; }
 .legend { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:13px; color:var(--muted); }
-.legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; border:1px solid rgba(0,0,0,.15); }
 .zoom button.on { background:var(--ink); color:#fff; }
-.legend i.dia { transform:rotate(45deg) scale(.8); border-radius:1px; }
 
 /* страница клетки (тайла): мини-карта | игровое поле | сведения */
 body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; font:14px/1.4 system-ui, sans-serif;

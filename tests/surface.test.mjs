@@ -39,12 +39,14 @@ test('объекты хранятся отдельно от поверхност
 
 test('геология покрывает сушу, месторождения есть по всей карте', () => {
   const geo = fc.features.filter((f) => f.properties.layer === 'geology').map((f) => f.properties.kind);
-  for (const k of ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay', 'alluvium', 'peat']) assert.ok(geo.includes(k), k);
+  for (const k of ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay']) assert.ok(geo.includes(k), k);
+  for (const k of ['alluvium', 'peat']) assert.ok(!geo.includes(k), `в геологии нет: ${k}`);
   assert.ok(!geo.includes('slate'), 'камень — пять пород, сланца нет');
   const dep = fc.features.filter((f) => f.properties.layer === 'deposit');
   assert.ok(dep.length > 500, String(dep.length));
   const res = new Set(dep.flatMap((f) => f.properties.resources));
-  for (const r of ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'iron', 'copper', 'tin', 'gold', 'coal', 'salt', 'clay', 'sand', 'peat']) assert.ok(res.has(r), r);
+  for (const r of ['granite', 'basalt', 'limestone', 'sandstone', 'marble', 'iron', 'copper', 'tin', 'gold', 'coal', 'salt', 'clay', 'peat']) assert.ok(res.has(r), r);
+  for (const r of ['sand', 'gravel']) assert.ok(!res.has(r), `среди месторождений нет: ${r}`); // песок — свойство поверхности, гравия нет
   assert.ok(!res.has('stone'), 'камень — по породам');
   assert.ok(!res.has('gravel'), 'гравия нет');
   // горы и скалы разбросаны по всему материку: в каждой полосе по 600 иней с запада на восток есть месторождение камня
