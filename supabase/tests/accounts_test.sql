@@ -1,0 +1,31 @@
+-- Checks for 0001_accounts.sql (run on a test database with the auth stub, see README «Аккаунты»).
+\set ON_ERROR_STOP 1
+begin;
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000001', 'a@test'), ('00000000-0000-0000-0000-000000000002', 'b@test');
+set local role service_role;
+select public.player_create('00000000-0000-0000-0000-000000000001', 'Alpha') as created;
+select public.player_create('00000000-0000-0000-0000-000000000002', '') as created_unnamed;
+select public.signup_rate('1.2.3.4') r1, public.signup_rate('1.2.3.4') r2, public.signup_rate('1.2.3.4') r3, public.signup_rate('1.2.3.4') r4_false;
+reset role;
+set local role anon;
+select public.player_name_free('alpha') as alpha_free_false, public.player_name_free('Beta') as beta_free;
+select * from public.world_stats();
+do $$ begin perform public.signup_rate('x'); raise exception 'anon must not call signup_rate'; exception when insufficient_privilege then null; end $$;
+do $$ begin perform public.world_act('x', '{}'); raise exception 'anon must not act'; exception when insufficient_privilege then null; end $$;
+do $$ begin perform count(*) from public.players; raise exception 'anon must not read players'; exception when insufficient_privilege then null; end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
+select * from public.player_touch();
+do $$ begin perform public.world_act('build', '{}'); raise exception 'unknown kind accepted'; exception when invalid_parameter_value then null; end $$;
+do $$ begin insert into public.players(user_id, name) values ('00000000-0000-0000-0000-000000000002', 'x'); raise exception 'direct insert allowed'; exception when insufficient_privilege then null; end $$;
+reset role;
+insert into private.action_kinds(kind) values ('test.ping');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
+select public.world_act('test.ping', '{"n":1}') a1, public.world_act('test.ping', '{"n":2}') a2;
+do $$ begin perform public.world_act('test.ping', '[1]'); raise exception 'array payload accepted'; exception when invalid_parameter_value then null; end $$;
+select id, player, kind, payload from public.world_actions_since(0);
+select count(*) as after_first from public.world_actions_since(1);
+reset role;
+rollback;

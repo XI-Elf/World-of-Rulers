@@ -1,0 +1,198 @@
+// Аккаунты игроков и общий журнал действий (клиент). Принцип как в Amber Tails:
+// email и пароль хранит Supabase Auth, аккаунт создаёт серверная функция `signup` (защита от ботов),
+// вход, выход и «Забыл пароль» — запросы к Supabase Auth, данные игры — только через функции базы.
+// Модуль без DOM и без библиотек: всё через fetch, поэтому проверяется тестами в node (createAccount({ fetch, storage })).
+import { SERVER_URL, SERVER_KEY } from './serverconfig.js';
+
+const SESSION_KEY = 'wor.session';
+
+/** Ошибка с кодом; текст на языке игрока даёт accountError(code) из accountstrings.js. */
+export class AccountError extends Error {
+  constructor(code, status = 0) { super(code); this.code = code; this.status = status; }
+}
+
+// Ответы Supabase Auth → наши коды.
+function authCode(status, j) {
+  const m = String(j?.error_code || j?.code || j?.error || j?.msg || j?.message || '').toLowerCase();
+  if (m.includes('invalid_credentials') || m.includes('invalid login') || m === 'invalid_grant') return 'bad_login';
+  if (m.includes('rate') || status === 429) return 'rate';
+  if (m.includes('weak') || m.includes('password')) return 'bad_password';
+  if (m.includes('same_password')) return 'same_password';
+  if (status === 401 || status === 403) return 'signed_out';
+  return 'server';
+}
+
+function memoryStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+
+export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: f = globalThis.fetch?.bind(globalThis), storage, now = () => Date.now() } = {}) {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : memoryStorage());
+  const base = url.replace(/\/+$/, '');
+  const listeners = new Set();
+  let session = null;
+  try { session = JSON.parse(store.getItem(SESSION_KEY) || 'null'); } catch { session = null; }
+  let refreshing = null;
+
+  const configured = () => !!(base && key);
+  const need = () => { if (!configured()) throw new AccountError('not_configured'); };
+  const emit = () => { for (const fn of listeners) { try { fn(session); } catch { /* listener error */ } } };
+
+  function save(s) {
+    session = s;
+    if (s) store.setItem(SESSION_KEY, JSON.stringify(s)); else store.removeItem(SESSION_KEY);
+    emit();
+  }
+  // Ответ Supabase Auth с токенами → наша сессия (expires_at в мс).
+  const fromToken = (j) => ({
+    access_token: j.access_token, refresh_token: j.refresh_token,
+    expires_at: j.expires_at ? j.expires_at * 1000 : now() + (j.expires_in || 3600) * 1000,
+    user: j.user ? { id: j.user.id, email: j.user.email } : session?.user ?? null,
+  });
+
+  async function call(path, { method = 'POST', body, token, query = '' } = {}) {
+    need();
+    let r;
+    try {
+      r = await f(`${base}${path}${query}`, {
+        method,
+        headers: token ? { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${token}` } : { 'Content-Type': 'application/json', apikey: key },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch { throw new AccountError('offline'); }
+    const text = await r.text();
+    let j = null;
+    try { j = text ? JSON.parse(text) : null; } catch { j = null; }
+    return { ok: r.ok, status: r.status, j };
+  }
+
+  async function refresh() {
+    if (!session?.refresh_token) return null;
+    if (!refreshing) refreshing = (async () => {
+      const { ok, status, j } = await call('/auth/v1/token', { query: '?grant_type=refresh_token', body: { refresh_token: session.refresh_token } });
+      if (!ok) { if (status === 400 || status === 401) save(null); throw new AccountError(status === 400 || status === 401 ? 'signed_out' : authCode(status, j), status); }
+      save(fromToken(j));
+      return session;
+    })().finally(() => { refreshing = null; });
+    return refreshing;
+  }
+
+  /** Действующий токен игрока (обновляется за минуту до конца) или null. */
+  async function token() {
+    if (!session) return null;
+    if (session.expires_at - now() < 60_000) await refresh();
+    return session?.access_token ?? null;
+  }
+
+  async function rpc(name, args = {}, { auth = false } = {}) {
+    const t = auth ? await token() : null;
+    if (auth && !t) throw new AccountError('signed_out');
+    const { ok, status, j } = await call(`/rest/v1/rpc/${name}`, { body: args, token: t || undefined });
+    if (ok) return j;
+    const msg = String(j?.message || '');
+    if (status === 401 || msg.includes('not signed in')) throw new AccountError('signed_out', status);
+    if (msg.includes('too many')) throw new AccountError('rate', status);
+    if (msg.includes('unknown action') || msg.includes('bad payload')) throw new AccountError('bad_action', status);
+    throw new AccountError('server', status);
+  }
+
+  return {
+    configured,
+    get session() { return session; },
+    get user() { return session?.user ?? null; },
+    onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    token,
+
+    /**
+     * Регистрация через серверную функцию signup; затем сразу вход.
+     * name — имя игрока (обязательно), character — первый персонаж { name, house, sex: 'm' | 'f' } (можно не давать).
+     */
+    async signUp({ email, password, name, character, captcha = '', website = '' }) {
+      const { ok, status, j } = await call('/functions/v1/signup', { body: { email, password, name, character, captcha, website } });
+      if (!ok) throw new AccountError(j?.code || 'failed', status);
+      return this.signIn({ login: email, password });
+    },
+
+    /** Вход по имени игрока или email (функция signin: email по имени ищет сервер и браузеру не отдаёт). */
+    async signIn({ login, email, password }) {
+      const { ok, status, j } = await call('/functions/v1/signin', { body: { login: String(login ?? email ?? '').trim(), password } });
+      if (!ok || !j?.access_token) throw new AccountError(j?.code || authCode(status, j), status);
+      save(fromToken(j));
+      return session.user;
+    },
+
+    async signOut() {
+      const t = session?.access_token;
+      save(null);
+      if (t && configured()) { try { await call('/auth/v1/logout', { token: t }); } catch { /* local sign-out is enough */ } }
+    },
+
+    /** «Забыл пароль»: письмо со ссылкой; ссылка вернёт игрока на redirectTo. Ответ одинаковый, есть такой адрес или нет. */
+    async resetPassword(email, redirectTo) {
+      const q = redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : '';
+      const { ok, status, j } = await call('/auth/v1/recover', { query: q, body: { email: String(email).trim() } });
+      if (!ok && status !== 400 && status !== 404) throw new AccountError(authCode(status, j), status);
+    },
+
+    /**
+     * Ссылка из письма открывает сайт с #access_token=…&type=recovery: забираем сессию из адреса.
+     * Возвращает true, если это была ссылка смены пароля (тогда показать форму нового пароля).
+     */
+    takeRecoveryFromUrl(hash) {
+      const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+      if (!p.get('access_token')) return false;
+      save(fromToken({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_in: Number(p.get('expires_in')) || 3600, user: null }));
+      return p.get('type') === 'recovery';
+    },
+
+    async setPassword(password) {
+      const t = await token();
+      if (!t) throw new AccountError('signed_out');
+      const { ok, status, j } = await call('/auth/v1/user', { method: 'PUT', token: t, body: { password } });
+      if (!ok) throw new AccountError(authCode(status, j), status);
+      if (j?.id) save({ ...session, user: { id: j.id, email: j.email } });
+    },
+
+    /** «Я в игре»: отмечает игрока в сети, возвращает его имя и дату регистрации. */
+    async touch() { const rows = await rpc('player_touch', {}, { auth: true }); return rows?.[0] ?? null; },
+    /** Персонажи вошедшего игрока. */
+    async myCharacters() { return (await rpc('my_characters', {}, { auth: true })) ?? []; },
+    async nameFree(name) { return !!(await rpc('player_name_free', { p_name: name })); },
+    /** Сколько игроков в игре и сколько в сети (за последние 5 минут). */
+    async stats() { const rows = await rpc('world_stats'); const r = rows?.[0] ?? {}; return { players: Number(r.players) || 0, online: Number(r.online) || 0 }; },
+    /** Действие игрока в общем мире; сервер проверяет вид действия и лимит. Возвращает номер действия. */
+    async act(kind, payload = {}) { return Number(await rpc('world_act', { p_kind: kind, p_payload: payload }, { auth: true })); },
+    /** Действия всех игроков после номера after, по порядку. */
+    async actionsSince(after = 0, limit = 200) { return (await rpc('world_actions_since', { p_after: after, p_limit: limit })) ?? []; },
+    async deleteAccount() { await rpc('delete_my_account', {}, { auth: true }); save(null); },
+  };
+}
+
+/**
+ * Синхронизация: читает общий журнал действий с последнего номера и отдаёт новые действия по порядку.
+ * Опрос раз в interval мс, после ошибки — через 2 с, 5 с, затем 15 с (как в Amber Tails); на скрытой вкладке пауза.
+ */
+export function syncActions(account, onActions, { interval = 3000, after = 0, hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden', setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  const BACKOFF = [2000, 5000, 15000];
+  let last = after, fails = 0, timer = null, stopped = false;
+  async function step() {
+    timer = null;
+    if (stopped) return;
+    if (hidden()) { timer = setTimer(step, interval); return; }
+    try {
+      let rows;
+      do {
+        rows = await account.actionsSince(last, 200);
+        if (rows.length) { last = rows[rows.length - 1].id; onActions(rows); }
+      } while (rows.length === 200 && !stopped);
+      fails = 0;
+    } catch { fails++; }
+    if (!stopped) timer = setTimer(step, fails ? BACKOFF[Math.min(fails, BACKOFF.length) - 1] : interval);
+  }
+  timer = setTimer(step, 0);
+  return { stop() { stopped = true; if (timer) clearTimer(timer); }, get last() { return last; }, now: () => { if (timer) clearTimer(timer); return step(); } };
+}
+
+/** Общий экземпляр для страниц сайта. */
+export const account = createAccount();
