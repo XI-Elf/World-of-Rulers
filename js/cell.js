@@ -11,6 +11,7 @@ import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
 import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
+import { treeAt, TREES, STAGES, tr as trl, atlasUrl, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -60,6 +61,7 @@ function terrainAt(world, x, y) {
     });
     shore = shoreKind(a, around);
   }
+  a.tree = treeAt(x, y, a.surface, a.water, shore); // деревья — объекты поверх поверхности (js/trees.js)
   return { terrain: shore || terrainOf(a), a };
 }
 
@@ -72,6 +74,7 @@ function drawMini(world, x, y, w) {
   }).join(' ');
   const used = new Set();
   const cells = hexArea(x, y, 2);
+  const trees = []; // деревья поверх гексов: ячейка атласа породы, как на общей карте
   const hexes = cells.map((h) => {
     const c = hexCenter(h.x, h.y), cx = c.X - c0.X, cy = -(c.Y - c0.Y); // север вверх
     const { terrain, a } = terrainAt(world, h.x, h.y);
@@ -83,6 +86,7 @@ function drawMini(world, x, y, w) {
     const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[looksAs(terrain, a)]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
     // лёгкий шум по клеткам (просьба автора игры, 2026-12-21): каждая клетка чуть светлее или темнее
     // соседних, чтобы соседние клетки одного типа различались; постоянный для клетки
+    if (a && a.tree) trees.push({ cx, cy, ...a.tree });
     const v = hash01(h.x, h.y, 31) * 2 - 1;
     let ore = '';
     if (a && a.ore) { // рисунок руды поверх поверхности (прозрачный, кроме самой руды)
@@ -104,7 +108,10 @@ function drawMini(world, x, y, w) {
   const TW = 3, TH = (TW * 1533) / 1026;
   const mx = ((c0.X % TW) + TW) % TW, my = ((c0.Y % TH) + TH) % TH;
   const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH.toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})"><image href="${miniTextureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none"/></pattern>`).join('');
-  $('mini').innerHTML = `<defs>${defs}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}</g>
+  // деревья — с севера на юг (южные заслоняют северные), ячейка атласа 4×7: столбец — число деревьев, строка — стадия
+  const S = 1.3;
+  const treeSvg = trees.sort((p, q) => p.cy - q.cy).map((tr) => `<svg x="${(tr.cx - S / 2).toFixed(3)}" y="${(tr.cy - S * 0.66).toFixed(3)}" width="${S}" height="${S}" viewBox="${tr.count - 1} ${tr.stage - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${atlasUrl(tr.species)}" width="4" height="7" preserveAspectRatio="none"/></svg>`).join('');
+  $('mini').innerHTML = `<defs>${defs}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}${treeSvg}</g>
     <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
   $('mini-weather').title = w.name;
@@ -160,6 +167,15 @@ function info(world, x, y, terrain, a, w) {
       ${box.length ? `<div class="box">${box.join(',<br>')}.</div>` : ''}
       ${det.length ? `<div class="box">${det.join('<br>')}</div>` : ''}
     </section>`);
+    if (a.tree) {
+      const sp = TREES[a.tree.species], n = a.tree.count;
+      parts.push(`<section class="trees">
+        <h2>${trl(sp.name)} <small>(${trl(STAGES[a.tree.stage - 1]).toLowerCase()}, ${n} ${plural(n, 'pl.tree')})</small></h2>
+        <img class="tree-stage" src="${stageUrl(a.tree.species, a.tree.stage)}" alt="${trl(sp.name)}: ${trl(STAGES[a.tree.stage - 1]).toLowerCase()}">
+        <p class="desc">${trl(sp.text)}</p>
+        <div class="box"><span class="ico">🌡</span>${t('trees.climate', { a: sp.tmin, b: '+' + sp.tmax })}</div>
+      </section>`);
+    }
   }
   parts.push(`<section><h2>${w.name}</h2><div class="box"><span class="ico">🌡</span>${w.temp > 0 ? '+' : ''}${w.temp} °C. <span class="ico">🙂</span>${signed(w.comfort)}.</div></section>`);
 
@@ -201,7 +217,9 @@ if (cell) {
   };
   render();
   // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
-  drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : null);
+  // зрелый, высокий или древний лес — фото леса породы вместо фото поверхности (руда в домене важнее)
+  const forest = a && a.tree && FOREST_PHOTO_STAGES.has(a.tree.stage) ? forestUrl(a.tree.species) : null;
+  drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : forest);
   // смена языка: всё, что собрано из строк, перерисовывается; картинка поля остаётся
   onLangChange(() => {
     render();

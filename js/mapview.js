@@ -4,6 +4,7 @@
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
+import { treeAt, atlasUrl, TREE_KEYS } from './trees.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { visibleDeposits, oreOf } from './hidden.js';
 
@@ -31,6 +32,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const MAX_SCALE = 120, ZOOM_STEP = 1.6;
 export const ORE_MIN_SCALE = MAX_SCALE / ZOOM_STEP ** 3;
 const ORE_TEX_SCALE = 1 / 64;
+const TREE_SIZE = 1.3; // сторона ячейки атласа дерева на карте, инь (гекс — 1 инь в ширину)
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
 // больше по площади, а разница на глаз не видна.
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -182,9 +184,10 @@ export class MapView {
    * холстом каждый кадр, а здесь остаются только слои поверх (геология, месторождения,
    * объекты, прицел). null — прежняя 2D-отрисовка всего.
    */
-  setTerrain(terrain, heightAt = null) {
+  setTerrain(terrain, heightAt = null, store = null) {
     this.terrain = terrain;
     this.heightAt = heightAt;
+    this.treeStore = store; // гексы для деревьев (js/trees.js): поверхность, вода, побережье
     this.canvas.classList.toggle('over-terrain', !!terrain);
     for (const c of this.chunks.values()) for (const o of c.list) o.z = heightAt ? heightAt(o.x, o.y) : 0;
     this.invalidate(true);
@@ -316,6 +319,7 @@ export class MapView {
       ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       this.#paintOres(ctx); // поверх ландшафта WebGL
+      this.#paintTrees(ctx);
       this.#paintOverlays(s);
       return;
     }
@@ -423,6 +427,43 @@ export class MapView {
       ctx.strokeStyle = fill;
       for (const [w, a] of [[6, 0.25], [3, 0.5]]) { ctx.globalAlpha = a * ORE_ALPHA * k; ctx.lineWidth = w; ctx.stroke(o.path); }
       ctx.globalAlpha = ORE_ALPHA * k; ctx.fillStyle = fill; ctx.fill(o.path, 'evenodd');
+    }
+    ctx.restore();
+  }
+
+  /** Деревья (js/trees.js): ячейка атласа породы (строка — стадия, столбец — число деревьев) на гекс.
+   *  Видны с того же приближения, что и руды. Нужны гексы ландшафта WebGL; в 2D-карте деревьев нет. */
+  #paintTrees(ctx) {
+    const st = this.treeStore;
+    if (!st) return;
+    const k = smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s);
+    if (k <= 0.01) return;
+    if (!this.treeImgs) {
+      this.treeImgs = {};
+      for (const key of TREE_KEYS) {
+        const img = new Image();
+        img.onload = () => { this.treeImgs[key] = img; this.invalidate(); };
+        img.src = atlasUrl(key);
+      }
+    }
+    const [ax, ay, bx, by] = this.#visible(1.5);
+    const y0 = Math.max(0, Math.floor(ay / ROW_H)), y1 = Math.min(st.h - 1, Math.ceil(by / ROW_H));
+    const x0 = Math.max(0, Math.floor(ax) - 1), x1 = Math.min(st.w - 1, Math.ceil(bx) + 1);
+    const S = TREE_SIZE, base = ctx.getTransform(); // мировые координаты, как у остальных слоёв
+    ctx.save();
+    ctx.globalAlpha = k;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    for (let y = y1; y >= y0; y--) { // с севера на юг: южные деревья заслоняют северные (вид под 45°)
+      for (let x = x0; x <= x1; x++) {
+        const tr = treeAt(x, y, st.surface(x, y), st.water(x, y), st.shore(x, y));
+        if (!tr) continue;
+        const img = this.treeImgs[tr.species];
+        if (!img) continue;
+        const cw = img.naturalWidth / 4, ch = img.naturalHeight / 7, c = hexCenter(x, y);
+        ctx.setTransform(base);
+        ctx.translate(c.X, c.Y); ctx.scale(1, -1);
+        ctx.drawImage(img, (tr.count - 1) * cw, (tr.stage - 1) * ch, cw, ch, -S / 2, -S * 0.66, S, S);
+      }
     }
     ctx.restore();
   }

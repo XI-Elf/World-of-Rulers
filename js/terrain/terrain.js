@@ -63,7 +63,7 @@ export async function startTerrain(view, world) {
       });
     });
     gl.onLost = () => { view.setTerrain(null, null); canvas.remove(); };
-    view.setTerrain(gl, (X, Y) => heightAt(store, X, Y));
+    view.setTerrain(gl, (X, Y) => heightAt(store, X, Y), store);
     const system = { gl, store, fields, updater, buildMs: data.ms, readyMs: Math.round(performance.now() - t0) };
     status(`ландшафт: данные ${data.ms} мс, готов через ${system.readyMs} мс`);
     return system;
