@@ -34,7 +34,7 @@ const D = {
     'yin': 'yin', 'qing': 'qing', 'km': 'km', 'km2': 'km²',
     'panel.note': 'Each cell opens as a separate page at its own address, for example {link}. Hold your finger or mouse button on the map to see a cell’s borders.',
     'legend.geology': 'Geology (“G” button on the map)',
-    'legend.deposits': 'Deposits (diamonds on the map)',
+    'legend.deposits': 'Deposits',
     'legend.water': 'water',
     'hover': '{code} · cell x {x}, row {y} · {kind}',
     'kind.land': 'land', 'kind.water': 'water', 'kind.outside': 'beyond the map edge',
@@ -72,7 +72,7 @@ const D = {
 
     'surface.plain': 'plain', 'surface.meadow': 'meadow', 'surface.steppe': 'steppe', 'surface.marsh': 'marsh', 'surface.sand': 'sand', 'surface.rock': 'rocks', 'surface.coast': 'coast', 'surface.bank': 'bank', 'surface.drybed': 'dry riverbed',
     'geo.granite': 'granite', 'geo.basalt': 'basalt', 'geo.limestone': 'limestone', 'geo.sandstone': 'sandstone', 'geo.slate': 'slate', 'geo.marble': 'marble', 'geo.clay': 'clay', 'geo.alluvium': 'alluvium (sand and pebbles)', 'geo.peat': 'peat',
-    'res.stone': 'stone', 'res.iron': 'iron ore', 'res.copper': 'copper ore', 'res.tin': 'tin ore', 'res.lead_silver': 'lead-silver ore', 'res.gold': 'gold', 'res.coal': 'coal', 'res.salt': 'salt', 'res.clay': 'clay', 'res.sand': 'sand', 'res.gravel': 'gravel', 'res.peat': 'peat', 'res.guano': 'guano',
+    'res.stone': 'stone', 'res.iron': 'iron ore', 'res.copper': 'copper ore', 'res.tin': 'tin ore', 'res.lead_silver': 'lead-silver ore', 'res.gold': 'gold', 'res.coal': 'hard coal', 'res.salt': 'salt', 'res.clay': 'clay', 'res.sand': 'sand', 'res.gravel': 'gravel', 'res.peat': 'peat', 'res.guano': 'guano',
     'terrain.plain': 'Plain', 'terrain.meadow': 'Meadow', 'terrain.steppe': 'Steppe', 'terrain.marsh': 'Marsh', 'terrain.sand': 'Sand', 'terrain.rock': 'Rocks', 'terrain.river': 'River', 'terrain.lake': 'Lake', 'terrain.sea': 'Sea', 'terrain.coast': 'Coast', 'terrain.bank': 'Bank', 'terrain.drybed': 'Dry riverbed',
     'text.plain': 'Flat open land with low grass. Ordinary ground with nothing special about it: good for both ploughing and pasture.',
     'text.meadow': 'Flat open land covered with grass and wildflowers. Fertile treeless soil: good for grazing livestock, mowing hay and ploughing fields.',
@@ -113,7 +113,7 @@ const D = {
     'yin': 'інь', 'qing': 'цин', 'km': 'км', 'km2': 'км²',
     'panel.note': 'Кожна клітинка відкривається окремою сторінкою за своєю адресою, наприклад {link}. Утримуйте палець або кнопку миші на карті, щоб побачити межі клітинки.',
     'legend.geology': 'Геологія (кнопка «Г» на карті)',
-    'legend.deposits': 'Родовища (ромби на карті)',
+    'legend.deposits': 'Родовища',
     'legend.water': 'вода',
     'hover': '{code} · клітинка x {x}, ряд {y} · {kind}',
     'kind.land': 'суходіл', 'kind.water': 'вода', 'kind.outside': 'за краєм карти',
@@ -151,7 +151,7 @@ const D = {
 
     'surface.plain': 'рівнина', 'surface.meadow': 'луг', 'surface.steppe': 'степ', 'surface.marsh': 'болото', 'surface.sand': 'пісок', 'surface.rock': 'скелі', 'surface.coast': 'узбережжя', 'surface.bank': 'берег', 'surface.drybed': 'сухе русло',
     'geo.granite': 'граніт', 'geo.basalt': 'базальт', 'geo.limestone': 'вапняк', 'geo.sandstone': 'пісковик', 'geo.slate': 'сланець', 'geo.marble': 'мармур', 'geo.clay': 'глина', 'geo.alluvium': 'алювій (пісок і галька)', 'geo.peat': 'торф',
-    'res.stone': 'камінь', 'res.iron': 'залізна руда', 'res.copper': 'мідна руда', 'res.tin': 'олов’яна руда', 'res.lead_silver': 'свинцево-срібна руда', 'res.gold': 'золото', 'res.coal': 'вугілля', 'res.salt': 'сіль', 'res.clay': 'глина', 'res.sand': 'пісок', 'res.gravel': 'гравій', 'res.peat': 'торф', 'res.guano': 'гуано',
+    'res.stone': 'камінь', 'res.iron': 'залізна руда', 'res.copper': 'мідна руда', 'res.tin': 'олов’яна руда', 'res.lead_silver': 'свинцево-срібна руда', 'res.gold': 'золото', 'res.coal': 'кам’яне вугілля', 'res.salt': 'сіль', 'res.clay': 'глина', 'res.sand': 'пісок', 'res.gravel': 'гравій', 'res.peat': 'торф', 'res.guano': 'гуано',
     'terrain.plain': 'Рівнина', 'terrain.meadow': 'Луг', 'terrain.steppe': 'Степ', 'terrain.marsh': 'Болото', 'terrain.sand': 'Пісок', 'terrain.rock': 'Скелі', 'terrain.river': 'Річка', 'terrain.lake': 'Озеро', 'terrain.sea': 'Море', 'terrain.coast': 'Узбережжя', 'terrain.bank': 'Берег', 'terrain.drybed': 'Сухе русло',
     'text.plain': 'Рівна відкрита місцевість із невисокою травою. Звичайна земля без особливостей: годиться і під ріллю, і під пасовище.',
     'text.meadow': 'Рівна відкрита місцевість, укрита травою й різнотрав’ям. Родючий ґрунт без дерев: тут добре пасти худобу, косити сіно й розорювати поля.',
@@ -192,7 +192,7 @@ const D = {
     'yin': 'иней', 'qing': 'цин', 'km': 'км', 'km2': 'км²',
     'panel.note': 'Каждая клетка открывается отдельной страницей по своему адресу, например {link}. Удерживайте палец или кнопку мыши на карте, чтобы увидеть границы клетки.',
     'legend.geology': 'Геология (кнопка «Г» на карте)',
-    'legend.deposits': 'Месторождения (ромбы на карте)',
+    'legend.deposits': 'Месторождения',
     'legend.water': 'вода',
     'hover': '{code} · клетка x {x}, ряд {y} · {kind}',
     'kind.land': 'суша', 'kind.water': 'вода', 'kind.outside': 'за краем карты',
@@ -230,7 +230,7 @@ const D = {
 
     'surface.plain': 'равнина', 'surface.meadow': 'луг', 'surface.steppe': 'степь', 'surface.marsh': 'болото', 'surface.sand': 'песок', 'surface.rock': 'скалы', 'surface.coast': 'побережье', 'surface.bank': 'берег', 'surface.drybed': 'сухое русло',
     'geo.granite': 'гранит', 'geo.basalt': 'базальт', 'geo.limestone': 'известняк', 'geo.sandstone': 'песчаник', 'geo.slate': 'сланец', 'geo.marble': 'мрамор', 'geo.clay': 'глина', 'geo.alluvium': 'аллювий (песок и галька)', 'geo.peat': 'торф',
-    'res.stone': 'камень', 'res.iron': 'железная руда', 'res.copper': 'медная руда', 'res.tin': 'оловянная руда', 'res.lead_silver': 'свинцово-серебряная руда', 'res.gold': 'золото', 'res.coal': 'уголь', 'res.salt': 'соль', 'res.clay': 'глина', 'res.sand': 'песок', 'res.gravel': 'гравий', 'res.peat': 'торф', 'res.guano': 'гуано',
+    'res.stone': 'камень', 'res.iron': 'железная руда', 'res.copper': 'медная руда', 'res.tin': 'оловянная руда', 'res.lead_silver': 'свинцово-серебряная руда', 'res.gold': 'золото', 'res.coal': 'каменный уголь', 'res.salt': 'соль', 'res.clay': 'глина', 'res.sand': 'песок', 'res.gravel': 'гравий', 'res.peat': 'торф', 'res.guano': 'гуано',
     'terrain.plain': 'Равнина', 'terrain.meadow': 'Луг', 'terrain.steppe': 'Степь', 'terrain.marsh': 'Болото', 'terrain.sand': 'Песок', 'terrain.rock': 'Скалы', 'terrain.river': 'Река', 'terrain.lake': 'Озеро', 'terrain.sea': 'Море', 'terrain.coast': 'Побережье', 'terrain.bank': 'Берег', 'terrain.drybed': 'Сухое русло',
     // описания поверхностей — тексты автора игры (21.12.2026, по статьям китайской Википедии), без изменений
     'text.plain': 'Равнина: обширная относительно ровная местность, обычно расположенная невысоко; часто встречается у рек и побережий.',

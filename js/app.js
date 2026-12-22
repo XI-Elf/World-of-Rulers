@@ -4,7 +4,7 @@
 import { parseCode, formatCode, fieldPath, hexCenter, hexAt } from './coords.js';
 import { terrainOf, weather } from './cellinfo.js';
 import { GEOLOGY_NAMES, RESOURCE_NAMES, SURFACE_NAMES } from './surface.js';
-import { MapView, GEOLOGY_COLORS, RESOURCE_COLORS } from './mapview.js';
+import { MapView } from './mapview.js';
 import { isHidden } from './hidden.js';
 import { $, fmt, KIND, loadWorld } from './common.js';
 import { startTerrain } from './terrain/terrain.js';
@@ -15,13 +15,12 @@ initPage(); // язык: статичные строки и переключат
 const AT_SCALE = 28; // пикселей на инь при возврате к клетке
 const open = (path) => location.assign(path);
 
-const LEGEND = () => [['#cfc48a', 'plain'], ['#b5c37a', 'meadow'], ['#d9c58f', 'steppe'], ['#8f9c84', 'marsh'], ['#e8dcae', 'sand'], ['#dccb93', 'coast'], ['#a8b585', 'bank'], ['#b99a6a', 'drybed'],
-  ['#9c8c7d', 'granite'], ['#3c3b3a', 'basalt'], ['#bfaa8a', 'limestone'], ['#bc7d4c', 'sandstone'], ['#d7d7d8', 'marble'], ['#b1542b', 'clay']]
-  .map(([c, k]) => [c, SURFACE_NAMES[k]])
-  .concat([['#2f6585', t('legend.water')]])
-  .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
-const GEO_LEGEND = () => Object.entries(GEOLOGY_NAMES).map(([k, n]) => `<span><i style="background:${GEOLOGY_COLORS[k]}"></i>${n}</span>`).join('');
-const RES_LEGEND = () => Object.entries(RESOURCE_NAMES).filter(([k]) => !isHidden(k)).map(([k, n]) => `<span><i class="dia" style="background:${RESOURCE_COLORS[k]}"></i>${n}</span>`).join('');
+// Легенда — только названия, без цветных значков (решение автора игры, 2026-12-21)
+const names = (list) => list.map((n) => `<span>${n}</span>`).join('');
+const LEGEND = () => names(['plain', 'meadow', 'steppe', 'marsh', 'sand', 'coast', 'bank', 'drybed', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay']
+  .map((k) => SURFACE_NAMES[k]).concat([t('legend.water')]));
+const GEO_LEGEND = () => names(Object.values(GEOLOGY_NAMES));
+const RES_LEGEND = () => names(Object.entries(RESOURCE_NAMES).filter(([k]) => !isHidden(k)).map(([, n]) => n));
 
 if (location.pathname !== '/map') history.replaceState(null, '', '/map' + location.search);
 const world = await loadWorld();

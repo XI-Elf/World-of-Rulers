@@ -385,59 +385,11 @@ export class MapView {
       ctx.globalAlpha = 1;
     }
     this.#paintObjects(s);
-    this.#paintDeposits(s);
+    // значков, подписей и контуров месторождений на карте нет (решение автора игры, 2026-12-22):
+    // что можно добывать, видно на странице клетки
   }
 
   setGeology(on) { this.showGeology = on; this.invalidate(true); }
-
-  #paintDeposits(s) {
-    const { ctx } = this, dpr = pixelRatio();
-    const [ax, ay, bx, by] = this.#visible(40);
-    const outline = smooth(1.2, 2.5, s);
-    if (outline > 0.01) { // границы месторождений
-      // у гор и скал зона совпадает с серым пятном скал; у прочих (глина, песок, торф…)
-      // своего пятна на карте нет — заливаем зону цветом ресурса
-      for (const d of this.deposits) {
-        if (d.origin === 'гора' || d.origin === 'скалы' || d.origin === 'мраморный карьер' || d.origin === 'глиняный карьер') continue; // глину и так видно по клеткам «глина»
-        const [cx, cy] = d.center;
-        if (cx < ax || cx > bx || cy < ay || cy > by) continue;
-        ctx.globalAlpha = 0.22 * outline; ctx.fillStyle = RESOURCE_COLORS[d.resources[0]]; ctx.fill(d.path, 'evenodd');
-      }
-      ctx.globalAlpha = 1;
-      ctx.setLineDash([4 / s, 3 / s]); ctx.lineWidth = 1.4 / s;
-      for (const d of this.deposits) {
-        if (d.origin === 'глиняный карьер') continue; // край глины — край клеток «глина», делёж на участки не рисуем
-        const [cx, cy] = d.center;
-        if (cx < ax || cx > bx || cy < ay || cy > by) continue;
-        ctx.strokeStyle = `rgba(60,40,20,${0.45 * outline})`; ctx.stroke(d.path);
-      }
-      ctx.setLineDash([]);
-    }
-    const ma = smooth(0.9, 1.6, s); // значки месторождений — когда карта приближена
-    if (ma <= 0.01) return;
-    ctx.save();
-    ctx.globalAlpha = ma;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const size = clamp(2 + s * 6, 3, 7), labels = s >= 2.5;
-    ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle';
-    for (const d of this.deposits) {
-      const [cx, cy] = d.center;
-      if (cx < ax || cx > bx || cy < ay || cy > by) continue;
-      const [sx, sy] = this.toScreen(cx, cy);
-      const res = d.resources;
-      // главный ресурс — заливка, руда поверх камня — кольцо
-      const main = res.length > 1 ? res[1] : res[0];
-      ctx.beginPath(); ctx.moveTo(sx, sy - size); ctx.lineTo(sx + size, sy); ctx.lineTo(sx, sy + size); ctx.lineTo(sx - size, sy); ctx.closePath();
-      ctx.fillStyle = RESOURCE_COLORS[main]; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
-      if (labels) {
-        const t = d.resources.map((r) => RESOURCE_NAMES[r]).join(', '); // на языке интерфейса
-        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.strokeText(t, sx + size + 4, sy);
-        ctx.fillStyle = '#2b2418'; ctx.fillText(t, sx + size + 4, sy);
-      }
-    }
-    ctx.restore();
-  }
 
   #visible(pad = 0) {
     const [ax, by] = this.toWorld(0, 0), [bx, ay] = this.toWorld(this.W, this.H);
