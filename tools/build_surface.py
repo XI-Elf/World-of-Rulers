@@ -1084,7 +1084,7 @@ for sl_ in ndimage.find_objects(cand):
     okf = ndimage.map_coordinates(ok_cl.astype(float), [FY, FX], order=1, mode="nearest") > 0.5
     fine = ndimage.gaussian_filter(xrng.standard_normal(FY.shape), 1.6) * 7.0 \
         + ndimage.gaussian_filter(xrng.standard_normal(FY.shape), 4.0) * 9.0
-    field = np.where(okf, base + 0.22 * fine, -9)
+    field = np.where(okf, base + 0.45 * fine, -9)
     for cc in measure.find_contours(np.pad(field, 1, constant_values=-9), THR):
         if len(cc) < 5:
             continue
