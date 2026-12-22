@@ -59,7 +59,10 @@ export const signedIn = () => !!account.session;
 
 /** Имя вошедшего игрока (и отметка «в сети»); null — сессия больше не действует. */
 export async function whoAmI() {
-  try { const me = await account.touch(); return { name: me?.name || account.user?.email || '' }; } catch (e) { return e instanceof AccountError && e.code === 'signed_out' ? null : { name: account.user?.email || '' }; }
+  try { const me = await account.touch(); return { name: me?.name || account.user?.email || '' }; } catch (e) {
+    if (e instanceof AccountError && e.code === 'signed_out') { await account.signOut(); return null; } // сессия устарела: забыть её
+    return { name: account.user?.email || '' };
+  }
 }
 
 export async function signOut() { await account.signOut(); }
