@@ -459,7 +459,7 @@ export class MapView {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     for (let y = y1; y >= y0; y--) { // с севера на юг: южные деревья заслоняют северные (вид под 45°)
       for (let x = x0; x <= x1; x++) {
-        const tr = treeAt(x, y, st.surface(x, y), st.water(x, y), st.shore(x, y));
+        const tr = treeAt(x, y, st.surface(x, y), st.water(x, y));
         if (!tr) continue;
         const img = this.treeImgs[tr.species];
         if (!img) continue;

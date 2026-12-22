@@ -11,7 +11,7 @@ import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
 import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
-import { treeAt, TREES, STAGES, tr as trl, atlasUrl, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
+import { treeAt, loadTrees, TREES, STAGES, tr as trl, atlasUrl, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -61,7 +61,7 @@ function terrainAt(world, x, y) {
     });
     shore = shoreKind(a, around);
   }
-  a.tree = treeAt(x, y, a.surface, a.water, shore); // деревья — объекты поверх поверхности (js/trees.js)
+  a.tree = treeAt(x, y, a.surface, a.water); // деревья — объекты поверх поверхности (js/trees.js)
   return { terrain: shore || terrainOf(a), a };
 }
 
@@ -205,6 +205,7 @@ if (cell) {
   const [world, domains] = await Promise.all([
     loadWorld(),
     fetch('/data/domains.json').then((r) => (r.ok ? r.json() : { domains: [] })).catch(() => ({ domains: [] })),
+    loadTrees(), // слой лесов (js/trees.js); без него клетка показывается без деревьев
   ]);
   world.domains = domains;
   const { terrain, a } = terrainAt(world, x, y);
@@ -217,8 +218,9 @@ if (cell) {
   };
   render();
   // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
-  // зрелый, высокий или древний лес — фото леса породы вместо фото поверхности (руда в домене важнее)
-  const forest = a && a.tree && FOREST_PHOTO_STAGES.has(a.tree.stage) ? forestUrl(a.tree.species) : null;
+  // зрелый, высокий или древний сомкнутый лес (3–4 дерева) — фото леса породы вместо фото поверхности
+  // (руда в домене важнее); редкие деревья на скалах и у опушки фото поверхности не заменяют
+  const forest = a && a.tree && FOREST_PHOTO_STAGES.has(a.tree.stage) && a.tree.count >= 3 ? forestUrl(a.tree.species) : null;
   drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : forest);
   // смена языка: всё, что собрано из строк, перерисовывается; картинка поля остаётся
   onLangChange(() => {
