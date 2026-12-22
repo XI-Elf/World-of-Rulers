@@ -418,17 +418,25 @@ export class MapView {
     ctx.save();
     ctx.globalAlpha = ma;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const size = clamp(2 + s * 6, 3, 7), labels = s >= 2.5;
+    const base = clamp(2 + s * 6, 3, 7), labels = s >= 2.5;
     ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle';
     for (const d of this.deposits) {
       const [cx, cy] = d.center;
       if (cx < ax || cx > bx || cy < ay || cy > by) continue;
       const [sx, sy] = this.toScreen(cx, cy);
-      const res = d.resources;
-      // главный ресурс — заливка, руда поверх камня — кольцо
-      const main = res.length > 1 ? res[1] : res[0];
-      ctx.beginPath(); ctx.moveTo(sx, sy - size); ctx.lineTo(sx + size, sy); ctx.lineTo(sx, sy + size); ctx.lineTo(sx - size, sy); ctx.closePath();
-      ctx.fillStyle = RESOURCE_COLORS[main]; ctx.fill();
+      const res = d.resources, size = res.length > 1 ? base * 1.3 : base; // смешанный ромб чуть крупнее
+      // ромб делится по вертикали на доли — по цвету на каждый видимый ресурс (песчаник + соль:
+      // слева песчаник, справа соль), чтобы смешанное месторождение читалось и без подписи
+      const diamond = () => { ctx.beginPath(); ctx.moveTo(sx, sy - size); ctx.lineTo(sx + size, sy); ctx.lineTo(sx, sy + size); ctx.lineTo(sx - size, sy); ctx.closePath(); };
+      diamond();
+      if (res.length < 2) { ctx.fillStyle = RESOURCE_COLORS[res[0]]; ctx.fill(); } else {
+        ctx.save(); ctx.clip();
+        const w = (2 * size) / res.length;
+        res.forEach((r, i) => { ctx.fillStyle = RESOURCE_COLORS[r]; ctx.fillRect(sx - size + i * w, sy - size, w + 0.5, 2 * size); });
+        ctx.strokeStyle = 'rgba(43,36,24,.55)'; ctx.lineWidth = 1;
+        for (let i = 1; i < res.length; i++) { ctx.beginPath(); ctx.moveTo(sx - size + i * w, sy - size); ctx.lineTo(sx - size + i * w, sy + size); ctx.stroke(); }
+        ctx.restore(); diamond();
+      }
       ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
       if (labels) {
         const t = d.resources.map((r) => RESOURCE_NAMES[r]).join(', '); // на языке интерфейса
