@@ -59,7 +59,7 @@ let hudKey = '';
 // смена языка: заголовок, подпись под курсором, подписи месторождений на карте
 onLangChange(() => { document.title = t('title.map'); view.onHover(lastHover); hudKey = ''; view.invalidate(true); });
 setInterval(() => {
-  if (!$('hud').offsetParent) return; // на широком экране блок скрыт
+  if (!$('hud').offsetParent) return; // блок скрыт (на компьютере виден только код, под датой и временем)
   const h = hexAt(view.cam.x, view.cam.y), key = `${h.x},${h.y}`;
   if (key === hudKey) return;
   hudKey = key;

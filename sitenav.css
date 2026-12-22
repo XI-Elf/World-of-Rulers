@@ -32,6 +32,14 @@
   .sn-clock { margin-left:auto; display:flex; flex-direction:column; align-items:center; font-variant-numeric:tabular-nums; }
   .sn-date { font-size:12px; color:#e2d6c6; }
   .sn-time { font-size:19px; font-weight:600; letter-spacing:.02em; }
+  @media (min-width:1000px) { .sn-clock { position:absolute; left:50%; top:0; height:100%; justify-content:center; transform:translateX(-50%); margin:0; } }
+
+  /* общая карта: код клетки в центре экрана — над картой под датой и временем, меняется при сдвиге карты */
+  body:not(.tile-page) .hud { display:block; position:absolute; top:6px; left:50%; transform:translateX(-50%); pointer-events:none; z-index:5; }
+  body:not(.tile-page) .hud-weather { display:none; }
+  body:not(.tile-page) .hud-code { display:block; padding:3px 10px; border-radius:4px; background:rgba(30,24,20,.55); color:#fff;
+    font:700 15px/1.2 system-ui, sans-serif; letter-spacing:.03em; font-variant-numeric:tabular-nums; text-shadow:0 1px 2px rgba(0,0,0,.7); }
+  body:not(.tile-page) .hud-code:empty { display:none; }
 
   /* место под полосой на всех страницах */
   body { padding-top:var(--sn-h); }
