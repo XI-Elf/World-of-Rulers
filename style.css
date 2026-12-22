@@ -90,6 +90,7 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .tile-right h2 small { font:13px system-ui, sans-serif; color:#d8d1c2; }
 .tile-right p { margin:0; }
 .desc { font-size:13px; color:#ddd6c6; }
+.tile-right .tree-stage { align-self:center; max-height:180px; max-width:100%; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
 .dim { color:#a59e8f; font-size:12px; }
 .box { border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.18); padding:7px 9px; border-radius:2px; font-size:13px; }
 .box .ico { margin-right:3px; }
