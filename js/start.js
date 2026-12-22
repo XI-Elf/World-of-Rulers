@@ -4,7 +4,7 @@
 // Справа — число игроков в игре и в сети и популярные темы игроков, внизу — день недели.
 import { SCREENS, screenFromPath, dayParts } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
-import { login, register, forgot, checkRegistration } from './auth.js';
+import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, signOut, checkRegistration } from './auth.js';
 import { esc, fmt } from './common.js';
 import './accountstrings.js';
 import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i18n.js';
@@ -14,8 +14,10 @@ initPage();
 const $ = (id) => document.getElementById(id);
 
 // ---------- экраны ----------
+// Экраны без своего адреса: новый пароль (по ссылке из письма) и «ты вошёл» (на / для вошедшего игрока).
+const EXTRA = ['newpass', 'me'];
 function show(screen, push) {
-  for (const k of Object.keys(SCREENS)) $(`screen-${k}`).hidden = k !== screen;
+  for (const k of [...Object.keys(SCREENS), ...EXTRA]) $(`screen-${k}`).hidden = k !== screen;
   if (push && location.pathname !== SCREENS[screen]) history.pushState(null, '', SCREENS[screen]);
   const first = $(`screen-${screen}`).querySelector('input');
   if (push && first && matchMedia('(min-width:761px)').matches) first.focus({ preventScroll: true });
@@ -26,8 +28,33 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   show(a.dataset.screen, true);
 });
-addEventListener('popstate', () => show(screenFromPath(location.pathname)));
-show(screenFromPath(location.pathname));
+addEventListener('popstate', () => show(pick(screenFromPath(location.pathname))));
+// вошедший игрок на «/» видит «ты вошёл» вместо формы входа
+const pick = (screen) => (screen === 'login' && signedIn() ? 'me' : screen);
+
+// ссылка из письма «Забыл пароль» возвращает с #access_token=…&type=recovery (или #error=… для просроченной)
+const emailLink = readEmailLink(location.hash);
+if (location.hash) history.replaceState(null, '', location.pathname + location.search); // токен не остаётся в адресе
+if (emailLink === 'recovery') show('newpass');
+else {
+  show(pick(screenFromPath(location.pathname)));
+  if (emailLink === 'bad-link') { show('forgot'); message($('screen-forgot').querySelector('form'), 'acc.link.bad'); }
+}
+
+async function showMe() {
+  const me = await whoAmI();
+  if (!me) { if (!$('screen-me').hidden) show('login'); return; }
+  const el = $('me-name');
+  el.dataset.name = me.name;
+  el.textContent = me.name ? t('acc.me.as', { name: me.name }) : '';
+}
+if (signedIn()) showMe();
+$('sign-out').addEventListener('click', async (e) => {
+  e.currentTarget.disabled = true;
+  await signOut();
+  e.currentTarget.disabled = false;
+  show('login', true);
+});
 
 // ---------- формы ----------
 function message(form, key, kind = 'err') {
@@ -43,19 +70,33 @@ for (const form of document.querySelectorAll('form[data-form]')) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     message(form, null);
+    if (form.dataset.busy) return; // запрос уже идёт: второй клик ничего не отправляет
     if (!form.reportValidity()) return;
     const v = Object.fromEntries(new FormData(form));
-    let res;
-    if (form.dataset.form === 'login') res = await login(v);
-    else if (form.dataset.form === 'forgot') res = await forgot(v);
-    else {
+    const kind = form.dataset.form;
+    if (kind === 'register' || kind === 'newpass') {
       const bad = checkRegistration(v);
       if (bad) return message(form, bad);
-      res = await register({ name: v.name, email: v.email, password: v.password,
+    }
+    const btn = form.querySelector('button[type="submit"]');
+    form.dataset.busy = '1';
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    let res;
+    try {
+      if (kind === 'login') res = await login(v);
+      else if (kind === 'forgot') res = await forgot(v);
+      else if (kind === 'newpass') res = await newPassword(v);
+      else res = await register({ name: v.name, email: v.email, password: v.password,
         character: { name: v.charName, house: v.house, sex: v.sex } });
+    } finally {
+      delete form.dataset.busy;
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
     }
     if (!res.ok) return message(form, ERR[res.error] || res.message || 'start.notReady', res.error === 'not-ready' ? 'info' : 'err');
-    if (form.dataset.form === 'forgot') return message(form, res.message, 'info');
+    if (kind === 'forgot') return message(form, res.message, 'info');
+    if (kind === 'newpass') { form.reset(); show('me', true); showMe(); return; }
     location.assign('/map'); // вошёл (или зарегистрировался и вошёл): в игру
   });
 }
@@ -102,6 +143,7 @@ function renderLobby() {
 
 function rerender() {
   langs(); day(); renderLobby();
+  const me = $('me-name'); if (me.dataset.name) me.textContent = t('acc.me.as', { name: me.dataset.name });
   for (const form of document.querySelectorAll('form[data-form]')) {
     const p = form.querySelector('.st-msg');
     if (!p.hidden && p.dataset.key) p.textContent = t(p.dataset.key);

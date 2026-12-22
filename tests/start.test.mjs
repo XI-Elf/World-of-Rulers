@@ -70,3 +70,23 @@ test('registration check: password length and match', () => {
   assert.equal(checkRegistration({ password: '12345678', password2: '12345679' }), 'start.err.passMatch');
   assert.equal(checkRegistration({ password: '12345678', password2: '12345678' }), null);
 });
+
+test('a password letter link: recovery opens the new-password screen, an expired link is reported, the token is taken', async () => {
+  const { readEmailLink, signedIn } = await import('../js/auth.js');
+  assert.equal(readEmailLink(''), null);
+  assert.equal(readEmailLink('#error=access_denied&error_code=otp_expired'), 'bad-link');
+  assert.equal(readEmailLink('#access_token=t1&refresh_token=r1&expires_in=3600&type=recovery'), 'recovery');
+  assert.equal(signedIn(), true);
+});
+
+test('the new password, the signed-in screen and the busy button are on the page in three languages', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const id of ['screen-newpass', 'screen-me', 'sign-out', 'me-name']) assert.ok(html.includes(`id="${id}"`), id);
+  const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
+  for (const lang of ['en', 'uk', 'ru']) for (const k of ['acc.newpass.h', 'acc.newpass.btn', 'acc.newpass.done', 'acc.link.bad', 'acc.me.h', 'acc.me.as', 'acc.me.play', 'acc.me.out'])
+    assert.ok(ACCOUNT_STRINGS[lang][k], `${lang} ${k}`);
+  const js = fs.readFileSync(new URL('../js/start.js', import.meta.url), 'utf8');
+  assert.match(js, /form\.dataset\.busy/);
+  assert.match(js, /btn\.disabled = true/);
+});

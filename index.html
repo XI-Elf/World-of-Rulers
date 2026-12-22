@@ -74,6 +74,24 @@
       </form>
     </div>
 
+    <div class="st-card" id="screen-newpass" hidden>
+      <h2 data-i18n="acc.newpass.h">New password</h2>
+      <p class="st-note" data-i18n="acc.newpass.p">Choose a new password for your account.</p>
+      <form class="st-form" data-form="newpass" novalidate>
+        <label><span data-i18n="start.reg.pass">Password</span><input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+        <label><span data-i18n="start.reg.pass2">Repeat password</span><input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-primary" type="submit" data-i18n="acc.newpass.btn">Save password</button>
+      </form>
+    </div>
+
+    <div class="st-card" id="screen-me" hidden>
+      <h2 data-i18n="acc.me.h">You are signed in</h2>
+      <p class="st-note" id="me-name"></p>
+      <a class="st-btn st-primary" href="/map" data-i18n="acc.me.play">Enter the game</a>
+      <button class="st-btn st-blue" type="button" id="sign-out" data-i18n="acc.me.out">Sign out</button>
+    </div>
+
     <div class="st-day" id="day"></div>
   </section>
 

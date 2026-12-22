@@ -3,6 +3,9 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'acc.newpass.h': 'New password', 'acc.newpass.p': 'Choose a new password for your account.', 'acc.newpass.btn': 'Save password',
+    'acc.newpass.done': 'The password is changed.', 'acc.link.bad': 'This link no longer works. Ask for a new one.',
+    'acc.me.h': 'You are signed in', 'acc.me.as': 'Player: {name}', 'acc.me.play': 'Enter the game', 'acc.me.out': 'Sign out', 'acc.busy': 'Please wait…',
     'acc.err.not_configured': 'The game server is not connected yet.',
     'acc.err.offline': 'No connection to the server. Check the internet and try again.',
     'acc.err.server': 'Server error. Try again a little later.',
@@ -29,6 +32,9 @@ const STRINGS = {
     'acc.reset.sent': 'If such an account exists, a link to change the password has been sent to that email.',
   },
   uk: {
+    'acc.newpass.h': 'Новий пароль', 'acc.newpass.p': 'Придумай новий пароль для свого акаунта.', 'acc.newpass.btn': 'Зберегти пароль',
+    'acc.newpass.done': 'Пароль змінено.', 'acc.link.bad': 'Це посилання вже не діє. Попроси нове.',
+    'acc.me.h': 'Ти увійшов', 'acc.me.as': 'Гравець: {name}', 'acc.me.play': 'Увійти в гру', 'acc.me.out': 'Вийти', 'acc.busy': 'Зачекай…',
     'acc.err.not_configured': 'Сервер гри ще не підключено.',
     'acc.err.offline': 'Немає зв’язку із сервером. Перевір інтернет і спробуй ще раз.',
     'acc.err.server': 'Помилка сервера. Спробуй трохи пізніше.',
@@ -55,6 +61,9 @@ const STRINGS = {
     'acc.reset.sent': 'Якщо такий акаунт є, на цю пошту надіслано посилання для зміни пароля.',
   },
   ru: {
+    'acc.newpass.h': 'Новый пароль', 'acc.newpass.p': 'Придумай новый пароль для своего аккаунта.', 'acc.newpass.btn': 'Сохранить пароль',
+    'acc.newpass.done': 'Пароль изменён.', 'acc.link.bad': 'Эта ссылка больше не действует. Запроси новую.',
+    'acc.me.h': 'Ты вошёл', 'acc.me.as': 'Игрок: {name}', 'acc.me.play': 'Войти в игру', 'acc.me.out': 'Выйти', 'acc.busy': 'Подожди…',
     'acc.err.not_configured': 'Сервер игры ещё не подключён.',
     'acc.err.offline': 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.',
     'acc.err.server': 'Ошибка сервера. Попробуй чуть позже.',

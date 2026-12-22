@@ -37,3 +37,29 @@ export function checkRegistration({ password, password2 }) {
   if (password !== password2) return 'start.err.passMatch';
   return null;
 }
+
+/** Новый пароль по ссылке из письма (игрок уже вошёл по этой ссылке). */
+export async function newPassword({ password }) {
+  try { await account.setPassword(password); return { ok: true, message: 'acc.newpass.done' }; } catch (e) { return fail(e); }
+}
+
+/**
+ * Что пришло в адресе после ссылки из письма: 'recovery' — открыть экран нового пароля (вход по ссылке
+ * уже выполнен), 'bad-link' — ссылка просрочена или неверна, null — обычный заход.
+ */
+export function readEmailLink(hash) {
+  const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  if (p.get('error') || p.get('error_code')) return 'bad-link';
+  if (!p.get('access_token')) return null;
+  return account.takeRecoveryFromUrl(hash) ? 'recovery' : null;
+}
+
+/** Вошёл ли игрок (есть сохранённая сессия). */
+export const signedIn = () => !!account.session;
+
+/** Имя вошедшего игрока (и отметка «в сети»); null — сессия больше не действует. */
+export async function whoAmI() {
+  try { const me = await account.touch(); return { name: me?.name || account.user?.email || '' }; } catch (e) { return e instanceof AccountError && e.code === 'signed_out' ? null : { name: account.user?.email || '' }; }
+}
+
+export async function signOut() { await account.signOut(); }

@@ -40,6 +40,7 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
 .st-form label.st-radio { flex-direction:row; align-items:center; gap:6px; color:#e8e2d4; font-size:15px; cursor:pointer; }
 .st-btn { display:block; width:100%; padding:10px 12px; border:0; border-radius:5px; text-align:center; text-decoration:none; color:#fff !important; font:15px/1.3 system-ui, sans-serif; cursor:pointer; }
 .st-btn:active { transform:translateY(1px); }
+.st-btn:disabled { opacity:.6; cursor:progress; transform:none; }
 .st-primary { background:#5a2a22 linear-gradient(#7c3c31, #57281f); font:600 17px/1.2 Georgia, 'Times New Roman', serif; }
 .st-primary:hover { background:#6b332a linear-gradient(#8a4538, #63302a); }
 .st-green { background:#4f8a46; } .st-green:hover { background:#5c9a52; }
