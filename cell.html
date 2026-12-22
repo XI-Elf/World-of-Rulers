@@ -18,11 +18,13 @@
     <header class="tile-brand"><span class="home brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="Language · Мова · Язык">World</button> <a href="/map">of Rulers</a></span></header>
     <div class="minimap" id="minimap">
       <svg id="mini" data-i18n-aria-label="mini.aria" aria-label="Mini-map: cell and neighbours"></svg>
-    </div>
-    <div class="mini-info">
       <div class="mini-weather" id="mini-weather"></div>
       <div class="mini-code" id="code">…</div>
     </div>
+    <section class="units">
+      <h2 data-i18n="units.h">Selected units</h2>
+      <p class="dim" data-i18n="units.none">No units selected.</p>
+    </section>
     <nav class="tile-nav">
       <a id="back" class="btn" href="/map" data-i18n="back.btn">← Overall map</a>
       <button id="copy" class="btn" type="button" data-i18n="copy">Copy link</button>
@@ -44,6 +46,12 @@
   </aside>
   <main class="tile-center">
     <div class="field" id="field"><div class="field-msg" data-i18n="loading.cell">Loading cell…</div></div>
+    <section class="actions">
+      <div class="act-tabs" role="tablist" data-i18n-aria-label="act.aria" aria-label="Actions" aria-disabled="true">
+        <span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span>
+      </div>
+      <div class="act-panel" data-i18n="act.none">Select units to perform actions.</div>
+    </section>
     <nav class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="info" aria-selected="true" data-i18n="tab.info">Details</button>
       <button type="button" role="tab" data-tab="near" aria-selected="false" data-i18n="tab.near">Surroundings</button>
