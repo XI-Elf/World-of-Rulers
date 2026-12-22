@@ -49,10 +49,22 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .minimap polygon { stroke:none; }
 .minimap a:focus:not(:focus-visible) { outline:none; } /* без рамки после касания соседней клетки */
 .minimap .cross { stroke:#1f6fd0; stroke-width:.06; fill:none; pointer-events:none; } /* прицел на центральной клетке */
-.mini-info { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px; font-size:14px; color:#fff; }
-.mini-weather { display:flex; align-items:center; gap:6px; }
-.mini-weather .wi { font-size:22px; line-height:1; }
-.mini-code { font-size:12px; font-weight:700; letter-spacing:.03em; font-variant-numeric:tabular-nums; }
+/* погода — в левом верхнем углу мини-карты, код клетки — полосой внизу самой мини-карты */
+.mini-weather { position:absolute; left:0; top:0; display:flex; flex-direction:column; align-items:center; gap:1px; padding:4px 6px 3px;
+  border-radius:4px; background:rgba(40,34,28,.62); color:#fff; font-size:14px; font-variant-numeric:tabular-nums; pointer-events:none; }
+.mini-weather:empty { display:none; }
+.mini-weather .wi { font-size:24px; line-height:1; }
+.mini-code { position:absolute; left:50%; bottom:3px; transform:translateX(-50%); padding:2px 9px; border-radius:3px; white-space:nowrap;
+  background:rgba(40,34,28,.62); color:#fff; font-size:12px; font-weight:700; letter-spacing:.03em; font-variant-numeric:tabular-nums; pointer-events:none; }
+/* выбранные юниты: юнитов в игре пока нет — место пустое */
+.units { display:flex; flex-direction:column; gap:4px; }
+.units h2 { font:600 19px/1.2 Georgia, 'Times New Roman', serif; color:#f3eee2; margin:0; letter-spacing:0; }
+.units p { margin:0; }
+/* ряд вкладок действий под полем и панель под ним: действий пока нет — места пустые и неактивные */
+.actions { margin-top:12px; }
+.act-tabs { display:flex; gap:4px; padding-left:6px; }
+.act-slot { width:50px; height:38px; border-radius:5px 5px 0 0; background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.14); border-bottom:0; }
+.act-panel { padding:14px 20px; border:1px solid rgba(255,255,255,.16); background:rgba(0,0,0,.2); color:#a59e8f; font-size:14px; }
 .tile-nav { display:flex; flex-direction:column; gap:8px; }
 .btn { display:block; text-align:center; padding:9px 10px; border-radius:4px; background:#4a86d4; border:0; color:#fff !important; text-decoration:none; font:inherit; cursor:pointer; }
 .btn:hover { background:#5a96e4; }
@@ -135,7 +147,9 @@ canvas.over-terrain { position:relative; background:transparent; }
   .tile-page .tile-right { order:1; padding:12px 12px 0; }
   .tile-page .tile-left { order:2; padding:12px 12px 0; display:flex; flex-direction:column; }
   .tile-left .minimap { width:min(70vw, 320px); margin:0 auto; }
-  .tile-left .mini-info { display:none; } /* погода и код уже в строке под вкладками */
+  .actions { margin-top:8px; padding:0 4px; }
+  .act-slot { flex:1; max-width:56px; height:36px; }
+  .act-panel { padding:10px 12px; }
   body.tile-page[data-tab="info"] .tile-left, body.tile-page[data-tab="near"] .tile-right { display:none; }
   .tabs { display:flex; gap:4px; margin-top:8px; padding:0 8px; border-bottom:1px solid rgba(255,255,255,.18); }
   .tabs button { flex:none; padding:9px 14px; border-radius:6px 6px 0 0; border:1px solid rgba(255,255,255,.18); border-bottom:0;
