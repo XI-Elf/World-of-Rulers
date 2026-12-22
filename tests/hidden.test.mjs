@@ -67,12 +67,21 @@ test('рисунок руды на месторождении', async () => {
   }
 });
 
-test('руда в горах и скалах добывается вместе с камнем горы', () => {
+test('на каменной клетке с рудой добывается и камень', async () => {
+  // просьба автора (2026-12-22): где руда лежит в горах любой породы, клетка даёт и руду, и камень
+  const { Surface } = await import('../js/surface.js');
+  const { hexAt, hexCenter } = await import('../js/coords.js');
   const fc = JSON.parse(readFileSync(new URL('../data/surface.geojson', import.meta.url)));
+  const s = new Surface(fc);
   const STONE = ['granite', 'basalt', 'limestone', 'sandstone', 'marble'];
+  let checked = 0;
   for (const f of fc.features) {
     const p = f.properties;
     if (p.layer !== 'deposit' || !p.resources.some(isHidden)) continue;
-    if (p.origin === 'гора' || p.origin === 'скалы') assert.ok(p.resources.some((r) => STONE.includes(r)), `${p.center}: ${p.resources}`);
+    const h = hexAt(...p.center), c = hexCenter(h.x, h.y), a = s.at(c.X, c.Y);
+    if (!STONE.includes(a.surface) || !a.deposits.some((d) => d.resources.some(isHidden))) continue;
+    checked++;
+    assert.ok(a.deposits.some((d) => d.resources.some((r) => STONE.includes(r))), `${p.center}: ${JSON.stringify(a.deposits.map((d) => d.resources))}`);
   }
+  assert.ok(checked > 50, String(checked));
 });

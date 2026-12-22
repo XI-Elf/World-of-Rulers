@@ -148,7 +148,7 @@ function info(world, x, y, terrain, a, w) {
     const nearRiver = hexArea(x, y, 1).some((h) => h.ring && terrainAt(world, h.x, h.y).terrain === 'river');
     const q = quality(terrain, a, x, y, nearRiver);
     const box = [];
-    for (const b of bonuses(terrain, q)) box.push(b.value ? `${esc(b.name)} ${signed(b.value)}` : esc(b.name));
+    for (const b of bonuses(terrain, q, a.surface)) box.push(b.value ? `${esc(b.name)} ${signed(b.value)}` : esc(b.name));
     const det = [];
     for (const d of a.deposits) det.push(`${t('mining')}${d.resources.map((r) => esc(RESOURCE_NAMES[r])).join(', ')} <span class="dim">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span>`);
     parts.push(`<section>

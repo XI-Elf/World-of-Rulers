@@ -176,3 +176,20 @@ test('10. производительность: изменение гекса п
   const ms = (performance.now() - t0) / 20;
   assert.ok(ms < 60, `в среднем ${ms.toFixed(1)} мс на гекс`);
 });
+
+test('11. глина на дальнем плане — своя доля (fracB.a), а не доля песка', () => {
+  // клетка глины из аудита карты (00028E00382N) и любые клетки глины: в текселе глина, песка нет
+  const clay = SURFACES.indexOf('clay');
+  let n = 0, inSand = 0;
+  for (let y = 0; y < H && n < 400; y += 3) for (let x = 0; x < W && n < 400; x += 3) {
+    if (cellSurf(baseCells[y * W + x]) !== clay) continue;
+    const c = hexCenter(x, y), i = Math.floor((c.X + 64) / 2), j = Math.floor((c.Y + 64) / 2), o = (j * NX2 + i) * 4;
+    assert.ok(ref.fracB[o + 3] > 0, `доля глины в текселе клетки ${x},${y}`);
+    if (ref.fracB[o] >= 128) inSand++; // раньше глина считалась песком: доля песка в её текселе была полной
+    n++;
+  }
+  assert.ok(n > 100, String(n));
+  assert.ok(inSand < n * 0.05, `клеток глины, где песок перевешивает: ${inSand} из ${n}`);
+  const p = hexCenter(2245, 988), o = (Math.floor((p.Y + 64) / 2) * NX2 + Math.floor((p.X + 64) / 2)) * 4;
+  assert.equal(ref.fracB[o + 3], 0, 'вдали от глины её доли нет');
+});

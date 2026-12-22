@@ -791,7 +791,8 @@ if forest_m.any():
     cls[forest_m] = idx[pick[forest_m]]
 
 
-def mask_to_geom(mask, tol=C * 0.25):
+def mask_to_geom(mask, tol=C * 0.25, r0=0, c0=0):
+    """r0, c0 — смещение, если mask — вырезка сетки, начинающаяся в строке r0, столбце c0."""
     cs = measure.find_contours(np.pad(mask.astype(float), 1), 0.5)
     shells, holes = [], []
     for c in cs:
@@ -800,7 +801,7 @@ def mask_to_geom(mask, tol=C * 0.25):
         rr, cc = c[:, 0] - 1, c[:, 1] - 1
         y, x = rr, cc
         a = 0.5 * np.sum(x[:-1] * y[1:] - x[1:] * y[:-1])
-        ring = [to_world(r + 0.5, q + 0.5) for r, q in zip(rr, cc)]
+        ring = [to_world(r0 + r + 0.5, c0 + q + 0.5) for r, q in zip(rr, cc)]
         if abs(a) < 1.0:
             continue
         p = Polygon(chaikin(ring, 1)).simplify(tol)
@@ -927,6 +928,14 @@ rtype = np.full((ny, nx), -1, dtype=np.int8)
 rtype[rr_, cc_] = np.where(near_ok, f_rock[own], regional)
 rtype[range_id >= 0] = HARD.index("basalt")
 rtype[~rock_m] = -1
+# Чей участок каждая клетка скал (для месторождений камня, ниже): клетка, чья порода взята у горы,
+# скалы или звена цепи, — участок этой горы (номер в feat); клетка вдали от них, с породой местности, —
+# отдельный участок (номер + len(feat)), без руд горы.
+piece_lab = np.full((ny, nx), -1, dtype=np.int32)
+piece_lab[rr_, cc_] = np.where(near_ok, own, own + len(feat))
+_rg = (range_id >= 0) & rock_m
+piece_lab[_rg] = len(mountains) + len(outcrops) + range_id[_rg]
+piece_lab[rtype < 0] = -1
 geo[rtype >= 0] = np.array([GEO.index(h) for h in HARD])[rtype[rtype >= 0]]
 geo[quarry] = GEO.index("marble")
 geo = np.where(landm, geo, -1)
@@ -953,6 +962,54 @@ for k, name in enumerate(CLASSES):
 for k, name in enumerate(HARD):
     add_surface(name, rtype == k)
 add_surface("marble", quarry)
+
+
+def _polys(g):
+    """Только площадные части геометрии (пересечения дают и линии с точками)."""
+    if g.is_empty:
+        return Polygon()
+    if g.geom_type in ("Polygon", "MultiPolygon"):
+        return g
+    ps = [x for x in getattr(g, "geoms", []) if x.geom_type in ("Polygon", "MultiPolygon")]
+    return unary_union(ps) if ps else Polygon()
+
+
+def stone_pieces(name, k):
+    """Месторождения камня строятся из того же распределения пород, что поверхность (аудит карты,
+    2026-12-22): поверхность породы делится на участки владельцев (piece_lab), и участки вместе
+    в точности покрывают эту поверхность — без дыр и наложений. Поэтому на каждой клетке
+    «гранитные горы» есть месторождение гранита, а месторождение гранита лежит только на них."""
+    S = shape(rnd(surf_geoms[name])).buffer(0)
+    # где контуры пород чуть заходят друг на друга, клетка берёт позже идущую поверхность — у неё и месторождение
+    later = [shape(rnd(surf_geoms[n])).buffer(0) for n in HARD[HARD.index(name) + 1:] + ["marble"]]
+    S = _polys(S.difference(unary_union(later)))
+    lab = np.where(rtype == k, piece_lab, -1)
+    pieces = {}
+    for li, sl in enumerate(ndimage.find_objects(lab + 1)):
+        if sl is None:
+            continue
+        r0, r1 = max(sl[0].start - 2, 0), min(sl[0].stop + 2, ny)
+        c0, c1 = max(sl[1].start - 2, 0), min(sl[1].stop + 2, nx)
+        g = _polys(mask_to_geom(lab[r0:r1, c0:c1] == li, r0=r0, c0=c0).intersection(S))
+        if not g.is_empty:
+            pieces[li] = g
+    keys = sorted(pieces)
+    bb = np.array([pieces[i].bounds for i in keys]) if keys else np.zeros((0, 4))
+    for n, i in enumerate(keys):  # наложения: участок отдаёт общую часть участку с меньшим номером
+        hit = np.nonzero((bb[:n, 0] <= bb[n, 2]) & (bb[:n, 2] >= bb[n, 0]) & (bb[:n, 1] <= bb[n, 3]) & (bb[:n, 3] >= bb[n, 1]))[0]
+        prev = [pieces[keys[j]] for j in hit if not pieces[keys[j]].is_empty]
+        if prev:
+            pieces[i] = _polys(pieces[i].difference(unary_union(prev)))
+    rest = _polys(S.difference(unary_union([pieces[i] for i in keys]))) if keys else S
+    for gap in getattr(rest, "geoms", [rest]):  # дыры между участками — соседнему участку
+        if gap.is_empty or not keys:
+            continue
+        j = min(keys, key=lambda i: pieces[i].distance(gap) if not pieces[i].is_empty else 1e18)
+        pieces[j] = unary_union([pieces[j], gap])
+    return {i: g for i, g in pieces.items() if not g.is_empty}
+
+
+PIECES = {name: stone_pieces(name, k) for k, name in enumerate(HARD)}
 
 # Аллювия и торфа в слое геологии нет (решение автора игры, 2026-12-21): там видна коренная порода.
 # Сами наносы остаются в расчёте выше, чтобы порода гор и месторождения не сдвинулись.
@@ -986,20 +1043,38 @@ ORES = {  # вероятность руды в горе данной пород�
 deposit_feats = []
 
 
-def add_deposit(geom, resources, rock, origin, cx, cy, keep=True):
-    """keep=False — место считается (случайности расходуются как прежде), но в данные не идёт."""
+def add_deposit(geom, resources, rock, origin, cx, cy, keep=True, out=None):
+    """keep=False — место считается (случайности расходуются как прежде), но в данные не идёт.
+    out — геометрия, которая идёт в данные вместо geom (участок поверхности породы); по geom
+    по-прежнему решается, тратится ли случайность, чтобы прочие месторождения не сдвинулись."""
     geom = geom.intersection(land_v)
     if geom.geom_type == "GeometryCollection":  # пересечение может дать линии и точки — берём только площадь
         polys = [g for g in geom.geoms if g.geom_type in ("Polygon", "MultiPolygon")]
         geom = unary_union(polys) if polys else Polygon()
     if geom.is_empty or geom.area < 3:
         return
+    if out is not None:
+        if not out.is_empty:
+            geom = out
+        else:
+            # своей породы горы на карте не видно (её место заняла другая порода): камня горы нет,
+            # но руды остаются на прежнем месте, на любой породе (решение автора игры, 2026-12-22)
+            resources = [r for r in resources if r not in HARD + ["marble"]] or [rock]
+            keep = keep and resources != [rock]
     f = {"type": "Feature", "properties": {
         "layer": "deposit", "kind": resources[0], "resources": resources,
         "name": ", ".join(RES[r] for r in resources), "rock": rock, "origin": origin,
-        "richness": int(rng.integers(1, 4)), "center": [round(cx, 1), round(cy, 1)]}, "geometry": rnd(geom)}
+        "richness": int(rng.integers(1, 4)), "center": [round(cx, 1), round(cy, 1)]},
+        # участок поверхности камня — с точностью 0,0001 иня: его края идут по краям поверхности, и при
+        # округлении до 0,01 точки разреза сходили бы с края, задевая центры гексов соседней поверхности
+        "geometry": rnd(geom, 4 if out is not None else 2)}
     if keep:
         deposit_feats.append(f)
+        return True
+    return False
+
+
+_used = set()  # участки поверхности камня, ставшие месторождением горы, скалы или звена цепи
 
 
 for i, m in enumerate(mountains):
@@ -1007,11 +1082,15 @@ for i, m in enumerate(mountains):
     area = clean(mask_to_geom(mount_id == i), 3)
     if area.is_empty:
         area = shape({"type": "Point", "coordinates": [m["x"], m["y"]]}).buffer(m["r"] * 0.4)
-    add_deposit(rock_patch(area, m["x"], m["y"]), res, m["rock"], "гора", m["x"], m["y"])
+    if add_deposit(rock_patch(area, m["x"], m["y"]), res, m["rock"], "гора", m["x"], m["y"],
+                   out=PIECES[m["rock"]].get(i, Polygon())):
+        _used.add(i)
 for i, o in enumerate(outcrops):
     res = [o["rock"]] + [r for r, p in ORES[o["rock"]] if rng.random() < p * 0.35]
     area = shape({"type": "Point", "coordinates": [o["x"], o["y"]]}).buffer(o["r"], 12)
-    add_deposit(rock_patch(area, o["x"], o["y"]), res, o["rock"], "скалы", o["x"], o["y"])
+    if add_deposit(rock_patch(area, o["x"], o["y"]), res, o["rock"], "скалы", o["x"], o["y"],
+                   out=PIECES[o["rock"]].get(len(mountains) + i, Polygon())):
+        _used.add(len(mountains) + i)
 
 
 def spots(mask, n, rmin, rmax, res, rock, origin, min_d=60, keep=True):
@@ -1052,11 +1131,24 @@ for i, g in enumerate(range_segs):
     if area.is_empty:
         continue
     res = ["basalt"] + [r for r, p in ORES["basalt"] if rng.random() < p * 0.6]
-    add_deposit(rock_patch(area, g["x"], g["y"]), res, "basalt", "гора", g["x"], g["y"])
+    if add_deposit(rock_patch(area, g["x"], g["y"]), res, "basalt", "гора", g["x"], g["y"],
+                   out=PIECES["basalt"].get(len(mountains) + len(outcrops) + i, Polygon())):
+        _used.add(len(mountains) + len(outcrops) + i)
 for i, q in enumerate(quarries):
     area = clean(mask_to_geom(quarry_id == i), 3)
     if not area.is_empty:
         add_deposit(area, ["marble"], "marble", "мраморный карьер", q["x"], q["y"])
+# Скалы вдали от гор (породы местности) и участки гор, у которых своя порода не видна на карте:
+# их камень — отдельные месторождения той породы, что на поверхности, без руд. Свой генератор prng.
+prng = np.random.default_rng(SEED + 11)
+for name in HARD:
+    for li, g in sorted(PIECES[name].items()):
+        if li in _used and feat[li]["rock"] == name:
+            continue  # участок горы своей породы — выше, вместе с её рудами
+        c = g.representative_point()
+        deposit_feats.append({"type": "Feature", "properties": {
+            "layer": "deposit", "kind": name, "resources": [name], "name": RES[name], "rock": name, "origin": "скалы",
+            "richness": int(prng.integers(1, 4)), "center": [round(c.x, 1), round(c.y, 1)]}, "geometry": rnd(g, 4)})
 
 # глина — отдельный тип поверхности (решение автора игры, 2026-12-21). По просьбе автора
 # (2026-12-22) это не круги, а неоднородные пятна выходов глины, как в природе: глина выходит
@@ -1115,14 +1207,18 @@ surf_geoms["clay"] = clay_g
 NAMES["clay"] = "глина"
 surface_feats.append({"type": "Feature", "properties": {"layer": "surface", "kind": "clay", "name": "глина"},
                       "geometry": rnd(clay_g)})
-# места добычи глины: каждая клетка «глина» — место добычи; пятна делятся на участки по 60 иней,
-# у каждого участка с заметной площадью свой значок
-TILE = 60.0
-bx0, by0, bx1, by1 = clay_g.bounds if not clay_g.is_empty else (0, 0, 0, 0)
-for ty in np.arange(np.floor(by0 / TILE) * TILE, by1, TILE):
-    for tx in np.arange(np.floor(bx0 / TILE) * TILE, bx1, TILE):
-        part = clay_g.intersection(box(tx, ty, tx + TILE, ty + TILE))
-        if part.is_empty or part.area < 40:
+# места добычи глины: каждая клетка «глина» — место добычи; пятна делятся на участки по 60 иней.
+# Участки берутся все, даже крошечные (аудит карты, 2026-12-22: иначе на мелких обрывках глины не было
+# добычи). Сетка
+# участков сдвинута на 0,3 иня, чтобы её линии не проходили через центры гексов. Делится
+# та же (округлённая) геометрия, что записана как поверхность «глина».
+TILE, T0 = 60.0, 0.3
+clay_gr = shape(rnd(clay_g)).buffer(0)
+bx0, by0, bx1, by1 = clay_gr.bounds if not clay_gr.is_empty else (0, 0, 0, 0)
+for ty in np.arange(np.floor((by0 - T0) / TILE) * TILE + T0, by1, TILE):
+    for tx in np.arange(np.floor((bx0 - T0) / TILE) * TILE + T0, bx1, TILE):
+        part = clay_gr.intersection(box(tx, ty, tx + TILE, ty + TILE))
+        if part.is_empty:
             continue
         polys = [g for g in getattr(part, "geoms", [part]) if g.geom_type == "Polygon"]
         if not polys:
@@ -1251,6 +1347,46 @@ landform_feats = [{"type": "Feature", "properties": {"layer": "landform", "kind"
                    "geometry": rnd(Point(c["x"], c["y"]).buffer(c["r"], 32))} for i, c in enumerate(craters)]
 land_feat = {"type": "Feature", "properties": {"layer": "land", "kind": "land", "name": "суша (равнина по умолчанию)"},
              "geometry": cont_geom}
+
+# ---------- согласование слоёв (аудит карты, 2026-12-22) ----------
+# Геология под горами, скалами, карьерами и глиной — та же порода, что на поверхности: слой геологии
+# считается грубее (своё упрощение контуров), поэтому под поверхностью камня и глины он заменяется
+# самой поверхностью. Вне её геология прежняя.
+from shapely import contains_xy, prepare
+_SK = HARD + ["marble", "clay"]
+_S = {k: shape(rnd(surf_geoms[k])).buffer(0) for k in _SK if k in surf_geoms}
+_SU = unary_union(list(_S.values()))
+_geo_new = []
+for f in geology_feats:
+    k = f["properties"]["kind"]
+    if k in _SK:
+        continue
+    g = clean(_polys(shape(f["geometry"]).buffer(0).difference(_SU)), 1)
+    if not g.is_empty:
+        _geo_new.append({**f, "geometry": rnd(g)})
+_gold = {f["properties"]["kind"]: shape(f["geometry"]).buffer(0) for f in geology_feats}
+for k in _SK:  # в том же порядке, что поверхность
+    g = _gold.get(k, Polygon()).difference(_SU)
+    g = clean(_polys(unary_union([g, _S.get(k, Polygon())])), 1)
+    if not g.is_empty:
+        _geo_new.append({"type": "Feature", "properties": {"layer": "geology", "kind": k, "name": GEO_NAMES[k]}, "geometry": rnd(g)})
+geology_feats = _geo_new
+
+# Месторождение, в которое не попал ни один центр гекса, ни на одной клетке не видно — оно не записывается.
+ROW = np.sqrt(3) / 2
+_land_r = shape(cont_geom).buffer(0)
+prepare(_land_r)
+_kept = []
+for f in deposit_feats:
+    g = shape(f["geometry"]).buffer(0)
+    a0, b0, a1, b1 = g.bounds
+    ys = np.arange(int(np.floor(b0 / ROW)), int(np.ceil(b1 / ROW)) + 1)
+    xs = np.arange(int(np.floor(a0)) - 1, int(np.ceil(a1)) + 2)
+    YY_, XX_ = np.meshgrid(ys, xs, indexing="ij")
+    prepare(g)
+    if (contains_xy(g, XX_ + 0.5 * (YY_ % 2), YY_ * ROW) & contains_xy(_land_r, XX_ + 0.5 * (YY_ % 2), YY_ * ROW)).any():
+        _kept.append(f)
+deposit_feats = _kept
 out = {
     "type": "FeatureCollection",
     "name": "World of Rulers — поверхность",

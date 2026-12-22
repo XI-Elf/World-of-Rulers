@@ -13,7 +13,8 @@
 //   light — RGBA8 (2 иня): градиент высоты (R, G), затенение впадин AO (B), расстояние до воды (A);
 //   wd    — знаковое расстояние до воды, инь (2 иня, ±64): > 0 — суша, < 0 — вода;
 //   sdf   — R8 (1 инь): точное знаковое расстояние до кромки воды (±8 иней): море, озёра, реки;
-//   fracA/fracB — RGBA8 (2 иня): доли типов поверхности (для дальнего плана) и «озёрность» воды.
+//   fracA/fracB — RGBA8 (2 иня): доли типов поверхности (для дальнего плана) и «озёрность» воды;
+//   fracA = равнина, луг, степь, болото; fracB = песок, скалы, озёрность, глина.
 
 import { ROW_H } from '../coords.js';
 import { scanRings, cellSurf, cellWater, shepardDelta, HEIGHT_RADIUS, hash32 } from './hexstore.js';
@@ -271,7 +272,7 @@ export class VisualFields {
     const a0 = Math.max(0, i0 - H), b0 = Math.max(0, j0 - H), a1 = Math.min(NX2, i1 + H), b1 = Math.min(NY2, j1 + H);
     const w = a1 - a0, h = b1 - b0;
     if (w <= 0 || h <= 0) return;
-    const fr = new Float32Array(w * h * 6), lake = new Float32Array(w * h), has = new Uint8Array(w * h), hasW = new Uint8Array(w * h);
+    const fr = new Float32Array(w * h * NF), lake = new Float32Array(w * h), has = new Uint8Array(w * h), hasW = new Uint8Array(w * h);
     const need = new Uint8Array(w * h); // нужно ли тянуть сюда цвет суши / озёрность
     // доли считаются по центрам гексов, попавших в тексель (в текселе 2×2 иня их 4–5)
     const { cells, w: sw, h: sh } = store, cnt = new Uint8Array(w * h), nw = new Uint8Array(w * h), nl = new Uint8Array(w * h);
@@ -289,29 +290,32 @@ export class VisualFields {
         const ii = Math.floor((X - DOMAIN.x0) / C2) - a0;
         if (ii < 0 || ii >= w) continue;
         const k = jj * w + ii, b = cells[y * sw + x], sf = b & 15, wt = (b >> 4) & 3;
-        if (sf) { fr[k * 6 + (sf === 7 || sf === 13 ? 4 : sf >= 8 ? 5 : sf - 1)]++; cnt[k]++; } // сухое русло и глина — в долю песка, породы — в долю скал
+        if (sf) { fr[k * NF + (sf === 7 ? 4 : sf === 13 ? 6 : sf >= 8 ? 5 : sf - 1)]++; cnt[k]++; } // сухое русло — в долю песка, породы — в долю скал, глина — своя доля
         if (wt === 1 || wt === 2) { nw[k]++; if (wt === 2) nl[k]++; }
       }
     }
     for (let j = b0; j < b1; j++) for (let i = a0; i < a1; i++) {
       const k = (j - b0) * w + i - a0;
-      if (cnt[k]) { for (let m = 0; m < 6; m++) fr[k * 6 + m] /= cnt[k]; has[k] = 1; }
+      if (cnt[k]) { for (let m = 0; m < NF; m++) fr[k * NF + m] /= cnt[k]; has[k] = 1; }
       if (nw[k]) { lake[k] = nl[k] / nw[k]; hasW[k] = 1; }
       else if (!cnt[k]) hasW[k] = 1; // за краем сетки гексов — море
       need[k] = this.wd[j * NX2 + i] > -(DILATE + 1) * C2 ? 1 : 0;
     }
-    dilate(fr, has, need, w, h, 6, H);
+    dilate(fr, has, need, w, h, NF, H);
     dilate(lake, hasW, need, w, h, 1, 2);
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       const k = (j - b0) * w + i - a0, o = (j * NX2 + i) * 4;
-      if (!has[k]) { fr.fill(0, k * 6, k * 6 + 6); fr[k * 6] = 1; }
-      for (let m = 0; m < 4; m++) this.fracA[o + m] = Math.round(fr[k * 6 + m] * 255);
-      this.fracB[o] = Math.round(fr[k * 6 + 4] * 255); this.fracB[o + 1] = Math.round(fr[k * 6 + 5] * 255);
-      this.fracB[o + 2] = Math.round((hasW[k] ? lake[k] : 0) * 255); this.fracB[o + 3] = 255;
+      if (!has[k]) { fr.fill(0, k * NF, k * NF + NF); fr[k * NF] = 1; }
+      for (let m = 0; m < 4; m++) this.fracA[o + m] = Math.round(fr[k * NF + m] * 255);
+      this.fracB[o] = Math.round(fr[k * NF + 4] * 255); this.fracB[o + 1] = Math.round(fr[k * NF + 5] * 255);
+      this.fracB[o + 2] = Math.round((hasW[k] ? lake[k] : 0) * 255); this.fracB[o + 3] = Math.round(fr[k * NF + 6] * 255);
     }
   }
 }
 
+// доли поверхности в текселе: равнина, луг, степь, болото, песок, скалы, глина (аудит карты 2026-12-22:
+// глина раньше шла в долю песка и издали выглядела песком)
+const NF = 7;
 const SUB = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]];
 
 /** Гекс, в который попадает точка: [x, y] (как coords.hexAt, без создания объекта). */
