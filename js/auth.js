@@ -1,38 +1,32 @@
-// Учётные записи: вход, регистрация, «Забыл пароль».
-// Сервера учётных записей пока нет (его делает отдельная задача — сервер игры). Экраны
-// начальной страницы вызывают только эти три функции; когда сервер появится, достаточно
-// указать его адрес в AUTH_API и проверить формат запросов ниже.
-//
-// Ответ каждой функции: { ok: true, ... } или { ok: false, error: 'код' }.
-// Код 'not-ready' — сервера нет, ничего никуда не отправлено.
+// Учётные записи для экранов начальной страницы: вход, регистрация, «Забыл пароль».
+// Работают через сервер аккаунтов (js/account.js → Supabase «world-of-rulers»).
+// Ответ каждой функции: { ok: true, ... } или { ok: false, error: 'код', message: 'ключ строки' }.
+// Тексты ошибок — js/accountstrings.js (EN, UK, RU).
+import { account, AccountError } from './account.js';
+import { ACCOUNT_STRINGS } from './accountstrings.js';
 
-export const AUTH_API = null; // например '/api/auth'
+export const AUTH_API = account.configured() ? 'supabase' : null;
 
-async function post(path, body) {
-  if (!AUTH_API) return { ok: false, error: 'not-ready' };
-  try {
-    const r = await fetch(`${AUTH_API}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body),
-    });
-    const data = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, ...data } : { ok: false, error: data.error || `http-${r.status}` };
-  } catch {
-    return { ok: false, error: 'network' };
-  }
-}
+const fail = (e) => {
+  const code = e instanceof AccountError ? e.code : 'server';
+  const key = ACCOUNT_STRINGS.en[`acc.err.${code}`] ? `acc.err.${code}` : 'acc.err.server';
+  return { ok: false, error: code === 'not_configured' ? 'not-ready' : code, message: key };
+};
 
 /** Вход: имя игрока или email и пароль. */
-export const login = ({ login, password }) => post('/login', { login, password });
+export async function login({ login, password }) {
+  try { const user = await account.signIn({ login, password }); return { ok: true, user }; } catch (e) { return fail(e); }
+}
 
-/** Регистрация: учётная запись и первый персонаж. */
-export const register = ({ name, email, password, character }) =>
-  post('/register', { name, email, password, character });
+/** Регистрация: учётная запись и первый персонаж; после неё игрок сразу вошёл. */
+export async function register({ name, email, password, character, website = '' }) {
+  try { const user = await account.signUp({ name, email, password, character, website }); return { ok: true, user }; } catch (e) { return fail(e); }
+}
 
-/** Письмо со ссылкой для нового пароля. */
-export const forgot = ({ email }) => post('/forgot', { email });
+/** Письмо со ссылкой для нового пароля (ответ одинаковый, есть такой адрес или нет). */
+export async function forgot({ email }) {
+  try { await account.resetPassword(email, `${location.origin}/forgot`); return { ok: true, message: 'acc.reset.sent' }; } catch (e) { return fail(e); }
+}
 
 /**
  * Проверка формы регистрации до отправки. Возвращает ключ строки ошибки или null.

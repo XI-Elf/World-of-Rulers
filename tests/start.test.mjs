@@ -32,10 +32,11 @@ test('day card: weekday and month in the page language', () => {
   assert.equal(dayParts(d, 'en-US').weekday, 'Tuesday');
 });
 
-test('no invented players: counts are zero and the topic list is empty', async () => {
-  const l = await loadLobby();
-  assert.equal(l, EMPTY_LOBBY);
-  assert.equal(l.players, 0); assert.equal(l.online, 0); assert.equal(l.topics.length, 0);
+test('no invented players: counts come from the server, zeros without it, the topic list is empty', async () => {
+  const down = await loadLobby({ stats: async () => { throw new Error('offline'); } });
+  assert.equal(down, EMPTY_LOBBY);
+  const l = await loadLobby({ stats: async () => ({ players: 7, online: 2 }) });
+  assert.equal(l.players, 7); assert.equal(l.online, 2); assert.equal(l.topics.length, 0);
 });
 
 test('a topic must have a character or organization as its author', () => {
@@ -46,11 +47,22 @@ test('a topic must have a character or organization as its author', () => {
   assert.ok(!validTopic({ ...ok, href: undefined }));
 });
 
-test('without an account server nothing is sent', async () => {
-  globalThis.fetch = () => { throw new Error('must not be called'); };
-  for (const r of [await login({ login: 'a', password: 'b' }), await register({ name: 'a', email: 'a@b.c', password: '12345678', character: {} }), await forgot({ email: 'a@b.c' })]) {
-    assert.deepEqual(r, { ok: false, error: 'not-ready' });
-  }
+test('the screens talk to the account server: fields, errors as text keys, password letter', async () => {
+  const sent = [];
+  globalThis.location = { origin: 'https://site.test' };
+  globalThis.fetch = async (url, init) => {
+    const path = new URL(url).pathname;
+    sent.push({ path, body: init.body ? JSON.parse(init.body) : null });
+    const reply = path.endsWith('/signin') ? [400, { code: 'bad_login' }] : path.endsWith('/signup') ? [400, { code: 'name_taken' }] : [200, {}];
+    return { ok: reply[0] < 300, status: reply[0], text: async () => JSON.stringify(reply[1]) };
+  };
+  assert.deepEqual(await login({ login: 'Player', password: 'b' }), { ok: false, error: 'bad_login', message: 'acc.err.bad_login' });
+  assert.deepEqual(sent[0], { path: '/functions/v1/signin', body: { login: 'Player', password: 'b' } });
+  const character = { name: 'Ann', house: 'Oak', sex: 'f' };
+  assert.deepEqual(await register({ name: 'Player', email: 'a@b.cd', password: '12345678', character }), { ok: false, error: 'name_taken', message: 'acc.err.name_taken' });
+  assert.deepEqual(sent[1].body, { email: 'a@b.cd', password: '12345678', name: 'Player', character, captcha: '', website: '' });
+  assert.deepEqual(await forgot({ email: 'a@b.cd' }), { ok: true, message: 'acc.reset.sent' });
+  assert.equal(sent[2].path, '/auth/v1/recover');
 });
 
 test('registration check: password length and match', () => {

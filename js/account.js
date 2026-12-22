@@ -27,7 +27,8 @@ function memoryStorage() {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
 
-export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: f = globalThis.fetch?.bind(globalThis), storage, now = () => Date.now() } = {}) {
+export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetchFn, storage, now = () => Date.now() } = {}) {
+  const f = (...args) => (fetchFn ?? globalThis.fetch)(...args); // the page's fetch at call time
   const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : memoryStorage());
   const base = url.replace(/\/+$/, '');
   const listeners = new Set();

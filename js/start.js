@@ -6,6 +6,7 @@ import { SCREENS, screenFromPath, dayParts } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
 import { login, register, forgot, checkRegistration } from './auth.js';
 import { esc, fmt } from './common.js';
+import './accountstrings.js';
 import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i18n.js';
 
 initPage();
@@ -53,7 +54,9 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       res = await register({ name: v.name, email: v.email, password: v.password,
         character: { name: v.charName, house: v.house, sex: v.sex } });
     }
-    if (!res.ok) message(form, ERR[res.error] || 'start.notReady', res.error === 'not-ready' ? 'info' : 'err');
+    if (!res.ok) return message(form, ERR[res.error] || res.message || 'start.notReady', res.error === 'not-ready' ? 'info' : 'err');
+    if (form.dataset.form === 'forgot') return message(form, res.message, 'info');
+    location.assign('/map'); // вошёл (или зарегистрировался и вошёл): в игру
   });
 }
 
