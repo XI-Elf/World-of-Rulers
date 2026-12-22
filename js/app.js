@@ -5,6 +5,7 @@ import { parseCode, formatCode, fieldPath, hexCenter, hexAt } from './coords.js'
 import { terrainOf, weather } from './cellinfo.js';
 import { GEOLOGY_NAMES, RESOURCE_NAMES, SURFACE_NAMES } from './surface.js';
 import { MapView, GEOLOGY_COLORS, RESOURCE_COLORS } from './mapview.js';
+import { isHidden } from './hidden.js';
 import { $, fmt, KIND, loadWorld } from './common.js';
 import { startTerrain } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
@@ -20,7 +21,7 @@ const LEGEND = () => [['#cfc48a', 'plain'], ['#b5c37a', 'meadow'], ['#d9c58f', '
   .concat([['#2f6585', t('legend.water')]])
   .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
 const GEO_LEGEND = () => Object.entries(GEOLOGY_NAMES).map(([k, n]) => `<span><i style="background:${GEOLOGY_COLORS[k]}"></i>${n}</span>`).join('');
-const RES_LEGEND = () => Object.entries(RESOURCE_NAMES).map(([k, n]) => `<span><i class="dia" style="background:${RESOURCE_COLORS[k]}"></i>${n}</span>`).join('');
+const RES_LEGEND = () => Object.entries(RESOURCE_NAMES).filter(([k]) => !isHidden(k)).map(([k, n]) => `<span><i class="dia" style="background:${RESOURCE_COLORS[k]}"></i>${n}</span>`).join('');
 
 if (location.pathname !== '/map') history.replaceState(null, '', '/map' + location.search);
 const world = await loadWorld();

@@ -159,3 +159,31 @@ canvas.over-terrain { position:relative; background:transparent; }
 .lang-menu button[aria-checked="true"] b { color:var(--ink); }
 .tile-brand .home { color:#f3eee2; font:600 20px/1.2 Georgia, 'Times New Roman', serif; }
 @media (max-width:760px) { .tile-brand { display:none; } }
+
+/* ---------- энциклопедия (/encyclopedia): цвета сайта — тёмный фон страницы клетки, бордовая полоса и кнопки ---------- */
+body.enc-page { display:block; height:auto; min-height:100%; padding-top:48px; color:#e8e2d4; font:15px/1.4 system-ui, sans-serif;
+  background:#2b2721 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.enc-page .topbar { display:flex; align-items:center; gap:8px; position:fixed; top:0; left:0; right:0; height:48px; z-index:30; padding:0 8px;
+  background:#5a2a22 linear-gradient(#6b332a, #4a221c); box-shadow:0 1px 6px rgba(0,0,0,.4); }
+.enc-page .tb-brand { flex:1; color:#f3eee2; font:600 17px/1 Georgia, 'Times New Roman', serif; white-space:nowrap; }
+.enc-page .tb-btn { flex:none; width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:6px;
+  background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); color:#fff; font-size:20px; text-decoration:none; }
+.enc-page main { flex:none; }
+.enc { display:flex; flex-direction:column; gap:12px; max-width:520px; margin:0 auto; padding:20px 16px 32px; }
+.enc-h { margin:0 0 4px; text-align:center; color:#f3eee2; font:600 24px/1.2 Georgia, 'Times New Roman', serif; }
+.enc-btn { display:block; padding:13px 16px; border-radius:10px; text-align:center; text-decoration:none; color:#f3eee2;
+  font:600 19px/1.25 Georgia, 'Times New Roman', serif; background:#5a2a22 linear-gradient(#6b332a, #4a221c);
+  border:1px solid rgba(255,255,255,.18); box-shadow:0 1px 4px rgba(0,0,0,.35); }
+.enc-btn:hover, .enc-btn:focus-visible { background:#6b332a linear-gradient(#7c3c31, #57281f); outline:none; }
+.enc-btn:active { transform:translateY(1px); }
+.enc-sub { margin-top:2px; text-align:center; color:#a59e8f; font-size:15px; }
+.enc-back { align-self:flex-start; color:#cfc8b8; text-decoration:none; font-size:15px; padding:4px 0; }
+.enc-back:hover { color:#fff; }
+.enc-empty { margin:0; padding:22px 14px; text-align:center; color:#a59e8f; border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.18); border-radius:10px; }
+/* ссылка на энциклопедию на карте и на странице клетки */
+.enc-link { display:block; text-align:center; padding:8px 10px; border-radius:6px; color:#f3eee2 !important; text-decoration:none;
+  font:600 15px/1.25 Georgia, 'Times New Roman', serif; background:#5a2a22 linear-gradient(#6b332a, #4a221c); }
+.enc-link:hover { background:#6b332a linear-gradient(#7c3c31, #57281f); }
+.enc-art { margin:0; padding:12px 16px; border-radius:10px; background:#2b2620; border:1px solid #4a4136; }
+.enc-art h2 { margin:0 0 6px; color:#f3eee2; font:600 18px/1.25 Georgia, 'Times New Roman', serif; }
+.enc-art p { margin:0; color:#d8d1c2; }
