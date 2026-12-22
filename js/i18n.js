@@ -71,7 +71,7 @@ const D = {
     'pl.domain': { one: 'domain', other: 'domains' },
 
     'surface.plain': 'plain', 'surface.meadow': 'meadow', 'surface.steppe': 'steppe', 'surface.marsh': 'marsh', 'surface.sand': 'sand', 'surface.rock': 'rocks', 'surface.coast': 'coast', 'surface.bank': 'bank', 'surface.drybed': 'dry riverbed',
-    'geo.granite': 'granite', 'geo.basalt': 'basalt', 'geo.limestone': 'limestone', 'geo.sandstone': 'sandstone', 'geo.slate': 'slate', 'geo.marble': 'marble', 'geo.clay': 'clay', 'geo.alluvium': 'alluvium (sand and gravel)', 'geo.peat': 'peat',
+    'geo.granite': 'granite', 'geo.basalt': 'basalt', 'geo.limestone': 'limestone', 'geo.sandstone': 'sandstone', 'geo.slate': 'slate', 'geo.marble': 'marble', 'geo.clay': 'clay', 'geo.alluvium': 'alluvium (sand and pebbles)', 'geo.peat': 'peat',
     'res.stone': 'stone', 'res.iron': 'iron ore', 'res.copper': 'copper ore', 'res.tin': 'tin ore', 'res.lead_silver': 'lead-silver ore', 'res.gold': 'gold', 'res.coal': 'coal', 'res.salt': 'salt', 'res.clay': 'clay', 'res.sand': 'sand', 'res.gravel': 'gravel', 'res.peat': 'peat', 'res.guano': 'guano',
     'terrain.plain': 'Plain', 'terrain.meadow': 'Meadow', 'terrain.steppe': 'Steppe', 'terrain.marsh': 'Marsh', 'terrain.sand': 'Sand', 'terrain.rock': 'Rocks', 'terrain.river': 'River', 'terrain.lake': 'Lake', 'terrain.sea': 'Sea', 'terrain.coast': 'Coast', 'terrain.bank': 'Bank', 'terrain.drybed': 'Dry riverbed',
     'text.plain': 'Flat open land with low grass. Ordinary ground with nothing special about it: good for both ploughing and pasture.',

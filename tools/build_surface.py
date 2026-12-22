@@ -1021,7 +1021,8 @@ def spots(mask, n, rmin, rmax, res, rock, origin, min_d=60, keep=True):
         add_deposit(g, res, rock, origin, x, y, keep)
 
 
-spots((geo == GEO.index("clay")) & landm, 140, 6, 16, ["clay"], "clay", "глиняный карьер")
+# глиняные карьеры ставятся ниже по выходам глины (2026-12-22): здесь места только считаются, чтобы прочие не сдвинулись
+spots((geo == GEO.index("clay")) & landm, 140, 6, 16, ["clay"], "clay", "глиняный карьер", keep=False)
 spots((geo == GEO.index("alluvium")) & landm & (dist < 14), 70, 5, 12, ["sand"], "alluvium", "песчаный берег")
 # гравия в игре нет (решение автора игры, 2026-12-21): места считаются, чтобы прочие не сдвинулись, но в данные не идут
 spots((geo == GEO.index("alluvium")) & landm & (dist >= 14), 60, 5, 12, ["gravel"], "alluvium", "речная галька", keep=False)
@@ -1048,16 +1049,80 @@ for i, q in enumerate(quarries):
     if not area.is_empty:
         add_deposit(area, ["marble"], "marble", "мраморный карьер", q["x"], q["y"])
 
-# глина — отдельный тип поверхности (решение автора игры, 2026-12-21): пятна глиняных карьеров
-# становятся клетками «глина» (и остаются местом добычи глины); на горах и в карьерах мрамора её нет
-clay_g = unary_union([shape(f["geometry"]) for f in deposit_feats if f["properties"]["origin"] == "глиняный карьер"])
+# глина — отдельный тип поверхности (решение автора игры, 2026-12-21). По просьбе автора
+# (2026-12-22) это не круги, а неоднородные пятна выходов глины, как в природе: глина выходит
+# наружу там, где пласт глины (геология «глина» — низины) вскрыт размывом — по бортам речных
+# долин чуть выше поймы, у озёр и морского берега, на склонах. Пятна рваные, с проплешинами
+# и обрывками, гуще там, где размыв сильнее. Места добычи глины — на крупных выходах.
+# Свой генератор xrng, чтобы прочее на карте не сдвинулось.
+xrng = np.random.default_rng(SEED + 10)
+clay_zone = ndimage.gaussian_filter(((geo == GEO.index("clay")) & landm).astype(float), 1.2)
+lake_d = (ndimage.distance_transform_edt(~contains_xy(lakes_union, WX, WY)) * C) if not lakes_union.is_empty else np.full((ny, nx), 1e9)
+# борт долины: дальше поймы (аллювий ~10 иней от русла), но ближе 45 иней
+bank = np.clip(1 - np.abs(river_d - 20) / 22, 0, 1)
+shore_cut = np.maximum(np.exp(-np.maximum(lake_d - 2, 0) / 14), np.exp(-np.maximum(dist - 2, 0) / 18))
+gy_, gx_ = np.gradient(ndimage.gaussian_filter(elev_vis, 1.0), C)
+sl = np.clip(np.hypot(gx_, gy_) / 0.12, 0, 1)
+cut = np.clip(0.75 * bank + 0.6 * shore_cut + 0.5 * sl, 0, 1.3)
+expo = clay_zone * (0.25 + cut) + 0.35 * fbm([90, 36], [1, 0.6], xrng)
+stoneish = np.zeros((ny, nx), dtype=bool)
 for k in HARD + ["marble"]:
-    clay_g = clay_g.difference(surf_geoms[k].buffer(0.5))
-clay_g = clean(clay_g.intersection(land_v), 3)
+    stoneish |= contains_xy(surf_geoms[k].buffer(4), WX, WY)
+ok_cl = landm & (clay_zone > 0.35) & ~stoneish & (river_d > 3)
+expo = np.where(ok_cl, expo, -9)
+THR = float(np.quantile(expo[ok_cl], 0.86)) if ok_cl.any() else 9
+FINE = 1.0  # шаг мелкой сетки, инь: неровности порядка гекса
+cand, ncand = ndimage.label(ndimage.binary_dilation(expo > THR - 0.25, iterations=2))
+clay_parts = []
+for sl_ in ndimage.find_objects(cand):
+    r0, r1, c0, c1 = sl_[0].start, sl_[0].stop, sl_[1].start, sl_[1].stop
+    k = int(C / FINE)
+    fy = np.arange((r1 - r0) * k) / k + r0 - 0.5 + 0.5 / k
+    fx = np.arange((c1 - c0) * k) / k + c0 - 0.5 + 0.5 / k
+    FY, FX = np.meshgrid(fy, fx, indexing="ij")
+    base = ndimage.map_coordinates(expo, [FY, FX], order=1, mode="nearest")
+    okf = ndimage.map_coordinates(ok_cl.astype(float), [FY, FX], order=1, mode="nearest") > 0.5
+    fine = ndimage.gaussian_filter(xrng.standard_normal(FY.shape), 1.6) * 7.0 \
+        + ndimage.gaussian_filter(xrng.standard_normal(FY.shape), 4.0) * 9.0
+    field = np.where(okf, base + 0.22 * fine, -9)
+    for cc in measure.find_contours(np.pad(field, 1, constant_values=-9), THR):
+        if len(cc) < 5:
+            continue
+        rr, qq = cc[:, 0] - 1, cc[:, 1] - 1
+        ring = [to_world(r0 - 0.5 + (r + 0.5) / k, c0 - 0.5 + (q + 0.5) / k) for r, q in zip(rr, qq)]
+        p = Polygon(ring)
+        if not p.is_valid:
+            p = p.buffer(0)
+        a = 0.5 * np.sum(qq[:-1] * rr[1:] - qq[1:] * rr[:-1])
+        if not p.is_empty:
+            clay_parts.append((a, p))
+shells = [p for a, p in clay_parts if a > 0]
+holes = [p for a, p in clay_parts if a <= 0]
+clay_g = unary_union(shells) if shells else Polygon()
+if holes:
+    clay_g = clay_g.difference(unary_union(holes))
+clay_g = clean(clay_g.intersection(land_v), 1.5).simplify(0.25)
 surf_geoms["clay"] = clay_g
 NAMES["clay"] = "глина"
 surface_feats.append({"type": "Feature", "properties": {"layer": "surface", "kind": "clay", "name": "глина"},
                       "geometry": rnd(clay_g)})
+# места добычи глины: каждая клетка «глина» — место добычи; пятна делятся на участки по 60 иней,
+# у каждого участка с заметной площадью свой значок
+TILE = 60.0
+bx0, by0, bx1, by1 = clay_g.bounds if not clay_g.is_empty else (0, 0, 0, 0)
+for ty in np.arange(np.floor(by0 / TILE) * TILE, by1, TILE):
+    for tx in np.arange(np.floor(bx0 / TILE) * TILE, bx1, TILE):
+        part = clay_g.intersection(box(tx, ty, tx + TILE, ty + TILE))
+        if part.is_empty or part.area < 40:
+            continue
+        polys = [g for g in getattr(part, "geoms", [part]) if g.geom_type == "Polygon"]
+        if not polys:
+            continue
+        c = max(polys, key=lambda g: g.area).representative_point()
+        deposit_feats.append({"type": "Feature", "properties": {
+            "layer": "deposit", "kind": "clay", "resources": ["clay"], "name": RES["clay"], "rock": "clay",
+            "origin": "глиняный карьер", "richness": int(np.clip(part.area // 400 + 1, 1, 3)),
+            "center": [round(c.x, 1), round(c.y, 1)]}, "geometry": rnd(MultiPolygon(polys) if len(polys) > 1 else polys[0])})
 
 BANDS = [2, 5, 10, 16, 24, 34]  # пороги высоты, инь
 relief_feats = []

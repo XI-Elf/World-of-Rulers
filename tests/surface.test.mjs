@@ -122,3 +122,11 @@ test('глина — тип поверхности: клетки в местах
   const hits = clay.filter((f) => s.at(...f.properties.center).surface === 'clay').length;
   assert.ok(hits >= clay.length * 0.8, `${hits} из ${clay.length}`);
 });
+
+test('глина — неоднородные пятна выходов, а не круги: много клочков и проплешин', () => {
+  const g = fc.features.find((f) => f.properties.layer === 'surface' && f.properties.kind === 'clay').geometry;
+  assert.equal(g.type, 'MultiPolygon');
+  assert.ok(g.coordinates.length >= 30, String(g.coordinates.length));
+  const holes = g.coordinates.reduce((n, p) => n + p.length - 1, 0);
+  assert.ok(holes >= 5, String(holes));
+});

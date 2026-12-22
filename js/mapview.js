@@ -398,7 +398,7 @@ export class MapView {
       // у гор и скал зона совпадает с серым пятном скал; у прочих (глина, песок, торф…)
       // своего пятна на карте нет — заливаем зону цветом ресурса
       for (const d of this.deposits) {
-        if (d.origin === 'гора' || d.origin === 'скалы' || d.origin === 'мраморный карьер') continue;
+        if (d.origin === 'гора' || d.origin === 'скалы' || d.origin === 'мраморный карьер' || d.origin === 'глиняный карьер') continue; // глину и так видно по клеткам «глина»
         const [cx, cy] = d.center;
         if (cx < ax || cx > bx || cy < ay || cy > by) continue;
         ctx.globalAlpha = 0.22 * outline; ctx.fillStyle = RESOURCE_COLORS[d.resources[0]]; ctx.fill(d.path, 'evenodd');
