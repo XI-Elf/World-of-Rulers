@@ -65,7 +65,7 @@ export function loadTrees(base = '') {
     loading = (async () => {
       const meta = await fetch(`${base}/data/trees.json`).then((r) => { if (!r.ok) throw new Error(`trees.json: ${r.status}`); return r.json(); });
       const buf = await fetch(`${base}/data/${meta.file}`).then((r) => { if (!r.ok) throw new Error(`trees: ${r.status}`); return r.arrayBuffer(); });
-      layer = decodeTrees(meta, buf instanceof Uint8Array ? buf : new Uint8Array(buf));
+      layer = await decodeTrees(meta, new Uint8Array(buf));
       return layer;
     })().catch((e) => { console.warn('Слой деревьев не загрузился:', e); loading = null; return null; });
   }

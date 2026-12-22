@@ -48,3 +48,14 @@ test('treeAt: без поверхности и на воде — null', () => {
   assert.equal(treeAt(-1, 0, 'plain'), null);
   assert.equal(treeAt(0, 0, null), null);
 });
+
+test('loadTrees: загружает и распаковывает слой', async () => {
+  const saved = globalThis.fetch;
+  globalThis.fetch = async (u) => { const b = fs.readFileSync('.' + u); return { ok: true, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+  try {
+    const { loadTrees } = await import('../js/trees.js?fresh');
+    const l = await loadTrees();
+    assert.equal(l.w, meta.w);
+    assert.deepEqual(Array.from(l.sp.subarray(0, 1000)), Array.from(layer.sp.subarray(0, 1000)));
+  } finally { globalThis.fetch = saved; }
+});
