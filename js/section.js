@@ -1,9 +1,9 @@
 // Разделы /forum, /rating, /armorial (section.html). Форума и рейтинга пока нет — пустые
-// страницы; гербовник — список игровых домов (js/houses.js), гербов пока нет.
+// страницы; гербовник — список игровых домов (js/houses.js) по алфавиту текущего языка, гербов пока нет.
 import { pageFromPath } from './navstrings.js';
 import { HOUSES } from './houses.js';
 import './encsections.js'; // подпись «Карта» для кнопки «←» на телефоне
-import { t, initPage, onLangChange } from './i18n.js';
+import { t, locale, initPage, onLangChange } from './i18n.js';
 
 initPage();
 
@@ -15,7 +15,7 @@ function render() {
   document.title = `${t(`nav.${page}`)} — World of Rulers`;
   const body = page === 'armorial'
     ? `<div class="enc-sub">${t('page.houses')}: ${HOUSES.length}</div>
-       <div class="arm-list">${HOUSES.map((k) => `<div class="arm-row" title="${t('page.noArms')}">${SHIELD}<b>${t(`house.${k}`)}</b></div>`).join('')}</div>`
+       <div class="arm-list">${HOUSES.map((k) => t(`house.${k}`)).sort((a, b) => a.localeCompare(b, locale())).map((name) => `<div class="arm-row" title="${t('page.noArms')}">${SHIELD}<b>${name}</b></div>`).join('')}</div>`
     : `<p class="enc-empty">${t('page.empty')}</p>`;
   root.innerHTML = `<h1 class="enc-h">${t(`nav.${page}`)}</h1>${body}`;
 }
