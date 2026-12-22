@@ -406,6 +406,7 @@ export class MapView {
       ctx.globalAlpha = 1;
       ctx.setLineDash([4 / s, 3 / s]); ctx.lineWidth = 1.4 / s;
       for (const d of this.deposits) {
+        if (d.origin === 'глиняный карьер') continue; // край глины — край клеток «глина», делёж на участки не рисуем
         const [cx, cy] = d.center;
         if (cx < ax || cx > bx || cy < ay || cy > by) continue;
         ctx.strokeStyle = `rgba(60,40,20,${0.45 * outline})`; ctx.stroke(d.path);
