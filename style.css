@@ -168,7 +168,7 @@ body.enc-page { display:block; height:auto; min-height:100%; padding-top:48px; c
 .enc-page .tb-brand { flex:1; color:#f3eee2; font:600 17px/1 Georgia, 'Times New Roman', serif; white-space:nowrap; }
 .enc-page .tb-btn { flex:none; width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:6px;
   background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); color:#fff; font-size:20px; text-decoration:none; }
-.enc-page main { flex:none; }
+body.enc-page main { flex:none; position:static; height:auto; } /* на телефоне общее правило карты закрепляет main на экране — здесь страница должна листаться */
 .enc { display:flex; flex-direction:column; gap:12px; max-width:520px; margin:0 auto; padding:20px 16px 32px; }
 .enc-h { margin:0 0 4px; text-align:center; color:#f3eee2; font:600 24px/1.2 Georgia, 'Times New Roman', serif; }
 .enc-btn { display:block; padding:13px 16px; border-radius:10px; text-align:center; text-decoration:none; color:#f3eee2;
