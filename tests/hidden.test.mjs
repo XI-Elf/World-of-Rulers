@@ -66,3 +66,13 @@ test('рисунок руды на месторождении', async () => {
     }
   }
 });
+
+test('руда в горах и скалах добывается вместе с камнем горы', () => {
+  const fc = JSON.parse(readFileSync(new URL('../data/surface.geojson', import.meta.url)));
+  const STONE = ['granite', 'basalt', 'limestone', 'sandstone', 'marble'];
+  for (const f of fc.features) {
+    const p = f.properties;
+    if (p.layer !== 'deposit' || !p.resources.some(isHidden)) continue;
+    if (p.origin === 'гора' || p.origin === 'скалы') assert.ok(p.resources.some((r) => STONE.includes(r)), `${p.center}: ${p.resources}`);
+  }
+});
