@@ -854,6 +854,7 @@ gscore = np.stack([
 for k in range(gscore.shape[0]):
     gscore[k] = ndimage.gaussian_filter(gscore[k], 2.0)
 geo = np.array([0, 1, 2, 3, 5])[np.argmax(gscore, axis=0)]
+bedrock = geo.copy()  # коренная порода без наносов — для слоя геологии
 if not rivers_union.is_empty:
     from shapely import contains_xy
     alluv = contains_xy(rivers_union.buffer(10), WX, WY) & landm & (elev < 12)
@@ -953,9 +954,15 @@ for k, name in enumerate(HARD):
     add_surface(name, rtype == k)
 add_surface("marble", quarry)
 
+# Аллювия и торфа в слое геологии нет (решение автора игры, 2026-12-21): там видна коренная порода.
+# Сами наносы остаются в расчёте выше, чтобы порода гор и месторождения не сдвинулись.
+GEO_OUT = ["granite", "basalt", "limestone", "sandstone", "marble", "clay"]
+geo_out = np.where(np.isin(geo, [GEO.index("alluvium"), GEO.index("peat")]), bedrock, geo)
+geo_out = np.where(landm, geo_out, -1)
 geology_feats = []
-for k, name in enumerate(GEO):
-    g = clean(mask_to_geom(geo == k, tol=C * 0.5).intersection(land_v), 10)
+for name in GEO_OUT:
+    k = GEO.index(name)
+    g = clean(mask_to_geom(geo_out == k, tol=C * 0.5).intersection(land_v), 10)
     if g.is_empty:
         continue
     geology_feats.append({"type": "Feature", "properties": {"layer": "geology", "kind": name, "name": GEO_NAMES[name]},
@@ -965,7 +972,7 @@ for k, name in enumerate(GEO):
 RES = {
     "stone": "камень",  # прежний общий камень; теперь камень — по породам (ниже)
     "granite": "гранит", "basalt": "базальт", "limestone": "известняк", "sandstone": "песчаник", "marble": "мрамор", "iron": "железная руда", "copper": "медная руда", "tin": "оловянная руда",
-    "lead_silver": "свинцово-серебряная руда", "gold": "золото", "coal": "уголь", "salt": "соль",
+    "lead_silver": "свинцово-серебряная руда", "gold": "золото", "coal": "каменный уголь", "salt": "соль",
     "clay": "глина", "sand": "песок", "gravel": "гравий", "peat": "торф", "guano": "гуано",
 }
 ORES = {  # вероятность руды в горе данной породы
@@ -1023,7 +1030,8 @@ def spots(mask, n, rmin, rmax, res, rock, origin, min_d=60, keep=True):
 
 # глиняные карьеры ставятся ниже по выходам глины (2026-12-22): здесь места только считаются, чтобы прочие не сдвинулись
 spots((geo == GEO.index("clay")) & landm, 140, 6, 16, ["clay"], "clay", "глиняный карьер", keep=False)
-spots((geo == GEO.index("alluvium")) & landm & (dist < 14), 70, 5, 12, ["sand"], "alluvium", "песчаный берег")
+# песок — свойство поверхности, а не месторождение (решение автора игры, 2026-12-21): места считаются, но в данные не идут
+spots((geo == GEO.index("alluvium")) & landm & (dist < 14), 70, 5, 12, ["sand"], "alluvium", "песчаный берег", keep=False)
 # гравия в игре нет (решение автора игры, 2026-12-21): места считаются, чтобы прочие не сдвинулись, но в данные не идут
 spots((geo == GEO.index("alluvium")) & landm & (dist >= 14), 60, 5, 12, ["gravel"], "alluvium", "речная галька", keep=False)
 spots((geo == GEO.index("alluvium")) & landm & (dist >= 14) & (elev > 3), 8, 4, 8, ["gold"], "alluvium", "россыпное золото", 300)
