@@ -1,4 +1,4 @@
-// Общее для страниц общей карты (index.html) и клетки (cell.html).
+// Общее для страниц общей карты (map.html) и клетки (cell.html).
 import { hexCenter } from './coords.js';
 import { FieldGrid } from './land.js';
 import { Surface, SURFACE_NAMES, RESOURCE_NAMES } from './surface.js';

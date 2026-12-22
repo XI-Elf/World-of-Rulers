@@ -4,7 +4,7 @@ import { DICT } from './i18n.js';
 
 /** Вкладки по порядку: ключ, адрес, проверка «эта вкладка открыта». */
 export const TABS = [
-  { key: 'map', href: '/map', match: (p) => p === '/' || p === '/map' || p.startsWith('/map/') || p === '/index.html' || p === '/cell.html' },
+  { key: 'map', href: '/map', match: (p) => p === '/map' || p.startsWith('/map/') || p === '/map.html' || p === '/cell.html' },
   { key: 'forum', href: '/forum', match: (p) => p === '/forum' || p.startsWith('/forum/') },
   { key: 'encyclopedia', href: '/encyclopedia', match: (p) => p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html' },
   { key: 'rating', href: '/rating', match: (p) => p === '/rating' || p.startsWith('/rating/') },

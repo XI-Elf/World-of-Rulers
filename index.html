@@ -6,33 +6,87 @@
 <title>World of Rulers</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/sitenav.css">
+<link rel="stylesheet" href="/start.css">
 </head>
-<body>
+<body class="start-page">
 <nav class="topbar">
-  <span class="tb-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="Language · Мова · Язык">World</button> <a href="/map">of Rulers</a></span>
-  <a class="tb-btn" href="/encyclopedia" data-i18n-title="enc.title" title="Encyclopedia">📖</a>
-  <button id="menu" class="tb-btn" type="button" aria-controls="panel" aria-expanded="false" data-i18n-title="menu.title" title="Map details">☰</button>
+  <span class="tb-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="Language · Мова · Язык">World</button> of Rulers</span>
+  <a class="tb-btn" href="/map" data-i18n-title="start.toMap" title="Map">🗺</a>
+  <a class="tb-btn" href="/encyclopedia" data-i18n-title="start.toEnc" title="Encyclopedia">📖</a>
 </nav>
-<aside id="panel">
-  <header>
-    <span class="home brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="Language · Мова · Язык">World</button> <a href="/map">of Rulers</a></span>
-    <span class="sub" data-i18n="brand.sub">continent map</span>
-  </header>
-  <a class="enc-link" href="/encyclopedia" data-i18n="enc.title">Encyclopedia</a>
-  <div id="content"><p class="muted" data-i18n="loading.map">Loading map…</p></div>
-  <form id="goto" autocomplete="off">
-    <label for="goto-code" data-i18n="goto.label">Open a cell</label>
-    <div class="row"><input id="goto-code" placeholder="02900E01000N" spellcheck="false"><button data-i18n="goto.btn">Open</button></div>
-  </form>
-  <p class="muted small" data-i18n-html="help.map">A cell is a hex; centres of neighbouring cells are 1 yin apart (引 ≈ 33.33 m).<br>Drag to pan, wheel or pinch to zoom smoothly, tap or click a cell to open its page.<br>Press and hold on a cell to see its borders; without letting go, move the frame to the cell you want and release. If cells are small, a tap zooms the map in first.</p>
-</aside>
-<main>
-  <canvas id="map"></canvas>
-  <div id="hover" class="hover"></div>
-  <div class="hud" id="hud" aria-live="polite"><div class="hud-weather" id="hud-weather"></div><div class="hud-code" id="hud-code"></div></div>
-  <div class="zoom"><button data-zoom="1.6" data-i18n-title="zoom.in" title="Zoom in">+</button><button data-zoom="0.625" data-i18n-title="zoom.out" title="Zoom out">−</button><button data-fit data-i18n-title="zoom.fit" title="Whole continent">⤢</button><button data-geology data-i18n-title="zoom.geo" title="Geology layer" data-i18n="zoom.geoKey">G</button></div>
+<main class="start">
+  <aside class="st-left">
+    <h1 class="st-title" data-i18n="start.title">World of Rulers</h1>
+    <nav class="st-links">
+      <a href="/map" data-i18n="start.toMap">Map</a>
+      <a href="/encyclopedia" data-i18n="start.toEnc">Encyclopedia</a>
+    </nav>
+    <div class="st-langs" role="group" data-i18n-aria-label="start.lang" aria-label="Language"></div>
+  </aside>
+
+  <section class="st-center">
+    <div class="st-card" id="screen-login" hidden>
+      <h2 data-i18n="start.login.h">Sign in</h2>
+      <form class="st-form" data-form="login" novalidate>
+        <label><span data-i18n="start.login.name">Player name or email</span><input name="login" autocomplete="username" required spellcheck="false"></label>
+        <label><span data-i18n="start.login.pass">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-primary" type="submit" data-i18n="start.login.btn">Sign in</button>
+      </form>
+      <a class="st-btn st-green" href="/register" data-screen="register" data-i18n="start.register">Register</a>
+      <a class="st-btn st-blue" href="/forgot" data-screen="forgot" data-i18n="start.forgot">Forgot your password?</a>
+    </div>
+
+    <div class="st-card" id="screen-register" hidden>
+      <a class="st-back" href="/" data-screen="login" data-i18n="start.back">← Back to sign in</a>
+      <h2 data-i18n="start.reg.h">Registration</h2>
+      <form class="st-form" data-form="register" novalidate>
+        <fieldset>
+          <legend data-i18n="start.reg.account">Account</legend>
+          <label><span data-i18n="start.reg.name">Player name</span><input name="name" autocomplete="username" required spellcheck="false" maxlength="40"></label>
+          <label><span data-i18n="start.reg.email">Email</span><input name="email" type="email" autocomplete="email" required spellcheck="false"></label>
+          <label><span data-i18n="start.reg.pass">Password</span><input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+          <label><span data-i18n="start.reg.pass2">Repeat password</span><input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
+        </fieldset>
+        <fieldset>
+          <legend data-i18n="start.reg.char">Your first character</legend>
+          <label><span data-i18n="start.reg.charName">Name</span><input name="charName" required maxlength="40"></label>
+          <label><span data-i18n="start.reg.house">House</span><input name="house" required maxlength="40"></label>
+          <div class="st-sex" role="radiogroup" data-i18n-aria-label="start.reg.sex" aria-label="Sex">
+            <span data-i18n="start.reg.sex">Sex</span>
+            <label class="st-radio"><input type="radio" name="sex" value="m" required> ♂ <span data-i18n="start.reg.male">Male</span></label>
+            <label class="st-radio"><input type="radio" name="sex" value="f"> ♀ <span data-i18n="start.reg.female">Female</span></label>
+          </div>
+        </fieldset>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-green" type="submit" data-i18n="start.reg.btn">Create account</button>
+      </form>
+    </div>
+
+    <div class="st-card" id="screen-forgot" hidden>
+      <a class="st-back" href="/" data-screen="login" data-i18n="start.back">← Back to sign in</a>
+      <h2 data-i18n="start.forgot.h">Password recovery</h2>
+      <p class="st-note" data-i18n="start.forgot.p">Enter the email you registered with.</p>
+      <form class="st-form" data-form="forgot" novalidate>
+        <label><span data-i18n="start.reg.email">Email</span><input name="email" type="email" autocomplete="email" required spellcheck="false"></label>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-blue" type="submit" data-i18n="start.forgot.btn">Send link</button>
+      </form>
+    </div>
+
+    <div class="st-day" id="day"></div>
+  </section>
+
+  <aside class="st-right">
+    <dl class="st-counts">
+      <dt data-i18n="start.players">Players in the game</dt><dd><span class="st-pill" id="players">0</span></dd>
+      <dt data-i18n="start.online">Online now</dt><dd><span class="st-pill st-pill-on" id="online">0</span></dd>
+    </dl>
+    <h2 class="st-topics-h" data-i18n="start.topics">Popular player topics</h2>
+    <div class="st-topics" id="topics"></div>
+  </aside>
 </main>
 <script type="module" src="/js/sitenav.js"></script>
-<script type="module" src="/js/app.js"></script>
+<script type="module" src="/js/start.js"></script>
 </body>
 </html>

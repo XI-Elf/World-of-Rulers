@@ -10,7 +10,8 @@ test('полоса вкладок: разделы по порядку', () => {
 test('полоса вкладок: открытая вкладка по адресу', () => {
   assert.equal(activeTab('/map'), 'map');
   assert.equal(activeTab('/map/02900E01000N'), 'map');
-  assert.equal(activeTab('/'), 'map');
+  assert.equal(activeTab('/'), null); // начальная страница — не карта
+  assert.equal(activeTab('/map.html'), 'map');
   assert.equal(activeTab('/encyclopedia/geology/mountains/granite'), 'encyclopedia');
   assert.equal(activeTab('/forum'), 'forum');
   assert.equal(activeTab('/rating'), 'rating');

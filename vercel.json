@@ -1,11 +1,13 @@
 {
   "rewrites": [
-    { "source": "/map", "destination": "/index.html" },
+    { "source": "/map", "destination": "/map.html" },
     { "source": "/map/:path*", "destination": "/cell.html" },
     { "source": "/encyclopedia", "destination": "/encyclopedia.html" },
     { "source": "/encyclopedia/:path*", "destination": "/encyclopedia.html" },
     { "source": "/forum", "destination": "/section.html" },
     { "source": "/rating", "destination": "/section.html" },
-    { "source": "/armorial", "destination": "/section.html" }
+    { "source": "/armorial", "destination": "/section.html" },
+    { "source": "/register", "destination": "/index.html" },
+    { "source": "/forgot", "destination": "/index.html" }
   ]
 }

@@ -1,0 +1,94 @@
+/* ---------- начальная страница (/): вход, регистрация, «Забыл пароль», игроки, день недели ---------- */
+/* цвета сайта: тёмный фон страницы клетки, бордовая полоса, синие кнопки */
+body.start-page { display:block; height:auto; min-height:100%; padding-top:48px; color:#e8e2d4; font:15px/1.4 system-ui, sans-serif;
+  background:#2b2721 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.start-page .topbar { display:flex; align-items:center; gap:8px; position:fixed; top:0; left:0; right:0; height:48px; z-index:30; padding:0 12px;
+  background:#5a2a22 linear-gradient(#6b332a, #4a221c); box-shadow:0 1px 6px rgba(0,0,0,.4); }
+.start-page .tb-brand { flex:1; color:#f3eee2; font:600 19px/1 Georgia, 'Times New Roman', serif; white-space:nowrap; }
+.start-page .tb-btn { flex:none; width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:6px;
+  background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); color:#fff; font-size:20px; text-decoration:none; }
+.start-page .tb-btn:hover { background:rgba(255,255,255,.24); }
+.start-page a { color:#8fb6e8; }
+/* общие правила карты (main на весь экран, aside панелью) здесь не нужны */
+body.start-page main { position:static; flex:none; height:auto; min-width:0; }
+body.start-page aside { position:static; width:auto; max-height:none; padding:0; overflow:visible; background:none; border:0; box-shadow:none; transform:none; display:flex; flex-direction:column; gap:14px; }
+
+.start { display:grid; grid-template-columns:200px minmax(0, 1fr) 240px; gap:20px; max-width:1180px; margin:0 auto; padding:20px 16px 32px; align-items:start; }
+.st-title { margin:0; color:#f3eee2; font:600 26px/1.15 Georgia, 'Times New Roman', serif; }
+.st-links { display:flex; flex-direction:column; }
+.st-links a { padding:7px 2px; border-bottom:1px solid rgba(255,255,255,.14); color:#e8e2d4; text-decoration:none; }
+.st-links a:hover { color:#fff; }
+.st-langs { display:flex; flex-direction:column; padding:4px; border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.18); border-radius:4px; }
+.st-langs button { display:block; width:100%; padding:6px 8px; border:0; border-radius:3px; background:none; color:#e8e2d4; text-align:left; font:14px/1.3 system-ui, sans-serif; }
+.st-langs button b { display:inline-block; width:28px; color:#a59e8f; font-weight:600; }
+.st-langs button:hover { background:rgba(255,255,255,.08); }
+.st-langs button[aria-pressed="true"] { background:rgba(255,255,255,.14); color:#fff; font-weight:600; }
+
+.st-center { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.st-card { display:flex; flex-direction:column; gap:10px; width:100%; max-width:420px; margin:0 auto; padding:20px 22px 22px; border-radius:6px;
+  background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.16); box-shadow:0 2px 12px rgba(0,0,0,.35); }
+.st-card[hidden] { display:none; }
+.st-card h2 { margin:0 0 2px; text-align:center; color:#f3eee2; font:600 24px/1.2 Georgia, 'Times New Roman', serif; letter-spacing:0; }
+.st-form { display:flex; flex-direction:column; gap:10px; }
+.st-form fieldset { display:flex; flex-direction:column; gap:10px; margin:0; padding:10px 12px 12px; border:1px solid rgba(255,255,255,.16); border-radius:4px; }
+.st-form legend { padding:0 6px; color:#cfc8b8; font:600 15px/1.2 Georgia, 'Times New Roman', serif; }
+.st-form label { display:flex; flex-direction:column; gap:4px; margin:0; color:#b9b2a3; font-size:13px; }
+.st-form input:not([type="radio"]) { flex:none; width:100%; padding:9px 10px; border:1px solid rgba(255,255,255,.22); border-radius:5px; background:#f3eee2; color:#1d2a33;
+  font:15px/1.3 system-ui, sans-serif; text-transform:none; }
+.st-form input:focus-visible { outline:2px solid #8fb6e8; outline-offset:1px; }
+.st-sex { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; color:#b9b2a3; font-size:13px; }
+.st-form label.st-radio { flex-direction:row; align-items:center; gap:6px; color:#e8e2d4; font-size:15px; cursor:pointer; }
+.st-btn { display:block; width:100%; padding:10px 12px; border:0; border-radius:5px; text-align:center; text-decoration:none; color:#fff !important; font:15px/1.3 system-ui, sans-serif; cursor:pointer; }
+.st-btn:active { transform:translateY(1px); }
+.st-primary { background:#5a2a22 linear-gradient(#7c3c31, #57281f); font:600 17px/1.2 Georgia, 'Times New Roman', serif; }
+.st-primary:hover { background:#6b332a linear-gradient(#8a4538, #63302a); }
+.st-green { background:#4f8a46; } .st-green:hover { background:#5c9a52; }
+.st-blue { background:#4a86d4; } .st-blue:hover { background:#5a96e4; }
+.st-card > .st-btn { margin-top:2px; }
+.st-back { align-self:flex-start; color:#cfc8b8 !important; text-decoration:none; font-size:14px; }
+.st-back:hover { color:#fff !important; }
+.st-note { margin:0; color:#cfc8b8; font-size:14px; text-align:center; }
+.st-msg { margin:0; padding:8px 10px; border-radius:4px; font-size:14px; }
+.st-msg[hidden] { display:none; }
+.st-err { background:rgba(176,65,46,.25); border:1px solid #b0412e; color:#f4d6cf; }
+.st-info { background:rgba(74,134,212,.18); border:1px solid #4a86d4; color:#dce8f8; }
+
+.st-day { display:flex; align-items:center; gap:16px; width:100%; max-width:420px; margin:0 auto; padding:10px 14px; border-radius:6px;
+  background:rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.16); }
+.st-cal { flex:none; display:flex; flex-direction:column; align-items:center; width:84px; border-radius:6px; overflow:hidden; background:#f3eee2; box-shadow:0 1px 4px rgba(0,0,0,.4); }
+.st-cal-m { width:100%; padding:3px 4px; background:#5a2a22 linear-gradient(#6b332a, #4a221c); color:#f3eee2; text-align:center; font:600 12px/1.2 Georgia, 'Times New Roman', serif; text-transform:uppercase; letter-spacing:.04em; }
+.st-cal-d { padding:2px 0 4px; color:#2b2721; font:600 38px/1.05 Georgia, 'Times New Roman', serif; font-variant-numeric:tabular-nums; }
+.st-day-t b { color:#f3eee2; font:600 22px/1.2 Georgia, 'Times New Roman', serif; }
+
+.st-counts { display:grid; grid-template-columns:1fr auto; gap:6px 10px; align-items:center; margin:0; }
+.st-counts dt { color:#e8e2d4; text-align:right; }
+.st-counts dd { margin:0; }
+.st-pill { display:inline-block; min-width:34px; padding:1px 8px; border-radius:10px; background:#4a86d4; color:#fff; text-align:center; font-weight:600; font-size:13px; font-variant-numeric:tabular-nums; }
+.st-pill-on { background:#4f8a46; }
+.st-topics-h { margin:8px 0 0; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,.18); color:#f3eee2; font:600 20px/1.2 Georgia, 'Times New Roman', serif; letter-spacing:0; }
+.st-topics { display:flex; flex-direction:column; gap:10px; }
+.st-topic { display:flex; flex-direction:column; gap:2px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.12); font-size:13px; }
+.st-topic-t { color:#f3eee2 !important; font-weight:600; font-size:14px; text-decoration:none; }
+.st-topic time { color:#a59e8f; }
+.st-empty { margin:0; padding:14px 10px; text-align:center; color:#a59e8f; border:1px solid rgba(255,255,255,.14); background:rgba(0,0,0,.15); border-radius:4px; font-size:14px; }
+
+@media (max-width:1000px) {
+  .start { grid-template-columns:minmax(0, 1fr) 230px; }
+  .st-left { grid-column:1 / -1; flex-direction:row !important; flex-wrap:wrap; align-items:center; gap:10px 20px !important; }
+  .st-links { flex-direction:row; gap:14px; } .st-links a { border:0; }
+  .st-langs { flex-direction:row; }
+}
+@media (max-width:760px) {
+  .start { display:flex; flex-direction:column; align-items:stretch; gap:16px; padding:14px 12px 28px; }
+  .st-left .st-title, .st-left .st-links { display:none; } /* название и ссылки уже в полосе сверху */
+  .st-left { order:3; }
+  .st-center { order:1; } .st-right { order:2; }
+  .st-card { padding:16px 14px 18px; }
+  .st-counts dt { text-align:left; }
+}
+
+/* компьютер: сверху общая полоса вкладок (sitenav.css), своя узкая полоса и повтор названия не нужны */
+@media (min-width:761px) {
+  body.start-page { padding-top:var(--sn-h); }
+  .start-page .topbar, .st-title { display:none; }
+}
