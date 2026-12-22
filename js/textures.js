@@ -14,15 +14,25 @@ export const ORE_TEXTURES = ['iron', 'copper', 'tin', 'lead', 'silver', 'gold'].
 TEXTURES.push(...ORE_TEXTURES);
 for (const k of ORE_TEXTURES) MINI.add(k);
 export const ORE_ALPHA = 0.85; // сила рисунка руды на карте и мини-карте (1 — как на картинке автора)
-// Тип без своего рисунка временно берёт чужой. Сейчас таких нет: глина получила рисунки автора 22.12.2026.
+// Побережье и берег (просьба автора игры 2026-12-22): свои рисунки — карта, мини-карта и фото клетки.
+TEXTURES.push('coast', 'bank');
+MINI.add('coast'); MINI.add('bank');
+// Рисунки, которых ещё нет: автор пришлёт позже. Пока тип в этом наборе, клетка показывается рисунком
+// своей поверхности (побережье на песке — песком, берег на равнине — равниной), как раньше.
+// Когда файлы textures/<тип>.webp, textures/mini/<тип>.webp и field-photos/<тип>.webp на месте —
+// убрать тип отсюда, больше ничего менять не нужно.
+export const AWAITED = new Set(); // побережье и берег получили рисунки автора 22.12.2026
+/** Есть ли у типа свой рисунок (без замены на рисунок поверхности). */
+export const hasOwnArt = (key) => TEXTURES.includes(key) && !AWAITED.has(key);
+// Тип без своего рисунка временно берёт чужой файл (ожидаемые — песок: файл грузится, но не показывается).
 export const PENDING = {};
-const fileOf = (key) => PENDING[key] || key.replace(/^ore_/, 'ore/');
+const fileOf = (key) => PENDING[key] || (AWAITED.has(key) ? 'sand' : key.replace(/^ore_/, 'ore/'));
 export const textureUrl = (key) => `/textures/${fileOf(key)}.webp`;
 /** Рисунок для мини-карты страницы клетки: свой, если есть, иначе тот же, что на общей карте. */
-export const miniTextureUrl = (key) => (!MINI.has(key) ? textureUrl(key) : key.startsWith('ore_') ? `/textures/ore/mini/${key.slice(4)}.webp` : `/textures/mini/${key}.webp`);
+export const miniTextureUrl = (key) => (!MINI.has(key) || AWAITED.has(key) ? textureUrl(key) : key.startsWith('ore_') ? `/textures/ore/mini/${key.slice(4)}.webp` : `/textures/mini/${key}.webp`);
 /** Тип клетки → текстура: река на карте и мини-карте — вода моря. */
-// река — узором моря; сухое русло — песка. Побережье и берег своих текстур не имеют —
-// мини-карта берёт текстуру их поверхности (js/cell.js).
+// река — узором моря; сухое русло — песка. Побережье и берег — своим рисунком, пока его нет —
+// рисунком их поверхности (js/cell.js, hasOwnArt).
 const ALIAS = { river: 'sea', drybed: 'sand' };
 export const textureOf = (terrain) => ALIAS[terrain] || (TEXTURES.includes(terrain) ? terrain : null);
 

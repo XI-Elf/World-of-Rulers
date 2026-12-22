@@ -19,13 +19,16 @@
 //  7. Горизонтали по поясам высот.
 
 import { DOMAIN, NX1, NY1, NX2, NY2 } from './fields.js';
+import { hasOwnArt } from '../textures.js';
 
 export const LAYERS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake'];
 // Слои массива текстур: типы по порядку LAYERS, вторая текстура равнины (из первого набора
 // автора, 19.12.2026) — на карте равнина пятнами смешивает обе (plainMix в шейдере).
 // Дальше — горы по породам и мраморный карьер (рисунки автора, 21.12.2026). Одна картинка грузится
 // в память видеокарты один раз: материалы с одной картинкой делят слой массива (uLayer).
-export const TEX_LAYERS = [...LAYERS, 'plain_alt', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay'];
+// Побережье и берег (материалы 15, 16) — свои рисунки автора; пока их нет (AWAITED в js/textures.js),
+// клетки рисуются узором своей поверхности (uShoreOwn = 0).
+export const TEX_LAYERS = [...LAYERS, 'plain_alt', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay', 'coast', 'bank'];
 const NMAT = TEX_LAYERS.length;
 
 // Цветокоррекция типов: [оттенок r, g, b, насыщенность, яркость, контраст].
@@ -36,6 +39,7 @@ export const GRADE = {
   plain: AS_IS, plain_alt: AS_IS, meadow: AS_IS, steppe: AS_IS, marsh: AS_IS,
   sand: AS_IS, rock: AS_IS, sea: AS_IS, lake: AS_IS,
   granite: AS_IS, basalt: AS_IS, limestone: AS_IS, sandstone: AS_IS, marble: AS_IS, clay: AS_IS,
+  coast: AS_IS, bank: AS_IS,
 };
 
 export const PARAMS = {
@@ -86,6 +90,7 @@ uniform float uLodF;
 uniform vec4 uGradeA[${NMAT}], uGradeB[${NMAT}];
 uniform vec3 uMean[${NMAT}];
 uniform int uLayer[${NMAT}]; // материал → слой массива текстур
+uniform ivec2 uShoreOwn; // 1 — у побережья (x) / берега (y) есть свой рисунок
 uniform vec4 uP, uL, uQ, uR, uS, uT; // см. PARAMS
 uniform float uContour, uFade;
 out vec4 outColor;
@@ -244,7 +249,11 @@ void main() {
       float bed = m == 6 ? 0.8 : 1.0; // сухое русло: узор песка, темнее
       if (m == 6) m = 4;
       else if (m >= 7) m += 2; // породы (гранит, базальт, известняк, песчаник, мрамор) — материалы 9–13, глина — 14
-      int tm = m; // побережье и берег рисуются узором своей поверхности (своих рисунков у них нет)
+      int tm = m;
+      // побережье и берег — своим рисунком (материалы 15, 16), пока его нет — узором своей поверхности
+      uint shr = (cell >> 6) & 3u;
+      if (shr == 1u && uShoreOwn.x == 1) tm = 15;
+      else if (shr == 2u && uShoreOwn.y == 1) tm = 16;
       // склон и влажность меняют только вид смешивания, не тип клетки
       if (m == 5 || (m >= 9 && m <= 13)) w *= 1.0 + 2.0 * smoothstep(0.12, 0.6, slope);
       else if (m <= 1) w *= 1.0 + 0.6 * (1.0 - smoothstep(0.04, 0.3, slope));
@@ -568,6 +577,7 @@ export class GLTerrain {
     TEX_LAYERS.forEach((k, i) => { const g = this.grade[k]; ga.push(g[0], g[1], g[2], g[3]); gb.push(g[4], g[5], 0, 0); mm.push(...this.means[i]); });
     gl.uniform4fv(u.uGradeA, ga); gl.uniform4fv(u.uGradeB, gb); gl.uniform3fv(u.uMean, mm);
     gl.uniform1iv(u.uLayer, this.layerOf);
+    gl.uniform2i(u.uShoreOwn, hasOwnArt('coast') ? 1 : 0, hasOwnArt('bank') ? 1 : 0);
     gl.uniform4f(u.uP, P.blendInner, P.blendOuter, P.warp, P.macro);
     gl.uniform4f(u.uL, P.exaggeration, P.shade, P.micro, P.ao);
     gl.uniform4f(u.uQ, P.lightWarp, P.coarseCell, 0, P.wetWidth);

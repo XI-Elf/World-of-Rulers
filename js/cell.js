@@ -8,7 +8,7 @@ import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf, hash0
 import { shoreKind, NO_SHORE } from './shore.js';
 import { visibleDeposits, oreOf } from './hidden.js';
 import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
-import { textureOf, miniTextureUrl, ORE_ALPHA } from './textures.js';
+import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
 
@@ -17,7 +17,8 @@ initPage(); // язык: статичные строки и переключат
 const open = (path) => location.assign(path); // новая страница, та же вкладка
 const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#977f76', basalt: '#3d3c3d', limestone: '#dbc2a2', sandstone: '#c27647', marble: '#e7e7ea', clay: '#b6552f', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 // побережье и берег своих рисунков не имеют: выглядят как их поверхность (равнина, луг, степь…)
-const looksAs = (terrain, a) => ((terrain === 'coast' || terrain === 'bank') && a?.surface ? a.surface : terrain);
+// побережье и берег — своим рисунком; пока его нет (AWAITED в js/textures.js) — рисунком своей поверхности
+const looksAs = (terrain, a) => ((terrain === 'coast' || terrain === 'bank') && a?.surface && !hasOwnArt(terrain) ? a.surface : terrain);
 const MINI_NOISE = 0.07; // наибольшая разница яркости клетки на мини-карте (доля белого или чёрного)
 const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60; // площадь клетки в цинах (1 цин = 60 кв. иней)
 
