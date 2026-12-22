@@ -67,10 +67,24 @@ def ore_mask(ore, a):
     return np.clip(ndimage.gaussian_filter(m, 0.8), 0, 1)
 
 
-def overlay(src, ore, dst):
+# Усиление (22.12.2026): на телефоне тонкие прожилки терялись. Маску расширяем и усиливаем,
+# чтобы характерные прожилки читались и на общей карте, и в маленькой мини-карте. Цвет руды
+# растекается на расширенную зону из самих рудных точек (нормированная свёртка), а не из породы.
+GAIN = {'map': (2.2, 5), 'mini': (2.2, 13)}  # усиление прозрачности, ширина расширения (px)
+
+
+def overlay(src, ore, dst, kind='map'):
     a = np.asarray(Image.open(src).convert('RGB')).astype(np.float32) / 255
     a = seamless(a)
     m = ore_mask(ore, a)
+    gain, grow = GAIN[kind]
+    sig = grow / 3
+    w = ndimage.gaussian_filter(m, sig, mode='wrap')
+    ore_col = np.stack([ndimage.gaussian_filter(a[..., c] * m, sig, mode='wrap') for c in range(3)], -1) / np.maximum(w, 1e-4)[..., None]
+    wide = ndimage.gaussian_filter(ndimage.maximum_filter(m, size=grow, mode='wrap'), sig / 2, mode='wrap')
+    mix = np.clip(m * 2, 0, 1)[..., None]  # в самих рудных точках — исходный цвет
+    a = a * mix + ore_col * (1 - mix)
+    m = np.clip(wide * gain, 0, 1)
     rgba = np.dstack([a, m]) * 255
     Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), 'RGBA').save(dst, 'WEBP', quality=85, alpha_quality=90, method=6)
     return float(m.mean())
@@ -81,7 +95,7 @@ def main(src_dir):
         os.makedirs(os.path.join(ROOT, d), exist_ok=True)
     for ore in ORES:
         c1 = overlay(f'{src_dir}/{ore}_ore_map.png', ore, f'{ROOT}/textures/ore/{ore}.webp')
-        c2 = overlay(f'{src_dir}/{ore}_ore_minimap.png', ore, f'{ROOT}/textures/ore/mini/{ore}.webp')
+        c2 = overlay(f'{src_dir}/{ore}_ore_minimap.png', ore, f'{ROOT}/textures/ore/mini/{ore}.webp', 'mini')
         photo = Image.open(f'{src_dir}/{ore}_ore_photo.png').convert('RGB')
         photo.save(f'{ROOT}/field-photos/ore/{ore}.webp', 'WEBP', quality=82, method=6)
         w, h = photo.size
