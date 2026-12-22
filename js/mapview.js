@@ -3,9 +3,9 @@
 // нет тайлов, швов и пустых участков: за пределами данных — тот же цвет моря.
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
-import { loadTexture } from './textures.js';
+import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
 import { RESOURCE_NAMES } from './surface.js';
-import { visibleDeposits } from './hidden.js';
+import { visibleDeposits, oreOf } from './hidden.js';
 
 const SEA = '#2f6585';
 const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
@@ -14,7 +14,7 @@ const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI 
 // разрешении. Размер пикселя текстуры в мире подбирается под масштаб степенью двойки так,
 // чтобы на экране он был не больше одного физического пикселя: текстура чёткая при любом
 // зуме, в том числе на самом крупном (там — 1/256 иня на пиксель текстуры).
-const TEX_KINDS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay'];
+const TEX_KINDS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay', ...ORE_TEXTURES];
 const STYLE = {
   land: '#cfc48a',
   plain: '#cfc48a', meadow: '#b5c37a', steppe: '#d9c58f', marsh: '#8f9c84', sand: '#e8dcae', rock: '#a49d92',
@@ -81,6 +81,7 @@ export class MapView {
     this.rivers = [];
     this.geology = [];
     this.deposits = [];
+    this.ores = []; // зоны руд: рисунок руды поверх поверхности
     this.showGeology = false;
     for (const f of fc.features) {
       const p = f.properties, path = pathOf(f.geometry);
@@ -95,6 +96,9 @@ export class MapView {
         // руды и уголь на карте не отмечаются (js/hidden.js): игрок ищет их глазами
         const [d] = visibleDeposits([p]);
         if (d) this.deposits.push({ ...d, path });
+        // но сама руда видна на карте неприметным рисунком — её ищут глазами
+        const ore = oreOf(p);
+        if (ore) this.ores.push({ kind: `ore_${ore}`, path, center: p.center });
       }
     }
     // объекты (здания и т. п.) — отдельный слой, грузится кусками по мере приближения
@@ -305,6 +309,7 @@ export class MapView {
       ctx.clearRect(0, 0, W, H);
       ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      this.#paintOres(ctx); // поверх ландшафта WebGL
       this.#paintOverlays(s);
       return;
     }
@@ -332,6 +337,7 @@ export class MapView {
       ctx.globalAlpha = 1;
       ctx.fillStyle = fill; ctx.fill(l.path, 'evenodd');
     }
+    this.#paintOres(ctx);
     ctx.restore();
     // поверх текстур автора не кладём тонировку: высоту показывают отмывка и горизонтали
     // отмывка рельефа — одна гладкая растровая подложка на всю карту
@@ -375,6 +381,25 @@ export class MapView {
 
     this.#paintOverlays(s);
     // линий сетки гексов (швов) на карте нет: граница поля видна только при удержании пальца/кнопки
+  }
+
+  /** Руды: прозрачный рисунок (только ржавчина, жилы, блёстки) поверх поверхности, мягкий край.
+   *  Видны всем: так руду ищут глазами. Названия руд при этом скрыты (js/hidden.js). */
+  #paintOres(ctx) {
+    if (!this.land || !this.ores.length) return;
+    ctx.save();
+    ctx.clip(this.land, 'evenodd'); // мягкий край не заходит в море и озёра
+    const [ox0, oy0, ox1, oy1] = this.#visible(120);
+    for (const o of this.ores) {
+      const [cx, cy] = o.center;
+      if (cx < ox0 || cx > ox1 || cy < oy0 || cy > oy1) continue;
+      const fill = this.tiles[o.kind] && this.#fillOf(ctx, o.kind, null);
+      if (!fill) continue;
+      ctx.strokeStyle = fill;
+      for (const [w, a] of [[6, 0.25], [3, 0.5]]) { ctx.globalAlpha = a * ORE_ALPHA; ctx.lineWidth = w; ctx.stroke(o.path); }
+      ctx.globalAlpha = ORE_ALPHA; ctx.fillStyle = fill; ctx.fill(o.path, 'evenodd');
+    }
+    ctx.restore();
   }
 
   #paintOverlays(s) {

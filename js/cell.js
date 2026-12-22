@@ -6,9 +6,9 @@ import { $, esc, fmt, loadWorld } from './common.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf, hash01 } from './cellinfo.js';
 import { shoreKind, NO_SHORE } from './shore.js';
-import { visibleDeposits } from './hidden.js';
-import { fieldPhotoUrl, paintField } from './fieldart.js';
-import { textureOf, miniTextureUrl } from './textures.js';
+import { visibleDeposits, oreOf } from './hidden.js';
+import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
+import { textureOf, miniTextureUrl, ORE_ALPHA } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
 
@@ -45,7 +45,10 @@ function terrainAt(world, x, y) {
   if (world.grid.kind(x, y) === 'outside') return { terrain: 'outside', a: null };
   const c = hexCenter(x, y), a = world.surface.at(c.X, c.Y);
   // руды и уголь скрыты, пока клетка не вошла в домен (js/hidden.js): до тех пор видна только поверхность
-  a.deposits = visibleDeposits(a.deposits, !!(world.domains && domainOf(world.domains, x, y)));
+  // рисунок руды (без названия) виден всегда — по нему руду и ищут; фото руды — только в домене
+  a.ore = a.deposits.map(oreOf).find(Boolean) || null;
+  a.revealed = !!(world.domains && domainOf(world.domains, x, y));
+  a.deposits = visibleDeposits(a.deposits, a.revealed);
   // побережье и берег — по воде шести соседей (то же правило, что на карте: js/shore.js)
   let shore = null;
   if (a.surface && !a.water && !NO_SHORE.has(a.surface)) {
@@ -80,8 +83,13 @@ function drawMini(world, x, y, w) {
     // лёгкий шум по клеткам (просьба автора игры, 2026-12-21): каждая клетка чуть светлее или темнее
     // соседних, чтобы соседние клетки одного типа различались; постоянный для клетки
     const v = hash01(h.x, h.y, 31) * 2 - 1;
+    let ore = '';
+    if (a && a.ore) { // рисунок руды поверх поверхности (прозрачный, кроме самой руды)
+      used.add(`ore_${a.ore}`);
+      ore = `<polygon points="${pts(cx, cy, 1.02)}" fill="url(#mt-ore_${a.ore})" fill-opacity="${ORE_ALPHA}" pointer-events="none"/>`;
+    }
     const tint = `<polygon points="${pts(cx, cy)}" fill="${v > 0 ? '#fff' : '#000'}" fill-opacity="${(Math.abs(v) * MINI_NOISE).toFixed(3)}" pointer-events="none"/>`;
-    return h.ring && code ? `<a href="/map/${code}">${poly}${tint}</a>` : poly + tint;
+    return h.ring && code ? `<a href="/map/${code}">${poly}${ore}${tint}</a>` : poly + ore + tint;
   }).join('');
   // мини-карта — шестиугольник с прямыми гранями по силуэту группы из 19 клеток (ряды 3-4-5-4-3):
   // плоский верх и низ, вершины слева и справа в крайних клетках среднего ряда. Радиус 7/3 —
@@ -102,12 +110,12 @@ function drawMini(world, x, y, w) {
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank) {
+function drawField(terrain, x, y, bank, photo = null) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
   // Каждый гекс — место для персонажа (невидимый data-slot), пока пустое.
-  const art = fieldArt(terrain, x, y, bank);
+  const art = photo || fieldArt(terrain, x, y, bank);
   const slots = fieldSlots();
   const f = (v) => v.toFixed(4);
   const pts = (sl) => slotCorners(sl.x, sl.y).map(([px, py]) => `${f(px)},${f(py)}`).join(' ');
@@ -190,7 +198,8 @@ if (cell) {
     info(world, x, y, terrain, a, w);
   };
   render();
-  drawField(looksAs(terrain, a), x, y, a && a.surface);
+  // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
+  drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : null);
   // смена языка: всё, что собрано из строк, перерисовывается; картинка поля остаётся
   onLangChange(() => {
     render();

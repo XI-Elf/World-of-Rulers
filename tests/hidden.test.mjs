@@ -44,3 +44,23 @@ test('ни одна страница не рисует месторождени�
   }
   assert.ok(HIDDEN_RESOURCES.size >= 8);
 });
+
+test('рисунок руды на месторождении', async () => {
+  const { oreOf } = await import('../js/hidden.js');
+  const { textureUrl, miniTextureUrl, ORE_TEXTURES } = await import('../js/textures.js');
+  assert.equal(oreOf({ resources: ['basalt', 'iron', 'copper'] }), 'iron');
+  assert.equal(oreOf({ resources: ['granite'] }), null);
+  assert.equal(oreOf({ resources: ['sandstone', 'coal'] }), null, 'у угля рисунка пока нет');
+  const ls = [];
+  for (let i = 0; i < 40; i++) ls.push(oreOf({ resources: ['limestone', 'lead_silver'], center: [i * 37, i * 11] }));
+  assert.ok(ls.includes('lead') && ls.includes('silver'), 'прежняя свинцово-серебряная — то свинец, то серебро');
+  assert.equal(oreOf({ resources: ['lead_silver'], center: [5, 7] }), oreOf({ resources: ['lead_silver'], center: [5, 7] }));
+  for (const k of ORE_TEXTURES) {
+    const ore = k.slice(4);
+    assert.equal(textureUrl(k), `/textures/ore/${ore}.webp`);
+    assert.equal(miniTextureUrl(k), `/textures/ore/mini/${ore}.webp`);
+    for (const f of [`textures/ore/${ore}.webp`, `textures/ore/mini/${ore}.webp`, `field-photos/ore/${ore}.webp`, `field-photos/thumb/ore-${ore}.webp`]) {
+      assert.ok(readFileSync(new URL(`../${f}`, import.meta.url)).length > 1000, f);
+    }
+  }
+});

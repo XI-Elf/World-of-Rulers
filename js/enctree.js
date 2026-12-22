@@ -5,7 +5,7 @@
 import { DICT } from './i18n.js';
 import { ALL } from './encsections.js';
 import { ORES } from './encarticles.js';
-import { fieldPhotoUrl } from './fieldart.js';
+import { fieldPhotoUrl, orePhotoUrl, oreThumbUrl } from './fieldart.js';
 
 // цвет квадрата, где своей картинки нет (как на мини-карте клетки)
 const SWATCH = { coast: '#d8c690', bank: '#a3ad78', river: '#4f8fb0', ore: '#5b5244' };
@@ -15,7 +15,8 @@ const terrain = (k) => {
   return { key: k, title: `terrain.${k}`, text: `text.${k}`,
     img: photo, thumb: photo && photo.replace('/field-photos/', '/field-photos/thumb/'), swatch: SWATCH[k] || '#5b5244' };
 };
-const ore = (k) => ({ key: k, title: `ore.${k}`, text: `ore.${k}.text`, img: null, thumb: null, swatch: SWATCH.ore });
+// фото руды — рисунок автора (22.12.2026)
+const ore = (k) => ({ key: k, title: `ore.${k}`, text: `ore.${k}.text`, img: orePhotoUrl(k), thumb: oreThumbUrl(k), swatch: SWATCH.ore });
 
 /** Раздел -> { intro: ключ вступления, subs: [{ key, items }] }. Разделов без записи пока нет содержимого. */
 export const TREE = {

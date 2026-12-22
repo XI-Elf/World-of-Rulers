@@ -26,3 +26,24 @@ export function visibleDeposits(deposits, revealed = false) {
 
 /** Ресурсы для легенды карты: без скрытых. */
 export const visibleResourceKeys = (keys) => keys.filter((r) => !isHidden(r));
+
+/** Руды со своим рисунком на карте (textures/ore/, рисунки автора 22.12.2026). У угля рисунка пока нет. */
+export const ORE_PICTURES = ['iron', 'copper', 'tin', 'lead', 'silver', 'gold'];
+
+/**
+ * Какой рисунок руды лежит на месторождении: первая руда с рисунком. Прежняя общая
+ * свинцово-серебряная руда — свинцом или серебром, устойчиво по месту (center), пока в данных
+ * её не разделили. null — на месторождении нет руды с рисунком.
+ */
+export function oreOf(d) {
+  for (const r of d.resources || []) {
+    if (r === 'lead_silver') {
+      const [x = 0, y = 0] = d.center || [];
+      let h = Math.imul(Math.round(x), 0x27d4eb2d) ^ Math.imul(Math.round(y), 0x165667b1);
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+      return (h >>> 16) & 1 ? 'silver' : 'lead';
+    }
+    if (ORE_PICTURES.includes(r)) return r;
+  }
+  return null;
+}

@@ -76,7 +76,7 @@ export class Surface {
       else if (l.layer === 'surface') surface = l.kind;
       else if (l.layer === 'relief') elevMin = Math.max(elevMin, l.min_yin);
       else if (l.layer === 'geology') geology = l.kind;
-      else if (l.layer === 'deposit') deposits.push({ resources: l.resources, rock: l.rock, origin: l.origin, richness: l.richness });
+      else if (l.layer === 'deposit') deposits.push({ resources: l.resources, rock: l.rock, origin: l.origin, richness: l.richness, center: l.center });
     }
     if (water === 'sea' || water === 'lake') surface = null;
     else if (dry && surface && !water) surface = 'drybed';
