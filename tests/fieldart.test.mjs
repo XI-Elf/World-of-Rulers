@@ -7,7 +7,7 @@ import { TERRAIN, terrainOf } from '../js/cellinfo.js';
 test('большое поле: каждому типу поверхности соответствует отдельный WebP', () => {
   // сухое русло своей фотографии не имеет — берёт песок; побережье и берег показываются фото своей
   // поверхности (js/cell.js), поэтому своих адресов у них нет
-  const REUSE = { coast: null, bank: null, drybed: 'sand' };
+  const REUSE = { drybed: 'sand' };
   for (const [k, v] of Object.entries(REUSE)) if (v) assert.equal(fieldPhotoUrl(k), `/field-photos/${v}.webp`);
   const types = [...Object.keys(TERRAIN).filter(t => t !== 'river' && !(t in REUSE)), 'forest'];
   const urls = types.map(t => {
@@ -19,7 +19,7 @@ test('большое поле: каждому типу поверхности с
     assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
     return url;
   });
-  assert.equal(new Set(urls).size, 15); // 9 прежних + 5 пород + глина
+  assert.equal(new Set(urls).size, 17); // 9 прежних + 5 пород + глина + побережье и берег
 });
 
 test('море и озеро различаются; за краем карты море, река остаётся процедурной', () => {
