@@ -5,6 +5,7 @@
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture } from './textures.js';
 import { RESOURCE_NAMES } from './surface.js';
+import { visibleDeposits } from './hidden.js';
 
 const SEA = '#2f6585';
 const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
@@ -90,7 +91,11 @@ export class MapView {
       else if (p.kind === 'lake') this.layers.push({ kind: 'lake', path, water: true });
       else if (p.kind === 'river') this.rivers.push({ width: p.width_yin, path, dry: !!p.dry });
       else if (p.layer === 'geology') this.geology.push({ kind: p.kind, path });
-      else if (p.layer === 'deposit') this.deposits.push({ ...p, path });
+      else if (p.layer === 'deposit') {
+        // руды и уголь на карте не отмечаются (js/hidden.js): игрок ищет их глазами
+        const [d] = visibleDeposits([p]);
+        if (d) this.deposits.push({ ...d, path });
+      }
     }
     // объекты (здания и т. п.) — отдельный слой, грузится кусками по мере приближения
     this.objIndex = objects;

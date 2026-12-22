@@ -6,6 +6,7 @@ import { $, esc, fmt, loadWorld } from './common.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf, hash01 } from './cellinfo.js';
 import { shoreKind, NO_SHORE } from './shore.js';
+import { visibleDeposits } from './hidden.js';
 import { fieldPhotoUrl, paintField } from './fieldart.js';
 import { textureOf, miniTextureUrl } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
@@ -43,6 +44,8 @@ const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v >
 function terrainAt(world, x, y) {
   if (world.grid.kind(x, y) === 'outside') return { terrain: 'outside', a: null };
   const c = hexCenter(x, y), a = world.surface.at(c.X, c.Y);
+  // руды и уголь скрыты, пока клетка не вошла в домен (js/hidden.js): до тех пор видна только поверхность
+  a.deposits = visibleDeposits(a.deposits, !!(world.domains && domainOf(world.domains, x, y)));
   // побережье и берег — по воде шести соседей (то же правило, что на карте: js/shore.js)
   let shore = null;
   if (a.surface && !a.water && !NO_SHORE.has(a.surface)) {

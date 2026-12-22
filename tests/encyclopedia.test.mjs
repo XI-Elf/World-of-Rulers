@@ -21,3 +21,13 @@ test('энциклопедия: раздел из адреса', () => {
   assert.equal(sectionFromPath('/encyclopedia/chronology'), null);
   assert.equal(sectionFromPath('/encyclopedia/units/x'), null);
 });
+
+test('энциклопедия: статьи о шести рудах на всех языках', async () => {
+  const { ARTICLES, ORES } = await import('../js/encarticles.js');
+  assert.deepEqual(ORES, ['iron', 'copper', 'tin', 'lead', 'silver', 'gold']);
+  for (const { code } of LANGS) for (const k of ARTICLES.resources) {
+    assert.ok(DICT[code][k], `${code} ${k}`);
+    assert.ok(DICT[code][`${k}.text`]?.length > 80, `${code} ${k}.text`);
+  }
+  assert.match(DICT.ru['ore.iron.text'], /рыжими ржавыми пятнами/);
+});
