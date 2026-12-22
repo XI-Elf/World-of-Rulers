@@ -24,15 +24,15 @@ export const pageFromPath = (pathname) => {
 const STRINGS = {
   en: {
     'nav.aria': 'Sections', 'nav.map': 'Map', 'nav.forum': 'Forum', 'nav.encyclopedia': 'Encyclopedia', 'nav.rating': 'Rating', 'nav.armorial': 'Armorial',
-    'page.empty': 'Nothing here yet.', 'page.houses': 'Houses', 'page.noArms': 'No coat of arms yet',
+    'page.empty': 'Nothing here yet.',
   },
   uk: {
     'nav.aria': 'Розділи', 'nav.map': 'Мапа', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Енциклопедія', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник',
-    'page.empty': 'Поки що порожньо.', 'page.houses': 'Доми', 'page.noArms': 'Герба поки немає',
+    'page.empty': 'Поки що порожньо.',
   },
   ru: {
     'nav.aria': 'Разделы', 'nav.map': 'Карта', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Энциклопедия', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник',
-    'page.empty': 'Пока пусто.', 'page.houses': 'Дома', 'page.noArms': 'Герба пока нет',
+    'page.empty': 'Пока пусто.',
   },
 };
 for (const [lang, s] of Object.entries(STRINGS)) Object.assign(DICT[lang], s);

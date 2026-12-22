@@ -1,5 +1,6 @@
-// Полоса вкладок для компьютера (шире 760 px): название игры, вкладки разделов
-// (карта, форум, энциклопедия, рейтинг, гербовник), дата и время. На телефоне она
+// Полоса вкладок для компьютера (шире 760 px): название игры, вкладки разделов значками
+// без подписей (карта, форум, энциклопедия, рейтинг, гербовник; название — во всплывающей
+// подсказке), дата и время. На телефоне она
 // скрыта стилями (sitenav.css) — там остаётся прежняя узкая полоса кнопок.
 // Подключается отдельным <script type="module"> перед скриптом страницы, чтобы кнопка
 // языка на слове «World» уже была на месте, когда страница вызывает initPage().
@@ -27,7 +28,7 @@ function build() {
   nav.innerHTML = `
     <span class="sn-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="${t('lang.title')}">World</button> <a href="/map">of Rulers</a></span>
     <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
-      ${TABS.map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-i18n-title="nav.${key}" title="${t(`nav.${key}`)}">${svg(key)}<span data-i18n="nav.${key}">${t(`nav.${key}`)}</span></a>`).join('')}
+      ${TABS.map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-i18n-title="nav.${key}" title="${t(`nav.${key}`)}" data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('')}
     </nav>
     <div class="sn-clock" aria-live="off"><span class="sn-date"></span><span class="sn-time"></span></div>`;
   return nav;

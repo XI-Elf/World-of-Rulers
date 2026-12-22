@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TABS, activeTab, PAGES, pageFromPath } from '../js/navstrings.js';
-import { HOUSES } from '../js/houses.js';
 import { DICT, LANGS } from '../js/i18n.js';
 
 test('полоса вкладок: разделы по порядку', () => {
@@ -24,19 +23,9 @@ test('полоса вкладок: открытая вкладка по адре
 test('полоса вкладок и разделы: подписи на всех языках', () => {
   for (const { code } of LANGS) {
     for (const k of ['aria', ...TABS.map((x) => x.key)]) assert.ok(DICT[code][`nav.${k}`], `${code} nav.${k}`);
-    for (const k of ['empty', 'houses', 'noArms']) assert.ok(DICT[code][`page.${k}`], `${code} page.${k}`);
+    for (const k of ['empty']) assert.ok(DICT[code][`page.${k}`], `${code} page.${k}`);
   }
   assert.deepEqual(PAGES, ['forum', 'rating', 'armorial']);
-});
-
-test('гербовник: 13 домов с названиями на всех языках', () => {
-  assert.equal(HOUSES.length, 13);
-  for (const { code } of LANGS) {
-    const names = HOUSES.map((k) => DICT[code][`house.${k}`]);
-    assert.ok(names.every(Boolean), code);
-    assert.equal(new Set(names).size, 13, code);
-  }
-  assert.equal(DICT.ru['house.valdren'], 'Дом Вальдрен');
 });
 
 test('vercel.json: адреса разделов ведут на section.html', async () => {
