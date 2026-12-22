@@ -111,12 +111,15 @@ function drawMini(world, x, y, w) {
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null) {
+function drawField(terrain, x, y, bank, ore = null, photo = null) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
   // Каждый гекс — место для персонажа (невидимый data-slot), пока пустое.
   const art = photo || fieldArt(terrain, x, y, bank);
+  // руда ложится поверх снимка поверхности тем же прозрачным рисунком, что на картах (просьба автора,
+  // 2026-12-22): видна только сама руда, поверхность клетки остаётся своей
+  const oreImg = ore ? `<image href="${miniTextureUrl(`ore_${ore}`)}" x="${-FIELD_W / 2}" y="${-FIELD_H / 2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice" opacity="${ORE_ALPHA}"/>` : '';
   const slots = fieldSlots();
   const f = (v) => v.toFixed(4);
   const pts = (sl) => slotCorners(sl.x, sl.y).map(([px, py]) => `${f(px)},${f(py)}`).join(' ');
@@ -128,6 +131,7 @@ function drawField(terrain, x, y, bank, photo = null) {
     <defs><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
+      ${oreImg}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
     </g>
@@ -199,8 +203,11 @@ if (cell) {
     info(world, x, y, terrain, a, w);
   };
   render();
-  // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
-  drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : null);
+  // руда на клетке — рисунком поверх снимка поверхности, как на картах (название руды скрыто до домена).
+  // Кроме железа (решение автора, 2026-12-22): у него, как раньше, фото руды вместо поверхности, когда клетка в домене
+  const ore = a && a.ore;
+  if (ore === 'iron') drawField(looksAs(terrain, a), x, y, a.surface, null, a.revealed ? orePhotoUrl(ore) : null);
+  else drawField(looksAs(terrain, a), x, y, a && a.surface, ore);
   // смена языка: всё, что собрано из строк, перерисовывается; картинка поля остаётся
   onLangChange(() => {
     render();
