@@ -93,5 +93,5 @@ test('руды видны только вблизи: наибольшее при
   assert.match(src, /MAX_SCALE = 120, ZOOM_STEP = 1\.6/);
   assert.equal(step, 1.6, 'кнопка «+» приближает в ZOOM_STEP раз');
   assert.match(src, /ORE_MIN_SCALE = MAX_SCALE \/ ZOOM_STEP \*\* 3/);
-  assert.match(src, /ORE_TEX_SCALE = 1 \/ 128/, 'масштаб узора руды постоянный');
+  assert.match(src, /ORE_TEX_SCALE = 1 \/ 64/, 'масштаб узора руды постоянный');
 });

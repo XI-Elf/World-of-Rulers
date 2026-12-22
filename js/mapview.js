@@ -26,11 +26,11 @@ export const GEOLOGY_COLORS = { granite: '#c98a7a', basalt: '#6f6f7d', limestone
 export const RESOURCE_COLORS = { stone: '#8c8577', granite: '#c98a7a', basalt: '#6f6f7d', limestone: '#e6dfc2', sandstone: '#e0a86a', marble: '#f2eee8', iron: '#8e3b2b', copper: '#c26b2e', tin: '#9aa3ad', lead: '#5f6b7a', silver: '#c7ccd3', gold: '#d9a514', coal: '#222222', salt: '#f4f4f4', clay: '#b9744f', sand: '#e8d79b', gravel: '#a39f94', peat: '#5a4632', guano: '#e9e4cf' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Руды (просьба автора, 2026-12-22): видны только на наибольшем приближении (MAX_SCALE) и ещё три
-// нажатия «−» (каждое — в ZOOM_STEP раз) от него; масштаб узора руды постоянный — 1/128 иня на
-// пиксель картинки (плитка ≈ 8 × 12 иней), поэтому рисунок не смещается при приближении.
+// нажатия «−» (каждое — в ZOOM_STEP раз) от него; масштаб узора руды постоянный — 1/64 иня на
+// пиксель картинки (плитка ≈ 16 × 24 иня), поэтому рисунок не смещается при приближении.
 export const MAX_SCALE = 120, ZOOM_STEP = 1.6;
 export const ORE_MIN_SCALE = MAX_SCALE / ZOOM_STEP ** 3;
-const ORE_TEX_SCALE = 1 / 128;
+const ORE_TEX_SCALE = 1 / 64;
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
 // больше по площади, а разница на глаз не видна.
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
