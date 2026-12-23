@@ -86,13 +86,16 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     return session?.access_token ?? null;
   }
 
+  // auth: true — только вошедший игрок; 'maybe' — открыто всем, но вошедшего сервер узнаёт.
   async function rpc(name, args = {}, { auth = false } = {}) {
-    const t = auth ? await token() : null;
-    if (auth && !t) throw new AccountError('signed_out');
+    const t = auth === 'maybe' ? await token().catch(() => null) : auth ? await token() : null;
+    if (auth === true && !t) throw new AccountError('signed_out');
     const { ok, status, j } = await call(`/rest/v1/rpc/${name}`, { body: args, token: t || undefined });
     if (ok) return j;
     const msg = String(j?.message || '');
     if (status === 401 || msg.includes('not signed in')) throw new AccountError('signed_out', status);
+    const forum = /^forum: (\w+)$/.exec(msg);
+    if (forum) throw new AccountError(forum[1], status);
     if (msg.includes('too many')) throw new AccountError('rate', status);
     if (msg.includes('unknown action') || msg.includes('bad payload')) throw new AccountError('bad_action', status);
     throw new AccountError('server', status);
@@ -172,6 +175,20 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     async act(kind, payload = {}) { return Number(await rpc('world_act', { p_kind: kind, p_payload: payload }, { auth: true })); },
     /** Действия всех игроков после номера after, по порядку. */
     async actionsSince(after = 0, limit = 200) { return (await rpc('world_actions_since', { p_after: after, p_limit: limit })) ?? []; },
+    /** Форум (миграция 0004). Читают все, пишут вошедшие; коды ошибок — forum.err.* в forumstrings.js. */
+    forum: {
+      async list(section, lang = null, page = 1, size = 30) { return (await rpc('forum_list', { p_section: section, p_lang: lang, p_page: page, p_size: size })) ?? []; },
+      async topic(id) { return (await rpc('forum_topic', { p_topic: id }, { auth: 'maybe' }))?.[0] ?? null; },
+      async posts(id, page = 1) { return (await rpc('forum_posts_of', { p_topic: id, p_page: page }, { auth: 'maybe' })) ?? []; },
+      async popular() { return (await rpc('forum_popular')) ?? []; },
+      async me() { return (await rpc('forum_me', {}, { auth: true }))?.[0] ?? null; },
+      async start(section, lang, title, body) { return Number(await rpc('forum_start', { p_section: section, p_lang: lang, p_title: title, p_body: body }, { auth: true })); },
+      async reply(id, body) { return Number(await rpc('forum_reply', { p_topic: id, p_body: body }, { auth: true })); },
+      async edit(post, body) { await rpc('forum_edit', { p_post: post, p_body: body }, { auth: true }); },
+      /** true — вместе с записью исчезла вся тема. */
+      async remove(post) { return !!(await rpc('forum_remove', { p_post: post }, { auth: true })); },
+      async moderate(id, action) { await rpc('forum_moderate', { p_topic: id, p_action: action }, { auth: true }); },
+    },
     async deleteAccount() { await rpc('delete_my_account', {}, { auth: true }); save(null); },
   };
 }
