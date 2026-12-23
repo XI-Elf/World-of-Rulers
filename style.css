@@ -94,6 +94,17 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .dim { color:#a59e8f; font-size:12px; }
 .box { border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.18); padding:7px 9px; border-radius:2px; font-size:13px; }
 .box .ico { margin-right:3px; }
+.settlement a { color:#9cc4f5; }
+.domain-map { margin:0; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; color:#d8d1c2; }
+.domain-map svg { width:100%; max-width:240px; max-height:220px; }
+.dom-edge { fill:none; stroke:#111; stroke-width:.55; }
+.dom-edge.dash { stroke:#fff; stroke-dasharray:1.1 1.1; }
+.dom-centre { stroke:#fff; stroke-width:.4; }
+.dom-me { fill:#fff; stroke:#111; stroke-width:.4; }
+#found { display:flex; flex-direction:column; gap:6px; font-size:13px; }
+#found label { color:#cfc8b8; }
+#found input { font:inherit; font-size:15px; padding:7px 9px; border-radius:4px; background:#1f1c18; color:#e8e2d4; border:1px solid rgba(255,255,255,.25); min-width:0; }
+#found .btn { font-size:15px; } #found .btn:disabled { opacity:.6; cursor:default; }
 .pos { color:#7bd06a; } .neg { color:#e07a6a; }
 .stars { --q:0; position:relative; display:flex; justify-content:space-around; width:162px; height:22px; border-radius:3px; overflow:hidden; background:#5b5244; color:#7f7565; font-size:17px; line-height:22px; }
 .stars::before { content:''; position:absolute; inset:0; width:calc(var(--q) * 20%); background:#c59b18; }

@@ -2,6 +2,7 @@
 // Всё рисуется в мировых координатах (инях) на одном canvas, поэтому при любом масштабе
 // нет тайлов, швов и пустых участков: за пределами данных — тот же цвет моря.
 
+import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf } from './settlements.js';
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
 import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer } from './trees.js';
@@ -31,6 +32,8 @@ import { visibleDeposits, oreOf } from './hidden.js';
 
 const SEA = '#2f6585';
 const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
+// названия поселений, пунктир границы и круг района влияния — с этого масштаба (пикселей на инь)
+const LABEL_MIN = 1.4;
 const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI / 3) * HEX_R, Math.sin(Math.PI / 6 + k * Math.PI / 3) * HEX_R]);
 // Рисованные текстуры поверхности заливаются узором в мировых координатах, в полном
 // разрешении. Размер пикселя текстуры в мире подбирается под масштаб степенью двойки так,
@@ -227,6 +230,12 @@ export class MapView {
     this.draw();
   }
 
+  /** Поселения с сервера (settlements_map): домены, центры, названия. */
+  setSettlements(list) {
+    this.settlements = list.map((s) => ({ ...s, path: new Path2D(contourPath(contour(s.runs))), box: boundsOf(s.runs), at: hexCenter(s.x, s.y), hue: lordHue(s.lord_id), reach: influenceOf(s) }));
+    this.invalidate(true);
+  }
+
   setSelected(f) { this.selected = f; this.draw(); }
 
   /**
@@ -374,6 +383,7 @@ export class MapView {
       this.#paintOres(ctx); // поверх ландшафта WebGL
       this.#paintTrees(ctx);
       this.#paintOverlays(s);
+      this.#paintDomains(s);
       return;
     }
     ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
@@ -444,6 +454,7 @@ export class MapView {
     ctx.restore();
 
     this.#paintOverlays(s);
+    this.#paintDomains(s);
     // линий сетки гексов (швов) на карте нет: граница поля видна только при удержании пальца/кнопки
   }
 
@@ -600,6 +611,52 @@ export class MapView {
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Домены (образцы автора, 23.12.2026): чёрно-белый пунктир по границе, внутри вдоль неё полоса
+   * цвета лорда, название у центра. У своих поселений — ещё и круг района влияния.
+   * Рисуются в снимок сцены, а не каждый кадр.
+   */
+  #paintDomains(s) {
+    const { ctx } = this, px = 1 / s;
+    const [ax, ay, bx, by] = this.#visible(50);
+    const seen = (this.settlements || []).filter((d) => d.box[0] < bx && d.box[2] > ax && d.box[1] < by && d.box[3] > ay);
+    if (!seen.length) return;
+    ctx.save();
+    for (const d of seen) {
+      ctx.save();
+      ctx.clip(d.path, 'evenodd');
+      if (s < LABEL_MIN) { ctx.fillStyle = `hsla(${d.hue},80%,50%,.45)`; ctx.fill(d.path, 'evenodd'); } // издалека домен — пятно
+      ctx.strokeStyle = `hsla(${d.hue},85%,52%,.5)`;
+      ctx.lineWidth = 2 * Math.min(2.4, 9 * px); ctx.stroke(d.path); // внутрь попадает половина ширины
+      ctx.restore();
+    }
+    const w = Math.min(2.2, 0.6 + s * 0.5) * px;
+    for (const d of seen) {
+      ctx.lineCap = 'butt'; ctx.lineWidth = w;
+      ctx.setLineDash([]); ctx.strokeStyle = 'rgba(15,15,15,.9)'; ctx.stroke(d.path);
+      if (s >= LABEL_MIN) { ctx.setLineDash([5 * px, 5 * px]); ctx.strokeStyle = '#fff'; ctx.stroke(d.path); }
+      if (d.mine && s >= LABEL_MIN) {
+        ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = 1.6 * px; ctx.strokeStyle = 'rgba(255,255,255,.8)';
+        ctx.beginPath(); ctx.arc(d.at.X, d.at.Y, d.reach, 0, 2 * Math.PI); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    if (s >= LABEL_MIN) {
+      const dpr = pixelRatio();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+      ctx.font = `600 ${s < 4 ? 13 : 16}px Georgia, 'Times New Roman', serif`;
+      for (const d of seen) {
+        const [sx, sy] = this.toScreen(d.at.X, d.at.Y), r = s < 4 ? 4 : 6;
+        ctx.fillStyle = `hsl(${d.hue},75%,42%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.rect(sx - r, sy - r, 2 * r, 2 * r); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(10,10,10,.85)'; ctx.lineWidth = 3.5; ctx.strokeText(d.name, sx, sy + r + 4);
+        ctx.fillStyle = '#fff'; ctx.fillText(d.name, sx, sy + r + 4);
+      }
+    }
+    ctx.restore();
   }
 
   #hexPath(ctx, x, y) {

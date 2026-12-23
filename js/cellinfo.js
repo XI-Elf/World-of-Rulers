@@ -2,7 +2,7 @@
 // Чистые функции без DOM — проверяются тестами (tests/cellinfo.test.mjs).
 // Качество и погода пока ПРЕДВАРИТЕЛЬНЫЕ: правил для них ещё нет, значения выводятся
 // детерминированно из данных карты, координат и даты, чтобы страница была заполнена.
-import { hexCenter, neighbors, formatCode } from './coords.js';
+import { hexCenter, neighbors } from './coords.js';
 import { t, t as tr } from './i18n.js';
 
 /** Устойчивый хеш целых чисел → [0, 1). */
@@ -147,10 +147,4 @@ export function hexArea(x, y, R = 2) {
     frontier = next;
   }
   return [...seen.values()];
-}
-
-/** Домен, которому принадлежит клетка (по коду), или null. domains — data/domains.json. */
-export function domainOf(domains, x, y) {
-  let code; try { code = formatCode(x, y); } catch { return null; }
-  return (domains.domains || []).find((d) => (d.cells || []).includes(code)) || null;
 }
