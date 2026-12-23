@@ -13,8 +13,9 @@ import { t, plural, locale, initPage, onLangChange } from './i18n.js';
 import { account } from './account.js';
 import { accountError } from './accountstrings.js';
 import { groundCode } from './ground.js';
-import { Surface, RESOURCE_NAMES } from './surface.js';
-import { ownerOf, cellsOf, contour, pathOf, boundsOf, lordHue, influenceOf, whyNot } from './settlements.js';
+import { RESOURCE_NAMES } from './surface.js';
+import { drawTopo } from './topomap.js';
+import { ownerOf, influenceOf, whyNot } from './settlements.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
@@ -134,7 +135,7 @@ function drawMini(world, x, y, w) {
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null, tree = null) {
+function drawField(terrain, x, y, bank, photo = null, tree = null, square = false) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
@@ -151,12 +152,29 @@ function drawField(terrain, x, y, bank, photo = null, tree = null) {
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
-      ${tree ? fieldTrees(tree, x, y) : ''}
+      ${square ? fieldSquare(x, y) : tree ? fieldTrees(tree, x, y) : ''}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
     </g>
     <path class="edge outer" d="${line(outlineOf(slots))}"/>
     <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/></svg>`;
+}
+
+// Площадь — постройка в центре поселения (автор, 23.12.2026): мощёный круг поверх фото почвы, камни кольцами.
+// Рисунок временный, пока нет картинки автора. Круг сплюснут: поле показано наискосок.
+function fieldSquare(x, y) {
+  const RX = 2.35, FLAT = 0.64, rings = 13, f = (v) => v.toFixed(3);
+  let stones = '';
+  for (let r = 1; r <= rings; r++) {
+    const a = ((r - 1) / rings) * RX + 0.012, b = (r / rings) * RX - 0.012, n = Math.max(6, Math.round((2 * Math.PI * (r - 0.5)) / 1.25)), turn = hash01(x, y, r) * 6.28;
+    for (let i = 0; i < n; i++) {
+      if (r === rings && hash01(x, y, r, i) < 0.3) continue; // край неровный
+      const p = turn + (i / n) * 2 * Math.PI + 0.014 / b, q = turn + ((i + 1) / n) * 2 * Math.PI - 0.014 / b, at = (R, t) => `${f(R * Math.cos(t))} ${f(R * Math.sin(t) * FLAT)}`;
+      const v = hash01(x, y, r * 100 + i);
+      stones += `<path d="M${at(a, p)}L${at(b, p)}A${f(b)} ${f(b * FLAT)} 0 0 1 ${at(b, q)}L${at(a, q)}Z" fill="hsl(${Math.round(32 + v * 12)},${Math.round(8 + v * 8)}%,${Math.round(46 + hash01(x, y, i, r) * 20)}%)"/>`;
+    }
+  }
+  return `<g transform="translate(0 .1)"><title>${t('bld.square')}</title><ellipse rx="${RX + 0.12}" ry="${f((RX + 0.12) * FLAT)}" fill="#3b3226" fill-opacity=".8" filter="url(#tree-blur)"/>${stones}</g>`;
 }
 
 // Деревья клетки поверх фото почвы на большом гексе (автор: «гекс должен показывать фото дерева», 23.12.2026):
@@ -173,27 +191,15 @@ function fieldTrees(tree, x, y) {
   }).join('');
 }
 
-// Миникарта домена: поверхность, граница как на общей карте, центр и сама клетка.
-function domainMap(world, s, x, y) {
-  const [x0, y0, x1, y1] = boundsOf(s.runs), pad = 3, f = (v) => v.toFixed(2);
-  const box = [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
-  // поверхность только рядом с доменом: проверять все области материка для каждой клетки долго
-  const near = (g) => { const c = g.coordinates.flat(Infinity); let a = Infinity, b = Infinity, d = -Infinity, e = -Infinity; for (let i = 0; i < c.length; i += 2) { a = Math.min(a, c[i]); d = Math.max(d, c[i]); b = Math.min(b, c[i + 1]); e = Math.max(e, c[i + 1]); } return a <= box[2] && d >= box[0] && b <= box[3] && e >= box[1]; };
-  world.domainSurface ??= {};
-  const surf = world.domainSurface[s.id] ??= new Surface({ ...world.sfc, features: world.sfc.features.filter((q) => near(q.geometry)) });
-  const by = {};
-  for (const { x: cx, y: cy } of cellsOf(s.runs)) {
-    const c = hexCenter(cx, cy);
-    (by[MINI_COLOR[terrainOf(surf.at(c.X, c.Y))]] ??= []).push(`M${f(c.X - 0.52)} ${f(-c.Y - 0.45)}h1.04v.9h-1.04z`);
-  }
-  const d = pathOf(contour(s.runs), true), o = hexCenter(s.x, s.y), me = hexCenter(x, y), hue = lordHue(s.lord_id);
-  return `<figure class="domain-map"><svg viewBox="${f(box[0])} ${f(-box[3])} ${f(box[2] - box[0])} ${f(box[3] - box[1])}" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}">
-    <defs><clipPath id="dom-clip"><path d="${d}" clip-rule="evenodd"/></clipPath></defs>
-    <g clip-path="url(#dom-clip)">${Object.entries(by).map(([c, p]) => `<path d="${p.join('')}" fill="${c}"/>`).join('')}<path d="${d}" fill="none" stroke="hsl(${hue},85%,52%)" stroke-opacity=".55" stroke-width="4"/></g>
-    <path d="${d}" class="dom-edge"/><path d="${d}" class="dom-edge dash"/>
-    <rect x="${f(o.X - 1)}" y="${f(-o.Y - 1)}" width="2" height="2" fill="hsl(${hue},75%,42%)" class="dom-centre"/>
-    ${x === s.x && y === s.y ? '' : `<circle cx="${f(me.X)}" cy="${f(-me.Y)}" r="1" class="dom-me"/>`}</svg>
-    <figcaption>${esc(t('settle.map', { name: s.name }))}</figcaption></figure>`;
+// Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
+function showDomainMap(world, s, x, y) {
+  world.topo ??= drawTopo(world.sfc, s, { x, y });
+  world.topo.then(({ canvas, every }) => {
+    const box = $('domain-map');
+    if (!box) return;
+    box.replaceChildren(canvas);
+    $('domain-every').textContent = t('settle.contours', { n: fmt(every, every % 1 ? 1 : 0) });
+  }).catch(() => $('domain-map')?.parentElement.remove()); // без высот — без миникарты
 }
 
 const when = (d, withTime) => new Date(d).toLocaleString(locale(), withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
@@ -202,9 +208,10 @@ function settlementSection(world, s, x, y) {
   const here = x === s.x && y === s.y;
   return `<section class="settlement"><h2>${esc(s.name)} <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
     <p>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</p>
-    ${domainMap(world, s, x, y)}
+    <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div>
+    <figcaption>${esc(t('settle.map', { name: s.name }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
     <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${t('settle.influence', { r: influenceOf(s) })}<br>${t('settle.founded', { date: when(s.founded_at) })}</div>
-    ${here ? `<p class="dim">${t('settle.here')}</p>` : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
+    ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
 }
 
 // Основание: форма, если клетка подходит, иначе причина. Окончательно решает сервер.
@@ -264,15 +271,19 @@ function info(world, x, y, terrain, a, w) {
   parts.push(`<section><h2>${w.name}</h2><div class="box"><span class="ico">🌡</span>${w.temp > 0 ? '+' : ''}${w.temp} °C. <span class="ico">🙂</span>${signed(w.comfort)}.</div></section>`);
 
   const dom = ownerOf(world.settlements, x, y);
+  // постройка на клетке: пока только площадь в центре поселения
+  if (dom && x === dom.x && y === dom.y) parts.push(`<section><h2>${t('bld.square')}</h2>
+    <p class="desc">${firstSentence(t('bld.square.text'))} <a class="more" href="${encUrl('square')}">[…]</a></p></section>`);
   if (dom) parts.push(settlementSection(world, dom, x, y));
   else if (terrain !== 'outside') parts.push(foundSection(world, x, y, a));
   // «Материк» в данных — общее слово, а не имя собственное: переводится
   const cname = !props.name || props.name === 'Материк' ? t('continent') : esc(props.name);
   parts.push(`<section class="continent"><h2>${cname}</h2>
-    <p>${t('continent.area', { qing: fmt(props.area_qing, 0), km: fmt(props.area_km2, 0) })}<br>
+    <p>${t('continent.area', { qing: fmt(props.area_qing, 0) })}<br>
     ${world.total == null ? '' : `${fmt(world.total)} ${plural(world.total, 'pl.domain')}`}</p>
     ${dom || !world.me ? '' : `<p class="dim">${t('noDomain')}</p>`}</section>`);
   $('info').innerHTML = parts.join('');
+  if (dom) showDomainMap(world, dom, x, y);
 }
 
 if (cell) {
@@ -304,13 +315,13 @@ if (cell) {
   const forest = a && a.tree && FOREST_PHOTO_STAGES.has(a.tree.stage) && a.tree.count >= 3 ? forestUrl(a.tree.species) : null;
   // иначе деревья клетки рисуются поверх фото почвы
   const fieldTree = a && a.tree && !forest ? a.tree : null;
-  const field = () => drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : forest, fieldTree);
+  const field = () => drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : forest, fieldTree, world.settlements.some((s) => s.x === x && s.y === y));
   field();
   people.then(([map, me]) => {
     Object.assign(world, { settlements: map.settlements, total: map.total, me });
     ({ terrain, a } = terrainAt(world, x, y));
     render();
-    if (a?.revealed && a.ore) field(); // в домене руда открыта
+    if (a?.revealed) field(); // в домене руда открыта, в центре — площадь
   }).catch(() => { world.offline = true; render(); });
   // основание поселения: сервер бросает форму домена, после успеха страница открывается заново
   $('info').addEventListener('input', (e) => { if (e.target.id === 'found-name') world.draft = e.target.value; });

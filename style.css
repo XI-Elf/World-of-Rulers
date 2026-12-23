@@ -96,11 +96,9 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .box .ico { margin-right:3px; }
 .settlement a { color:#9cc4f5; }
 .domain-map { margin:0; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; color:#d8d1c2; }
-.domain-map svg { width:100%; max-width:240px; max-height:220px; }
-.dom-edge { fill:none; stroke:#111; stroke-width:.55; }
-.dom-edge.dash { stroke:#fff; stroke-dasharray:1.1 1.1; }
-.dom-centre { stroke:#fff; stroke-width:.4; }
-.dom-me { fill:#fff; stroke:#111; stroke-width:.4; }
+.domain-map > div { width:100%; min-height:120px; display:flex; justify-content:center; }
+.domain-map canvas { display:block; max-width:100%; max-height:260px; border:1px solid rgba(255,255,255,.35); }
+.domain-map figcaption { text-align:center; }
 #found { display:flex; flex-direction:column; gap:6px; font-size:13px; }
 #found label { color:#cfc8b8; }
 #found input { font:inherit; font-size:15px; padding:7px 9px; border-radius:4px; background:#1f1c18; color:#e8e2d4; border:1px solid rgba(255,255,255,.25); min-width:0; }

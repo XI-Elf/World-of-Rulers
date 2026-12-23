@@ -193,3 +193,29 @@ test('11. глина на дальнем плане — своя доля (fracB
   const p = hexCenter(2245, 988), o = (Math.floor((p.Y + 64) / 2) * NX2 + Math.floor((p.X + 64) / 2)) * 4;
   assert.equal(ref.fracB[o + 3], 0, 'вдали от глины её доли нет');
 });
+
+test('готовые поля data/terrain.bin.gz собраны по текущей поверхности и совпадают с расчётом бит в бит', async () => {
+  const { decodeBaked, gunzip, surfaceKey, elevationKey } = await import('../js/terrain/baked.js');
+  const bm = JSON.parse(read('terrain.json'));
+  assert.equal(bm.surface, surfaceKey(fc), 'data/surface.geojson изменился — пересобрать: node tools/terrain_bake.mjs');
+  assert.equal(bm.elevation, elevationKey(elevation.v), 'data/elevation.bin.gz изменился — пересобрать: node tools/terrain_bake.mjs');
+  assert.equal(bm.w, W); assert.equal(bm.h, H); assert.equal(bm.seed, fc.seed);
+  const b = decodeBaked(await gunzip(new Uint8Array(read(bm.file))), bm);
+  assert.ok(Buffer.from(b.cells).equals(Buffer.from(baseCells)), 'клетки');
+  for (const k of ['sdf', 'wd', 'fracA', 'fracB']) {
+    const a = b[k], r = refArrays[k];
+    assert.equal(a.length, r.length, k);
+    let bad = -1;
+    for (let i = 0; i < a.length; i++) if (a[i] !== r[i]) { bad = i; break; }
+    assert.equal(bad, -1, `поле ${k} отличается (индекс ${bad})`);
+  }
+});
+
+test('отпечаток поверхности замечает любое изменение', async () => {
+  const { surfaceKey } = await import('../js/terrain/baked.js');
+  const k = surfaceKey(fc), f = fc.features.find((x) => x.geometry && x.geometry.type === 'Polygon');
+  const p = f.geometry.coordinates[0][1], old = p[0];
+  p[0] = old + 1e-9; const k2 = surfaceKey(fc); p[0] = old;
+  assert.notEqual(k, k2);
+  assert.equal(surfaceKey(fc), k);
+});

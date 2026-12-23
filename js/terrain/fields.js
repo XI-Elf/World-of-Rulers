@@ -394,8 +394,9 @@ function edt(w, h, src) {
 function vnoise(x, y, seed) {
   const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
   const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-  const v = (a, b) => hash32(a, b, seed) / 4294967296;
-  const top = v(i, j) + (v(i + 1, j) - v(i, j)) * sx, bot = v(i, j + 1) + (v(i + 1, j + 1) - v(i, j + 1)) * sx;
+  const v00 = hash32(i, j, seed) / 4294967296, v10 = hash32(i + 1, j, seed) / 4294967296;
+  const v01 = hash32(i, j + 1, seed) / 4294967296, v11 = hash32(i + 1, j + 1, seed) / 4294967296;
+  const top = v00 + (v10 - v00) * sx, bot = v01 + (v11 - v01) * sx;
   return top + (bot - top) * sy;
 }
 
@@ -405,6 +406,7 @@ function vnoise(x, y, seed) {
  * крутизной склона (slope — уклон сглаженного поля высот) и с высотой: на ровных местах
  * детали нет, у гор склоны разбиваются на гребни и лощины, и гора не читается гладким шаром.
  */
+const OCT_COS = [0, 1, 2].map((o) => Math.cos(o * 1.1)), OCT_SIN = [0, 1, 2].map((o) => Math.sin(o * 1.1));
 export function reliefDetail(X, Y, h, slope, seed) {
   const amp = Math.min(7, 7 * slope + 0.08 * Math.max(0, h - 8)) * Math.min(1, Math.max(0, h - 0.5));
   if (amp <= 0.02) return 0;
@@ -412,7 +414,7 @@ export function reliefDetail(X, Y, h, slope, seed) {
   let r = 0, a = 1, norm = 0, lam = 12;
   for (let o = 0; o < 3; o++) {
     // поворот каждой октавы, чтобы гребни не шли по осям
-    const c = Math.cos(o * 1.1), sn = Math.sin(o * 1.1);
+    const c = OCT_COS[o], sn = OCT_SIN[o];
     const n = vnoise((wx * c - wy * sn) / lam, (wx * sn + wy * c) / lam, seed + 20 + o);
     const rr = 1 - Math.abs(2 * n - 1);
     r += a * rr * rr; norm += a;

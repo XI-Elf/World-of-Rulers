@@ -8,6 +8,7 @@ import { gridSize } from '../js/mapcheck.js';
 import { Surface } from '../js/surface.js';
 import { hexCenter, neighbors, straightDistance } from '../js/coords.js';
 import { cellsOf, contour, ownerOf, whyNot } from '../js/settlements.js';
+import { isoline, intervalFor, clipFeatures } from '../js/topomap.js';
 import { SETTLE_STRINGS } from '../js/settlestrings.js';
 import { createAccount } from '../js/account.js';
 
@@ -123,4 +124,17 @@ test('основание идёт через функцию settle с токен
   assert.equal(calls[0][1].headers.Authorization, 'Bearer a1');
   assert.deepEqual(JSON.parse(calls[0][1].body), { x: 5, y: 6, name: 'Дуб' });
   await assert.rejects(acc.settlements.found(5, 6, 'Дуб'), (e) => e.code === 'near');
+});
+
+test('топографическая карта: горизонтали и вырезка областей', () => {
+  // конус высотой 10: на уровне 5 — окружность радиуса 5
+  const n = 41, hgt = Float32Array.from({ length: n * n }, (_, i) => 10 - Math.hypot(i % n - 20, Math.floor(i / n) - 20) / 2);
+  const seg = isoline(hgt, n, n, 5);
+  assert.ok(seg.length > 40);
+  for (const [ax, ay, bx, by] of seg) for (const [x, y] of [[ax, ay], [bx, by]]) assert.ok(Math.abs(Math.hypot(x - 20, y - 20) - 10) < 0.1);
+  assert.equal(isoline(hgt, n, n, 50).length, 0);
+  assert.deepEqual([3, 8, 15, 40].map(intervalFor), [0.5, 1, 2, 5]);
+  const c = hexCenter(2900, 1000), box = [c.X - 30, c.Y - 30, c.X + 30, c.Y + 30];
+  const near = new Surface({ ...sfc, features: clipFeatures(sfc.features, box) }), all = new Surface(sfc);
+  for (let i = 0; i < 200; i++) { const X = box[0] + (i * 7.3) % 60, Y = box[1] + (i * 3.1) % 60; assert.deepEqual(near.at(X, Y), all.at(X, Y)); }
 });
