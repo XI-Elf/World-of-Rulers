@@ -19,11 +19,30 @@ function buildData(w, h) {
 
 // /map?debug — показать состояние ландшафта на странице (для проверки на устройствах без консоли)
 const DEBUG = new URLSearchParams(location.search).has('debug');
+let statusText = '', meter = '';
 function status(text) {
   if (!DEBUG) return;
+  if (text != null) statusText = text;
   let el = document.getElementById('terrain-status');
   if (!el) { el = Object.assign(document.createElement('pre'), { id: 'terrain-status' }); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;background:#fffd;padding:4px 6px;font:11px monospace;max-width:70%;white-space:pre-wrap;pointer-events:none'; document.querySelector('main').append(el); }
-  el.textContent = text;
+  el.textContent = statusText + meter;
+}
+// ?debug: сколько загружено с сервера и как часто обновляется экран (для замеров скорости)
+if (DEBUG) {
+  let last = 0, gaps = [];
+  const tick = (now) => {
+    if (last) gaps.push(now - last);
+    last = now;
+    if (gaps.length >= 60) {
+      const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length, worst = Math.max(...gaps);
+      const res = performance.getEntriesByType('resource'), mb = res.reduce((a, r) => a + (r.transferSize || r.encodedBodySize || 0), 0) / 1e6;
+      meter = `\nкадр: ${avg.toFixed(1)} мс в среднем (${(1000 / avg).toFixed(0)} к/с), худший ${worst.toFixed(0)} мс\nзагружено: ${mb.toFixed(1)} МБ, ${res.length} файлов`;
+      gaps = [];
+      status();
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 /** Запускает ландшафт WebGL поверх карты. Возвращает {store, updater, ...} или null (осталась 2D). */
@@ -65,7 +84,7 @@ export async function startTerrain(view, world) {
     gl.onLost = () => { view.setTerrain(null, null); canvas.remove(); };
     view.setTerrain(gl, (X, Y) => heightAt(store, X, Y), store);
     const system = { gl, store, fields, updater, buildMs: data.ms, readyMs: Math.round(performance.now() - t0) };
-    status(`ландшафт: данные ${data.ms} мс, готов через ${system.readyMs} мс`);
+    status(`ландшафт: данные ${data.ms} мс, готов через ${system.readyMs} мс, ${Math.round(performance.now())} мс от открытия страницы`);
     return system;
   } catch (e) {
     console.warn('Ландшафт WebGL не запустился, остаётся 2D-карта:', e);
