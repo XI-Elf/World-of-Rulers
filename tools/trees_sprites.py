@@ -22,6 +22,7 @@ CELL, BASE = 280, 0.97  # пикселей; доля высоты ячейки, 
 # ростки, молодые, средние, зрелые, высокие, древние, мёртвые
 HEIGHT = [0.07, 0.2, 0.45, 0.72, 0.87, 1.0, 0.8]
 TOP = 0.94  # высота древнего дерева, доля ячейки
+GW = 340  # ширина ячейки группы деревьев (4 дерева шире одного)
 # у ростков дуба в атласе нарисованы жёлуди — убираем (автор, 23.12.2026): бурые пиксели в нижней части
 NO_ACORN = {'oak': [0]}
 # цвет под поверхность карты (автор: «текстуры не согласуются с террейном», 23.12.2026): поверхность тёплая
@@ -65,6 +66,45 @@ def singles(path):
     return out
 
 
+def groups(path):
+    """Группы атласа целиком: для каждой строки (стадии) и столбца (1–4 дерева) — все куски, чей низ
+    в этой строке, а середина — в этом столбце. Кроны, вылезшие в строку выше, остаются с группой."""
+    a = np.array(Image.open(path).convert('RGBA'))
+    H, W = a.shape[0] / 7, a.shape[1] / 4
+    lab, n = nd.label(nd.binary_dilation(a[..., 3] > 20, iterations=2))
+    objs = nd.find_objects(lab)
+    cells = [[None] * 4 for _ in range(7)]
+    for i, sl in enumerate(objs):
+        ys, xs = sl
+        if (lab[sl] == i + 1).sum() < 12:
+            continue
+        r = min(6, int((ys.stop - 1) // H)); c = min(3, int(((xs.start + xs.stop) / 2) // W))
+        m = lab == i + 1
+        cells[r][c] = m if cells[r][c] is None else (cells[r][c] | m)
+    out = []
+    for r in range(7):
+        row = []
+        for c in range(4):
+            m = cells[r][c]
+            if m is None:
+                raise SystemExit(f'{path}: нет группы в строке {r + 1}, столбце {c + 1}')
+            ys, xs = np.nonzero(m)
+            y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+            crop = a[y0:y1, x0:x1].copy(); crop[~m[y0:y1, x0:x1]] = 0
+            row.append(crop)
+        out.append(row)
+    return out
+
+
+def no_acorn_all(c):
+    """Убирает бурые пиксели (жёлуди) по всей группе ростков; листья и стебли зелёные — остаются."""
+    rgb = c[..., :3].astype(float)
+    brown = (rgb[..., 0] > rgb[..., 1] * 1.02) & (rgb[..., 1] > rgb[..., 2] * 1.05)
+    c = c.copy(); c[brown] = 0
+    ys, xs = np.nonzero(c[..., 3] > 20)
+    return c[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
 def no_acorn(c):
     """Убирает бурые пиксели (жёлуди) в нижних 45 % ростка; зелёный стебель остаётся."""
     rgb = c[..., :3].astype(float)
@@ -103,6 +143,24 @@ def main(keys):
             sheet.alpha_composite(t, (x, max(r * CELL, y)))
         sheet.save(os.path.join(ROOT, 'textures', 'trees', f'{k}_single.webp'), 'WEBP', quality=88, method=6)
         print(k, 'размеры', sizes)
+        # группы 1–4 дерева одного возраста (автор: в гексе — одна стадия, 1–4 дерева, 23.12.2026);
+        # масштаб строки — тот же, что у одиночного дерева этой стадии, чтобы размеры совпадали
+        src = groups(os.path.join(ROOT, 'textures', 'trees', f'{k}.webp'))
+        gs = Image.new('RGBA', (GW * 4, CELL * 7), (0, 0, 0, 0))
+        for r in range(7):
+            single = src[r][0] if r not in NO_ACORN.get(k, []) else no_acorn(src[r][0])
+            sc = min(CELL * TOP * HEIGHT[r] / single.shape[0], (CELL - 4) / single.shape[1])
+            for c in range(4):
+                g = src[r][c]
+                if r in NO_ACORN.get(k, []):
+                    g = no_acorn_all(g)
+                im = Image.fromarray(grade(g))
+                f = min(sc, (GW - 4) / im.width, (CELL - 4) / im.height)
+                im = im.resize((max(1, round(im.width * f)), max(1, round(im.height * f))), Image.LANCZOS)
+                x = c * GW + (GW - im.width) // 2
+                y = round(r * CELL + CELL * BASE) - im.height
+                gs.alpha_composite(im, (x, max(r * CELL, y)))
+        gs.save(os.path.join(ROOT, 'textures', 'trees', f'{k}_groups.webp'), 'WEBP', quality=88, method=6)
 
 
 if __name__ == '__main__':

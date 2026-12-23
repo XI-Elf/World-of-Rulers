@@ -11,7 +11,7 @@ import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
 import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
-import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, spriteUrl, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
+import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -108,15 +108,15 @@ function drawMini(world, x, y, w) {
   const TW = 3, TH = (TW * 1533) / 1026;
   const mx = ((c0.X % TW) + TW) % TW, my = ((c0.Y % TH) + TH) % TH;
   const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH.toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})"><image href="${miniTextureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none"/></pattern>`).join('');
-  // деревья — отдельными деревьями, как на общей карте (js/trees.js treeSprites), с севера на юг
+  // деревья — группой атласа из 1–4 деревьев на клетку, как на общей карте (js/trees.js treeSprites), с севера на юг
   // (южные заслоняют северные); под лесом — мягкая тень подстилки
   const sprites = [];
   for (const tr of trees) for (const p of treeSprites(tr.x, tr.y, tr)) sprites.push({ X: tr.cx + p.dx, Y: tr.cy - p.dy, p, sp: tr.species });
   sprites.sort((a, b) => a.Y - b.Y);
   const floorSvg = trees.map((tr) => `<circle cx="${tr.cx.toFixed(3)}" cy="${tr.cy.toFixed(3)}" r="0.85" fill="url(#tree-floor)" fill-opacity="${(0.12 + 0.07 * tr.count).toFixed(2)}" pointer-events="none"/>`).join('');
-  const shadowSvg = sprites.filter(({ p }) => p.stage > 1).map(({ X, Y, p }) => { const w = p.size * STAGE_H[p.stage - 1] * 0.75; return `<ellipse cx="${(X + w * 0.18).toFixed(3)}" cy="${(Y + w * 0.076).toFixed(3)}" rx="${(w / 2).toFixed(3)}" ry="${(w * 0.19).toFixed(3)}" fill="url(#tree-shadow)" pointer-events="none"/>`; }).join('');
+  const shadowSvg = sprites.filter(({ p }) => p.stage > 1).map(({ X, Y, p }) => { const h = p.size * STAGE_H[p.stage - 1], w = h * (0.6 + 0.22 * p.col); return `<ellipse cx="${(X + w * 0.18).toFixed(3)}" cy="${(Y + h * 0.064).toFixed(3)}" rx="${(w / 2).toFixed(3)}" ry="${(h * 0.16).toFixed(3)}" fill="url(#tree-shadow)" pointer-events="none"/>`; }).join('');
   const treeSvg = floorSvg + shadowSvg + sprites.map(({ X, Y, p, sp }) => {
-    const S = p.size, svg = `<svg x="${(X - S / 2).toFixed(3)}" y="${(Y - S * p.base).toFixed(3)}" width="${S.toFixed(3)}" height="${S.toFixed(3)}" viewBox="0 ${p.stage - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${spriteUrl(sp)}" width="1" height="7" preserveAspectRatio="none"/></svg>`;
+    const S = p.size, SW = S * GROUP_ASPECT, svg = `<svg x="${(X - SW / 2).toFixed(3)}" y="${(Y - S * p.base).toFixed(3)}" width="${SW.toFixed(3)}" height="${S.toFixed(3)}" viewBox="${p.col} ${p.stage - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${groupUrl(sp)}" width="4" height="7" preserveAspectRatio="none"/></svg>`;
     return p.flip ? `<g transform="matrix(-1 0 0 1 ${(2 * X).toFixed(3)} 0)">${svg}</g>` : svg;
   }).join('');
   const floorDef = trees.length ? '<radialGradient id="tree-floor"><stop offset="0" stop-color="#26341a"/><stop offset="0.55" stop-color="#26341a" stop-opacity="0.6"/><stop offset="1" stop-color="#26341a" stop-opacity="0"/></radialGradient><radialGradient id="tree-shadow"><stop offset="0" stop-color="#1e200c" stop-opacity="0.55"/><stop offset="0.6" stop-color="#1e200c" stop-opacity="0.3"/><stop offset="1" stop-color="#1e200c" stop-opacity="0"/></radialGradient>' : '';

@@ -4,7 +4,7 @@
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
-import { treeAt, treeSprites, spriteUrl, TREE_KEYS, STAGE_H } from './trees.js';
+import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
 let floorImg = null;
@@ -455,8 +455,8 @@ export class MapView {
     ctx.restore();
   }
 
-  /** Деревья (js/trees.js): на клетке столько отдельных деревьев, сколько в слое лесов, в местах из
-   *  treeSprites; строка атласа — стадия. Видны с того же приближения, что и руды. */
+  /** Деревья (js/trees.js): на клетке — группа атласа из 1–4 деревьев одного возраста (столбец — число
+   *  деревьев, строка — стадия), сдвиг и зеркало из treeSprites. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
     const st = this.treeStore || this.treeFallback;
     if (!st) return;
@@ -467,7 +467,7 @@ export class MapView {
       for (const key of TREE_KEYS) {
         const img = new Image();
         img.onload = () => { this.treeImgs[key] = img; this.invalidate(); };
-        img.src = spriteUrl(key);
+        img.src = groupUrl(key);
       }
     }
     const [ax, ay, bx, by] = this.#visible(1.5);
@@ -499,14 +499,14 @@ export class MapView {
     ctx.globalAlpha = k;
     for (const { X, Y, p } of list) {
       if (p.stage === 1) continue; // у ростков тени не видно, остаются одни тёмные точки
-      const w = p.size * STAGE_H[p.stage - 1] * 0.75, hgt = w * 0.38;
+      const w = p.size * STAGE_H[p.stage - 1] * (0.6 + 0.22 * p.col), hgt = p.size * STAGE_H[p.stage - 1] * 0.32;
       ctx.drawImage(shadow, X - w / 2 + w * 0.18, Y - hgt / 2 - hgt * 0.2, w, hgt);
     }
     for (const { X, Y, p, img } of list) {
-      const cw = img.naturalWidth, ch = img.naturalHeight / 7, S = p.size;
+      const cw = img.naturalWidth / 4, ch = img.naturalHeight / 7, S = p.size, SW = S * GROUP_ASPECT;
       ctx.setTransform(base);
       ctx.translate(X, Y); ctx.scale(p.flip ? -1 : 1, -1);
-      ctx.drawImage(img, 0, (p.stage - 1) * ch, cw, ch, -S / 2, -S * p.base, S, S);
+      ctx.drawImage(img, p.col * cw, (p.stage - 1) * ch, cw, ch, -SW / 2, -S * p.base, SW, S);
     }
     ctx.restore();
   }
