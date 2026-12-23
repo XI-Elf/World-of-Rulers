@@ -5,6 +5,8 @@ import { buildTerrainData, restore } from './build.js';
 import { ChunkUpdater } from './chunks.js';
 import { heightAt } from './hexstore.js';
 import { loadTexture } from '../textures.js';
+import { GLTrees, loadTreeImages } from './gltrees.js';
+import { loadTrees } from '../trees.js';
 
 function buildData(w, h) {
   return new Promise((resolve, reject) => {
@@ -45,8 +47,8 @@ export async function startTerrain(view, world) {
     if (imgs.some((i) => !i)) throw new Error('не загрузились текстуры');
     const { store, fields } = restore(data, world.sfc);
     gl.upload(store, fields);
-    // на телефонах текстуры вдвое меньше: узор так же чёткий (масштаб подбирается под экран), памяти — вчетверо меньше
-    gl.setTextures(Object.fromEntries(TEX_LAYERS.map((k, i) => [k, imgs[i]])), coarse ? [512, 768] : [1024, 1536]);
+    // на телефонах текстуры меньше (памяти нужно почти вдвое меньше); размер узора на карте тот же
+    gl.setTextures(Object.fromEntries(TEX_LAYERS.map((k, i) => [k, imgs[i]])), coarse ? [768, 1152] : [1024, 1536]);
     const err = gl.gl.getError();
     if (err) throw new Error(`WebGL ошибка ${err}`);
     const updater = new ChunkUpdater(fields);
@@ -59,11 +61,18 @@ export async function startTerrain(view, world) {
         queued = false;
         const r = updater.flush();
         gl.apply(r);
+        gl.trees?.changed();
         view.terrainChanged(r);
       });
     });
     gl.onLost = () => { view.setTerrain(null, null); canvas.remove(); };
     view.setTerrain(gl, (X, Y) => heightAt(store, X, Y), store);
+    // деревья: до готовности — слой леса на 2D-холсте; при ошибке он и остаётся
+    Promise.all([loadTrees(), loadTreeImages()]).then(([layer, images]) => {
+      if (!layer || gl.lost) return;
+      gl.trees = new GLTrees(gl.gl, layer, store, images, !!coarse);
+      view.invalidate(true);
+    }).catch((e) => console.warn('Деревья WebGL не запустились, рисует 2D-холст:', e));
     const system = { gl, store, fields, updater, buildMs: data.ms, readyMs: Math.round(performance.now() - t0) };
     status(`ландшафт: данные ${data.ms} мс, готов через ${system.readyMs} мс`);
     return system;

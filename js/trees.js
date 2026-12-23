@@ -19,21 +19,21 @@ export const TREES = {
     text: L('A long-lived broadleaf tree with a broad crown and deeply lobed leaves. Its hard, heavy wood is prized for building and barrels, and its acorns feed pigs and game.',
       'Довговічне листяне дерево з широкою кроною та глибоко лопатевим листям. Його тверду й важку деревину цінують для будівництва та бочок, а жолуді годують свиней і дичину.',
       'Долговечное лиственное дерево с широкой кроной и глубоко лопастными листьями. Его твёрдую тяжёлую древесину ценят для строительства и бочек, а жёлуди кормят свиней и дичь.'),
-    tmin: -35, tmax: 38, surfaces: ['plain', 'meadow', 'clay'], north: -1,
+    tmin: -35, tmax: 38, surfaces: ['plain', 'meadow'], north: -1,
   },
   birch: {
     name: L('Birch', 'Береза', 'Берёза'),
     text: L('A fast-growing, short-lived tree with white bark and small light leaves, one of the first to settle open ground. Its wood burns well, and its bark gives tar and serves for small vessels.',
       'Швидкоросле недовговічне дерево з білою корою та дрібним світлим листям, одне з перших заселяє відкриту землю. Його деревина добре горить, а з кори роблять дьоготь і невеликий посуд.',
       'Быстрорастущее недолговечное дерево с белой корой и мелкими светлыми листьями, одним из первых заселяет открытую землю. Его древесина хорошо горит, а из коры делают дёготь и небольшую посуду.'),
-    tmin: -45, tmax: 30, surfaces: ['plain', 'meadow', 'clay'], north: 0.6,
+    tmin: -45, tmax: 30, surfaces: ['plain', 'meadow'], north: 0.6,
   },
   pine: {
     name: L('Pine', 'Сосна', 'Сосна'),
     text: L('A hardy conifer with long needles and orange bark high on the trunk. Its straight, resinous trunks give masts, beams and pitch.',
       'Витривале хвойне дерево з довгою хвоєю та помаранчевою корою вгорі стовбура. Його прямі смолисті стовбури дають щогли, балки та смолу.',
       'Выносливое хвойное дерево с длинной хвоей и оранжевой корой в верхней части ствола. Его прямые смолистые стволы дают мачты, балки и смолу.'),
-    tmin: -50, tmax: 38, surfaces: ['plain', 'meadow', 'clay'], north: 1,
+    tmin: -50, tmax: 38, surfaces: ['plain', 'meadow'], north: 1,
   },
 };
 export const TREE_KEYS = Object.keys(TREES);
@@ -57,6 +57,8 @@ export const spriteUrl = (k) => `/textures/trees/${k}_single.webp`;
 export const groupUrl = (k) => `/textures/trees/${k}_groups.webp`;
 /** Ширина ячейки группы к её высоте (tools/trees_sprites.py: GW / CELL). */
 export const GROUP_ASPECT = 340 / 280;
+/** Высота ячейки группы на карте, инь (до разброса ±12 %), и где в ней основание стволов (доля сверху). */
+export const GROUP_SIZE = 1.75, GROUP_BASE = 0.97;
 export const stageUrl = (k, stage) => `/field-photos/trees/${k}_${stage}.webp`;
 export const forestUrl = (k) => `/field-photos/trees/${k}_forest.webp`;
 /** Фото леса вместо фото поверхности: для зрелых, высоких и древних деревьев. */
@@ -104,13 +106,14 @@ export async function decodeTrees(meta, bytes) {
 export function treeSprites(x, y, t) {
   return [{
     dx: (rnd(x, y, 10) - 0.5) * 0.6, dy: (rnd(x, y, 11) - 0.5) * 0.5, // разброс, чтобы не было рядов
-    size: 1.75 * (0.88 + 0.24 * rnd(x, y, 12)),
+    size: GROUP_SIZE * (0.88 + 0.24 * rnd(x, y, 12)),
     flip: rnd(x, y, 13) < 0.5,
-    stage: t.stage, col: t.count - 1, base: 0.97,
+    stage: t.stage, col: t.count - 1, base: GROUP_BASE,
   }];
 }
 
-function rnd(x, y, s) {
+/** Случайное число 0…1 клетки; то же считает шейдер деревьев (js/terrain/gltrees.js). */
+export function rnd(x, y, s) {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b1);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;

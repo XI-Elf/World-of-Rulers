@@ -150,6 +150,9 @@ const dMeadow = bfs((i) => SURF[i] === 'meadow' && LAND[i], 8); // лес отс
 console.log('расстояния', Date.now() - t0, 'мс');
 
 // ---------- пригодность и сообщество ----------
+// На скалах и на глине деревья не растут (автор, 23.12.2026). Пригодность ниже считается как раньше, чтобы
+// леса на остальных местах остались на своих клетках; деревья с этих клеток убираются при записи.
+const BARE = new Set(['rock', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay']);
 const STONE = new Set(['granite', 'basalt', 'limestone', 'sandstone']);
 const suit = new Float32Array(N), comm = new Int8Array(N).fill(-1), cap = new Uint8Array(N).fill(4);
 const X = (i) => { const y = (i / w) | 0; return i - y * w + 0.5 * (y & 1); };
@@ -245,6 +248,7 @@ function standStage(x, y) {
   for (let s = 0; s < STAGE_CUM.length; s++) if (a < STAGE_CUM[s]) return s + 1;
   return 6;
 }
+const NB = new Int32Array(6);
 const stat = { forest: 0, lone: 0, bySurf: {}, bySp: {}, byStage: [0, 0, 0, 0, 0, 0, 0, 0], byComm: {}, landBySurf: {} };
 for (let i = 0; i < N; i++) {
   if (!LAND[i]) continue;
@@ -271,7 +275,9 @@ for (let i = 0; i < N; i++) {
   // сухостой и ветровал: ~6 % деревьев
   const dead = r01(xx, yy, SEED + 61) < 0.035 || fbm(x, y, 11, 2, SEED + 62) > 0.36;
   let sp = pickSpecies(i, x, y, stage);
-  if (!sp) continue;
+  if (!sp || BARE.has(s)) continue;
+  // рядом со скалой или глиной — одно дерево посередине клетки: группа шире гекса, её края стояли бы на камне
+  if (count > 1) { const n = nbrs(i, NB); for (let k = 0; k < n; k++) if (BARE.has(SURF[NB[k]]) && LAND[NB[k]]) { count = 1; break; } }
   if (LIFE_MAX[sp] && stage > LIFE_MAX[sp] && r01(xx, yy, SEED + 71) > 0.1) stage = LIFE_MAX[sp];
   if (dead && stage >= 3) stage = 7;
   spOut[i] = SP_IDX[sp];
