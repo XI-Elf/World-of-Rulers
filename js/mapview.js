@@ -4,7 +4,7 @@
 
 import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf } from './settlements.js';
 import { hexCenter, hexAt, ROW_H } from './coords.js';
-import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
+import { loadTexture, ORE_TEXTURES, ORE_ALPHA, TILE_YIN } from './textures.js';
 import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
@@ -35,10 +35,8 @@ const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружн�
 // названия поселений, пунктир границы и круг района влияния — с этого масштаба (пикселей на инь)
 const LABEL_MIN = 1.4;
 const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI / 3) * HEX_R, Math.sin(Math.PI / 6 + k * Math.PI / 3) * HEX_R]);
-// Рисованные текстуры поверхности заливаются узором в мировых координатах, в полном
-// разрешении. Размер пикселя текстуры в мире подбирается под масштаб степенью двойки так,
-// чтобы на экране он был не больше одного физического пикселя: текстура чёткая при любом
-// зуме, в том числе на самом крупном (там — 1/256 иня на пиксель текстуры).
+// Рисованные текстуры поверхности заливаются узором постоянного размера в инях (TILE_YIN), как на
+// ландшафте WebGL: при зуме рисунок не меняется, только становится мельче.
 const TEX_KINDS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay', ...ORE_TEXTURES];
 const STYLE = {
   land: '#cfc48a',
@@ -55,7 +53,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // пиксель картинки (плитка ≈ 16 × 24 иня), поэтому рисунок не смещается при приближении.
 export const MAX_SCALE = 120, ZOOM_STEP = 1.6;
 export const ORE_MIN_SCALE = MAX_SCALE / ZOOM_STEP ** 3;
-/** С какого приближения деревья рисуются по одному (группы атласа); дальше — слой леса картинкой. */
+/** Без WebGL: с какого приближения деревья рисуются по одному; дальше — слой леса картинкой. */
 const TREE_SPRITE_SCALE = 9;
 // цвет кроны породы на дальних приближениях (по атласам, приглушён как деревья)
 const FOREST_RGB = { oak: [78, 96, 42], birch: [122, 136, 66], pine: [70, 84, 46] };
@@ -112,6 +110,13 @@ function pathOf(geom) {
   return p;
 }
 
+/** Рамка геометрии: [x0, y0, x1, y1]. */
+function boxOf(geom) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of geom.coordinates.flat(geom.type === 'MultiPolygon' ? 2 : 1)) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+  return b;
+}
+
 export class MapView {
   constructor(canvas, { grid, surface, objects, relief }) {
     this.canvas = canvas;
@@ -125,10 +130,11 @@ export class MapView {
     this.onPick = () => {};
     this.#prepare(surface, objects);
     this.relief = new Image();
-    this.relief.onload = () => this.invalidate();
+    this.relief.onload = () => { if (!this.terrain) this.invalidate(); };
     // текстуры подгружаются в фоне; пока их нет — сплошные цвета STYLE
     this.tiles = {};
-    for (const k of TEX_KINDS) loadTexture(k).then((t) => { if (t) { this.tiles[k] = t; this.invalidate(); } }).catch(() => {});
+    // одна перерисовка на все сразу: каждая стоит сотни миллисекунд, пока карту рисует 2D-холст
+    Promise.all(TEX_KINDS.map((k) => loadTexture(k).then((t) => { if (t) this.tiles[k] = t; }).catch(() => {}))).then(() => { if (!this.terrain) this.invalidate(); });
     this.relief.src = relief;
     this.#bind();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -159,7 +165,7 @@ export class MapView {
         if (d) this.deposits.push({ ...d, path });
         // но сама руда видна на карте неприметным рисунком — её ищут глазами
         const ore = oreOf(p);
-        if (ore) this.ores.push({ kind: `ore_${ore}`, path, center: p.center });
+        if (ore) this.ores.push({ kind: `ore_${ore}`, path, box: boxOf(f.geometry) });
       }
     }
     // объекты (здания и т. п.) — отдельный слой, грузится кусками по мере приближения
@@ -329,7 +335,7 @@ export class MapView {
       const now = performance.now();
       if (moving && this.lastPaint && now - this.lastPaint < 200) this.terrain.adapt(now - this.lastPaint);
       this.lastPaint = now;
-      this.terrain.render(cam, W, H);
+      this.terrain.render(cam, W, H, !c.trees);
       ctx.clearRect(0, 0, W, H);
     } else { ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H); }
     ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
@@ -347,7 +353,7 @@ export class MapView {
     const main = this.ctx;
     this.ctx = canvas.getContext('2d'); this._vw = w; this._vh = h;
     try { this.#paintScene(); } finally { this.ctx = main; this._vw = this._vh = undefined; }
-    this.cache = { canvas, w, h, cam: { ...this.cam }, dirty: false };
+    this.cache = { canvas, w, h, cam: { ...this.cam }, dirty: false, trees: this.treesOnCanvas };
     this.stats = (this.stats || 0) + 1; // число полных перерисовок (для замеров)
   }
 
@@ -355,26 +361,29 @@ export class MapView {
   #fillOf(ctx, kind, color) {
     const tile = this.tiles[kind];
     if (!tile) return color;
+    // уменьшенная копия под масштаб (плитка на экране не мельче рисунка вдвое), размер в мире тот же
+    const lv = clamp(Math.floor(Math.log2(tile.naturalWidth / (TILE_YIN[0] * 1.415 * this.cam.s * pixelRatio()))), 0, 8);
     let pats = this.patterns.get(ctx);
     if (!pats) { pats = {}; this.patterns.set(ctx, pats); }
-    if (!pats[kind]) {
-      const p = ctx.createPattern(tile, 'repeat');
+    const key = `${kind}/${lv}`;
+    if (!pats[key]) {
+      const [w, h] = [1024 >> lv, 1536 >> lv], c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high'; g.drawImage(tile, 0, 0, w, h);
+      const p = ctx.createPattern(c, 'repeat');
       if (!p || typeof p.setTransform !== 'function' || typeof DOMMatrix === 'undefined') return color;
-      pats[kind] = { p, scale: 0 };
+      // ось y мира смотрит вверх — отражаем, чтобы текстура не была вверх ногами
+      p.setTransform(new DOMMatrix([(TILE_YIN[0] * 1.415) / w, 0, 0, -(TILE_YIN[1] * 1.415) / h, 0, 0]));
+      pats[key] = p;
     }
-    const e = pats[kind];
-    if (e.scale !== this.texScale) { // ось y мира смотрит вверх — отражаем, чтобы текстура не была вверх ногами
-      e.p.setTransform(new DOMMatrix([this.texScale, 0, 0, -this.texScale, 0, 0]));
-      e.scale = this.texScale;
-    }
-    return e.p;
+    return pats[key];
   }
 
   #paintScene() {
     const { ctx, cam } = this, dpr = pixelRatio(), s = cam.s;
     const W = this.W, H = this.H;
     this.patterns ||= new WeakMap(); // узоры привязаны к контексту холста
-    this.texScale = 2 ** Math.floor(Math.log2(1 / (s * dpr))); // инь на пиксель текстуры
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.terrain) { // поверхность рисует WebGL; здесь — только слои поверх
       ctx.clearRect(0, 0, W, H);
@@ -477,21 +486,31 @@ export class MapView {
 
   /** Руды видны только вблизи: на наибольшем приближении и ещё три нажатия «−» от него. */
   #paintOres(ctx) {
+    this.oresSeen = false;
     if (!this.land || !this.ores.length) return;
     const k = smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s);
     if (k <= 0.01) return;
     this.orePats ||= new WeakMap();
     ctx.save();
     ctx.clip(this.land, 'evenodd'); // мягкий край не заходит в море и озёра
-    const [ox0, oy0, ox1, oy1] = this.#visible(120);
+    const [ox0, oy0, ox1, oy1] = this.#visible(3);
     for (const o of this.ores) {
-      const [cx, cy] = o.center;
-      if (cx < ox0 || cx > ox1 || cy < oy0 || cy > oy1) continue;
+      if (o.box[2] < ox0 || o.box[0] > ox1 || o.box[3] < oy0 || o.box[1] > oy1) continue;
+      this.oresSeen = true;
       const fill = this.#orePattern(ctx, o.kind);
       if (!fill) continue;
       ctx.strokeStyle = fill;
       for (const [w, a] of [[6, 0.25], [3, 0.5]]) { ctx.globalAlpha = a * ORE_ALPHA * k; ctx.lineWidth = w; ctx.stroke(o.path); }
       ctx.globalAlpha = ORE_ALPHA * k; ctx.fillStyle = fill; ctx.fill(o.path, 'evenodd');
+    }
+    // на реке рисунка руды нет (автор, 23.12.2026): вырезаем русла, кромка мягкая. На 2D-карте реки
+    // рисуются поверх руд, а здесь под этим холстом — ландшафт WebGL с готовой водой
+    if (this.terrain && this.oresSeen) {
+      ctx.globalCompositeOperation = 'destination-out'; ctx.strokeStyle = '#000';
+      for (const [w, a] of [[1.2, 0.4], [0.8, 0.6], [0.4, 1]]) {
+        ctx.globalAlpha = a;
+        for (const r of this.rivers) if (!r.dry) { ctx.lineWidth = r.width + w; ctx.stroke(r.path); }
+      }
     }
     ctx.restore();
   }
@@ -499,9 +518,14 @@ export class MapView {
   /** Деревья (js/trees.js): на клетке — группа атласа из 1–4 деревьев одного возраста (столбец — число
    *  деревьев, строка — стадия), сдвиг и зеркало из treeSprites. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
+    this.treesOnCanvas = false;
+    // деревья рисует WebGL (js/terrain/gltrees.js); здесь — только когда видны руды (они на этом холсте,
+    // а деревья должны их заслонять) или когда картинки WebGL уже мелки для такого приближения
+    const gl = this.terrain?.trees;
+    if (gl && !this.oresSeen && this.cam.s * pixelRatio() <= gl.maxScale) return;
     // деревья видны на любом приближении (автор, 23.12.2026): издали — слой леса одной картинкой
     // (полгекса на пиксель, цвет породы, густота — прозрачностью), ближе — отдельные группы деревьев
-    const far = 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
+    const far = gl ? 0 : 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
     if (far > 0.01) this.#paintForestLayer(ctx, far);
     const st = this.treeStore || this.treeFallback;
     if (!st) return;
@@ -515,7 +539,9 @@ export class MapView {
         img.src = groupUrl(key);
       }
     }
-    const [ax, ay, bx, by] = this.#visible(1.5);
+    if (gl && TREE_KEYS.some((key) => !this.treeImgs[key])) return; // картинки ещё грузятся — пока рисует WebGL
+    this.treesOnCanvas = true;
+    const [ax, ay, bx, by] = this.#visible(2.5);
     const y0 = Math.max(0, Math.floor(ay / ROW_H)), y1 = Math.min(st.h - 1, Math.ceil(by / ROW_H));
     const x0 = Math.max(0, Math.floor(ax) - 1), x1 = Math.min(st.w - 1, Math.ceil(bx) + 1);
     const base = ctx.getTransform(); // мировые координаты, как у остальных слоёв
@@ -784,7 +810,7 @@ export class MapView {
       }
       if ((e.pointerType || 'mouse') === 'mouse') { // наведение — только мышью: на сенсоре его нет
         const h = hexUnder(p);
-        if (!this.hover || h.x !== this.hover.x || h.y !== this.hover.y) { this.hover = h; this.onHover(h); this.draw(); }
+        if (!this.hover || h.x !== this.hover.x || h.y !== this.hover.y) { this.hover = h; this.onHover(h); } // только подпись: сама карта от наведения не меняется
       }
     });
 
@@ -813,7 +839,7 @@ export class MapView {
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
     c.addEventListener('pointerleave', (e) => {
-      if ((e.pointerType || 'mouse') === 'mouse' && !this.pointers.size) { this.hover = null; this.onHover(null); this.draw(); }
+      if ((e.pointerType || 'mouse') === 'mouse' && !this.pointers.size) { this.hover = null; this.onHover(null); }
     });
     c.addEventListener('contextmenu', (e) => e.preventDefault()); // долгое нажатие — прицел, а не меню
     c.addEventListener('wheel', (e) => {

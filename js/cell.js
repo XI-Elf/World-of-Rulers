@@ -18,7 +18,7 @@ import { drawTopo } from './topomap.js';
 import { ownerOf, influenceOf, whyNot } from './settlements.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
-import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
+import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -135,7 +135,7 @@ function drawMini(world, x, y, w) {
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null, tree = null, square = false) {
+function drawField(terrain, x, y, bank, photo = null, square = false) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
@@ -152,7 +152,7 @@ function drawField(terrain, x, y, bank, photo = null, tree = null, square = fals
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
-      ${square ? fieldSquare(x, y) : tree ? fieldTrees(tree, x, y) : ''}
+      ${square ? fieldSquare(x, y) : ''}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
     </g>
@@ -176,20 +176,6 @@ function fieldSquare(x, y) {
     }
   }
   return `<g transform="translate(0 .1)"><title>${t('bld.square')}</title><ellipse rx="${RX + 0.12}" ry="${f((RX + 0.12) * FLAT)}" fill="#3b3226" fill-opacity=".8" filter="url(#tree-blur)"/>${stones}</g>`;
-}
-
-// Деревья клетки поверх фото почвы на большом гексе (автор: «гекс должен показывать фото дерева», 23.12.2026):
-// столько деревьев стадии, сколько на клетке (1–4), высота — по стадии, с севера на юг; у каждого тень.
-const FIELD_TREE_H = [0.1, 0.24, 0.42, 0.56, 0.64, 0.7, 0.6];
-const FIELD_TREE_AT = [[[0, 0.45]], [[-0.75, 0.25], [0.7, 0.65]], [[0, -0.05], [-0.85, 0.7], [0.85, 0.75]], [[-0.6, -0.1], [0.65, 0.05], [-0.9, 0.95], [0.75, 1.0]]];
-function fieldTrees(tree, x, y) {
-  const H = FIELD_H * FIELD_TREE_H[tree.stage - 1], url = stageUrl(tree.species, tree.stage);
-  return FIELD_TREE_AT[tree.count - 1].map(([tx, ty], i) => {
-    const s = 0.9 + 0.2 * hash01(x, y, 70 + i), h = H * s, bx = tx + (hash01(x, y, 80 + i) - 0.5) * 0.2, by = ty;
-    const flip = hash01(x, y, 90 + i) < 0.5 ? ` transform="matrix(-1 0 0 1 ${(2 * bx).toFixed(3)} 0)"` : '';
-    const shadow = tree.stage > 2 ? `<ellipse cx="${(bx + h * 0.08).toFixed(3)}" cy="${by.toFixed(3)}" rx="${(h * 0.32).toFixed(3)}" ry="${(h * 0.09).toFixed(3)}" fill="#1e200c" fill-opacity="0.35" filter="url(#tree-blur)"/>` : '';
-    return `${shadow}<image href="${url}" x="${(bx - h).toFixed(3)}" y="${(by - h).toFixed(3)}" width="${(2 * h).toFixed(3)}" height="${h.toFixed(3)}" preserveAspectRatio="xMidYMax meet"${flip}/>`;
-  }).join('');
 }
 
 // Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
@@ -311,12 +297,13 @@ if (cell) {
   };
   render();
   // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
-  // зрелый, высокий или древний сомкнутый лес (3–4 дерева) — фото леса породы вместо фото поверхности
-  // (руда в домене важнее); редкие деревья на скалах и у опушки фото поверхности не заменяют
-  const forest = a && a.tree && FOREST_PHOTO_STAGES.has(a.tree.stage) && a.tree.count >= 3 ? forestUrl(a.tree.species) : null;
-  // иначе деревья клетки рисуются поверх фото почвы
-  const fieldTree = a && a.tree && !forest ? a.tree : null;
-  const field = () => drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : forest, fieldTree, world.settlements.some((s) => s.x === x && s.y === y));
+  // клетка с деревьями — фото её породы и возраста (автор, 23.12.2026); руда в домене важнее,
+  // а в центре поселения стоит площадь, под ней остаётся фото почвы
+  const field = () => {
+    const square = world.settlements.some((s) => s.x === x && s.y === y);
+    const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !square ? fieldTreeUrl(a.tree.species, a.tree.stage) : null;
+    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, square);
+  };
   field();
   people.then(([map, me]) => {
     Object.assign(world, { settlements: map.settlements, total: map.total, me });
