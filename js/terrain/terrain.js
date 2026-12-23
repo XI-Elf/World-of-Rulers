@@ -100,5 +100,6 @@ export async function startTreeCells(view, world) {
     const data = await buildData(world.grid.w, world.grid.h);
     const { store } = restore(data, world.sfc);
     view.setTreeFallback(store);
+    status(`2D-карта; гексы для деревьев: данные ${data.ms} мс, готовы на ${Math.round(performance.now())} мс от открытия страницы`);
   } catch (e) { console.warn('Гексы для деревьев не построились:', e); }
 }
