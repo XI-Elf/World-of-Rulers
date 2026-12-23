@@ -60,3 +60,16 @@ test('loadTrees: загружает и распаковывает слой', asy
     assert.deepEqual(Array.from(l.sp.subarray(0, 1000)), Array.from(layer.sp.subarray(0, 1000)));
   } finally { globalThis.fetch = saved; }
 });
+
+test('дальние деревья: кучками по лесу, не на воде, одни и те же при повторе', async () => {
+  const { farTrees } = await import('../js/trees.js');
+  const RH = Math.sqrt(3) / 2;
+  // лес в квадрате 0..200 × 0..200, вода при x > 150
+  const at = (x, y) => (x >= 0 && x < 200 && y >= 0 && y < 200 && x <= 150 ? { species: 'oak', stage: 5, count: 4 } : null);
+  const land = (x) => x <= 150;
+  const a = farTrees(0, 0, 200, 200 * RH, 4, RH, at, land, 8);
+  const b = farTrees(0, 0, 200, 200 * RH, 4, RH, at, land, 8);
+  assert.deepEqual(a, b);
+  assert.ok(a.length > 500, `${a.length}`);
+  for (const t of a) assert.ok(t.X <= 150 - 3 + 1, `дерево у воды: ${t.X}`); // центр клетки + полгекса сдвига ряда
+});

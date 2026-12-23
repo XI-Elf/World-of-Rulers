@@ -4,7 +4,7 @@
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
-import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer } from './trees.js';
+import { treeAt, treeSprites, groupUrl, spriteUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer, farTrees } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
 let floorImg = null;
@@ -81,6 +81,19 @@ function buildForestCanvas(l) {
   }
   g.putImageData(img, 0, 0);
   return c;
+}
+// дальние деревья: шаг решётки и высота взрослого дерева на экране, css-пиксели
+const FAR_STEP_PX = 6, FAR_TREE_PX = 15;
+/** Атлас одиночных деревьев (1 × 7), уменьшенный ступенями до ячейки cell px — мелкие деревца без ряби. */
+function shrinkSingles(img, cell) {
+  let src = img, w = img.naturalWidth;
+  while (w / 2 > cell) {
+    w = Math.max(cell, Math.round(w / 2));
+    const c = document.createElement('canvas'); c.width = w; c.height = w * 7;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, w, w * 7); src = c;
+  }
+  return src;
 }
 const ORE_TEX_SCALE = 1 / 64;
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
@@ -488,10 +501,10 @@ export class MapView {
   /** Деревья (js/trees.js): на клетке — группа атласа из 1–4 деревьев одного возраста (столбец — число
    *  деревьев, строка — стадия), сдвиг и зеркало из treeSprites. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
-    // деревья видны на любом приближении (автор, 23.12.2026): издали — слой леса одной картинкой
-    // (полгекса на пиксель, цвет породы, густота — прозрачностью), ближе — отдельные группы деревьев
+    // деревья видны на любом приближении (автор, 23.12.2026): издали — мелкие отдельные деревца кучками
+    // (#paintFarTrees), ближе — группы атласа на каждой клетке; слой леса картинкой — лишь тёмная подложка
     const far = 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
-    if (far > 0.01) this.#paintForestLayer(ctx, far);
+    if (far > 0.01) { this.#paintForestLayer(ctx, far * 0.35); this.#paintFarTrees(ctx, far); }
     const st = this.treeStore || this.treeFallback;
     if (!st) return;
     const k = smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
@@ -541,6 +554,41 @@ export class MapView {
       ctx.setTransform(base);
       ctx.translate(X, Y); ctx.scale(p.flip ? -1 : 1, -1);
       ctx.drawImage(img, p.col * cw, (p.stage - 1) * ch, cw, ch, -SW / 2, -S * p.base, SW, S);
+    }
+    ctx.restore();
+  }
+
+  #paintFarTrees(ctx, alpha) {
+    const st = this.treeStore || this.treeFallback;
+    if (!st) return;
+    if (!this.farImgs) {
+      this.farImgs = {};
+      for (const key of TREE_KEYS) {
+        const img = new Image();
+        img.onload = () => { this.farImgs[key] = shrinkSingles(img, 64); this.invalidate(); };
+        img.src = spriteUrl(key);
+      }
+    }
+    const s = this.cam.s;
+    const B = 2 ** Math.ceil(Math.log2(FAR_STEP_PX / s)); // шаг решётки, гексов
+    const [ax, ay, bx, by] = this.#visible(FAR_TREE_PX / s);
+    const at = (x, y) => (x < 0 || y < 0 || x >= st.w || y >= st.h ? null : treeAt(x, y, st.surface(x, y), st.water(x, y), st.shore(x, y)));
+    const land = (x, y) => x >= 0 && y >= 0 && x < st.w && y < st.h && !!st.surface(x, y) && !st.water(x, y);
+    const list = farTrees(ax, ay, bx, by, B, ROW_H, at, land, FAR_TREE_PX / s);
+    list.sort((a, b) => b.Y - a.Y); // вид под 45°: южные заслоняют северные
+    const base = ctx.getTransform();
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    for (const t of list) {
+      const img = this.farImgs[t.species];
+      if (!img) continue;
+      const h = STAGE_H[t.stage - 1];
+      // высота дерева на экране: взрослое — FAR_TREE_PX, ростки мельче, но различимы
+      const px = FAR_TREE_PX * (0.35 + 0.65 * h / 0.94), S = px / h / s, c = img.width;
+      ctx.setTransform(base);
+      ctx.translate(t.X, t.Y); ctx.scale(t.flip ? -1 : 1, -1);
+      ctx.drawImage(img, 0, (t.stage - 1) * c, c, c, -S / 2, -S * 0.97, S, S);
     }
     ctx.restore();
   }
