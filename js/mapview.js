@@ -4,7 +4,7 @@
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
-import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H } from './trees.js';
+import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
 let floorImg = null;
@@ -52,6 +52,36 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // пиксель картинки (плитка ≈ 16 × 24 иня), поэтому рисунок не смещается при приближении.
 export const MAX_SCALE = 120, ZOOM_STEP = 1.6;
 export const ORE_MIN_SCALE = MAX_SCALE / ZOOM_STEP ** 3;
+/** С какого приближения деревья рисуются по одному (группы атласа); дальше — слой леса картинкой. */
+const TREE_SPRITE_SCALE = 9;
+// цвет кроны породы на дальних приближениях (по атласам, приглушён как деревья)
+const FOREST_RGB = { oak: [78, 96, 42], birch: [122, 136, 66], pine: [70, 84, 46] };
+function buildForestCanvas(l) {
+  const W = Math.ceil(l.w / 2), H = Math.ceil(l.h / 2);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
+  const acc = new Float32Array(W * H * 4);
+  for (let y = 0; y < l.h; y++) {
+    const row = H - 1 - (y >> 1);
+    for (let x = 0; x < l.w; x++) {
+      const i = y * l.w + x, sp = l.sp[i];
+      if (!sp) continue;
+      const rgb = FOREST_RGB[l.species[sp - 1]] || [80, 96, 50], cnt = (l.sc[i] & 3) + 1, st = (l.sc[i] >> 2) + 1;
+      const a = Math.min(1, (0.2 + 0.2 * cnt) * (st <= 2 ? 0.45 : st === 7 ? 0.6 : 1));
+      const v = 0.85 + 0.3 * (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296; // крапчатость крон
+      const o = (row * W + (x >> 1)) * 4;
+      acc[o] += rgb[0] * v * a; acc[o + 1] += rgb[1] * v * a; acc[o + 2] += rgb[2] * v * a; acc[o + 3] += a;
+    }
+  }
+  for (let p = 0; p < W * H; p++) {
+    const a = acc[p * 4 + 3];
+    if (!a) continue;
+    d[p * 4] = acc[p * 4] / a; d[p * 4 + 1] = acc[p * 4 + 1] / a; d[p * 4 + 2] = acc[p * 4 + 2] / a;
+    d[p * 4 + 3] = Math.min(255, (a / 4) * 255 * 0.95);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
 const ORE_TEX_SCALE = 1 / 64;
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
 // больше по площади, а разница на глаз не видна.
@@ -458,9 +488,13 @@ export class MapView {
   /** Деревья (js/trees.js): на клетке — группа атласа из 1–4 деревьев одного возраста (столбец — число
    *  деревьев, строка — стадия), сдвиг и зеркало из treeSprites. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
+    // деревья видны на любом приближении (автор, 23.12.2026): издали — слой леса одной картинкой
+    // (полгекса на пиксель, цвет породы, густота — прозрачностью), ближе — отдельные группы деревьев
+    const far = 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
+    if (far > 0.01) this.#paintForestLayer(ctx, far);
     const st = this.treeStore || this.treeFallback;
     if (!st) return;
-    const k = smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s);
+    const k = smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
     if (k <= 0.01) return;
     if (!this.treeImgs) {
       this.treeImgs = {};
@@ -479,7 +513,7 @@ export class MapView {
     const list = [], floor = [];
     for (let y = y1; y >= y0; y--) {
       for (let x = x0; x <= x1; x++) {
-        const tr = treeAt(x, y, st.surface(x, y), st.water(x, y));
+        const tr = treeAt(x, y, st.surface(x, y), st.water(x, y), st.shore(x, y));
         if (!tr || !this.treeImgs[tr.species]) continue;
         const c = hexCenter(x, y);
         floor.push(c.X, c.Y, tr.count);
@@ -508,6 +542,22 @@ export class MapView {
       ctx.translate(X, Y); ctx.scale(p.flip ? -1 : 1, -1);
       ctx.drawImage(img, p.col * cw, (p.stage - 1) * ch, cw, ch, -SW / 2, -S * p.base, SW, S);
     }
+    ctx.restore();
+  }
+
+  /** Слой леса для дальних приближений: картинка, где пиксель — два гекса по ширине и два ряда. */
+  #paintForestLayer(ctx, alpha) {
+    const l = treeLayer();
+    if (!l) return;
+    if (!this.forestCanvas) this.forestCanvas = buildForestCanvas(l);
+    const c = this.forestCanvas, base = ctx.getTransform();
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = true;
+    ctx.setTransform(base);
+    const HY = c.height * 2 * ROW_H;
+    ctx.translate(0, HY); ctx.scale(1, -1); // строка 0 картинки — север
+    ctx.drawImage(c, 0, 0, c.width * 2, HY);
     ctx.restore();
   }
 

@@ -24,6 +24,7 @@ test('нет деревьев на воде, лугу, мраморе и сух�
     if (!layer.sp[i]) continue;
     n++;
     assert.ok(s && !water, `дерево на воде, клетка ${i}`);
+    assert.equal(cells[i] >> 6, 0, `дерево на береге или побережье, клетка ${i}`);
     assert.ok(!bad.has(s), `дерево на «${s}», клетка ${i}`);
     assert.ok(TREES[layer.species[layer.sp[i] - 1]], 'неизвестная порода');
     const c = layer.sc[i];

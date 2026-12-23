@@ -169,9 +169,10 @@ for (let i = 0; i < N; i++) {
   else if (STONE.has(s)) { u = 0.45; k = C.rockpine; cap[i] = 2; }
   else if (s === 'steppe') { if (dRiver[i] <= 3) { u = 0.75 - dRiver[i] * 0.12; k = C.ravine; cap[i] = 3; } }
   // meadow, marble, drybed — без леса
-  if (sh === 'bank' && s !== 'meadow' && s !== 'steppe') { u = Math.max(u, 0.9); k = C.floodplain; }
-  else if (sh === 'bank' && s === 'steppe') { u = 0.8; k = C.ravine; cap[i] = 3; }
-  else if (sh === 'coast') { u *= s === 'sand' ? 0.6 : 0.3; cap[i] = Math.min(cap[i], 2); }
+  // на береге и побережье деревьев нет (автор, 23.12.2026: «деревья на воде не должны быть, ровно как на
+  // берегу и побережье»); пойменный лес — со второго гекса от реки или озера
+  if (sh) { u = 0; k = -1; }
+  else if ((s === 'plain' || s === 'clay') && dRiver[i] <= 3) k = C.floodplain;
   if (!u || k < 0) continue;
   // горные пояса: выше ~600 м — бук, выше ~1000 м — ель и пихта (в Карпатах так); на скалах — сосна
   if (k !== C.rockpine && k !== C.floodplain) {

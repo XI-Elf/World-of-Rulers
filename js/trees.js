@@ -103,7 +103,7 @@ export async function decodeTrees(meta, bytes) {
  */
 export function treeSprites(x, y, t) {
   return [{
-    dx: (rnd(x, y, 10) - 0.5) * 0.24, dy: (rnd(x, y, 11) - 0.5) * 0.2,
+    dx: (rnd(x, y, 10) - 0.5) * 0.6, dy: (rnd(x, y, 11) - 0.5) * 0.5, // разброс, чтобы не было рядов
     size: 1.75 * (0.88 + 0.24 * rnd(x, y, 12)),
     flip: rnd(x, y, 13) < 0.5,
     stage: t.stage, col: t.count - 1, base: 0.97,
@@ -120,15 +120,19 @@ function rnd(x, y, s) {
 /** Высота дерева стадии, доля ячейки (tools/trees_sprites.py: HEIGHT × TOP) — для тени на земле. */
 export const STAGE_H = [0.07, 0.2, 0.45, 0.72, 0.87, 1, 0.8].map((v) => v * 0.94);
 
+/** Загруженный слой (или null): для карты на дальних приближениях. */
+export const treeLayer = () => layer;
+
 /** Для тестов: подставить готовый слой. */
 export function setTreeLayer(l) { layer = l; }
 
 /**
- * Деревья на клетке или null. surface — тип поверхности клетки; water — вода клетки (если есть).
+ * Деревья на клетке или null. surface — тип поверхности клетки; water — вода клетки (если есть);
+ * shore — побережье/берег: там деревьев нет.
  * Ответ: { species, stage (1–7), count (1–4) }.
  */
-export function treeAt(x, y, surface, water = null) {
-  if (!layer || !surface || water || x < 0 || y < 0 || x >= layer.w || y >= layer.h) return null;
+export function treeAt(x, y, surface, water = null, shore = null) {
+  if (!layer || !surface || water || shore || x < 0 || y < 0 || x >= layer.w || y >= layer.h) return null;
   const i = y * layer.w + x, s = layer.sp[i];
   if (!s) return null;
   const species = layer.species[s - 1];

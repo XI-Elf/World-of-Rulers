@@ -11,6 +11,7 @@ import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
 import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
+import { encUrl, firstSentence } from './enctree.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
@@ -61,7 +62,7 @@ function terrainAt(world, x, y) {
     });
     shore = shoreKind(a, around);
   }
-  a.tree = treeAt(x, y, a.surface, a.water); // деревья — объекты поверх поверхности (js/trees.js)
+  a.tree = treeAt(x, y, a.surface, a.water, shore); // деревья — объекты поверх поверхности (js/trees.js)
   return { terrain: shore || terrainOf(a), a };
 }
 
@@ -186,17 +187,17 @@ function info(world, x, y, terrain, a, w) {
     for (const d of a.deposits) det.push(`${t('mining')}${d.resources.map((r) => esc(RESOURCE_NAMES[r])).join(', ')} <span class="dim">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span>`);
     // дерево растёт над почвой: его блок — первым (автор, 23.12.2026)
     if (a.tree) {
-      const sp = TREES[a.tree.species], n = a.tree.count;
+      // как в правом меню Lands of Lords (образец автора, 23.12.2026): без фото, коротко и «[…]» — статья в энциклопедии
+      const sp = TREES[a.tree.species], n = a.tree.count, url = encUrl(a.tree.species, 'trees');
       parts.push(`<section class="trees">
         <h2>${trl(sp.name)} <small>(${trl(STAGES[a.tree.stage - 1]).toLowerCase()}, ${n} ${plural(n, 'pl.tree')})</small></h2>
-        <img class="tree-stage" src="${stageUrl(a.tree.species, a.tree.stage)}" alt="${trl(sp.name)}: ${trl(STAGES[a.tree.stage - 1]).toLowerCase()}">
-        <p class="desc">${trl(sp.text)}</p>
+        <p class="desc">${firstSentence(trl(sp.text))}${url ? ` <a class="more" href="${url}">[…]</a>` : ''}</p>
         <div class="box"><span class="ico">🌡</span>${t('trees.climate', { a: sp.tmin, b: '+' + sp.tmax })}</div>
       </section>`);
     }
     parts.push(`<section>
       <h2>${ter.name}${sub.length ? ` <small>(${sub.join(', ')})</small>` : ''}</h2>
-      <p class="desc">${ter.text}</p>
+      <p class="desc">${encUrl(terrain) ? `${firstSentence(ter.text, ter.name)} <a class="more" href="${encUrl(terrain)}">[…]</a>` : ter.text}</p>
       ${q ? stars(q) : `<p class="dim">${t('noQuality')}</p>`}
       ${box.length ? `<div class="box">${box.join(',<br>')}.</div>` : ''}
       ${det.length ? `<div class="box">${det.join('<br>')}</div>` : ''}

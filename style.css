@@ -209,6 +209,7 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .enc-row-t { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .enc-row-t b { color:#f3eee2; font:600 17px/1.25 Georgia, 'Times New Roman', serif; }
 .enc-row-t span { color:#b9b2a3; font-size:14px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+.enc-contain { object-fit:contain !important; background:rgba(255,255,255,.04); }
 .enc-pic { display:block; width:100%; aspect-ratio:3 / 2; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,.15); }
 .enc-none { display:flex; align-items:center; justify-content:center; }
 .enc-none span { padding:4px 10px; border-radius:6px; background:rgba(0,0,0,.45); color:#e8e2d4; font-size:14px; }
