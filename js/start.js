@@ -2,10 +2,10 @@
 // /register — регистрация, /forgot — восстановление пароля. Переходы между экранами
 // без перезагрузки (history), кнопка «назад» браузера работает.
 // Справа — число игроков в игре и в сети и популярные темы игроков, внизу — день недели.
-import { SCREENS, screenFromPath, dayParts } from './startstrings.js';
+import { SCREENS, screenFromPath, dayParts, nextPath } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
 import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
-import { rollLook } from './lordlook.js';
+import { rollLook, FACES, OUTFITS } from './lordlook.js';
 import { lordPortrait, lordMiniature } from './lordart.js';
 import { esc, fmt } from './common.js';
 import './accountstrings.js';
@@ -44,6 +44,11 @@ else {
   if (emailLink === 'bad-link') { show('forgot'); message($('screen-forgot').querySelector('form'), 'acc.link.bad'); }
 }
 
+// гость пришёл с карты или клетки: объяснить и запомнить, куда вернуть после входа
+const next = nextPath(location.search);
+$('screen-me').querySelector('a.st-primary').href = next;
+if (new URLSearchParams(location.search).has('next') && !signedIn()) message($('screen-login').querySelector('form'), 'start.needLogin', 'info');
+
 async function showMe() {
   const me = await whoAmI();
   if (!me) { if (!$('screen-me').hidden) show('login'); return; }
@@ -72,17 +77,25 @@ $('sign-out').addEventListener('click', async (e) => {
 // ---------- внешность лорда: игрок выбирает пол, остальное бросок ----------
 const regForm = $('screen-register').querySelector('form');
 const looks = {}; // последний бросок для каждого пола: переключение туда и обратно не теряет лицо
+const loaded = new Set();
+/** Картинки этого пола грузятся сразу после выбора: иначе при броске портрет мигал бы, собираясь по частям. */
+function preload(sex) {
+  if (loaded.has(sex)) return;
+  loaded.add(sex);
+  for (const [kind, n] of [['face', FACES], ['outfit', OUTFITS]]) for (let i = 0; i < n; i++) new Image().src = `/assets/lords/${sex}-${kind}-${i}.webp`;
+}
 const regSex = () => regForm.elements.sex.value;
 function renderLord() {
   const sex = regSex();
   $('lord-roll').disabled = !sex;
   if (!sex) return;
+  preload(sex);
   looks[sex] ??= rollLook(sex);
   $('lord-face').innerHTML = lordPortrait(looks[sex], sex, { label: t('lord.portrait') });
   $('lord-mini').innerHTML = lordMiniature(looks[sex], sex, { label: t('lord.mini') });
 }
 regForm.addEventListener('change', (e) => { if (e.target.name === 'sex') renderLord(); });
-$('lord-roll').addEventListener('click', () => { delete looks[regSex()]; renderLord(); });
+$('lord-roll').addEventListener('click', () => { const sex = regSex(); looks[sex] = rollLook(sex, looks[sex]); renderLord(); });
 
 // ---------- формы ----------
 function message(form, key, kind = 'err') {
@@ -146,7 +159,7 @@ for (const form of document.querySelectorAll('form[data-form]')) {
     if (!res.ok) return message(form, ERR[res.error] || res.message || 'start.notReady', res.error === 'not-ready' ? 'info' : 'err');
     if (kind === 'forgot') return message(form, res.message, 'info');
     if (kind === 'newpass') { form.reset(); show('me', true); showMe(); return; }
-    location.assign('/map'); // вошёл (или зарегистрировался и вошёл): в игру
+    location.assign(next); // вошёл (или зарегистрировался и вошёл): в игру
   });
 }
 
