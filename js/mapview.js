@@ -84,6 +84,8 @@ function buildForestCanvas(l) {
   return c;
 }
 const ORE_TEX_SCALE = 1 / 64;
+// перерисовка снимка частями: мс за кадр; запас отбора в полосе — в инях и в css-пикселях
+const JOB_MS = 8, JOB_IDLE_MS = 30, STRIP_PAD_YIN = 4, STRIP_PAD_PX = 64;
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
 // больше по площади, а разница на глаз не видна.
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -258,6 +260,7 @@ export class MapView {
     this.treeStore = store; // гексы для деревьев (js/trees.js): поверхность, вода, побережье
     this.canvas.classList.toggle('over-terrain', !!terrain);
     for (const c of this.chunks.values()) for (const o of c.list) o.z = heightAt ? heightAt(o.x, o.y) : 0;
+    this.cache = null; // прежний снимок рисовал и поверхность — поверх ландшафта его показывать нельзя
     this.invalidate(true);
   }
 
@@ -272,8 +275,8 @@ export class MapView {
 
   /** Сцена (всё, кроме наведения/выделения) устарела: перерисовать кэш (сразу или в простое). */
   invalidate(now = false) {
-    if (this.cache) this.cache.dirty = true;
-    if (now) this.cache = null;
+    if (this.cache) { this.cache.dirty = true; if (now) this.cache.stale = true; }
+    if (this.job) { if (now) this.job = null; else this.job.dirty = true; } // now — начать заново с новым содержимым
     this.draw();
   }
 
@@ -304,7 +307,7 @@ export class MapView {
       this.raf = 0;
       const moving = this.#step(now) || this.#inertia();
       this.#paint(moving || this.pointers.size > 0);
-      if (moving) this.draw();
+      if (moving || this.job) this.draw(); // перерисовка снимка идёт частями, по кадру на часть
     });
   }
 
@@ -314,47 +317,127 @@ export class MapView {
   // только переносит/масштабирует этот снимок и рисует поверх наведение и выделение.
   // Полная перерисовка — когда камера остановилась (~120 мс простоя) или снимок уже
   // не покрывает экран / слишком растянут.
+  // Перерисовка снимка — самое долгое (сотни мс, если на экране тысячи деревьев). Чтобы карта не
+  // замирала после касания, колёсика или кнопки, снимок рисуется в запасной холст горизонтальными
+  // полосами, по нескольку миллисекунд за кадр (#runJob); пока он не готов, на экране прежний снимок,
+  // сдвинутый и растянутый, как при движении. Полосы режутся по целым пикселям — готовый снимок тот же,
+  // что при отрисовке целиком. Так — с ландшафтом WebGL; 2D-карта без WebGL, как прежде, перерисовывается сразу.
   #paint(moving) {
     const { ctx, cam } = this, dpr = pixelRatio();
     const W = this.W, H = this.H;
-    let c = this.cache;
-    const place = () => {
+    if (!this.cache && !this.job && !this.terrain) this.#renderCache();
+    const place = (c) => {
       const k = cam.s / c.cam.s;
       const ox = (c.cam.x - cam.x) * cam.s - (c.w / 2) * k + W / 2;
       const oy = H / 2 + (cam.y - c.cam.y) * cam.s - (c.h / 2) * k; // ось y мира смотрит вверх
       return { k, ox, oy, covers: ox <= 0.5 && oy <= 0.5 && ox + c.w * k >= W - 0.5 && oy + c.h * k >= H - 0.5 };
     };
-    let pl = c && place();
-    if (!c || !pl.covers || pl.k < 0.55 || pl.k > 2.2 || (!moving && c.dirty)) { this.#renderCache(); c = this.cache; pl = place(); }
+    let c = this.cache, pl = c && place(c);
+    // 2D-карта без WebGL: снимок — вся карта со всеми контурами, по полосам она дорисовывалась бы в разы
+    // дольше (контуры обрезаются заново в каждой полосе). Здесь — как прежде, целиком.
+    if (!this.terrain) {
+      if (!c || c.stale || !pl.covers || pl.k < 0.55 || pl.k > 2.2 || (!moving && c.dirty)) { this.job = null; this.#renderCache(); c = this.cache; pl = place(c); }
+    } else if (!this.job && (!c || c.stale || !pl.covers || pl.k < 0.55 || pl.k > 2.2 || (!moving && c.dirty))) this.#startJob();
+    // пока карту двигают — понемногу за кадр; в покое — крупнее, чтобы снимок дорисовался быстрее
+    if (this.job && this.#runJob(moving || this.target ? JOB_MS : JOB_IDLE_MS)) { c = this.cache; pl = place(c); }
     clearTimeout(this.idleTimer);
-    const exact = c.cam.x === cam.x && c.cam.y === cam.y && c.cam.s === cam.s;
-    if (!exact || c.dirty) this.idleTimer = setTimeout(() => { if (!this.target && !this.vel) this.invalidate(); }, 120);
+    const exact = c && c.cam.x === cam.x && c.cam.y === cam.y && c.cam.s === cam.s;
+    if (c && (!exact || c.dirty)) this.idleTimer = setTimeout(() => { if (!this.target && !this.vel) this.invalidate(); }, 120);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
     if (this.terrain) {
       const now = performance.now();
       if (moving && this.lastPaint && now - this.lastPaint < 200) this.terrain.adapt(now - this.lastPaint);
       this.lastPaint = now;
-      this.terrain.render(cam, W, H, !c.trees);
+      this.terrain.render(cam, W, H, !(c && c.trees)); // деревья — WebGL, если их нет на снимке
       ctx.clearRect(0, 0, W, H);
     } else { ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H); }
-    ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
+    if (c) ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
     this.#paintMarks(cam.s);
   }
 
+  /** Размер снимка (css px) с запасом 25% по краям — целым и одинаковым с двух сторон, чтобы снимок
+   *  ложился на экран без полупиксельного сдвига. */
+  #cacheSize() {
+    const M = 0.25, vw = this.canvas.clientWidth, vh = this.canvas.clientHeight;
+    return { w: vw + 2 * Math.ceil(vw * M), h: vh + 2 * Math.ceil(vh * M) };
+  }
+
+  #canvasFor(w, h, spare) {
+    const dpr = pixelRatio(), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+    return spare && spare.width === cw && spare.height === ch ? spare : Object.assign(document.createElement('canvas'), { width: cw, height: ch });
+  }
+
   #renderCache() {
-    const dpr = pixelRatio(), M = 0.25;
-    const vw = this.canvas.clientWidth, vh = this.canvas.clientHeight;
-    // запас целый и одинаковый с двух сторон — снимок ложится на экран без полупиксельного сдвига
-    const w = vw + 2 * Math.ceil(vw * M), h = vh + 2 * Math.ceil(vh * M);
-    const old = this.cache;
-    const canvas = old && old.canvas.width === Math.round(w * dpr) && old.canvas.height === Math.round(h * dpr)
-      ? old.canvas : Object.assign(document.createElement('canvas'), { width: Math.round(w * dpr), height: Math.round(h * dpr) });
+    const { w, h } = this.#cacheSize();
+    const canvas = this.#canvasFor(w, h, this.cache && this.cache.canvas); // перерисовка сразу — можно в тот же холст
     const main = this.ctx;
     this.ctx = canvas.getContext('2d'); this._vw = w; this._vh = h;
+    const t0 = performance.now();
+    this.treeMs = 0;
     try { this.#paintScene(); } finally { this.ctx = main; this._vw = this._vh = undefined; }
     this.cache = { canvas, w, h, cam: { ...this.cam }, dirty: false, trees: this.treesOnCanvas };
     this.stats = (this.stats || 0) + 1; // число полных перерисовок (для замеров)
+    this.lastRedraw = { ms: performance.now() - t0, frames: 1, trees: this.treeMs };
+  }
+
+  #startJob() {
+    const { w, h } = this.#cacheSize();
+    const canvas = this.#canvasFor(w, h, this.spare);
+    this.spare = null;
+    this.job = { canvas, w, h, cam: { ...this.cam }, row: 0, rows: canvas.height, rate: 0, dirty: false, ms: 0, frames: 0, treesOnCanvas: false };
+    // видны ли руды — решается для всего снимка сразу: от этого зависит, рисуются ли деревья на холсте,
+    // и во всех полосах решение должно быть одно (иначе часть снимка с деревьями, часть без)
+    const main = this.cam;
+    this.cam = this.job.cam; this._vw = w; this._vh = h;
+    try { this.job.ores = this.#oresInView(); } finally { this.cam = main; this._vw = this._vh = undefined; }
+  }
+
+  /** Есть ли на снимке руды (то же условие, что в #paintOres). */
+  #oresInView() {
+    if (!this.land || !this.ores.length || smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s) <= 0.01) return false;
+    const [ox0, oy0, ox1, oy1] = this.#visible(3);
+    return this.ores.some((o) => !(o.box[2] < ox0 || o.box[0] > ox1 || o.box[3] < oy0 || o.box[1] > oy1));
+  }
+
+  /** Часть перерисовки снимка, не дольше budget мс (кроме первой полосы). true — снимок готов и подменён. */
+  #runJob(budget) {
+    const j = this.job, t0 = performance.now();
+    j.frames++;
+    while (j.row < j.rows && (j.row === 0 || performance.now() - t0 < budget)) {
+      // высота полосы — по скорости предыдущих полос, чтобы уложиться в бюджет кадра
+      const n = j.rate ? clamp(Math.round((budget * 0.7) / j.rate), 16, j.rows) : Math.ceil(j.rows / 16);
+      const r1 = Math.min(j.rows, j.row + n), ts = performance.now();
+      this.#paintStrip(j, j.row, r1);
+      const dt = performance.now() - ts;
+      j.ms += dt;
+      j.rate = Math.max(dt / (r1 - j.row), 1e-4);
+      j.row = r1;
+    }
+    if (j.row < j.rows) return false;
+    if (this.cache && this.cache.canvas !== j.canvas) this.spare = this.cache.canvas; // для следующей перерисовки
+    this.cache = { canvas: j.canvas, w: j.w, h: j.h, cam: j.cam, dirty: j.dirty, trees: j.treesOnCanvas };
+    this.job = null;
+    this.stats = (this.stats || 0) + 1;
+    this.lastRedraw = { ms: j.ms, frames: j.frames, trees: j.trees }; // для замеров (?debug)
+    return true;
+  }
+
+  /** Строки r0…r1 (пиксели холста) снимка задачи j: та же сцена, обрезанная полосой. */
+  #paintStrip(j, r0, r1) {
+    const ctx = j.canvas.getContext('2d'), dpr = j.canvas.height / j.h;
+    const main = this.ctx, cam = this.cam;
+    this.ctx = ctx; this.cam = j.cam; this._vw = j.w; this._vh = j.h; this._strip = [r0 / dpr, r1 / dpr]; this._stripOres = j.ores;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.rect(0, r0, j.canvas.width, r1 - r0); ctx.clip();
+    this.treeMs = 0;
+    try { this.#paintScene(); } finally {
+      j.trees = (j.trees || 0) + this.treeMs;
+      if (this.treesOnCanvas) j.treesOnCanvas = true;
+      ctx.restore();
+      this.ctx = main; this.cam = cam; this._vw = this._vh = undefined; this._strip = null; this._stripOres = undefined;
+    }
   }
 
   /** Заливка для типа поверхности: узор из текстуры в мировых координатах или цвет. */
@@ -390,7 +473,7 @@ export class MapView {
       ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       this.#paintOres(ctx); // поверх ландшафта WebGL
-      this.#paintTrees(ctx);
+      { const t0 = performance.now(); this.#paintTrees(ctx); this.treeMs += performance.now() - t0; }
       this.#paintOverlays(s);
       this.#paintDomains(s);
       return;
@@ -421,7 +504,7 @@ export class MapView {
     }
     this.#paintOres(ctx);
     ctx.restore();
-    this.#paintTrees(ctx);
+    { const t0 = performance.now(); this.#paintTrees(ctx); this.treeMs += performance.now() - t0; }
     // поверх текстур автора не кладём тонировку: высоту показывают отмывка и горизонтали
     // отмывка рельефа — одна гладкая растровая подложка на всю карту
     if (this.relief.complete && this.relief.naturalWidth) {
@@ -522,7 +605,8 @@ export class MapView {
     // деревья рисует WebGL (js/terrain/gltrees.js); здесь — только когда видны руды (они на этом холсте,
     // а деревья должны их заслонять) или когда картинки WebGL уже мелки для такого приближения
     const gl = this.terrain?.trees;
-    if (gl && !this.oresSeen && this.cam.s * pixelRatio() <= gl.maxScale) return;
+    const ores = this._strip ? this._stripOres : this.oresSeen; // в полосе снимка — решение на весь снимок
+    if (gl && !ores && this.cam.s * pixelRatio() <= gl.maxScale) return;
     // деревья видны на любом приближении (автор, 23.12.2026): издали — слой леса одной картинкой
     // (полгекса на пиксель, цвет породы, густота — прозрачностью), ближе — отдельные группы деревьев
     const far = gl ? 0 : 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
@@ -613,7 +697,10 @@ export class MapView {
   setGeology(on) { this.showGeology = on; this.invalidate(true); }
 
   #visible(pad = 0) {
-    const [ax, by] = this.toWorld(0, 0), [bx, ay] = this.toWorld(this.W, this.H);
+    const st = this._strip;
+    // в полосе снимка — с большим запасом: дерево или подпись, стоящие ниже полосы, могут в неё заходить
+    if (st) pad += STRIP_PAD_YIN + STRIP_PAD_PX / this.cam.s;
+    const [ax, by] = this.toWorld(0, st ? st[0] : 0), [bx, ay] = this.toWorld(this.W, st ? st[1] : this.H);
     return [ax - pad, ay - pad, bx + pad, by + pad];
   }
 

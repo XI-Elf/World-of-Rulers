@@ -39,6 +39,8 @@ if (DEBUG) {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) inp = Math.max(inp, e.duration); })
       .observe({ type: 'event', durationThreshold: 16, buffered: true });
   } catch { /* браузер не умеет */ }
+  // последняя перерисовка снимка карты (js/mapview.js): сколько работы и за сколько кадров
+  const redraw = () => { const r = window.__view && window.__view.lastRedraw; return r ? `\nперерисовка снимка: ${Math.round(r.ms)} мс работы (деревья ${Math.round(r.trees || 0)} мс) за ${r.frames} кадр.` : ''; };
   let last = 0, gaps = [];
   const tick = (now) => {
     if (last) gaps.push(now - last);
@@ -46,7 +48,7 @@ if (DEBUG) {
     if (gaps.length >= 60) {
       const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length, worst = Math.max(...gaps);
       const res = performance.getEntriesByType('resource'), mb = res.reduce((a, r) => a + (r.transferSize || r.encodedBodySize || 0), 0) / 1e6;
-      meter = `\nкадр: ${avg.toFixed(1)} мс в среднем (${(1000 / avg).toFixed(0)} к/с), худший ${worst.toFixed(0)} мс\nзагружено: ${mb.toFixed(1)} МБ, ${res.length} файлов\nотклик на действие (INP): худший ${Math.round(inp)} мс`;
+      meter = `\nкадр: ${avg.toFixed(1)} мс в среднем (${(1000 / avg).toFixed(0)} к/с), худший ${worst.toFixed(0)} мс\nзагружено: ${mb.toFixed(1)} МБ, ${res.length} файлов\nотклик на действие (INP): худший ${Math.round(inp)} мс${redraw()}`;
       gaps = [];
       status();
     }
