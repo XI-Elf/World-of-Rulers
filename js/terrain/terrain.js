@@ -31,6 +31,12 @@ function status(text) {
 }
 // ?debug: сколько загружено с сервера и как часто обновляется экран (для замеров скорости)
 if (DEBUG) {
+  // отклик на касание/клик (как INP): от действия до следующего кадра на экране, худший с открытия
+  let inp = 0;
+  try {
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) inp = Math.max(inp, e.duration); })
+      .observe({ type: 'event', durationThreshold: 16, buffered: true });
+  } catch { /* браузер не умеет */ }
   let last = 0, gaps = [];
   const tick = (now) => {
     if (last) gaps.push(now - last);
@@ -38,7 +44,7 @@ if (DEBUG) {
     if (gaps.length >= 60) {
       const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length, worst = Math.max(...gaps);
       const res = performance.getEntriesByType('resource'), mb = res.reduce((a, r) => a + (r.transferSize || r.encodedBodySize || 0), 0) / 1e6;
-      meter = `\nкадр: ${avg.toFixed(1)} мс в среднем (${(1000 / avg).toFixed(0)} к/с), худший ${worst.toFixed(0)} мс\nзагружено: ${mb.toFixed(1)} МБ, ${res.length} файлов`;
+      meter = `\nкадр: ${avg.toFixed(1)} мс в среднем (${(1000 / avg).toFixed(0)} к/с), худший ${worst.toFixed(0)} мс\nзагружено: ${mb.toFixed(1)} МБ, ${res.length} файлов\nотклик на действие (INP): худший ${Math.round(inp)} мс`;
       gaps = [];
       status();
     }
