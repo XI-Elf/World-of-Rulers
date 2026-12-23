@@ -8,6 +8,7 @@ import { $, fmt, KIND, loadWorld } from './common.js';
 import { startTerrain, startTreeCells } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
 import { loadTrees } from './trees.js';
+import { account } from './account.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -23,6 +24,10 @@ document.title = t('title.map'); // боковой панели сведений
 const view = new MapView($('map'), { grid, surface: sfc, objects, relief: '/data/relief.png' });
 window.__view = view; // для замеров производительности
 loadTrees().then((l) => { if (l) view.invalidate(true); }); // слой лесов (js/trees.js)
+// домены и названия поселений; после возвращения на вкладку — свежие
+const loadSettlements = () => account.settlements.map().then((m) => view.setSettlements(m.settlements)).catch(() => { /* сервер недоступен — карта без доменов */ });
+loadSettlements();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadSettlements(); });
 let lastHover = null;
 view.onHover = (f) => {
   lastHover = f;

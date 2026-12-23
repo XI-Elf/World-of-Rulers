@@ -189,6 +189,21 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async remove(post) { return !!(await rpc('forum_remove', { p_post: post }, { auth: true })); },
       async moderate(id, action) { await rpc('forum_moderate', { p_topic: id, p_action: action }, { auth: true }); },
     },
+    /** Поселения (миграция 0006, функция settle); коды ошибок основания — settle.err.* в settlestrings.js. */
+    settlements: {
+      /** { total, settlements } — все или только с центром не дальше r иней от клетки. */
+      async map(near = null) { return rpc('settlements_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
+      /** { lord, count, limit, next_at } — что может лорд игрока. */
+      async me() { return rpc('settlement_me', {}, { auth: true }); },
+      /** Основать поселение; возвращает его номер. */
+      async found(x, y, name) {
+        const t = await token();
+        if (!t) throw new AccountError('signed_out');
+        const { ok, status, j } = await call('/functions/v1/settle', { token: t, body: { x, y, name } });
+        if (!ok) throw new AccountError(j?.code || 'server', status);
+        return Number(j.id);
+      },
+    },
     async deleteAccount() { await rpc('delete_my_account', {}, { auth: true }); save(null); },
   };
 }
