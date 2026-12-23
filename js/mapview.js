@@ -22,7 +22,7 @@ function treeShadow() {
   if (shadowImg) return shadowImg;
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(30,32,12,0.55)'); gr.addColorStop(0.6, 'rgba(30,32,12,0.3)'); gr.addColorStop(1, 'rgba(30,32,12,0)');
+  gr.addColorStop(0, 'rgba(30,32,12,0.36)'); gr.addColorStop(0.6, 'rgba(30,32,12,0.18)'); gr.addColorStop(1, 'rgba(30,32,12,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return (shadowImg = c);
 }
@@ -498,7 +498,7 @@ export class MapView {
     const shadow = treeShadow();
     ctx.globalAlpha = k;
     for (const { X, Y, p } of list) {
-      if (p.stage === 1) continue; // у ростков тени не видно, остаются одни тёмные точки
+      if (p.stage <= 2) continue; // у ростков и молодых тени не видно, остаются одни тёмные точки
       const w = p.size * STAGE_H[p.stage - 1] * (0.6 + 0.22 * p.col), hgt = p.size * STAGE_H[p.stage - 1] * 0.32;
       ctx.drawImage(shadow, X - w / 2 + w * 0.18, Y - hgt / 2 - hgt * 0.2, w, hgt);
     }
