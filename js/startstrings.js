@@ -10,6 +10,15 @@ export const screenFromPath = (pathname) => {
   return Object.keys(SCREENS).find((k) => SCREENS[k] === p) ?? 'login';
 };
 
+/**
+ * Куда идти после входа: ?next=/map… со страниц игры (js/gate.js). Только карта и клетки этого сайта,
+ * любой другой адрес — просто карта.
+ */
+export function nextPath(search) {
+  const n = new URLSearchParams(search).get('next') ?? '';
+  return /^\/map(\/[0-9A-Za-z]{1,20})?(\?at=[0-9A-Za-z]{1,20})?$/.test(n) ? n : '/map';
+}
+
 export const STRINGS = {
   en: {
     'start.title': 'World of Rulers',
@@ -17,6 +26,7 @@ export const STRINGS = {
     'start.toEnc': 'Encyclopedia',
     'start.lang': 'Language',
     'start.login.h': 'Sign in',
+    'start.needLogin': 'The map is for players. Sign in or register your lord.',
     'start.login.name': 'Email',
     'start.login.pass': 'Password',
     'start.login.btn': 'Sign in',
@@ -61,6 +71,7 @@ export const STRINGS = {
     'start.toEnc': 'Енциклопедія',
     'start.lang': 'Мова',
     'start.login.h': 'Вхід',
+    'start.needLogin': 'Карта доступна лише гравцям. Увійдіть або зареєструйте свого лорда.',
     'start.login.name': 'Email',
     'start.login.pass': 'Пароль',
     'start.login.btn': 'Увійти',
@@ -105,6 +116,7 @@ export const STRINGS = {
     'start.toEnc': 'Энциклопедия',
     'start.lang': 'Язык',
     'start.login.h': 'Вход',
+    'start.needLogin': 'Карта доступна только игрокам. Войдите или зарегистрируйте своего лорда.',
     'start.login.name': 'Email',
     'start.login.pass': 'Пароль',
     'start.login.btn': 'Войти',
