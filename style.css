@@ -214,3 +214,22 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .enc-none { display:flex; align-items:center; justify-content:center; }
 .enc-none span { padding:4px 10px; border-radius:6px; background:rgba(0,0,0,.45); color:#e8e2d4; font-size:14px; }
 .enc-row::after { content:'›'; flex:none; margin-left:auto; padding:0 4px; color:#8a8070; font-size:26px; line-height:1; }
+
+/* ---------- рейтинг (/rating) ---------- */
+.rt-tabs { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+.rt-tab { padding:8px 12px; border-radius:8px; color:#e8e2d4; text-decoration:none; background:#2b2620; border:1px solid #4a4136; }
+.rt-tab:hover, .rt-tab:focus-visible { border-color:#8a5a4a; background:#33291f; }
+.rt-tab[aria-current] { color:#f3eee2; background:#5a2a22 linear-gradient(#6b332a, #4a221c); border-color:rgba(255,255,255,.3); }
+.rt-table { width:100%; border-collapse:collapse; background:#2b2620; border:1px solid #4a4136; }
+.rt-table th { padding:8px 10px; text-align:left; font-weight:400; font-size:13px; color:#b9b2a3; }
+.rt-table td { padding:6px 10px; border-top:1px solid #4a4136; }
+.rt-table .rt-num { text-align:right; white-space:nowrap; }
+.rt-place { width:1%; font:600 17px/1 Georgia, 'Times New Roman', serif; color:#f3eee2; }
+.rt-lord { display:flex; align-items:center; gap:10px; }
+.rt-face { flex:none; width:44px; height:51px; }
+.rt-face svg { display:block; width:100%; height:100%; }
+.rt-name { display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; }
+.rt-name b { color:#f3eee2; font:600 16px/1.25 Georgia, 'Times New Roman', serif; }
+.rt-name i { font-weight:400; color:#c9a55c; }
+.rt-name > span { color:#b9b2a3; font-size:14px; }
+.rt-mine td { background:#3a2c22; }

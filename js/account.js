@@ -162,6 +162,12 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     async nameFree(name) { return !!(await rpc('player_name_free', { p_name: name })); },
     /** Сколько игроков в игре и сколько в сети (за последние 5 минут). */
     async stats() { const rows = await rpc('world_stats'); const r = rows?.[0] ?? {}; return { players: Number(r.players) || 0, online: Number(r.online) || 0 }; },
+    /** Рейтинг «Старость»: место, лорд, дней прожил. Открыт всем; вошедшему сервер отмечает его лордов (mine). */
+    async ratingAge() {
+      const ask = (auth) => rpc('rating_age', {}, { auth });
+      if (!session) return (await ask(false)) ?? [];
+      return (await ask(true).catch((e) => { if (e.code === 'signed_out') return ask(false); throw e; })) ?? [];
+    },
     /** Действие игрока в общем мире; сервер проверяет вид действия и лимит. Возвращает номер действия. */
     async act(kind, payload = {}) { return Number(await rpc('world_act', { p_kind: kind, p_payload: payload }, { auth: true })); },
     /** Действия всех игроков после номера after, по порядку. */
