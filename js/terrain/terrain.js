@@ -5,15 +5,17 @@ import { buildTerrainData, restore } from './build.js';
 import { ChunkUpdater } from './chunks.js';
 import { heightAt } from './hexstore.js';
 import { loadTexture } from '../textures.js';
+import { surfaceKey } from './baked.js';
 
-function buildData(w, h) {
+// surface — отпечаток поверхности: по нему фоновый поток берёт готовые поля (data/terrain.bin.gz)
+function buildData(w, h, surface) {
   return new Promise((resolve, reject) => {
     let worker;
     try { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); }
-    catch { buildTerrainData({ w, h }).then(resolve, reject); return; }
+    catch { buildTerrainData({ w, h, surface }).then(resolve, reject); return; }
     worker.onmessage = (e) => { worker.terminate(); if (e.data.ok) resolve(e.data.data); else reject(new Error(e.data.error)); };
-    worker.onerror = () => { worker.terminate(); buildTerrainData({ w, h }).then(resolve, reject); }; // нет модульных воркеров
-    worker.postMessage({ w, h });
+    worker.onerror = () => { worker.terminate(); buildTerrainData({ w, h, surface }).then(resolve, reject); }; // нет модульных воркеров
+    worker.postMessage({ w, h, surface });
   });
 }
 
@@ -59,7 +61,7 @@ export async function startTerrain(view, world) {
     const t0 = performance.now();
     const coarse = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
     const [imgs, data] = await Promise.all([
-      Promise.all(TEX_LAYERS.map(loadTexture)), buildData(world.grid.w, world.grid.h),
+      Promise.all(TEX_LAYERS.map(loadTexture)), buildData(world.grid.w, world.grid.h, surfaceKey(world.sfc)),
     ]);
     if (imgs.some((i) => !i)) throw new Error('не загрузились текстуры');
     const { store, fields } = restore(data, world.sfc);
@@ -83,8 +85,8 @@ export async function startTerrain(view, world) {
     });
     gl.onLost = () => { view.setTerrain(null, null); canvas.remove(); };
     view.setTerrain(gl, (X, Y) => heightAt(store, X, Y), store);
-    const system = { gl, store, fields, updater, buildMs: data.ms, readyMs: Math.round(performance.now() - t0) };
-    status(`ландшафт: данные ${data.ms} мс, готов через ${system.readyMs} мс, ${Math.round(performance.now())} мс от открытия страницы`);
+    const system = { gl, store, fields, updater, buildMs: data.ms, baked: data.baked, readyMs: Math.round(performance.now() - t0) };
+    status(`ландшафт: данные ${data.ms} мс${data.baked ? ' (готовые поля)' : ''}, готов через ${system.readyMs} мс, ${Math.round(performance.now())} мс от открытия страницы`);
     return system;
   } catch (e) {
     console.warn('Ландшафт WebGL не запустился, остаётся 2D-карта:', e);
@@ -97,9 +99,9 @@ export async function startTerrain(view, world) {
 /** 2D-карта без WebGL: строит в фоне те же данные гексов, чтобы на карте были деревья (js/trees.js). */
 export async function startTreeCells(view, world) {
   try {
-    const data = await buildData(world.grid.w, world.grid.h);
+    const data = await buildData(world.grid.w, world.grid.h, surfaceKey(world.sfc));
     const { store } = restore(data, world.sfc);
     view.setTreeFallback(store);
-    status(`2D-карта; гексы для деревьев: данные ${data.ms} мс, готовы на ${Math.round(performance.now())} мс от открытия страницы`);
+    status(`2D-карта; гексы для деревьев: данные ${data.ms} мс${data.baked ? ' (готовые поля)' : ''}, готовы на ${Math.round(performance.now())} мс от открытия страницы`);
   } catch (e) { console.warn('Гексы для деревьев не построились:', e); }
 }
