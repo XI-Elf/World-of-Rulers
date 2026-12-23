@@ -4,7 +4,7 @@
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
-import { treeAt, treeSprites, spriteUrl, TREE_KEYS } from './trees.js';
+import { treeAt, treeSprites, spriteUrl, TREE_KEYS, STAGE_H } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
 let floorImg = null;
@@ -15,6 +15,16 @@ function treeFloor() {
   gr.addColorStop(0, 'rgba(38,52,22,1)'); gr.addColorStop(0.55, 'rgba(38,52,22,0.6)'); gr.addColorStop(1, 'rgba(38,52,22,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return (floorImg = c);
+}
+/** Тень дерева на земле: мягкий тёмный овал (свет с северо-запада, тень к юго-востоку). */
+let shadowImg = null;
+function treeShadow() {
+  if (shadowImg) return shadowImg;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(30,32,12,0.55)'); gr.addColorStop(0.6, 'rgba(30,32,12,0.3)'); gr.addColorStop(1, 'rgba(30,32,12,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (shadowImg = c);
 }
 import { RESOURCE_NAMES } from './surface.js';
 import { visibleDeposits, oreOf } from './hidden.js';
@@ -484,7 +494,13 @@ export class MapView {
       ctx.globalAlpha = k * (0.12 + 0.07 * floor[j + 2]);
       ctx.drawImage(blob, floor[j] - 0.85, floor[j + 1] - 0.85, 1.7, 1.7);
     }
+    // тени деревьев на земле — до самих деревьев, чтобы деревья их перекрывали
+    const shadow = treeShadow();
     ctx.globalAlpha = k;
+    for (const { X, Y, p } of list) {
+      const w = p.size * STAGE_H[p.stage - 1] * 0.75, hgt = w * 0.38;
+      ctx.drawImage(shadow, X - w / 2 + w * 0.18, Y - hgt / 2 - hgt * 0.2, w, hgt);
+    }
     for (const { X, Y, p, img } of list) {
       const cw = img.naturalWidth, ch = img.naturalHeight / 7, S = p.size;
       ctx.setTransform(base);

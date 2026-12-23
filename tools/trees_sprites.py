@@ -22,6 +22,12 @@ CELL, BASE = 280, 0.97  # пикселей; доля высоты ячейки, 
 # ростки, молодые, средние, зрелые, высокие, древние, мёртвые
 HEIGHT = [0.07, 0.2, 0.45, 0.72, 0.87, 1.0, 0.8]
 TOP = 0.94  # высота древнего дерева, доля ячейки
+# у ростков дуба в атласе нарисованы жёлуди — убираем (автор, 23.12.2026): бурые пиксели в нижней части
+NO_ACORN = {'oak': [0]}
+# цвет под поверхность карты (автор: «текстуры не согласуются с террейном», 23.12.2026): поверхность тёплая
+# жёлто-оливковая и мягкая (контраст яркости 11–18), деревья — холодные серо-зелёные и контрастные (26–29);
+# снижаем контраст, сдвигаем тон в тёплый и чуть подмешиваем цвет равнины
+CONTRAST, WARM, TINT, TINT_RGB = 0.75, (1.07, 1.02, 0.80), 0.14, (165, 148, 70)
 
 
 def singles(path):
@@ -55,13 +61,37 @@ def singles(path):
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         crop = a[y0:y1, x0:x1].copy()
         crop[~keep[y0:y1, x0:x1]] = 0
-        out.append(Image.fromarray(crop))
+        out.append(crop)
+    return out
+
+
+def no_acorn(c):
+    """Убирает бурые пиксели (жёлуди) в нижних 45 % ростка; зелёный стебель остаётся."""
+    rgb = c[..., :3].astype(float)
+    h = c.shape[0]
+    low = np.zeros(c.shape[:2], bool); low[int(h * 0.55):] = True
+    brown = (rgb[..., 0] > rgb[..., 1] * 1.02) & (rgb[..., 1] > rgb[..., 2] * 1.05)
+    c = c.copy(); c[low & brown] = 0
+    ys, xs = np.nonzero(c[..., 3] > 20)
+    return c[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def grade(c):
+    rgb = c[..., :3].astype(float)
+    m = c[..., 3] > 20
+    mean = rgb[m].mean(0) if m.any() else rgb.reshape(-1, 3).mean(0)
+    rgb = mean + (rgb - mean) * CONTRAST
+    rgb = rgb * np.array(WARM)
+    rgb = rgb * (1 - TINT) + np.array(TINT_RGB) * TINT
+    out = c.copy(); out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
     return out
 
 
 def main(keys):
     for k in keys:
         trees = singles(os.path.join(ROOT, 'textures', 'trees', f'{k}.webp'))
+        trees = [no_acorn(t) if r in NO_ACORN.get(k, []) else t for r, t in enumerate(trees)]
+        trees = [Image.fromarray(grade(t)) for t in trees]
         sheet = Image.new('RGBA', (CELL, CELL * 7), (0, 0, 0, 0))
         sizes = []
         for r, t in enumerate(trees):

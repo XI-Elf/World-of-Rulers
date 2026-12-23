@@ -11,7 +11,7 @@ import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
 import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
-import { treeAt, treeSprites, loadTrees, TREES, STAGES, tr as trl, spriteUrl, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
+import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, spriteUrl, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -114,11 +114,12 @@ function drawMini(world, x, y, w) {
   for (const tr of trees) for (const p of treeSprites(tr.x, tr.y, tr)) sprites.push({ X: tr.cx + p.dx, Y: tr.cy - p.dy, p, sp: tr.species });
   sprites.sort((a, b) => a.Y - b.Y);
   const floorSvg = trees.map((tr) => `<circle cx="${tr.cx.toFixed(3)}" cy="${tr.cy.toFixed(3)}" r="0.85" fill="url(#tree-floor)" fill-opacity="${(0.12 + 0.07 * tr.count).toFixed(2)}" pointer-events="none"/>`).join('');
-  const treeSvg = floorSvg + sprites.map(({ X, Y, p, sp }) => {
+  const shadowSvg = sprites.map(({ X, Y, p }) => { const w = p.size * STAGE_H[p.stage - 1] * 0.75; return `<ellipse cx="${(X + w * 0.18).toFixed(3)}" cy="${(Y + w * 0.076).toFixed(3)}" rx="${(w / 2).toFixed(3)}" ry="${(w * 0.19).toFixed(3)}" fill="url(#tree-shadow)" pointer-events="none"/>`; }).join('');
+  const treeSvg = floorSvg + shadowSvg + sprites.map(({ X, Y, p, sp }) => {
     const S = p.size, svg = `<svg x="${(X - S / 2).toFixed(3)}" y="${(Y - S * p.base).toFixed(3)}" width="${S.toFixed(3)}" height="${S.toFixed(3)}" viewBox="0 ${p.stage - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${spriteUrl(sp)}" width="1" height="7" preserveAspectRatio="none"/></svg>`;
     return p.flip ? `<g transform="matrix(-1 0 0 1 ${(2 * X).toFixed(3)} 0)">${svg}</g>` : svg;
   }).join('');
-  const floorDef = trees.length ? '<radialGradient id="tree-floor"><stop offset="0" stop-color="#26341a"/><stop offset="0.55" stop-color="#26341a" stop-opacity="0.6"/><stop offset="1" stop-color="#26341a" stop-opacity="0"/></radialGradient>' : '';
+  const floorDef = trees.length ? '<radialGradient id="tree-floor"><stop offset="0" stop-color="#26341a"/><stop offset="0.55" stop-color="#26341a" stop-opacity="0.6"/><stop offset="1" stop-color="#26341a" stop-opacity="0"/></radialGradient><radialGradient id="tree-shadow"><stop offset="0" stop-color="#1e200c" stop-opacity="0.55"/><stop offset="0.6" stop-color="#1e200c" stop-opacity="0.3"/><stop offset="1" stop-color="#1e200c" stop-opacity="0"/></radialGradient>' : '';
   $('mini').innerHTML = `<defs>${defs}${floorDef}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}${treeSvg}</g>
     <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
