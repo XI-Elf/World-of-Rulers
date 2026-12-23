@@ -44,7 +44,7 @@ test('у каждого сочетания есть обе картинки, л�
     const svg = draw(code, sex);
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
     const images = [...svg.matchAll(/href="\/(assets\/lords\/([^"]+))"/g)];
-    assert.equal(images.length, 2);
+    assert.equal(images.length, 4);
     for (const [, path, name] of images) { used.add(name); assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), path); }
     const ids = new Set([...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
     for (const [, ref] of svg.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.has(ref), ref);
