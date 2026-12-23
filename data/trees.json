@@ -1,0 +1,73 @@
+{
+ "file": "trees.bin.gz",
+ "encoding": "gzip; два слоя w×h байт (породы, затем (стадия−1)·4+(густота−1)); ряд y хранится как XOR с рядом y−1; ряд 0 — юг",
+ "w": 5802,
+ "h": 2386,
+ "species": [
+  "oak",
+  "birch",
+  "pine"
+ ],
+ "available": [
+  "oak",
+  "birch",
+  "pine"
+ ],
+ "target_share": 0.35,
+ "forest_share": 35,
+ "forest_hexes": 2094154,
+ "land_hexes": 5990807,
+ "lone_trees": 99755,
+ "share_by_surface": {
+  "plain": 77.1,
+  "meadow": 0,
+  "steppe": 0.1,
+  "marsh": 18.4,
+  "sand": 52.1,
+  "limestone": 6.2,
+  "basalt": 13,
+  "sandstone": 18,
+  "granite": 13.9,
+  "marble": 0,
+  "bank:plain": 0,
+  "coast:plain": 0,
+  "coast:sand": 0,
+  "clay": 28.8,
+  "coast:meadow": 0,
+  "coast:steppe": 0,
+  "bank:meadow": 0,
+  "drybed": 0,
+  "bank:steppe": 0,
+  "coast:clay": 0,
+  "bank:sand": 0
+ },
+ "species_share": {
+  "pine": 35.6,
+  "birch": 13.9,
+  "oak": 50.5
+ },
+ "stage_share": [
+  5.4,
+  10.7,
+  17.7,
+  27.7,
+  23.5,
+  11.4,
+  3.6
+ ],
+ "community_share": {
+  "bor": 3.4,
+  "sugrudok": 50.7,
+  "subor": 15.6,
+  "dubrava": 18.8,
+  "rockpine": 2,
+  "bogwood": 4.9,
+  "floodplain": 1.2,
+  "ravine": 0,
+  "alder": 0.2,
+  "beech": 3.3,
+  "montane": 0
+ },
+ "generated": "2026-12-23",
+ "seed": 20261222
+}

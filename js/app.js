@@ -7,6 +7,7 @@ import { MapView } from './mapview.js';
 import { $, fmt, KIND, loadWorld } from './common.js';
 import { startTerrain, startTreeCells } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
+import { loadTrees } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -21,6 +22,7 @@ document.title = t('title.map'); // боковой панели сведений
 
 const view = new MapView($('map'), { grid, surface: sfc, objects, relief: '/data/relief.png' });
 window.__view = view; // для замеров производительности
+loadTrees().then((l) => { if (l) view.invalidate(true); }); // слой лесов (js/trees.js)
 let lastHover = null;
 view.onHover = (f) => {
   lastHover = f;

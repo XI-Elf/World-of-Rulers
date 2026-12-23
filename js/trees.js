@@ -1,19 +1,14 @@
 // Деревья: отдельные объекты поверх поверхности (лес — не тип поверхности; ТЗ автора, 22.12.2026).
 // Породы, у которых уже есть картинки (пробные: дуб, берёза, сосна). Остальные 20 пород добавятся,
-// когда автор пришлёт картинки: строка в TREES + файлы через tools/trees_build.py.
+// когда автор пришлёт картинки: строка в TREES + файлы через tools/trees_build.py и tools/trees_sprites.py, затем
+// node tools/trees_place.mjs — он заново раскладывает леса с новыми породами.
 //
-// Где растут деревья (правило на пробу, без данных о посадках игроков):
-//  1. Только суша без воды и без побережья/берега, на поверхностях, которые порода принимает по
-//     энциклопедии Lands of Lords (у всех трёх пробных: равнина, луг, глина).
-//  2. Климат: годовой ход температуры из той же модели, что погода клетки (js/cellinfo.js, ±4 °C на
-//     погоду), должен помещаться в диапазон породы. Сейчас весь материк мягкий, поэтому эта проверка
-//     ни одну из трёх пород не исключает — она для будущих пород.
-//  3. Лес — пятнами: плавный шум по координатам (пятна в десятки клеток), лесом покрыта примерно
-//     четверть подходящей суши. Порода пятна — по второму, более крупному шуму; к северу больше
-//     берёзы и сосны, к югу — дуба.
-//  4. Густота (1–4 дерева) растёт к середине пятна; стадия — устойчивый случай по клетке:
-//     больше всего зрелых и высоких, меньше ростков, вековых и мёртвых.
-// Всё детерминировано от координат: карта, мини-карта и страница клетки показывают одно и то же.
+// Где растут деревья — заранее рассчитанный слой data/trees.bin.gz (tools/trees_place.mjs, правило и
+// источники цифр — в начале того файла): леса покрывают 35 % суши (как в Европе), лежат массивами по
+// равнинам, на песках — боры, по рекам — пойменные леса, на болотах и скалах — редкие, в степи — только
+// у рек, на лугах леса нет. В каждом месте — порода только из своего лесного сообщества (кто с кем
+// растёт в природе), стадии — по выделам одного возраста, у опушки реже и моложе.
+// Карта, мини-карта и страница клетки читают один и тот же слой.
 import { getLang } from './i18n.js';
 
 const L = (en, uk, ru) => ({ en, uk, ru });
@@ -56,63 +51,92 @@ export const STAGES = [
 export const tr = (o) => o[getLang()] || o.en;
 
 export const atlasUrl = (k) => `/textures/trees/${k}.webp`;
+/** Одиночные деревья по стадиям (1 столбец × 7 строк), вырезанные из атласа целиком: tools/trees_sprites.py. */
+export const spriteUrl = (k) => `/textures/trees/${k}_single.webp`;
+/** Группы деревьев атласа (4 столбца: 1–4 дерева × 7 строк стадий), вырезанные целиком: tools/trees_sprites.py. */
+export const groupUrl = (k) => `/textures/trees/${k}_groups.webp`;
+/** Ширина ячейки группы к её высоте (tools/trees_sprites.py: GW / CELL). */
+export const GROUP_ASPECT = 340 / 280;
 export const stageUrl = (k, stage) => `/field-photos/trees/${k}_${stage}.webp`;
 export const forestUrl = (k) => `/field-photos/trees/${k}_forest.webp`;
 /** Фото леса вместо фото поверхности: для зрелых, высоких и древних деревьев. */
 export const FOREST_PHOTO_STAGES = new Set([4, 5, 6]);
 
-function h32(x, y, s) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2246822519);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-const fade = (t) => t * t * (3 - 2 * t);
-/** Плавный шум 0..1 на решётке с шагом step (инь). */
-function noise(X, Y, step, seed) {
-  const gx = X / step, gy = Y / step, ix = Math.floor(gx), iy = Math.floor(gy), fx = fade(gx - ix), fy = fade(gy - iy);
-  const a = h32(ix, iy, seed), b = h32(ix + 1, iy, seed), c = h32(ix, iy + 1, seed), d = h32(ix + 1, iy + 1, seed);
-  return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+// ---------- слой лесов (data/trees.json + data/trees.bin.gz) ----------
+let layer = null, loading = null;
+
+/** Загружает слой деревьев (один раз). Пока он не загружен, treeAt возвращает null. */
+export function loadTrees(base = '') {
+  if (!loading) {
+    loading = (async () => {
+      const meta = await fetch(`${base}/data/trees.json`).then((r) => { if (!r.ok) throw new Error(`trees.json: ${r.status}`); return r.json(); });
+      const buf = await fetch(`${base}/data/${meta.file}`).then((r) => { if (!r.ok) throw new Error(`trees: ${r.status}`); return r.arrayBuffer(); });
+      layer = await decodeTrees(meta, new Uint8Array(buf));
+      return layer;
+    })().catch((e) => { console.warn('Слой деревьев не загрузился:', e); loading = null; return null; });
+  }
+  return loading;
 }
 
-const ROW_H = Math.sqrt(3) / 2;
-const MAP_NORTH = 2066; // инь, высота материка (как в js/cellinfo.js weather)
-const FOREST_AT = 0.6;  // порог шума: выше — лес
-// доли стадий (ростки … мёртвые)
-const STAGE_W = [0.05, 0.1, 0.16, 0.28, 0.21, 0.1, 0.1];
-
-/** Диапазон температур клетки за год по модели погоды (js/cellinfo.js): зима … лето, ±4 °C погоды. */
-export function climateRange(Y) {
-  const north = Math.max(0, Math.min(1, Y / MAP_NORTH));
-  return [11 - 11 - 3 * north - 4, 11 + 11 - 3 * north + 4];
+/** Распаковка слоя: gzip (или уже распакованные сервером байты), затем ряды из XOR с рядом ниже. */
+export async function decodeTrees(meta, bytes) {
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    if (typeof DecompressionStream === 'function') {
+      const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      bytes = new Uint8Array(await new Response(s).arrayBuffer());
+    } else {
+      const { gunzipSync } = await import('node:zlib');
+      bytes = new Uint8Array(gunzipSync(bytes));
+    }
+  }
+  const { w, h } = meta, N = w * h;
+  if (bytes.length !== 2 * N) throw new Error(`trees: ${bytes.length} байт вместо ${2 * N}`);
+  for (const off of [0, N]) for (let i = off + w, end = off + N; i < end; i++) bytes[i] ^= bytes[i - w];
+  return { w, h, species: meta.species, sp: bytes.subarray(0, N), sc: bytes.subarray(N) };
 }
+/**
+ * Как нарисовать деревья клетки: одна картинка атласа — группа из 1–4 деревьев одного возраста (автор:
+ * «в одном гексе растут деревья одного возраста… текстуры 1, 2, 3, 4 дерева», 23.12.2026), чуть сдвинутая
+ * от центра, разного размера и иногда зеркальная, чтобы соседние гексы не повторялись. Группа шире гекса —
+ * кроны заходят на соседей. dx, dy — от центра гекса в инях (dy — к северу); size — высота ячейки, инь;
+ * col — столбец атласа (число деревьев − 1); base — где в ячейке основание стволов.
+ */
+export function treeSprites(x, y, t) {
+  return [{
+    dx: (rnd(x, y, 10) - 0.5) * 0.6, dy: (rnd(x, y, 11) - 0.5) * 0.5, // разброс, чтобы не было рядов
+    size: 1.75 * (0.88 + 0.24 * rnd(x, y, 12)),
+    flip: rnd(x, y, 13) < 0.5,
+    stage: t.stage, col: t.count - 1, base: 0.97,
+  }];
+}
+
+function rnd(x, y, s) {
+  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+// основание ствола — на 0,97 высоты ячейки (tools/trees_sprites.py, BASE)
+/** Высота дерева стадии, доля ячейки (tools/trees_sprites.py: HEIGHT × TOP) — для тени на земле. */
+export const STAGE_H = [0.07, 0.2, 0.45, 0.72, 0.87, 1, 0.8].map((v) => v * 0.94);
+
+/** Загруженный слой (или null): для карты на дальних приближениях. */
+export const treeLayer = () => layer;
+
+/** Для тестов: подставить готовый слой. */
+export function setTreeLayer(l) { layer = l; }
 
 /**
  * Деревья на клетке или null. surface — тип поверхности клетки; water — вода клетки (если есть);
- * shore — 'coast'/'bank' (на побережье и береге пробные породы не растут).
+ * shore — побережье/берег: там деревьев нет.
  * Ответ: { species, stage (1–7), count (1–4) }.
  */
 export function treeAt(x, y, surface, water = null, shore = null) {
-  if (!surface || water || shore) return null;
-  const X = x + 0.5 * (y & 1), Y = y * ROW_H;
-  const n = 0.7 * noise(X, Y, 38, 11) + 0.3 * noise(X, Y, 11, 12);
-  if (n < FOREST_AT) return null;
-  const north = Math.max(0, Math.min(1, Y / MAP_NORTH));
-  const [tlo, thi] = climateRange(Y);
-  const pick = noise(X, Y, 140, 13);
-  let best = null, bestScore = -Infinity;
-  for (const k of TREE_KEYS) {
-    const sp = TREES[k];
-    if (!sp.surfaces.includes(surface) || tlo < sp.tmin || thi > sp.tmax) continue;
-    // каждой породе — свой шум (пятна разных пород), плюс тяга к северу или югу
-    const score = noise(X, Y, 140, 20 + k.length * 7 + k.charCodeAt(0)) + 0.25 * sp.north * (north - 0.5) + 0.05 * pick;
-    if (score > bestScore) { bestScore = score; best = k; }
-  }
-  if (!best) return null;
-  const count = Math.min(4, 1 + Math.floor((n - FOREST_AT) / 0.035));
-  let r = h32(x, y, 14), stage = 1;
-  for (let i = 0; i < STAGE_W.length; i++) { if (r < STAGE_W[i]) { stage = i + 1; break; } r -= STAGE_W[i]; stage = i + 1; }
-  // на краю пятна чаще молодые деревья
-  if (count === 1 && stage >= 4 && h32(x, y, 15) < 0.25) stage = 2;
-  return { species: best, stage, count };
+  if (!layer || !surface || water || shore || x < 0 || y < 0 || x >= layer.w || y >= layer.h) return null;
+  const i = y * layer.w + x, s = layer.sp[i];
+  if (!s) return null;
+  const species = layer.species[s - 1];
+  if (!TREES[species]) return null;
+  const c = layer.sc[i];
+  return { species, stage: (c >> 2) + 1, count: (c & 3) + 1 };
 }
-

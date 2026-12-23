@@ -15,7 +15,7 @@ const back = (href, label) => link(href, 'enc-back', `← ${esc(label)}`);
 const pic = (item, big) => {
   const src = big ? item.img : item.thumb;
   return src
-    ? `<img class="${big ? 'enc-pic' : 'enc-thumb'}" src="${src}" alt="" loading="lazy">`
+    ? `<img class="${big ? 'enc-pic' : 'enc-thumb'}${item.contain ? ' enc-contain' : ''}" src="${src}" alt="" loading="lazy">`
     : `<div class="${big ? 'enc-pic' : 'enc-thumb'} enc-none" style="background:${item.swatch}">${big ? `<span>${t('enc.noPicture')}</span>` : ''}</div>`;
 };
 
