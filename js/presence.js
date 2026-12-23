@@ -4,7 +4,8 @@ import { account } from './account.js';
 
 // Сессия кончилась (или игрок вышел в другой вкладке): со страниц игры — на вход, с возвратом сюда же.
 // Страницы с <body data-open> (форум) гость читает дальше.
-const toSignIn = () => 'open' in document.body.dataset || location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
+// «Выйти» в меню лорда (js/usermenu.js) само ведёт на начальную страницу: data-leaving.
+const toSignIn = () => 'open' in document.body.dataset || 'leaving' in document.body.dataset || location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
 account.onChange((s) => { if (!s) toSignIn(); });
 addEventListener('storage', (e) => { if (e.key === 'wor.session' && !e.newValue) toSignIn(); });
 

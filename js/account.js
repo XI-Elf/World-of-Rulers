@@ -101,6 +101,13 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     throw new AccountError('server', status);
   }
 
+  async function march(body) {
+    const t = await token();
+    if (!t) throw new AccountError('signed_out');
+    const { ok, status, j } = await call('/functions/v1/march', { token: t, body });
+    if (!ok) throw new AccountError(j?.code || 'server', status);
+  }
+
   return {
     configured,
     get session() { return session; },
@@ -203,6 +210,19 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
         if (!ok) throw new AccountError(j?.code || 'server', status);
         return Number(j.id);
       },
+    },
+    /** Лорд на карте (миграция 0007, функция march); коды ошибок — march.err.* в unitstrings.js. */
+    lord: {
+      /** Лорд игрока: { id, name, house, sex, look, created_at, place: { x, y, path, sec } | null, settlements } или null. */
+      async me() { return rpc('lord_me', {}, { auth: true }); },
+      /** Кто сейчас стоит на клетке: [{ id, name, house, sex, look, mine }]. */
+      async here(x, y) { return (await rpc('lords_here', { p_x: x, p_y: y }, { auth: true })) ?? []; },
+      /** Любой лорд по номеру (открыто всем) или null; settlements — только вошедшему игроку. */
+      async page(id) { return rpc('lord_page', { p_id: id }, { auth: 'maybe' }); },
+      async stop() { await rpc('lord_stop', {}, { auth: true }); },
+      async appear(cell) { await march({ appear: cell }); },
+      /** Идти из клетки from по направлениям dirs (цифры 0–5). */
+      async march(from, dirs) { await march({ from, dirs }); },
     },
     async deleteAccount() { await rpc('delete_my_account', {}, { auth: true }); save(null); },
   };

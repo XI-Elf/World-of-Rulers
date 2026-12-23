@@ -9,6 +9,7 @@ import { startTerrain, startTreeCells } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
 import { loadTrees } from './trees.js';
 import { account } from './account.js';
+import { mountUnit } from './unitmap.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -35,7 +36,9 @@ view.onHover = (f) => {
   let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }
   $('hover').textContent = code ? t('hover', { code, x: fmt(f.x), y: fmt(f.y), kind: KIND[grid.kind(f.x, f.y)] }) : '';
 };
-view.onPick = (f) => { try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ } };
+// выбранный лорд: касание клетки показывает дорогу к ней (js/unitmap.js), иначе клетка открывается
+const unit = mountUnit(view);
+view.onPick = (f) => { if (unit.pick(f)) return; try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ } };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
 document.querySelector('[data-fit]').addEventListener('click', () => view.fit());
 const geoBtn = document.querySelector('[data-geology]');

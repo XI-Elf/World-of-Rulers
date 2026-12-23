@@ -24,7 +24,7 @@
     </div>
     <section class="units">
       <h2 data-i18n="units.h">Selected units</h2>
-      <p class="dim" data-i18n="units.none">No units selected.</p>
+      <div id="units"><p class="dim" data-i18n="units.none">No units selected.</p></div>
     </section>
     <nav class="tile-nav">
       <a id="back" class="btn" href="/map" data-i18n="back.btn">← Overall map</a>
@@ -51,7 +51,7 @@
       <div class="act-tabs" role="tablist" data-i18n-aria-label="act.aria" aria-label="Actions" aria-disabled="true">
         <span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span>
       </div>
-      <div class="act-panel" data-i18n="act.none">Select units to perform actions.</div>
+      <div class="act-panel" id="act-panel" data-i18n="act.none">Select units to perform actions.</div>
     </section>
     <nav class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="info" aria-selected="true" data-i18n="tab.info">Details</button>
@@ -63,6 +63,7 @@
 </div>
 <script type="module" src="/js/sitenav.js"></script>
 <script type="module" src="/js/presence.js"></script>
+<script type="module" src="/js/unitcell.js"></script>
 <script type="module" src="/js/cell.js"></script>
 </body>
 </html>

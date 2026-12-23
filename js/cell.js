@@ -158,6 +158,7 @@ function drawField(terrain, x, y, bank, photo = null, tree = null, square = fals
     </g>
     <path class="edge outer" d="${line(outlineOf(slots))}"/>
     <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/></svg>`;
+  document.dispatchEvent(new Event('field-drawn')); // лорды на клетке — js/unitcell.js
 }
 
 // Площадь — постройка в центре поселения (автор, 23.12.2026): мощёный круг поверх фото почвы, камни кольцами.

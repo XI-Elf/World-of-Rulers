@@ -691,6 +691,7 @@ export class MapView {
       if (s >= 2) { mark(this.aim, '#1d2a33', 5); mark(this.aim, '#fff', 2.5, 'rgba(255,255,255,.25)'); }
       else dot(this.aim, '#1d2a33');
     }
+    this.onMarks?.(ctx, dpr); // выбранный лорд и его дорога (js/unitmap.js)
   }
 
   // ---------- ввод: перетаскивание с инерцией, колесо, щипок ----------

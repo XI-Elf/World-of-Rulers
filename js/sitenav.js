@@ -6,6 +6,7 @@
 // языка на слове «World» уже была на месте, когда страница вызывает initPage().
 import { TABS, activeTab } from './navstrings.js';
 import { t, getLang, locale, onLangChange } from './i18n.js';
+import { mountUserMenu } from './usermenu.js';
 
 const ICON = {
   map: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/><path d="M12 6.5l1.2 4.3L17.5 12l-4.3 1.2L12 17.5l-1.2-4.3L6.5 12l4.3-1.2z" fill="currentColor" stroke="none" opacity=".55"/>',
@@ -90,3 +91,4 @@ mountSearch(nav);
 tick(nav);
 setTimeout(function loop() { tick(nav); setTimeout(loop, 1000 - (Date.now() % 1000)); }, 1000 - (Date.now() % 1000));
 onLangChange(() => tick(nav));
+mountUserMenu(nav, document.querySelector('.topbar')); // миниатюра лорда справа: на компьютере и на телефоне

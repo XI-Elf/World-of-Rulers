@@ -11,12 +11,12 @@ export const screenFromPath = (pathname) => {
 };
 
 /**
- * Куда идти после входа: ?next=/map… со страниц игры (js/gate.js) и форума. Только карта, клетки и форум этого сайта,
+ * Куда идти после входа: ?next=/map… со страниц игры (js/gate.js) и форума. Только карта, клетки, страницы лорда, аккаунт и форум этого сайта,
  * любой другой адрес — просто карта.
  */
 export function nextPath(search) {
   const n = new URLSearchParams(search).get('next') ?? '';
-  return /^\/map(\/[0-9A-Za-z]{1,20})?(\?at=[0-9A-Za-z]{1,20})?$/.test(n) || /^\/forum(\/(world|game|new\/(world|game)|t\/\d{1,15}))?(\?p=\d{1,5})?$/.test(n) ? n : '/map';
+  return /^\/map(\/[0-9A-Za-z]{1,20})?(\?at=[0-9A-Za-z]{1,20})?$/.test(n) || /^\/(lord|lord\/unit|account)$/.test(n) || /^\/forum(\/(world|game|new\/(world|game)|t\/\d{1,15}))?(\?p=\d{1,5})?$/.test(n) ? n : '/map';
 }
 
 export const STRINGS = {
