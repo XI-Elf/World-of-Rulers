@@ -13,6 +13,10 @@ const MINI = new Set(['granite', 'basalt', 'limestone', 'sandstone', 'marble', '
 export const ORE_TEXTURES = ['iron', 'copper', 'tin', 'lead', 'silver', 'gold'].map((k) => `ore_${k}`);
 TEXTURES.push(...ORE_TEXTURES);
 for (const k of ORE_TEXTURES) MINI.add(k);
+// Размер узора поверхности на карте, инь — один при любом зуме (автор, 23.12.2026: «терейн и его текстуры
+// не должны меняться от зума», за основу — самое большое приближение). Рисунок 2:3 лежит в двух
+// масштабах сразу — ×1 и ×2, второй с долей TILE_MIX: ровно то, что было видно на наибольшем приближении.
+export const TILE_YIN = [8, 12], TILE_MIX = 0.415;
 export const ORE_ALPHA = 0.85; // сила рисунка руды на карте и мини-карте (1 — как на картинке автора)
 // Побережье и берег (просьба автора игры 2026-12-22): свои рисунки — карта, мини-карта и фото клетки.
 TEXTURES.push('coast', 'bank');
