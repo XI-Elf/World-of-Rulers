@@ -1,10 +1,10 @@
 -- World of Rulers: looks of a character (lord). The player chooses only the sex; the rest is a random roll,
--- repeated as often as they like. The looks are a short code (js/lordlook.js): version, then one sign per trait.
--- The check is LOOK_RE of js/lordlook.js; the 19th sign is the beard, always 0 for a woman.
+-- repeated as often as they like. The looks are a short code (js/lordlook.js): version, face picture, outfit picture.
+-- The check is LOOK_RE of js/lordlook.js. It does not count the pictures, so new ones need no migration.
 alter table public.characters add column if not exists look text;
 alter table public.characters drop constraint if exists characters_look_check;
 alter table public.characters add constraint characters_look_check check (
-  look is null or (look ~ '^1[0-7][0-9a-z]{4}[0-6][0-9a-z]{9}[0-7][0-8][0-5][0-6]$' and (sex = 'm' or substr(look, 19, 1) = '0')));
+  look is null or look ~ '^2[0-9a-z][0-9a-z]$');
 
 -- One more parameter: the old version is dropped, otherwise both would match a call without p_look.
 drop function if exists public.character_create(uuid, text, text, text);

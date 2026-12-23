@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STRINGS, screenFromPath, dayParts } from '../js/startstrings.js';
+import { STRINGS, screenFromPath, dayParts, nextPath } from '../js/startstrings.js';
 import { EMPTY_LOBBY, loadLobby, validTopic } from '../js/lobby.js';
 import { login, register, forgot, checkRegistration } from '../js/auth.js';
 import { readFileSync } from 'node:fs';
@@ -96,4 +96,17 @@ test('registration asks for no player name; sign-in asks for email', async () =>
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('name="name"'), 'no player name field');
   assert.match(html, /name="login" type="email"/);
+});
+
+test('карта и клетки только для вошедших: гостя отправляет на вход, адрес возврата — только карта', () => {
+  assert.equal(nextPath('?next=%2Fmap%2F02900E01000N'), '/map/02900E01000N');
+  assert.equal(nextPath('?next=' + encodeURIComponent('/map?at=02900E01000N')), '/map?at=02900E01000N');
+  for (const bad of ['', '?next=', '?next=https://evil.test', '?next=//evil.test/map', '?next=/map/../x', '?next=/map/%0a', '?next=javascript:1']) assert.equal(nextPath(bad), '/map', bad);
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  for (const f of ['map.html', 'cell.html']) assert.ok(read(f).indexOf('/js/gate.js') > 0 && read(f).indexOf('/js/gate.js') < read(f).indexOf('type="module"'), f);
+  for (const f of ['index.html', 'encyclopedia.html', 'section.html']) assert.ok(!read(f).includes('/js/gate.js'), f);
+  const run = (stored) => { let to = null; new Function('localStorage', 'location', read('js/gate.js'))({ getItem: () => stored }, { pathname: '/map', search: '?at=1', replace: (u) => { to = u; } }); return to; };
+  assert.equal(run(null), '/?next=%2Fmap%3Fat%3D1');
+  assert.equal(run('{broken'), '/?next=%2Fmap%3Fat%3D1');
+  assert.equal(run('{"refresh_token":"r"}'), null);
 });

@@ -58,8 +58,8 @@ Deno.serve(async (req) => {
     if (!NAME_RE.test(character.name)) return json({ code: "bad_char_name" }, 400);
     if (!NAME_RE.test(character.house)) return json({ code: "bad_house" }, 400);
     if (character.sex !== "m" && character.sex !== "f") return json({ code: "bad_sex" }, 400);
-    // looks are rolled in the browser (rolls are unlimited, so there is nothing to cheat); a woman has no beard
-    if (!LOOK_RE.test(character.look) || (character.sex === "f" && character.look[18] !== "0")) return json({ code: "bad_look" }, 400);
+    // looks are rolled in the browser (rolls are unlimited, so there is nothing to cheat)
+    if (!LOOK_RE.test(character.look)) return json({ code: "bad_look" }, 400);
   }
 
   const ip = clientIp(req);
