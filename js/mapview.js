@@ -498,6 +498,7 @@ export class MapView {
     const shadow = treeShadow();
     ctx.globalAlpha = k;
     for (const { X, Y, p } of list) {
+      if (p.stage === 1) continue; // у ростков тени не видно, остаются одни тёмные точки
       const w = p.size * STAGE_H[p.stage - 1] * 0.75, hgt = w * 0.38;
       ctx.drawImage(shadow, X - w / 2 + w * 0.18, Y - hgt / 2 - hgt * 0.2, w, hgt);
     }

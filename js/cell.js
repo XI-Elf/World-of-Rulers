@@ -114,7 +114,7 @@ function drawMini(world, x, y, w) {
   for (const tr of trees) for (const p of treeSprites(tr.x, tr.y, tr)) sprites.push({ X: tr.cx + p.dx, Y: tr.cy - p.dy, p, sp: tr.species });
   sprites.sort((a, b) => a.Y - b.Y);
   const floorSvg = trees.map((tr) => `<circle cx="${tr.cx.toFixed(3)}" cy="${tr.cy.toFixed(3)}" r="0.85" fill="url(#tree-floor)" fill-opacity="${(0.12 + 0.07 * tr.count).toFixed(2)}" pointer-events="none"/>`).join('');
-  const shadowSvg = sprites.map(({ X, Y, p }) => { const w = p.size * STAGE_H[p.stage - 1] * 0.75; return `<ellipse cx="${(X + w * 0.18).toFixed(3)}" cy="${(Y + w * 0.076).toFixed(3)}" rx="${(w / 2).toFixed(3)}" ry="${(w * 0.19).toFixed(3)}" fill="url(#tree-shadow)" pointer-events="none"/>`; }).join('');
+  const shadowSvg = sprites.filter(({ p }) => p.stage > 1).map(({ X, Y, p }) => { const w = p.size * STAGE_H[p.stage - 1] * 0.75; return `<ellipse cx="${(X + w * 0.18).toFixed(3)}" cy="${(Y + w * 0.076).toFixed(3)}" rx="${(w / 2).toFixed(3)}" ry="${(w * 0.19).toFixed(3)}" fill="url(#tree-shadow)" pointer-events="none"/>`; }).join('');
   const treeSvg = floorSvg + shadowSvg + sprites.map(({ X, Y, p, sp }) => {
     const S = p.size, svg = `<svg x="${(X - S / 2).toFixed(3)}" y="${(Y - S * p.base).toFixed(3)}" width="${S.toFixed(3)}" height="${S.toFixed(3)}" viewBox="0 ${p.stage - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${spriteUrl(sp)}" width="1" height="7" preserveAspectRatio="none"/></svg>`;
     return p.flip ? `<g transform="matrix(-1 0 0 1 ${(2 * X).toFixed(3)} 0)">${svg}</g>` : svg;
