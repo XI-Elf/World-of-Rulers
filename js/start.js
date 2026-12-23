@@ -82,7 +82,7 @@ const loaded = new Set();
 function preload(sex) {
   if (loaded.has(sex)) return;
   loaded.add(sex);
-  for (const [kind, n] of [['face', FACES], ['outfit', OUTFITS]]) for (let i = 0; i < n; i++) new Image().src = `/assets/lords/${sex}-${kind}-${i}.webp`;
+  for (const [kind, n] of [['face', FACES], ['outfit', OUTFITS], ['collar', OUTFITS], ['shade', OUTFITS]]) for (let i = 0; i < n; i++) new Image().src = `/assets/lords/${sex}-${kind}-${i}.webp`;
 }
 const regSex = () => regForm.elements.sex.value;
 function renderLord() {
