@@ -36,11 +36,12 @@ export class FieldGrid {
       const row = y * this.w;
       for (let k = 0; k + 1 < xs.length; k += 2) {
         const a = Math.max(0, Math.ceil(xs[k])), b = Math.min(this.maxX, Math.floor(xs[k + 1]));
-        for (let x = a; x <= b; x++) this.land[row + x] = 1;
+        if (b >= a) this.land.fill(1, row + a, row + b + 1);
       }
     }
     let n = 0;
-    for (const v of this.land) n += v;
+    const land = this.land;
+    for (let i = 0; i < land.length; i++) n += land[i];
     this.landCount = n;
   }
 
