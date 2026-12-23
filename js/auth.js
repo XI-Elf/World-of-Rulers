@@ -13,12 +13,12 @@ const fail = (e) => {
   return { ok: false, error: code === 'not_configured' ? 'not-ready' : code, message: key };
 };
 
-/** Вход: имя игрока или email и пароль. */
+/** Вход: email и пароль. */
 export async function login({ login, password }) {
   try { const user = await account.signIn({ login, password }); return { ok: true, user }; } catch (e) { return fail(e); }
 }
 
-/** Регистрация: учётная запись и первый персонаж; после неё игрок сразу вошёл. */
+/** Регистрация: email, пароль и первый персонаж (имени игрока нет); после неё игрок сразу вошёл. */
 export async function register({ name, email, password, character, captcha = '', website = '' }) {
   try { const user = await account.signUp({ name, email, password, character, captcha, website }); return { ok: true, user }; } catch (e) { return fail(e); }
 }
@@ -63,6 +63,11 @@ export async function whoAmI() {
     if (e instanceof AccountError && e.code === 'signed_out') { await account.signOut(); return null; } // сессия устарела: забыть её
     return { name: account.user?.email || '' };
   }
+}
+
+/** Лорд вошедшего игрока (первый персонаж): { name, house, sex, look } или null. */
+export async function myLord() {
+  try { return (await account.myCharacters())[0] ?? null; } catch { return null; } // без портрета экран всё равно работает
 }
 
 export async function signOut() { await account.signOut(); }

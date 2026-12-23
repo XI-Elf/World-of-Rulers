@@ -4,7 +4,9 @@
 // Справа — число игроков в игре и в сети и популярные темы игроков, внизу — день недели.
 import { SCREENS, screenFromPath, dayParts } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
-import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, signOut, checkRegistration } from './auth.js';
+import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
+import { rollLook } from './lordlook.js';
+import { lordPortrait, lordMiniature } from './lordart.js';
 import { esc, fmt } from './common.js';
 import './accountstrings.js';
 import { TURNSTILE_SITE_KEY } from './serverconfig.js';
@@ -48,14 +50,39 @@ async function showMe() {
   const el = $('me-name');
   el.dataset.name = me.name;
   el.textContent = me.name ? t('acc.me.as', { name: me.name }) : '';
+  meLord = await myLord();
+  renderMyLord();
+}
+let meLord = null;
+function renderMyLord() {
+  const face = meLord?.look ? lordPortrait(meLord.look, meLord.sex, { label: t('lord.portrait') }) : '';
+  $('me-lord').hidden = !face;
+  $('me-lord').innerHTML = face && `${face}<b>${esc(meLord.name)}</b><span>${esc(t('lord.house', { house: meLord.house }))}</span>`;
 }
 if (signedIn()) showMe();
 $('sign-out').addEventListener('click', async (e) => {
   e.currentTarget.disabled = true;
   await signOut();
   e.currentTarget.disabled = false;
+  meLord = null;
+  renderMyLord();
   show('login', true);
 });
+
+// ---------- внешность лорда: игрок выбирает пол, остальное бросок ----------
+const regForm = $('screen-register').querySelector('form');
+const looks = {}; // последний бросок для каждого пола: переключение туда и обратно не теряет лицо
+const regSex = () => regForm.elements.sex.value;
+function renderLord() {
+  const sex = regSex();
+  $('lord-roll').disabled = !sex;
+  if (!sex) return;
+  looks[sex] ??= rollLook(sex);
+  $('lord-face').innerHTML = lordPortrait(looks[sex], sex, { label: t('lord.portrait') });
+  $('lord-mini').innerHTML = lordMiniature(looks[sex], sex, { label: t('lord.mini') });
+}
+regForm.addEventListener('change', (e) => { if (e.target.name === 'sex') renderLord(); });
+$('lord-roll').addEventListener('click', () => { delete looks[regSex()]; renderLord(); });
 
 // ---------- формы ----------
 function message(form, key, kind = 'err') {
@@ -108,8 +135,8 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       if (kind === 'login') res = await login(v);
       else if (kind === 'forgot') res = await forgot(v);
       else if (kind === 'newpass') res = await newPassword(v);
-      else res = await register({ name: v.name, email: v.email, password: v.password, captcha: captchaToken,
-        character: { name: v.charName, house: v.house, sex: v.sex } });
+      else res = await register({ email: v.email, password: v.password, captcha: captchaToken,
+        character: { name: v.charName, house: v.house, sex: v.sex, look: looks[v.sex] } });
     } finally {
       delete form.dataset.busy;
       btn.disabled = false;
@@ -164,7 +191,7 @@ function renderLobby() {
 }
 
 function rerender() {
-  langs(); day(); renderLobby();
+  langs(); day(); renderLobby(); renderLord(); renderMyLord();
   const me = $('me-name'); if (me.dataset.name) me.textContent = t('acc.me.as', { name: me.dataset.name });
   for (const form of document.querySelectorAll('form[data-form]')) {
     const p = form.querySelector('.st-msg');

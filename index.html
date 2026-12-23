@@ -28,7 +28,7 @@
     <div class="st-card" id="screen-login" hidden>
       <h2 data-i18n="start.login.h">Sign in</h2>
       <form class="st-form" data-form="login" novalidate>
-        <label><span data-i18n="start.login.name">Player name or email</span><input name="login" autocomplete="username" required spellcheck="false"></label>
+        <label><span data-i18n="start.login.name">Email</span><input name="login" type="email" autocomplete="email" required spellcheck="false"></label>
         <label><span data-i18n="start.login.pass">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
         <p class="st-msg" role="status" hidden></p>
         <button class="st-btn st-primary" type="submit" data-i18n="start.login.btn">Sign in</button>
@@ -43,20 +43,27 @@
       <form class="st-form" data-form="register" novalidate>
         <fieldset>
           <legend data-i18n="start.reg.account">Account</legend>
-          <label><span data-i18n="start.reg.name">Player name</span><input name="name" autocomplete="username" required spellcheck="false" maxlength="40"></label>
           <label><span data-i18n="start.reg.email">Email</span><input name="email" type="email" autocomplete="email" required spellcheck="false"></label>
           <label><span data-i18n="start.reg.pass">Password</span><input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
           <label><span data-i18n="start.reg.pass2">Repeat password</span><input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
         </fieldset>
         <fieldset>
-          <legend data-i18n="start.reg.char">Your first character</legend>
-          <label><span data-i18n="start.reg.charName">Name</span><input name="charName" required maxlength="40"></label>
-          <label><span data-i18n="start.reg.house">House</span><input name="house" required maxlength="40"></label>
+          <legend data-i18n="start.reg.char">Your lord</legend>
           <div class="st-sex" role="radiogroup" data-i18n-aria-label="start.reg.sex" aria-label="Sex">
             <span data-i18n="start.reg.sex">Sex</span>
             <label class="st-radio"><input type="radio" name="sex" value="m" required> ♂ <span data-i18n="start.reg.male">Male</span></label>
             <label class="st-radio"><input type="radio" name="sex" value="f"> ♀ <span data-i18n="start.reg.female">Female</span></label>
           </div>
+          <div class="st-lord">
+            <div class="st-lord-face" id="lord-face"><p data-i18n="lord.pickSex">Choose the sex, and the lord’s looks will be random.</p></div>
+            <div class="st-lord-side">
+              <div class="st-lord-mini" id="lord-mini"></div>
+              <button class="st-btn st-blue" type="button" id="lord-roll" disabled data-i18n="lord.roll">Roll again</button>
+              <p class="st-lord-hint" data-i18n="lord.hint">Only the sex is up to you. Roll as many times as you like.</p>
+            </div>
+          </div>
+          <label><span data-i18n="start.reg.charName">Name</span><input name="charName" required maxlength="40"></label>
+          <label><span data-i18n="start.reg.house">House</span><input name="house" required maxlength="40"></label>
         </fieldset>
         <div class="st-captcha" id="captcha" hidden></div>
         <p class="st-msg" role="status" hidden></p>
@@ -88,6 +95,7 @@
 
     <div class="st-card" id="screen-me" hidden>
       <h2 data-i18n="acc.me.h">You are signed in</h2>
+      <div class="st-me-lord" id="me-lord" hidden></div>
       <p class="st-note" id="me-name"></p>
       <a class="st-btn st-primary" href="/map" data-i18n="acc.me.play">Enter the game</a>
       <button class="st-btn st-blue" type="button" id="sign-out" data-i18n="acc.me.out">Sign out</button>

@@ -56,11 +56,11 @@ test('the screens talk to the account server: fields, errors as text keys, passw
     const reply = path.endsWith('/signin') ? [400, { code: 'bad_login' }] : path.endsWith('/signup') ? [400, { code: 'name_taken' }] : [200, {}];
     return { ok: reply[0] < 300, status: reply[0], text: async () => JSON.stringify(reply[1]) };
   };
-  assert.deepEqual(await login({ login: 'Player', password: 'b' }), { ok: false, error: 'bad_login', message: 'acc.err.bad_login' });
-  assert.deepEqual(sent[0], { path: '/functions/v1/signin', body: { login: 'Player', password: 'b' } });
+  assert.deepEqual(await login({ login: 'a@b.cd', password: 'b' }), { ok: false, error: 'bad_login', message: 'acc.err.bad_login' });
+  assert.deepEqual(sent[0], { path: '/functions/v1/signin', body: { login: 'a@b.cd', password: 'b' } });
   const character = { name: 'Ann', house: 'Oak', sex: 'f' };
-  assert.deepEqual(await register({ name: 'Player', email: 'a@b.cd', password: '12345678', character }), { ok: false, error: 'name_taken', message: 'acc.err.name_taken' });
-  assert.deepEqual(sent[1].body, { email: 'a@b.cd', password: '12345678', name: 'Player', character, captcha: '', website: '' });
+  assert.deepEqual(await register({ email: 'a@b.cd', password: '12345678', character }), { ok: false, error: 'name_taken', message: 'acc.err.name_taken' });
+  assert.deepEqual(sent[1].body, { email: 'a@b.cd', password: '12345678', character, captcha: '', website: '' });
   assert.deepEqual(await forgot({ email: 'a@b.cd' }), { ok: true, message: 'acc.reset.sent' });
   assert.equal(sent[2].path, '/auth/v1/recover');
 });
@@ -89,4 +89,11 @@ test('the new password, the signed-in screen and the busy button are on the page
   const js = fs.readFileSync(new URL('../js/start.js', import.meta.url), 'utf8');
   assert.match(js, /form\.dataset\.busy/);
   assert.match(js, /btn\.disabled = true/);
+});
+
+test('registration asks for no player name; sign-in asks for email', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('name="name"'), 'no player name field');
+  assert.match(html, /name="login" type="email"/);
 });

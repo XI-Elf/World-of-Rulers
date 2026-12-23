@@ -30,6 +30,8 @@ export async function readBody(req: Request): Promise<Record<string, unknown> | 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Player, character and house names: 2 to 40 letters or digits; spaces, hyphens, apostrophes and dots inside. */
 export const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N}\p{M} '’.\-]{0,38}[\p{L}\p{N}\p{M}]$/u;
+/** Code of a lord's looks: LOOK_RE of js/lordlook.js, also in migration 0003 (change together). */
+export const LOOK_RE = /^1[0-7][0-9a-z]{4}[0-6][0-9a-z]{9}[0-7][0-8][0-5][0-6]$/;
 export const cleanName = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ");
 
 export const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
