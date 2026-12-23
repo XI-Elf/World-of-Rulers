@@ -104,15 +104,27 @@ export function treeSprites(x, y, t) {
     const rad = n === 1 ? 0.18 * r2 : 0.2 + 0.22 * r2;
     out.push({
       dx: Math.cos(ang) * rad, dy: Math.sin(ang) * rad * 0.8,
-      size: (n === 1 ? 1.6 : 1.75) * (0.8 + 0.4 * r3), // крупнее гекса: кроны внахлёст (автор, 23.12.2026)
+      size: (n === 1 ? 1.6 : 1.75) * (0.85 + 0.3 * r3), // крупнее гекса: кроны внахлёст (автор, 23.12.2026)
       flip: rnd(x, y, 40 + k) < 0.5,
-      stage: t.stage, base: STAGE_BASE[t.stage - 1],
+      stage: treeStage(t.stage, k, rnd(x, y, 50 + k), rnd(x, y, 60 + k)), base: 0.97,
     });
   }
   return out.sort((p, q) => q.dy - p.dy); // северные раньше: южные их заслоняют
 }
-// где в ячейке основание ствола (tools/trees_sprites.py ставит все деревья на BASE = 0.97)
-const STAGE_BASE = [0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97];
+
+/**
+ * Стадия отдельного дерева клетки: деревья в клетке разновозрастные — около стадии клетки, но не все
+ * одинаковые (автор: «надо вразнобой», 23.12.2026). Первое дерево — всегда стадии клетки (её и пишет
+ * страница клетки). В клетке мёртвых — первое мёртвое, у остальных половина мёртвых, остальные — старые.
+ */
+function treeStage(stage, k, r, r2) {
+  if (k === 0) return stage;
+  if (stage === 7) return r < 0.5 ? 7 : r2 < 0.5 ? 5 : 6;
+  const d = r < 0.1 ? -2 : r < 0.32 ? -1 : r < 0.72 ? 0 : r < 0.93 ? 1 : 2;
+  return Math.max(1, Math.min(6, stage + d));
+}
+
+// основание ствола — на 0,97 высоты ячейки (tools/trees_sprites.py, BASE)
 function rnd(x, y, s) {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b1);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);

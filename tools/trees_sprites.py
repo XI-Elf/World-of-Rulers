@@ -7,7 +7,9 @@
 # следующей строки (автор: «берёзы обрезаны непонятно», 23.12.2026). Здесь каждое одиночное дерево
 # (первый столбец атласа) вырезается целиком по своему силуэту (связная область непрозрачных пикселей)
 # и ставится в свою ячейку CELL×CELL: основание ствола — в BASE от верха ячейки, по центру.
-# Масштаб общий для всех стадий, чтобы ростки оставались маленькими, а древние — большими.
+# Высота дерева задаётся по стадии (HEIGHT — доля высоты древнего дерева), а не по картинке атласа:
+# в атласе росток нарисован почти с половину взрослого дерева (автор: «ростки должны быть гораздо
+# меньше», 23.12.2026). Ширина ограничена ячейкой.
 import os
 import sys
 
@@ -17,6 +19,9 @@ from scipy import ndimage as nd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CELL, BASE = 280, 0.97  # пикселей; доля высоты ячейки, где основание ствола
+# ростки, молодые, средние, зрелые, высокие, древние, мёртвые
+HEIGHT = [0.07, 0.2, 0.45, 0.72, 0.87, 1.0, 0.8]
+TOP = 0.94  # высота древнего дерева, доля ячейки
 
 
 def singles(path):
@@ -57,17 +62,17 @@ def singles(path):
 def main(keys):
     for k in keys:
         trees = singles(os.path.join(ROOT, 'textures', 'trees', f'{k}.webp'))
-        big = max(max(t.width, t.height / BASE) for t in trees)
-        s = min(1.0, (CELL - 4) / big)
         sheet = Image.new('RGBA', (CELL, CELL * 7), (0, 0, 0, 0))
+        sizes = []
         for r, t in enumerate(trees):
-            if s < 1:
-                t = t.resize((max(1, round(t.width * s)), max(1, round(t.height * s))), Image.LANCZOS)
+            s = min(CELL * TOP * HEIGHT[r] / t.height, (CELL - 4) / t.width)
+            t = t.resize((max(1, round(t.width * s)), max(1, round(t.height * s))), Image.LANCZOS)
+            sizes.append(t.size)
             x = (CELL - t.width) // 2
             y = round(r * CELL + CELL * BASE) - t.height
             sheet.alpha_composite(t, (x, max(r * CELL, y)))
         sheet.save(os.path.join(ROOT, 'textures', 'trees', f'{k}_single.webp'), 'WEBP', quality=88, method=6)
-        print(k, 'масштаб', round(s, 3), 'размеры', [t.size for t in trees])
+        print(k, 'размеры', sizes)
 
 
 if __name__ == '__main__':
