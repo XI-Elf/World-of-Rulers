@@ -349,7 +349,7 @@ export class MapView {
       const now = performance.now();
       if (moving && this.lastPaint && now - this.lastPaint < 200) this.terrain.adapt(now - this.lastPaint);
       this.lastPaint = now;
-      this.terrain.render(cam, W, H, !c.trees);
+      this.terrain.render(cam, W, H, !(c && c.trees)); // деревья — WebGL, если их нет на снимке
       ctx.clearRect(0, 0, W, H);
     } else { ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H); }
     if (c) ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
@@ -385,7 +385,19 @@ export class MapView {
     const { w, h } = this.#cacheSize();
     const canvas = this.#canvasFor(w, h, this.spare);
     this.spare = null;
-    this.job = { canvas, w, h, cam: { ...this.cam }, row: 0, rows: canvas.height, rate: 0, dirty: false, ms: 0, frames: 0 };
+    this.job = { canvas, w, h, cam: { ...this.cam }, row: 0, rows: canvas.height, rate: 0, dirty: false, ms: 0, frames: 0, treesOnCanvas: false };
+    // видны ли руды — решается для всего снимка сразу: от этого зависит, рисуются ли деревья на холсте,
+    // и во всех полосах решение должно быть одно (иначе часть снимка с деревьями, часть без)
+    const main = this.cam;
+    this.cam = this.job.cam; this._vw = w; this._vh = h;
+    try { this.job.ores = this.#oresInView(); } finally { this.cam = main; this._vw = this._vh = undefined; }
+  }
+
+  /** Есть ли на снимке руды (то же условие, что в #paintOres). */
+  #oresInView() {
+    if (!this.land || !this.ores.length || smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s) <= 0.01) return false;
+    const [ox0, oy0, ox1, oy1] = this.#visible(3);
+    return this.ores.some((o) => !(o.box[2] < ox0 || o.box[0] > ox1 || o.box[3] < oy0 || o.box[1] > oy1));
   }
 
   /** Часть перерисовки снимка, не дольше budget мс (кроме первой полосы). true — снимок готов и подменён. */
@@ -404,7 +416,7 @@ export class MapView {
     }
     if (j.row < j.rows) return false;
     if (this.cache && this.cache.canvas !== j.canvas) this.spare = this.cache.canvas; // для следующей перерисовки
-    this.cache = { canvas: j.canvas, w: j.w, h: j.h, cam: j.cam, dirty: j.dirty };
+    this.cache = { canvas: j.canvas, w: j.w, h: j.h, cam: j.cam, dirty: j.dirty, trees: j.treesOnCanvas };
     this.job = null;
     this.stats = (this.stats || 0) + 1;
     this.lastRedraw = { ms: j.ms, frames: j.frames, trees: j.trees }; // для замеров (?debug)
@@ -415,15 +427,16 @@ export class MapView {
   #paintStrip(j, r0, r1) {
     const ctx = j.canvas.getContext('2d'), dpr = j.canvas.height / j.h;
     const main = this.ctx, cam = this.cam;
-    this.ctx = ctx; this.cam = j.cam; this._vw = j.w; this._vh = j.h; this._strip = [r0 / dpr, r1 / dpr];
+    this.ctx = ctx; this.cam = j.cam; this._vw = j.w; this._vh = j.h; this._strip = [r0 / dpr, r1 / dpr]; this._stripOres = j.ores;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.beginPath(); ctx.rect(0, r0, j.canvas.width, r1 - r0); ctx.clip();
     this.treeMs = 0;
     try { this.#paintScene(); } finally {
       j.trees = (j.trees || 0) + this.treeMs;
+      if (this.treesOnCanvas) j.treesOnCanvas = true;
       ctx.restore();
-      this.ctx = main; this.cam = cam; this._vw = this._vh = undefined; this._strip = null;
+      this.ctx = main; this.cam = cam; this._vw = this._vh = undefined; this._strip = null; this._stripOres = undefined;
     }
   }
 
@@ -592,7 +605,8 @@ export class MapView {
     // деревья рисует WebGL (js/terrain/gltrees.js); здесь — только когда видны руды (они на этом холсте,
     // а деревья должны их заслонять) или когда картинки WebGL уже мелки для такого приближения
     const gl = this.terrain?.trees;
-    if (gl && !this.oresSeen && this.cam.s * pixelRatio() <= gl.maxScale) return;
+    const ores = this._strip ? this._stripOres : this.oresSeen; // в полосе снимка — решение на весь снимок
+    if (gl && !ores && this.cam.s * pixelRatio() <= gl.maxScale) return;
     // деревья видны на любом приближении (автор, 23.12.2026): издали — слой леса одной картинкой
     // (полгекса на пиксель, цвет породы, густота — прозрачностью), ближе — отдельные группы деревьев
     const far = gl ? 0 : 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
