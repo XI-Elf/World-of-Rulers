@@ -60,9 +60,8 @@ export const GROUP_ASPECT = 340 / 280;
 /** Высота ячейки группы на карте, инь (до разброса ±12 %), и где в ней основание стволов (доля сверху). */
 export const GROUP_SIZE = 1.75, GROUP_BASE = 0.97;
 export const stageUrl = (k, stage) => `/field-photos/trees/${k}_${stage}.webp`;
-export const forestUrl = (k) => `/field-photos/trees/${k}_forest.webp`;
-/** Фото леса вместо фото поверхности: для зрелых, высоких и древних деревьев. */
-export const FOREST_PHOTO_STAGES = new Set([4, 5, 6]);
+/** Фото для большого гекса клетки: лес породы в этом возрасте. */
+export const fieldTreeUrl = (k, stage) => `/field-photos/trees/${k}_hex_${stage}.webp`;
 
 // ---------- слой лесов (data/trees.json + data/trees.bin.gz) ----------
 let layer = null, loading = null;

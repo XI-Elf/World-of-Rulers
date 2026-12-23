@@ -4,9 +4,10 @@
 #
 # Входные файлы на породу: <порода>_map_trial.png (атлас: 4 столбца густоты × 7 строк стадий, прозрачный фон),
 # <порода>_stages_trial.png (7 стадий одного дерева слева направо, прозрачный фон),
-# <порода>_hex_mature_trial.png (фото зрелого леса). Имена без _trial тоже подходят.
+# <порода>_hex_stage_01.png … _07.png (фото леса каждого возраста для большого гекса клетки, 1536×1024).
+# Имена атласа и полосы стадий без _trial тоже подходят; чего в папке нет, то не пересобирается.
 # Выход: textures/trees/<порода>.webp (атлас, RGBA), field-photos/trees/<порода>_<1..7>.webp (стадии, RGBA,
-# обрезаны по дереву), field-photos/trees/<порода>_forest.webp (фото леса).
+# обрезаны по дереву), field-photos/trees/<порода>_hex_<1..7>.webp (фото по возрастам).
 import os
 import sys
 
@@ -84,12 +85,13 @@ def main(src):
                 part.thumbnail((420, 640))
                 part.save(os.path.join(ph, f'{key}_{i + 1}.webp'), 'WEBP', quality=86, method=6)
                 print(key, 'stage', i + 1, part.size)
-        p = find(src, key, 'hex_mature')
-        if p:
-            im = Image.open(p).convert('RGB')
-            im.thumbnail((1536, 1024))
-            im.save(os.path.join(ph, f'{key}_forest.webp'), 'WEBP', quality=82, method=6)
-            print(key, 'forest', im.size)
+        for i in range(1, 8):
+            p = find(src, key, f'hex_stage_{i:02d}')
+            if p:
+                im = Image.open(p).convert('RGB')
+                im.thumbnail((1536, 1024))
+                im.save(os.path.join(ph, f'{key}_hex_{i}.webp'), 'WEBP', quality=80, method=6)
+                print(key, 'hex', i, im.size)
 
 
 if __name__ == '__main__':

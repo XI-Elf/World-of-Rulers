@@ -503,6 +503,15 @@ export class MapView {
       for (const [w, a] of [[6, 0.25], [3, 0.5]]) { ctx.globalAlpha = a * ORE_ALPHA * k; ctx.lineWidth = w; ctx.stroke(o.path); }
       ctx.globalAlpha = ORE_ALPHA * k; ctx.fillStyle = fill; ctx.fill(o.path, 'evenodd');
     }
+    // на реке рисунка руды нет (автор, 23.12.2026): вырезаем русла, кромка мягкая. На 2D-карте реки
+    // рисуются поверх руд, а здесь под этим холстом — ландшафт WebGL с готовой водой
+    if (this.terrain && this.oresSeen) {
+      ctx.globalCompositeOperation = 'destination-out'; ctx.strokeStyle = '#000';
+      for (const [w, a] of [[1.2, 0.4], [0.8, 0.6], [0.4, 1]]) {
+        ctx.globalAlpha = a;
+        for (const r of this.rivers) if (!r.dry) { ctx.lineWidth = r.width + w; ctx.stroke(r.path); }
+      }
+    }
     ctx.restore();
   }
 
