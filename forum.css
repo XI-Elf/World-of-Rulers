@@ -1,0 +1,67 @@
+/* Форум (forum.html, js/forum.js); общий вид страниц разделов — style.css и sitenav.css */
+.fo-about, .fo-center { margin:0; text-align:center; color:#a59e8f; }
+.fo-h { overflow-wrap:anywhere; }
+.fo-sec { display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+.fo-sec h2 { margin:0; text-align:center; font:600 20px/1.2 Georgia, 'Times New Roman', serif; }
+.fo-sec h2 a { color:#f3eee2; text-decoration:none; }
+.fo-sec h2 a:hover, .fo-title:hover { text-decoration:underline; }
+.fo-more { align-self:center; color:#d9b978; text-decoration:none; }
+.fo-more:hover { text-decoration:underline; }
+.fo-bar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.enc-page .fo-btn { display:inline-block; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,.18); color:#f3eee2; text-decoration:none; cursor:pointer;
+  font:600 16px/1.25 Georgia, 'Times New Roman', serif; background:#5a2a22 linear-gradient(#6b332a, #4a221c); }
+.enc-page .fo-btn:hover, .enc-page .fo-btn:focus-visible { background:#6b332a linear-gradient(#7c3c31, #57281f); }
+.enc-page button:disabled { opacity:.55; cursor:default; }
+
+.fo-list { list-style:none; margin:0; padding:0; border-radius:10px; overflow:hidden; background:rgba(255,255,255,.05); }
+.fo-row { display:flex; align-items:center; gap:12px; padding:10px 12px; }
+.fo-row + .fo-row { border-top:1px solid rgba(255,255,255,.09); }
+.fo-face { flex:none; width:40px; }
+.fo-face svg { display:block; width:100%; height:auto; }
+.fo-noface { display:block; aspect-ratio:.866; background:#5b5244; clip-path:polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.fo-row-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.fo-title { color:#f3eee2; font-weight:600; font-size:16px; text-decoration:none; overflow-wrap:anywhere; }
+.fo-meta, .fo-row-n, .fo-house, .fo-when { color:#a59e8f; font-size:13px; }
+.fo-meta b { color:#d8d0bf; font-weight:600; }
+.fo-row-n { flex:none; display:flex; flex-direction:column; align-items:flex-end; text-align:right; }
+.fo-row-n span:first-child { white-space:nowrap; }
+.fo-tag { display:inline-block; margin-right:6px; padding:0 7px; border-radius:9px; background:#6a5a34; color:#f3eee2; font:600 11px/18px system-ui, sans-serif; }
+.fo-staff { margin:0 0 0 8px; background:#8a3d30; }
+
+.fo-posts { display:flex; flex-direction:column; gap:10px; }
+.fo-post { display:flex; gap:12px; padding:12px; border-radius:10px; background:rgba(255,255,255,.05); scroll-margin-top:70px; }
+.fo-post .fo-face { width:52px; }
+.fo-post:target { box-shadow:0 0 0 1px #c9a55c; }
+.fo-post-b { flex:1; min-width:0; }
+.fo-post header { display:flex; flex-flow:row wrap; align-items:baseline; gap:0 6px; margin-bottom:6px; }
+.fo-when { margin-left:auto; }
+.fo-text { white-space:pre-wrap; overflow-wrap:anywhere; font-size:16px; line-height:1.5; }
+.fo-text a { color:#d9b978; }
+.fo-removed { margin:0; color:#a59e8f; font-style:italic; }
+.fo-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+.fo-mod { justify-content:center; margin-top:0; }
+.enc-page .fo-tools button:not(.fo-btn) { padding:4px 10px; border-radius:6px; border:1px solid rgba(255,255,255,.2); background:none; color:#d8d0bf; font-size:13px; }
+.enc-page .fo-tools button:not(.fo-btn):hover { background:rgba(255,255,255,.1); }
+.enc-page .fo-tools button.fo-danger { background:#8a3d30; color:#fff; }
+
+.fo-form { display:flex; flex-direction:column; gap:10px; margin-top:6px; }
+.fo-form label { margin:0; color:#a59e8f; }
+.fo-form label > span { display:block; margin-bottom:4px; }
+.fo-form input, .fo-form textarea, .fo-form select, .fo-bar select { box-sizing:border-box; padding:9px 11px; border-radius:8px; border:1px solid #5b5244; background:#1f1c18; color:#f3eee2;
+  font:16px/1.45 system-ui, sans-serif; text-transform:none; }
+.fo-form input, .fo-form textarea { display:block; width:100%; }
+.fo-form textarea { resize:vertical; }
+.fo-form :focus-visible, .fo-bar select:focus-visible { outline:2px solid #c9a55c; outline-offset:1px; }
+.fo-form > .fo-btn { align-self:center; }
+.fo-hint { margin:-4px 0 0; color:#a59e8f; font-size:13px; }
+.fo-msg { margin:0; color:#ffb4a4; }
+.fo-tools .fo-msg { flex-basis:100%; }
+.fo-pages { display:flex; justify-content:center; align-items:center; gap:6px; }
+.fo-pages a, .fo-pages b { min-width:32px; padding:4px 6px; border-radius:6px; text-align:center; color:#e8e2d4; text-decoration:none; background:rgba(255,255,255,.08); }
+.fo-pages b { background:#f3eee2; color:#4a221c; }
+@media (max-width:560px) {
+  .fo-row { flex-wrap:wrap; }
+  .fo-row-n { flex-basis:100%; flex-direction:row; justify-content:flex-start; gap:10px; padding-left:52px; margin-top:-8px; text-align:left; }
+  .fo-post .fo-face { width:40px; }
+  .fo-when { margin-left:0; flex-basis:100%; }
+}

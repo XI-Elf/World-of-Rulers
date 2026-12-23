@@ -198,7 +198,7 @@ function renderLobby() {
     ? topics.map((x) => `<article class="st-topic">
         <a class="st-topic-t" href="${esc(x.href)}">${esc(x.title)}</a>
         <time datetime="${esc(x.at || '')}">${x.at ? esc(new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })) : ''}</time>
-        <span class="st-topic-by">${t('start.topics.by', { who: `<a href="${esc(x.author.href)}">${esc(x.author.name)}</a>` })}</span>
+        <span class="st-topic-by">${t('start.topics.by', { who: x.author.href ? `<a href="${esc(x.author.href)}">${esc(x.author.name)}</a>` : `<b>${esc(x.author.name)}</b>` })}</span>
       </article>`).join('')
     : `<p class="st-empty">${esc(t('start.topics.empty'))}</p>`;
 }

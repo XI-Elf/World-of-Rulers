@@ -15,7 +15,7 @@ export const TABS = [
 export const activeTab = (pathname) => TABS.find((tab) => tab.match(pathname))?.key ?? null;
 
 /** Разделы, которые открывает страница section.html. */
-export const PAGES = ['forum', 'rating', 'armorial'];
+export const PAGES = ['rating', 'armorial'];
 export const pageFromPath = (pathname) => {
   const m = /^\/([a-z]+)\/?$/.exec(pathname);
   return m && PAGES.includes(m[1]) ? m[1] : null;
