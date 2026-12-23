@@ -1,12 +1,12 @@
 // Edge Function "signup" (World of Rulers), same principle as Amber Tails:
 // the server creates an email+password account that is confirmed at once (no waiting for a letter),
-// the player's row (public player name only if sent), and their first character (name, house, sex) from the form.
+// the player's row (public player name only if sent), and their first character (name, house, sex, looks) from the form.
 // Anti-bot: allowed sites only, a hidden honeypot field, limits per IP and in total (public.signup_rate),
 // and the Cloudflare Turnstile check when TURNSTILE_SECRET_KEY is set.
 // Answers carry an error code (`code`); the site shows the text in the player's language.
 // GET answers which parts are configured (true/false only, never values).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { cleanName, clientIp, EMAIL_RE, jsonFor, NAME_RE, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL, cors } from "../_shared/http.ts";
+import { cleanName, clientIp, EMAIL_RE, jsonFor, LOOK_RE, NAME_RE, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL, cors } from "../_shared/http.ts";
 
 const TURNSTILE_SECRET = Deno.env.get("TURNSTILE_SECRET_KEY") ?? "";
 const READY = !!(SUPABASE_URL && SERVICE_ROLE_KEY);
@@ -32,7 +32,7 @@ async function turnstileOk(token: string, ip: string) {
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 3, ready: READY, captcha: !!TURNSTILE_SECRET });
+  if (req.method === "GET") return json({ version: 4, ready: READY, captcha: !!TURNSTILE_SECRET });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "closed" }, 503);
   const origin = req.headers.get("origin");
@@ -53,11 +53,13 @@ Deno.serve(async (req) => {
   if (email.length > 254 || !EMAIL_RE.test(email)) return json({ code: "bad_email" }, 400);
   if (password.length < 8 || password.length > 72) return json({ code: "bad_password" }, 400);
   const ch = body.character && typeof body.character === "object" ? body.character as Record<string, unknown> : null;
-  const character = ch ? { name: cleanName(ch.name), house: cleanName(ch.house), sex: String(ch.sex ?? "") } : null;
+  const character = ch ? { name: cleanName(ch.name), house: cleanName(ch.house), sex: String(ch.sex ?? ""), look: String(ch.look ?? "") } : null;
   if (character) {
     if (!NAME_RE.test(character.name)) return json({ code: "bad_char_name" }, 400);
     if (!NAME_RE.test(character.house)) return json({ code: "bad_house" }, 400);
     if (character.sex !== "m" && character.sex !== "f") return json({ code: "bad_sex" }, 400);
+    // looks are rolled in the browser (rolls are unlimited, so there is nothing to cheat); a woman has no beard
+    if (!LOOK_RE.test(character.look) || (character.sex === "f" && character.look[18] !== "0")) return json({ code: "bad_look" }, 400);
   }
 
   const ip = clientIp(req);
@@ -88,7 +90,7 @@ Deno.serve(async (req) => {
     return json({ code: "name_taken" }, 400);
   }
   if (character) {
-    const { error: ce } = await admin.rpc("character_create", { p_user: uid, p_name: character.name, p_house: character.house, p_sex: character.sex });
+    const { error: ce } = await admin.rpc("character_create", { p_user: uid, p_name: character.name, p_house: character.house, p_sex: character.sex, p_look: character.look });
     if (ce) console.error("character_create", ce); // the account stays; the character can be made again later
   }
   return json({ ok: true });

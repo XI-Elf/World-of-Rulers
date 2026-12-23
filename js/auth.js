@@ -65,4 +65,9 @@ export async function whoAmI() {
   }
 }
 
+/** Лорд вошедшего игрока (первый персонаж): { name, house, sex, look } или null. */
+export async function myLord() {
+  try { return (await account.myCharacters())[0] ?? null; } catch { return null; } // без портрета экран всё равно работает
+}
+
 export async function signOut() { await account.signOut(); }
