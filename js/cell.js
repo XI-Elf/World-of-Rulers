@@ -11,7 +11,7 @@ import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
 import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
 import { t, plural, initPage, onLangChange } from './i18n.js';
-import { treeAt, loadTrees, TREES, STAGES, tr as trl, atlasUrl, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
+import { treeAt, treeSprites, loadTrees, TREES, STAGES, tr as trl, spriteUrl, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -86,7 +86,7 @@ function drawMini(world, x, y, w) {
     const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[looksAs(terrain, a)]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
     // лёгкий шум по клеткам (просьба автора игры, 2026-12-21): каждая клетка чуть светлее или темнее
     // соседних, чтобы соседние клетки одного типа различались; постоянный для клетки
-    if (a && a.tree) trees.push({ cx, cy, ...a.tree });
+    if (a && a.tree) trees.push({ cx, cy, x: h.x, y: h.y, ...a.tree });
     const v = hash01(h.x, h.y, 31) * 2 - 1;
     let ore = '';
     if (a && a.ore) { // рисунок руды поверх поверхности (прозрачный, кроме самой руды)
@@ -108,10 +108,18 @@ function drawMini(world, x, y, w) {
   const TW = 3, TH = (TW * 1533) / 1026;
   const mx = ((c0.X % TW) + TW) % TW, my = ((c0.Y % TH) + TH) % TH;
   const defs = [...used].map((k) => `<pattern id="mt-${k}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH.toFixed(3)}" patternTransform="translate(${(-mx).toFixed(3)} ${my.toFixed(3)})"><image href="${miniTextureUrl(k)}" width="${TW}" height="${TH.toFixed(3)}" preserveAspectRatio="none"/></pattern>`).join('');
-  // деревья — с севера на юг (южные заслоняют северные), ячейка атласа 4×7: столбец — число деревьев, строка — стадия
-  const S = 1.3;
-  const treeSvg = trees.sort((p, q) => p.cy - q.cy).map((tr) => `<svg x="${(tr.cx - S / 2).toFixed(3)}" y="${(tr.cy - S * 0.66).toFixed(3)}" width="${S}" height="${S}" viewBox="${tr.count - 1} ${tr.stage - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${atlasUrl(tr.species)}" width="4" height="7" preserveAspectRatio="none"/></svg>`).join('');
-  $('mini').innerHTML = `<defs>${defs}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}${treeSvg}</g>
+  // деревья — отдельными деревьями, как на общей карте (js/trees.js treeSprites), с севера на юг
+  // (южные заслоняют северные); под лесом — мягкая тень подстилки
+  const sprites = [];
+  for (const tr of trees) for (const p of treeSprites(tr.x, tr.y, tr)) sprites.push({ X: tr.cx + p.dx, Y: tr.cy - p.dy, p, sp: tr.species });
+  sprites.sort((a, b) => a.Y - b.Y);
+  const floorSvg = trees.map((tr) => `<circle cx="${tr.cx.toFixed(3)}" cy="${tr.cy.toFixed(3)}" r="0.85" fill="url(#tree-floor)" fill-opacity="${(0.12 + 0.07 * tr.count).toFixed(2)}" pointer-events="none"/>`).join('');
+  const treeSvg = floorSvg + sprites.map(({ X, Y, p, sp }) => {
+    const S = p.size, svg = `<svg x="${(X - S / 2).toFixed(3)}" y="${(Y - S * p.base).toFixed(3)}" width="${S.toFixed(3)}" height="${S.toFixed(3)}" viewBox="0 ${p.stage - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${spriteUrl(sp)}" width="1" height="7" preserveAspectRatio="none"/></svg>`;
+    return p.flip ? `<g transform="matrix(-1 0 0 1 ${(2 * X).toFixed(3)} 0)">${svg}</g>` : svg;
+  }).join('');
+  const floorDef = trees.length ? '<radialGradient id="tree-floor"><stop offset="0" stop-color="#26341a"/><stop offset="0.55" stop-color="#26341a" stop-opacity="0.6"/><stop offset="1" stop-color="#26341a" stop-opacity="0"/></radialGradient>' : '';
+  $('mini').innerHTML = `<defs>${defs}${floorDef}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}${treeSvg}</g>
     <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
   $('mini-weather').title = w.name;

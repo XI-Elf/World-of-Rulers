@@ -146,6 +146,7 @@ const t0 = Date.now();
 const dRiver = bfs((i) => { const wt = cellWater(cells[i]); return wt === 2 || wt === 3; }, 12); // река, озеро
 const dSea = bfs((i) => cellWater(cells[i]) === 1, 8);
 const dSteppe = bfs((i) => SURF[i] === 'steppe' && LAND[i], 40);
+const dMeadow = bfs((i) => SURF[i] === 'meadow' && LAND[i], 8); // лес отступает от луга неровно, а не по его границе
 console.log('расстояния', Date.now() - t0, 'мс');
 
 // ---------- пригодность и сообщество ----------
@@ -188,10 +189,13 @@ const score = new Float32Array(N).fill(-9);
 for (let i = 0; i < N; i++) {
   if (!suit[i]) continue;
   const x = X(i), y = Y(i);
-  // искажение координат: края массивов неровные, без сетки
-  const wx = x + 45 * fbm(x, y, 260, 3, SEED + 11), wy = y + 45 * fbm(x, y, 260, 3, SEED + 12);
-  const f = fbm(wx, wy, 420, 7, SEED + 1, 0.56);
-  score[i] = f + 0.3 * (suit[i] - 1);
+  // искажение координат: края рваные, языками, без сетки
+  const wx = x + 40 * fbm(x, y, 200, 3, SEED + 11) + 10 * fbm(x, y, 30, 2, SEED + 13);
+  const wy = y + 40 * fbm(x, y, 200, 3, SEED + 12) + 10 * fbm(x, y, 30, 2, SEED + 14);
+  // крупные массивы + поляны и языки (десятки гексов) + мелкая рвань края (несколько гексов),
+  // как лес на карте Lands of Lords, который автор прислал образцом (23.12.2026)
+  const f = 0.55 * fbm(wx, wy, 320, 3, SEED + 1) + 0.33 * fbm(wx, wy, 55, 3, SEED + 2) + 0.12 * fbm(x, y, 9, 2, SEED + 3);
+  score[i] = f + 0.3 * (suit[i] - 1) - 0.16 * Math.max(0, 1 - dMeadow[i] / 7) * (0.6 + fbm(x, y, 14, 2, SEED + 4) * 1.6);
 }
 let lo = -1, hi = 1, landN = 0;
 for (let i = 0; i < N; i++) landN += LAND[i];
@@ -215,13 +219,14 @@ for (let i = 0; i < N; i++) if (score[i] > T) forest[i] = 1;
   }
 }
 const dEdge = bfs((i) => !forest[i], 5); // шагов до опушки
+const dForest = bfs((i) => forest[i], 6); // шагов до леса (для деревьев за опушкой)
 
 // ---------- породы, стадии, густота ----------
 const spOut = new Uint8Array(N), scOut = new Uint8Array(N);
 const SP_IDX = Object.fromEntries(SPECIES.map((k, j) => [k, j + 1]));
 // доли стадий в естественном лесу (ростки … древние), мёртвые — отдельно
 const STAGE_CUM = (() => { const wts = [0.04, 0.1, 0.18, 0.3, 0.24, 0.14]; let c = 0; return wts.map((v) => (c += v)); })();
-const spNoise = uniform(24, 3, SEED + 300);  // породы куртинами по 10–30 гексов
+const spNoise = uniform(14, 3, SEED + 300);  // породы куртинами по 5–15 гексов
 const standNoise = uniform(13, 3, SEED + 21); // выдел — участок одного возраста, 4–12 гексов (1–10 га)
 const densNoise = uniform(12, 2, SEED + 41);  // сомкнутость: прогалины и густые места
 // где какая порода сообщества преобладает (на десятки километров): один массив дубовый, другой сосновый
@@ -229,8 +234,8 @@ const regional = Object.fromEntries(SPECIES.map((k, j) => [k, uniform(240, 2, SE
 function pickSpecies(i, x, y, stage) {
   const list = COMM_SP[comm[i]];
   if (!list.length) return null;
-  const wts = list.map(([k, wt]) => wt * Math.exp((regional[k](x, y) - 0.5) * 2.4) * (stage <= 2 && PIONEER.has(k) ? 3 : 1));
-  let u = spNoise(x, y) * wts.reduce((a, b) => a + b, 0);
+  const wts = list.map(([k, wt]) => wt * Math.exp((regional[k](x, y) - 0.5) * 1.6) * (stage <= 2 && PIONEER.has(k) ? 3 : 1));
+  let u = Math.min(0.999, Math.max(0, spNoise(x, y) + (r01(Math.round(x * 2), Math.round(y * 2), SEED + 301) - 0.5) * 0.14)) * wts.reduce((a, b) => a + b, 0);
   for (let j = 0; j < list.length; j++) { u -= wts[j]; if (u < 0) return list[j][0]; }
   return list[list.length - 1][0];
 }
@@ -249,12 +254,17 @@ for (let i = 0; i < N; i++) {
   if (forest[i]) {
     stage = standStage(x, y);
     const e = dEdge[i];
-    if (e === 1 && r01(xx, yy, SEED + 31) < 0.35) stage = Math.max(1, stage - 2); // опушка: подрост
-    // густота: у опушки реже, в глубине — в основном сомкнутый лес с прогалинами
-    const u = densNoise(x, y);
-    count = u < 0.04 ? 1 : u < 0.16 ? 2 : u < 0.45 ? 3 : 4;
-    count = Math.min(count, e + (r01(xx, yy, SEED + 42) < 0.5 ? 1 : 0), cap[i]);
-  } else if (s === 'plain' && !sh && comm[i] >= 0 && r01(xx, yy, SEED + 51) < 0.012) {
+    if (e <= 2 && r01(xx, yy, SEED + 31) < 0.3) stage = Math.max(1, stage - 2); // опушка: подрост
+    // густота плавно растёт от края вглубь (по запасу над порогом), с прогалинами и густыми местами
+    const deep = Math.min(1, (score[i] - T) / 0.09);
+    const u = densNoise(x, y) * 0.6 + deep * 0.55 + (r01(xx, yy, SEED + 42) - 0.5) * 0.3;
+    count = u < 0.3 ? 1 : u < 0.5 ? 2 : u < 0.75 ? 3 : 4;
+    count = Math.min(count, cap[i]);
+  } else if (comm[i] >= 0 && s !== 'meadow' && s !== 'steppe' && dForest[i] <= 6 &&
+             r01(xx, yy, SEED + 51) < 0.32 * Math.pow(0.62, dForest[i] - 1) * (score[i] > -8 ? 1 : 0)) {
+    // за опушкой — отдельные деревья и молодняк, всё реже с удалением от леса
+    stage = 1 + Math.floor(r01(xx, yy, SEED + 52) * 5); count = 1; isLone = true;
+  } else if (s === 'plain' && !sh && comm[i] >= 0 && r01(xx, yy, SEED + 53) < 0.012) {
     stage = 3 + Math.floor(r01(xx, yy, SEED + 52) * 4); count = 1; isLone = true; // одиночные деревья в поле
   } else continue;
   // сухостой и ветровал: ~6 % деревьев

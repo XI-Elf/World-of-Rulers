@@ -1,6 +1,6 @@
 // Деревья: отдельные объекты поверх поверхности (лес — не тип поверхности; ТЗ автора, 22.12.2026).
 // Породы, у которых уже есть картинки (пробные: дуб, берёза, сосна). Остальные 20 пород добавятся,
-// когда автор пришлёт картинки: строка в TREES + файлы через tools/trees_build.py, затем
+// когда автор пришлёт картинки: строка в TREES + файлы через tools/trees_build.py и tools/trees_sprites.py, затем
 // node tools/trees_place.mjs — он заново раскладывает леса с новыми породами.
 //
 // Где растут деревья — заранее рассчитанный слой data/trees.bin.gz (tools/trees_place.mjs, правило и
@@ -51,6 +51,8 @@ export const STAGES = [
 export const tr = (o) => o[getLang()] || o.en;
 
 export const atlasUrl = (k) => `/textures/trees/${k}.webp`;
+/** Одиночные деревья по стадиям (1 столбец × 7 строк), вырезанные из атласа целиком: tools/trees_sprites.py. */
+export const spriteUrl = (k) => `/textures/trees/${k}_single.webp`;
 export const stageUrl = (k, stage) => `/field-photos/trees/${k}_${stage}.webp`;
 export const forestUrl = (k) => `/field-photos/trees/${k}_forest.webp`;
 /** Фото леса вместо фото поверхности: для зрелых, высоких и древних деревьев. */
@@ -88,6 +90,35 @@ export async function decodeTrees(meta, bytes) {
   for (const off of [0, N]) for (let i = off + w, end = off + N; i < end; i++) bytes[i] ^= bytes[i - w];
   return { w, h, species: meta.species, sp: bytes.subarray(0, N), sc: bytes.subarray(N) };
 }
+/**
+ * Как нарисовать деревья клетки: отдельные деревья (spriteUrl — одно дерево на стадию) в случайных, но
+ * постоянных местах внутри гекса, разного размера и зеркально — без рядов и сетки, кроны внахлёст,
+ * как на карте Lands of Lords (образец автора, 23.12.2026). dx, dy — от центра гекса в инях (dy — к северу),
+ * size — сторона ячейки атласа, инь; base — доля высоты ячейки, где стоит основание ствола.
+ */
+export function treeSprites(x, y, t) {
+  const n = t.count, out = [], a0 = rnd(x, y, 1) * 6.2832;
+  for (let k = 0; k < n; k++) {
+    const r1 = rnd(x, y, 10 + k), r2 = rnd(x, y, 20 + k), r3 = rnd(x, y, 30 + k);
+    const ang = a0 + (k / n) * 6.2832 + (r1 - 0.5) * 1.2;
+    const rad = n === 1 ? 0.18 * r2 : 0.2 + 0.22 * r2;
+    out.push({
+      dx: Math.cos(ang) * rad, dy: Math.sin(ang) * rad * 0.8,
+      size: (n === 1 ? 1.6 : 1.75) * (0.8 + 0.4 * r3), // крупнее гекса: кроны внахлёст (автор, 23.12.2026)
+      flip: rnd(x, y, 40 + k) < 0.5,
+      stage: t.stage, base: STAGE_BASE[t.stage - 1],
+    });
+  }
+  return out.sort((p, q) => q.dy - p.dy); // северные раньше: южные их заслоняют
+}
+// где в ячейке основание ствола (tools/trees_sprites.py ставит все деревья на BASE = 0.97)
+const STAGE_BASE = [0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97];
+function rnd(x, y, s) {
+  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
 /** Для тестов: подставить готовый слой. */
 export function setTreeLayer(l) { layer = l; }
 

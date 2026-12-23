@@ -4,7 +4,18 @@
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
-import { treeAt, atlasUrl, TREE_KEYS } from './trees.js';
+import { treeAt, treeSprites, spriteUrl, TREE_KEYS } from './trees.js';
+
+/** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
+let floorImg = null;
+function treeFloor() {
+  if (floorImg) return floorImg;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(38,52,22,1)'); gr.addColorStop(0.55, 'rgba(38,52,22,0.6)'); gr.addColorStop(1, 'rgba(38,52,22,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (floorImg = c);
+}
 import { RESOURCE_NAMES } from './surface.js';
 import { visibleDeposits, oreOf } from './hidden.js';
 
@@ -32,7 +43,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const MAX_SCALE = 120, ZOOM_STEP = 1.6;
 export const ORE_MIN_SCALE = MAX_SCALE / ZOOM_STEP ** 3;
 const ORE_TEX_SCALE = 1 / 64;
-const TREE_SIZE = 1.3; // сторона ячейки атласа дерева на карте, инь (гекс — 1 инь в ширину)
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
 // больше по площади, а разница на глаз не видна.
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -435,8 +445,8 @@ export class MapView {
     ctx.restore();
   }
 
-  /** Деревья (js/trees.js): ячейка атласа породы (строка — стадия, столбец — число деревьев) на гекс.
-   *  Видны с того же приближения, что и руды. Нужны гексы ландшафта WebGL; в 2D-карте деревьев нет. */
+  /** Деревья (js/trees.js): на клетке столько отдельных деревьев, сколько в слое лесов, в местах из
+   *  treeSprites; строка атласа — стадия. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
     const st = this.treeStore || this.treeFallback;
     if (!st) return;
@@ -447,27 +457,39 @@ export class MapView {
       for (const key of TREE_KEYS) {
         const img = new Image();
         img.onload = () => { this.treeImgs[key] = img; this.invalidate(); };
-        img.src = atlasUrl(key);
+        img.src = spriteUrl(key);
       }
     }
     const [ax, ay, bx, by] = this.#visible(1.5);
     const y0 = Math.max(0, Math.floor(ay / ROW_H)), y1 = Math.min(st.h - 1, Math.ceil(by / ROW_H));
     const x0 = Math.max(0, Math.floor(ax) - 1), x1 = Math.min(st.w - 1, Math.ceil(bx) + 1);
-    const S = TREE_SIZE, base = ctx.getTransform(); // мировые координаты, как у остальных слоёв
-    ctx.save();
-    ctx.globalAlpha = k;
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    for (let y = y1; y >= y0; y--) { // с севера на юг: южные деревья заслоняют северные (вид под 45°)
+    const base = ctx.getTransform(); // мировые координаты, как у остальных слоёв
+    // все деревья видимой части — отдельными спрайтами, по порядку с севера на юг (вид под 45°:
+    // южные заслоняют северные); под лесом — тень, чтобы между стволами не светила трава
+    const list = [], floor = [];
+    for (let y = y1; y >= y0; y--) {
       for (let x = x0; x <= x1; x++) {
         const tr = treeAt(x, y, st.surface(x, y), st.water(x, y));
-        if (!tr) continue;
-        const img = this.treeImgs[tr.species];
-        if (!img) continue;
-        const cw = img.naturalWidth / 4, ch = img.naturalHeight / 7, c = hexCenter(x, y);
-        ctx.setTransform(base);
-        ctx.translate(c.X, c.Y); ctx.scale(1, -1);
-        ctx.drawImage(img, (tr.count - 1) * cw, (tr.stage - 1) * ch, cw, ch, -S / 2, -S * 0.66, S, S);
+        if (!tr || !this.treeImgs[tr.species]) continue;
+        const c = hexCenter(x, y);
+        floor.push(c.X, c.Y, tr.count);
+        for (const p of treeSprites(x, y, tr)) list.push({ X: c.X + p.dx, Y: c.Y + p.dy, p, img: this.treeImgs[tr.species] });
       }
+    }
+    list.sort((a, b) => b.Y - a.Y);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    const blob = treeFloor();
+    for (let j = 0; j < floor.length; j += 3) {
+      ctx.globalAlpha = k * (0.12 + 0.07 * floor[j + 2]);
+      ctx.drawImage(blob, floor[j] - 0.85, floor[j + 1] - 0.85, 1.7, 1.7);
+    }
+    ctx.globalAlpha = k;
+    for (const { X, Y, p, img } of list) {
+      const cw = img.naturalWidth, ch = img.naturalHeight / 7, S = p.size;
+      ctx.setTransform(base);
+      ctx.translate(X, Y); ctx.scale(p.flip ? -1 : 1, -1);
+      ctx.drawImage(img, 0, (p.stage - 1) * ch, cw, ch, -S / 2, -S * p.base, S, S);
     }
     ctx.restore();
   }
