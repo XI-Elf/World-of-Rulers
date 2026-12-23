@@ -4,7 +4,7 @@
 
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
-import { treeAt, treeSprites, groupUrl, spriteUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer, farTrees } from './trees.js';
+import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
 let floorImg = null;
@@ -52,49 +52,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // пиксель картинки (плитка ≈ 16 × 24 иня), поэтому рисунок не смещается при приближении.
 export const MAX_SCALE = 120, ZOOM_STEP = 1.6;
 export const ORE_MIN_SCALE = MAX_SCALE / ZOOM_STEP ** 3;
-/** С какого приближения деревья рисуются по одному (группы атласа); дальше — слой леса картинкой. */
-const TREE_SPRITE_SCALE = 9;
-// цвет кроны породы на дальних приближениях (по атласам, приглушён как деревья)
-const FOREST_RGB = { oak: [78, 96, 42], birch: [122, 136, 66], pine: [70, 84, 46] };
-function buildForestCanvas(l) {
-  const W = Math.ceil(l.w / 2), H = Math.ceil(l.h / 2);
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
-  const acc = new Float32Array(W * H * 4);
-  for (let y = 0; y < l.h; y++) {
-    const row = H - 1 - (y >> 1);
-    for (let x = 0; x < l.w; x++) {
-      const i = y * l.w + x, sp = l.sp[i];
-      if (!sp) continue;
-      const rgb = FOREST_RGB[l.species[sp - 1]] || [80, 96, 50], cnt = (l.sc[i] & 3) + 1, st = (l.sc[i] >> 2) + 1;
-      const a = Math.min(1, (0.2 + 0.2 * cnt) * (st <= 2 ? 0.45 : st === 7 ? 0.6 : 1));
-      const v = 0.85 + 0.3 * (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296; // крапчатость крон
-      const o = (row * W + (x >> 1)) * 4;
-      acc[o] += rgb[0] * v * a; acc[o + 1] += rgb[1] * v * a; acc[o + 2] += rgb[2] * v * a; acc[o + 3] += a;
-    }
-  }
-  for (let p = 0; p < W * H; p++) {
-    const a = acc[p * 4 + 3];
-    if (!a) continue;
-    d[p * 4] = acc[p * 4] / a; d[p * 4 + 1] = acc[p * 4 + 1] / a; d[p * 4 + 2] = acc[p * 4 + 2] / a;
-    d[p * 4 + 3] = Math.min(255, (a / 4) * 255 * 0.95);
-  }
-  g.putImageData(img, 0, 0);
-  return c;
-}
-// дальние деревья: шаг решётки и высота взрослого дерева на экране, css-пиксели
-const FAR_STEP_PX = 6, FAR_TREE_PX = 15;
-/** Атлас одиночных деревьев (1 × 7), уменьшенный ступенями до ячейки cell px — мелкие деревца без ряби. */
-function shrinkSingles(img, cell) {
-  let src = img, w = img.naturalWidth;
-  while (w / 2 > cell) {
-    w = Math.max(cell, Math.round(w / 2));
-    const c = document.createElement('canvas'); c.width = w; c.height = w * 7;
-    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.drawImage(src, 0, 0, w, w * 7); src = c;
-  }
-  return src;
-}
+/** С какого приближения деревья рисуются вживую по одному (группы атласа); дальше — та же картинка,
+ *  запечённая заранее (tools/trees_bake.py, textures/trees/far), уменьшенная вместе с картой. */
+const TREE_LIVE_SCALE = 4;
 const ORE_TEX_SCALE = 1 / 64;
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
 // больше по площади, а разница на глаз не видна.
@@ -501,14 +461,17 @@ export class MapView {
   /** Деревья (js/trees.js): на клетке — группа атласа из 1–4 деревьев одного возраста (столбец — число
    *  деревьев, строка — стадия), сдвиг и зеркало из treeSprites. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
-    // деревья видны на любом приближении (автор, 23.12.2026): издали — мелкие отдельные деревца кучками
-    // (#paintFarTrees), ближе — группы атласа на каждой клетке; слой леса картинкой — лишь тёмная подложка
-    const far = 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
-    if (far > 0.01) { this.#paintForestLayer(ctx, far * 0.35); this.#paintFarTrees(ctx, far); }
+    // деревья визуально неизменны при любом приближении (автор, 23.12.2026: «как они выглядят при максимуме,
+    // так и остаются»): вблизи — сами спрайты, издали — та же картинка плитками, уменьшенная вместе с картой
+    if (this.cam.s < TREE_LIVE_SCALE) { this.#paintBakedTrees(ctx); return; }
+    const st = this.#treeReady();
+    if (st) this.#drawTreesArea(ctx, st, ...this.#visible(1.5));
+  }
+
+  /** Хранилище клеток, если атласы деревьев уже загружены (иначе начинает загрузку и даёт null). */
+  #treeReady() {
     const st = this.treeStore || this.treeFallback;
-    if (!st) return;
-    const k = smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
-    if (k <= 0.01) return;
+    if (!st) return null;
     if (!this.treeImgs) {
       this.treeImgs = {};
       for (const key of TREE_KEYS) {
@@ -517,12 +480,17 @@ export class MapView {
         img.src = groupUrl(key);
       }
     }
-    const [ax, ay, bx, by] = this.#visible(1.5);
+    return TREE_KEYS.every((k) => this.treeImgs[k]) ? st : null;
+  }
+
+  /** Все деревья в прямоугольнике мира (ax, ay)–(bx, by) отдельными спрайтами; ctx — в мировых
+   *  координатах (ось y вверх). Так же рисуются и плитки для дальних приближений. */
+  #drawTreesArea(ctx, st, ax, ay, bx, by) {
     const y0 = Math.max(0, Math.floor(ay / ROW_H)), y1 = Math.min(st.h - 1, Math.ceil(by / ROW_H));
     const x0 = Math.max(0, Math.floor(ax) - 1), x1 = Math.min(st.w - 1, Math.ceil(bx) + 1);
-    const base = ctx.getTransform(); // мировые координаты, как у остальных слоёв
-    // все деревья видимой части — отдельными спрайтами, по порядку с севера на юг (вид под 45°:
-    // южные заслоняют северные); под лесом — тень, чтобы между стволами не светила трава
+    const base = ctx.getTransform();
+    // по порядку с севера на юг (вид под 45°: южные заслоняют северные); под лесом — подстилка,
+    // чтобы между стволами не светила трава
     const list = [], floor = [];
     for (let y = y1; y >= y0; y--) {
       for (let x = x0; x <= x1; x++) {
@@ -538,12 +506,12 @@ export class MapView {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     const blob = treeFloor();
     for (let j = 0; j < floor.length; j += 3) {
-      ctx.globalAlpha = k * (0.12 + 0.07 * floor[j + 2]);
+      ctx.globalAlpha = 0.12 + 0.07 * floor[j + 2];
       ctx.drawImage(blob, floor[j] - 0.85, floor[j + 1] - 0.85, 1.7, 1.7);
     }
     // тени деревьев на земле — до самих деревьев, чтобы деревья их перекрывали
     const shadow = treeShadow();
-    ctx.globalAlpha = k;
+    ctx.globalAlpha = 1;
     for (const { X, Y, p } of list) {
       if (p.stage <= 2) continue; // у ростков и молодых тени не видно, остаются одни тёмные точки
       const w = p.size * STAGE_H[p.stage - 1] * (0.6 + 0.22 * p.col), hgt = p.size * STAGE_H[p.stage - 1] * 0.32;
@@ -558,54 +526,84 @@ export class MapView {
     ctx.restore();
   }
 
-  #paintFarTrees(ctx, alpha) {
-    const st = this.treeStore || this.treeFallback;
-    if (!st) return;
-    if (!this.farImgs) {
-      this.farImgs = {};
-      for (const key of TREE_KEYS) {
-        const img = new Image();
-        img.onload = () => { this.farImgs[key] = shrinkSingles(img, 64); this.invalidate(); };
-        img.src = spriteUrl(key);
-      }
-    }
-    const s = this.cam.s;
-    const B = 2 ** Math.ceil(Math.log2(FAR_STEP_PX / s)); // шаг решётки, гексов
-    const [ax, ay, bx, by] = this.#visible(FAR_TREE_PX / s);
-    const at = (x, y) => (x < 0 || y < 0 || x >= st.w || y >= st.h ? null : treeAt(x, y, st.surface(x, y), st.water(x, y), st.shore(x, y)));
-    const land = (x, y) => x >= 0 && y >= 0 && x < st.w && y < st.h && !!st.surface(x, y) && !st.water(x, y);
-    const list = farTrees(ax, ay, bx, by, B, ROW_H, at, land, FAR_TREE_PX / s);
-    list.sort((a, b) => b.Y - a.Y); // вид под 45°: южные заслоняют северные
-    const base = ctx.getTransform();
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    for (const t of list) {
-      const img = this.farImgs[t.species];
-      if (!img) continue;
-      const h = STAGE_H[t.stage - 1];
-      // высота дерева на экране: взрослое — FAR_TREE_PX, ростки мельче, но различимы
-      const px = FAR_TREE_PX * (0.35 + 0.65 * h / 0.94), S = px / h / s, c = img.width;
-      ctx.setTransform(base);
-      ctx.translate(t.X, t.Y); ctx.scale(t.flip ? -1 : 1, -1);
-      ctx.drawImage(img, 0, (t.stage - 1) * c, c, c, -S / 2, -S * 0.97, S, S);
-    }
-    ctx.restore();
+  /** Догрузить недорисованные плитки деревьев в следующий раз (один таймер). */
+  #treeMore() {
+    if (this.treeMoreTimer) return;
+    this.treeMoreTimer = setTimeout(() => { this.treeMoreTimer = null; this.invalidate(); }, 30);
   }
 
-  /** Слой леса для дальних приближений: картинка, где пиксель — два гекса по ширине и два ряда. */
-  #paintForestLayer(ctx, alpha) {
-    const l = treeLayer();
-    if (!l) return;
-    if (!this.forestCanvas) this.forestCanvas = buildForestCanvas(l);
-    const c = this.forestCanvas, base = ctx.getTransform();
+  /** Плитка крупного уровня (их нет файлами): рисуется здесь из тех же спрайтов, раз и в запас. */
+  #makeTreeTile(st, ix, lv, tx, ty) {
+    const T = ix.tile, r = ix.base / 2 ** lv, span = T / r;
+    const c = document.createElement('canvas'); c.width = c.height = T;
+    const g = c.getContext('2d');
+    g.setTransform(r, 0, 0, -r, -(ix.x0 + tx * span) * r, (ix.yTop - ty * span) * r);
+    const X0 = ix.x0 + tx * span, Y1 = ix.yTop - ty * span;
+    this.#drawTreesArea(g, st, X0 - 2, Y1 - span - 3, X0 + span + 2, Y1 + 3);
+    return c;
+  }
+
+  /** Запечённые деревья: плитки уровня, где пикселей на гекс не меньше, чем на экране (или самого
+   *  крупного); пока плитка грузится — кусок плитки грубее. */
+  #paintBakedTrees(ctx) {
+    const ix = this.bakedIndex;
+    if (ix === undefined) {
+      this.bakedIndex = null;
+      fetch('/textures/trees/far/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
+        if (!j) return;
+        j.have = j.tiles.map((l) => new Set(l.map(([x, y]) => `${x}_${y}`)));
+        this.bakedIndex = j; this.bakedImgs = new Map(); this.invalidate();
+      }).catch(() => {});
+      return;
+    }
+    if (!ix) return;
+    const dpr = pixelRatio(), T = ix.tile;
+    const L = clamp(Math.floor(Math.log2(ix.base / (this.cam.s * dpr))), 0, ix.levels - 1);
+    const st = L < ix.saved_from ? this.#treeReady() : null;
+    let budget = performance.now() + 40; // крупные плитки рисуются понемногу, чтобы карта не замирала
+    const img = (lv, x, y) => {
+      const f = 2 ** Math.max(0, ix.saved_from - lv); // есть ли лес — по плитке-файлу, что её покрывает
+      if (!ix.have[Math.max(lv, ix.saved_from)].has(`${Math.floor(x / f)}_${Math.floor(y / f)}`)) return false;
+      const key = `${lv}/${x}_${y}`;
+      let im = this.bakedImgs.get(key);
+      if (im) { this.bakedImgs.delete(key); this.bakedImgs.set(key, im); } // свежие — в конец (LRU)
+      if (!im && lv < ix.saved_from) {
+        if (!st || performance.now() > budget) { this.#treeMore(); return null; }
+        im = this.#makeTreeTile(st, ix, lv, x, y);
+        this.bakedImgs.set(key, im);
+        if (this.bakedImgs.size > 160) this.bakedImgs.delete(this.bakedImgs.keys().next().value);
+        return im;
+      }
+      if (!im) {
+        im = new Image(); im.decoding = 'async';
+        im.onload = () => this.invalidate();
+        im.src = `/textures/trees/far/${key}.webp`;
+        this.bakedImgs.set(key, im);
+      }
+      return im instanceof HTMLCanvasElement || (im.complete && im.naturalWidth) ? im : null;
+    };
+    const [ax, ay, bx, by] = this.#visible(1);
+    const r = ix.base / 2 ** L, span = T / r; // гексов на плитку
+    const tx0 = Math.max(0, Math.floor((ax - ix.x0) / span)), tx1 = Math.floor((bx - ix.x0) / span);
+    const ty0 = Math.max(0, Math.floor((ix.yTop - by) / span)), ty1 = Math.floor((ix.yTop - ay) / span);
+    const base = ctx.getTransform();
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.imageSmoothingEnabled = true;
-    ctx.setTransform(base);
-    const HY = c.height * 2 * ROW_H;
-    ctx.translate(0, HY); ctx.scale(1, -1); // строка 0 картинки — север
-    ctx.drawImage(c, 0, 0, c.width * 2, HY);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      let im = img(L, tx, ty), lv = L, sx = 0, sy = 0, sw = T;
+      if (im === false) continue;
+      while (!im && lv < ix.levels - 1) { // запасная — кусок плитки уровнем грубее
+        lv++; sw /= 2;
+        const f = 2 ** (lv - L);
+        sx = (tx % f) * sw; sy = (ty % f) * sw;
+        im = img(lv, Math.floor(tx / f), Math.floor(ty / f));
+        if (im === false) break;
+      }
+      if (!im) continue;
+      ctx.setTransform(base);
+      ctx.translate(ix.x0 + tx * span, ix.yTop - ty * span); ctx.scale(1, -1);
+      ctx.drawImage(im, sx, sy, sw, sw, 0, 0, span, span);
+    }
     ctx.restore();
   }
 

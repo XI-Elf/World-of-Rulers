@@ -110,7 +110,7 @@ export function treeSprites(x, y, t) {
   }];
 }
 
-export function rnd(x, y, s) {
+function rnd(x, y, s) {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b1);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
@@ -119,33 +119,6 @@ export function rnd(x, y, s) {
 // основание ствола — на 0,97 высоты ячейки (tools/trees_sprites.py, BASE)
 /** Высота дерева стадии, доля ячейки (tools/trees_sprites.py: HEIGHT × TOP) — для тени на земле. */
 export const STAGE_H = [0.07, 0.2, 0.45, 0.72, 0.87, 1, 0.8].map((v) => v * 0.94);
-
-/**
- * Деревья для дальних приближений (образцы автора из Lands of Lords, 23.12.2026): мелкие отдельные
- * деревца, кучками и с прогалинами. Точки решётки с шагом B гексов (B — степень двойки, чтобы при
- * приближении внутри одной ступени деревья не перескакивали), у каждой точки — случайный сдвиг; дерево
- * ставится, если в этом месте есть лес, с вероятностью по густоте (у опушки реже — одиночки по краям).
- * Возвращает [{ X, Y, species, stage, flip }] в мировых координатах (X — гексы, Y — ряды × ROW_H).
- * at(x, y) — деревья клетки или null; land(x, y) — клетка суши без воды (чтобы крона не легла на воду).
- */
-export function farTrees(ax, ay, bx, by, B, rowH, at, land, reach) {
-  const out = [];
-  const i0 = Math.floor(ax / B), i1 = Math.ceil(bx / B), j0 = Math.floor(ay / (B * rowH)), j1 = Math.ceil(by / (B * rowH));
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    for (let n = 0; n < 2; n++) {
-      const X = (i + rnd(i, j, 31 + n)) * B, Y = (j + rnd(i, j, 41 + n)) * B * rowH;
-      const y = Math.round(Y / rowH), x = Math.round(X - 0.5 * (y & 1));
-      const t = at(x, y);
-      if (!t) continue;
-      if (rnd(i, j, 51 + n) > 0.35 + 0.16 * t.count - (n ? 0.3 : 0)) continue;
-      // крона не выходит на воду: проверка суши у краёв и верхушки дерева
-      if (reach > 0.6 && !(land(x - Math.round(reach * 0.4), y) && land(x + Math.round(reach * 0.4), y)
-        && land(x, y + Math.round(reach / rowH)))) continue;
-      out.push({ X, Y, species: t.species, stage: t.stage, flip: rnd(i, j, 61 + n) < 0.5 });
-    }
-  }
-  return out;
-}
 
 /** Загруженный слой (или null): для карты на дальних приближениях. */
 export const treeLayer = () => layer;
