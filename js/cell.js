@@ -24,7 +24,7 @@ import { mountEncPopup } from './encpopup.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
-import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, selectedPawn, selectPawn, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, layoutOnField, PAWN_SLOTS } from './pawns.js';
+import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, layoutOnField, PAWN_SLOTS } from './pawns.js';
 import { routeTo, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 
@@ -451,7 +451,7 @@ if (cell) {
     const pick = e.target.closest('[data-pick]');
     if (pick) { actMsg = ''; selectPawn(Number(pick.dataset.pick)); return; }
     if (stop) { const id = Number(stop.dataset.stop); command(() => stopPawn(id)); } else if (e.target.closest('#move-go')) go();
-    else if (e.target.closest('#pawn-here') && p) command(() => appearPawn(p.id, { x, y }));
+    else if (e.target.closest('#pawn-here') && p) command(() => appearPawn(p.id, { x, y })).then((ok) => { if (ok) setPendingMove(null); });
   });
   window.addEventListener('keydown', (e) => { // G — начать движение, на любой раскладке
     if (e.code !== 'KeyG' || e.repeat || e.target.closest?.('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;

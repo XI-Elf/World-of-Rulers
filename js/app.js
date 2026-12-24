@@ -15,7 +15,7 @@ import { account } from './account.js';
 import { navigate } from './router.js';
 import { mySettlements, viewOf } from './mydomains.js';
 import './settlestrings.js';
-import { watchPawns, pawnsState, minePawn, whereIs, selectedPawn, selectPawn, onSelect, marchPawn, appearPawn, stopPawn, mapOffset } from './pawns.js';
+import { watchPawns, pawnsState, minePawn, whereIs, selectedPawn, selectPawn, onSelect, stopPawn, mapOffset, pendingMove, setPendingMove } from './pawns.js';
 import { routeTo, landCode, duration, arrival } from './march.js';
 import { readRoad } from '../supabase/functions/_shared/march.js';
 import { pawnError } from './pawnstrings.js';
@@ -72,7 +72,7 @@ view.onHover = (f) => {
   $('hover').textContent = code ? t('hover', { code, x: fmt(f.x), y: fmt(f.y), kind: KIND[grid.kind(f.x, f.y)] }) : '';
 };
 // пешки (js/pawns.js): касание своей пешки выбирает её (синяя подсветка); пока пешка выбрана, касание
-// клетки показывает дорогу туда, время в пути и прибытия, «Идти» отправляет; «Открыть клетку» там же.
+// клетки открывает её страницу с панелью «Движение» (образец автора), а на карте остаётся дорога огоньками.
 let plan = null, pawnBusy = false, pawnNote = ''; // plan: { x, y, road } — road ещё ищется: null
 const selMine = () => { const id = selectedPawn(); return id ? minePawn(id) : null; };
 const codeOf = (x, y) => { try { return formatCode(x, y); } catch { return ''; } };
@@ -80,11 +80,10 @@ const bar = $('pawn-bar');
 const pawnText = (p, at) => {
   const name = esc(p.name);
   if (plan) {
-    const code = codeOf(plan.x, plan.y);
-    if (!at) return plan.road?.code ? pawnError(plan.road.code) : t('pawn.map.appear', { name, code });
-    if (!plan.road) return t('pawn.move.search');
-    return plan.road.code ? pawnError(plan.road.code)
-      : `${t('pawn.map.confirm', { name, code })}<br><span class="dim">${duration(plan.road.sec)} · ${t('pawn.move.arrival')}: ${arrival(plan.road.sec)}</span>`;
+    const way = t('pawn.map.way', { name, code: codeOf(plan.x, plan.y) });
+    if (plan.road?.code) return pawnError(plan.road.code);
+    if (!at) return way;
+    return plan.road ? `${way}<br><span class="dim">${duration(plan.road.sec)} · ${t('pawn.move.arrival')}: ${arrival(plan.road.sec)}</span>` : t('pawn.move.search');
   }
   if (pawnNote) return pawnNote;
   if (at?.walking) return `${name}: ${t('pawn.walks', { code: codeOf(at.to.x, at.to.y), time: duration(at.left) })}<br><span class="dim">${t('pawn.move.arrival')}: ${arrival(at.left)}</span>`;
@@ -97,8 +96,7 @@ function renderBar() {
   bar.hidden = !p;
   if (!p) return;
   const at = whereIs(p), btn = (act, key, cls = '') => `<button type="button" class="${cls}" data-pb="${act}"${pawnBusy ? ' disabled' : ''}>${t(key)}</button>`;
-  const ready = plan && (at ? plan.road && !plan.road.code : !plan.road?.code);
-  const buttons = plan ? (ready ? btn(at ? 'go' : 'appear', at ? 'pawn.map.go' : 'pawn.act.appear', 'pb-go') : '') + btn('open', 'pawn.map.open') + btn('cancel', 'pawn.map.cancel')
+  const buttons = plan ? btn('open', 'pawn.map.open', 'pb-go') + btn('cancel', 'pawn.map.cancel')
     : (at ? btn('show', 'pawn.map.show') : '') + (at?.walking ? btn('stop', 'pawn.move.stop') : '')
       + `<button type="button" data-pb="unselect" aria-label="${t('pawn.map.unselect')}" title="${t('pawn.map.unselect')}">×</button>`;
   bar.innerHTML = `<span class="pb-mini">${lordMiniature(p.look, p.sex) || ''}</span><span class="pb-text">${pawnText(p, at)}</span><span class="pb-btns">${buttons}</span>`;
@@ -106,26 +104,29 @@ function renderBar() {
 bar.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pb]'), p = selMine();
   if (!b || !p || pawnBusy) return;
-  const act = b.dataset.pb, f = plan;
+  const act = b.dataset.pb;
   if (act === 'unselect') { selectPawn(null); return; }
-  if (act === 'open') { plan = null; renderBar(); try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ } return; }
+  if (act === 'open') { try { open(fieldPath(plan.x, plan.y)); } catch { /* вне формата */ } return; }
   if (act === 'show') { const at = whereIs(p), c = hexCenter(at.x, at.y), o = mapOffset(at.walking ? 0 : p.slot); view.flyTo(c.X + o.dx, c.Y + o.dy, Math.max(view.cam.s, 60)); return; }
   pawnNote = '';
-  if (act !== 'cancel') {
+  if (act === 'cancel') setPendingMove(null);
+  else {
     pawnBusy = true; renderBar();
-    try { await (act === 'stop' ? stopPawn(p.id) : act === 'appear' ? appearPawn(p.id, f) : marchPawn(p.id, f, f.road)); } catch (err) { pawnNote = pawnError(err.code); }
+    try { await stopPawn(p.id); } catch (err) { pawnNote = pawnError(err.code); }
     pawnBusy = false;
   }
   plan = null; renderBar();
 });
 onSelect(() => { plan = null; pawnNote = ''; renderBar(); });
-watchPawns(() => { if (plan && selMine()?.walk) plan = null; renderBar(); });
+// цель помнится в пределах вкладки: после перезагрузки или возврата на карту дорога к ней на месте
+const syncPlan = () => { const p = selMine(), to = pendingMove(); if (!p || p.walk || !to) { plan = null; return; } if (plan?.x !== to.x || plan.y !== to.y || plan.from !== p.x + ',' + p.y) planTo(p, to); };
+watchPawns(() => { syncPlan(); renderBar(); });
 setInterval(() => { // сколько осталось идти
   const p = selMine(), text = bar.querySelector('.pb-text');
   if (shown && text && p?.walk && !plan) text.innerHTML = pawnText(p, whereIs(p));
 }, 1000);
 async function planTo(p, f) {
-  const my = plan = { x: f.x, y: f.y, road: null };
+  const my = plan = { x: f.x, y: f.y, road: null, from: p.x + ',' + p.y };
   pawnNote = ''; renderBar();
   const road = p.x == null ? { code: await landCode(f) } : await routeTo(p, f);
   if (plan !== my) return; // игрок уже выбрал другое
@@ -137,7 +138,7 @@ view.onPick = (f, pt) => {
   const hit = pt ? view.pawnAt(pt[0], pt[1]) : null;
   if (hit) { selectPawn(selectedPawn() === hit ? null : hit); return; }
   const p = selMine();
-  if (p && !p.walk) { if (!pawnBusy) planTo(p, f); return; }
+  if (p && !p.walk) { setPendingMove(f); planTo(p, f); }
   try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ }
 };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
@@ -191,7 +192,7 @@ return {
     if (url.pathname !== '/map') history.replaceState(null, '', '/map' + url.search);
     const a = atOf(url.search);
     if (a) { autoHome = false; goTo(a); }
-    renderBar();
+    syncPlan(); renderBar();
     loadSettlements(); // за время в других разделах могли основать поселения
   },
   hide() { shown = false; view.onHover(null); renderBar(); },
