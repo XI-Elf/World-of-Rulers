@@ -230,6 +230,12 @@ function foundSection(world, x, y, a) {
 function info(world, x, y, terrain, a, w) {
   const { grid, props } = world;
   const parts = [];
+  // всё, что построено на клетке (постройки, поселение), идёт в списке выше поверхности (автор, 24.12.2026)
+  const dom = ownerOf(world.settlements, x, y);
+  // постройка на клетке: пока только площадь в центре поселения
+  if (dom && x === dom.x && y === dom.y) parts.push(`<section><h2>${t('bld.square')}</h2>
+    <p class="desc">${firstSentence(t('bld.square.text'))} <a class="more" href="${encUrl('square')}">[…]</a></p></section>`);
+  if (dom) parts.push(settlementSection(world, dom, x, y));
   if (terrain === 'outside') {
     parts.push(`<section><h2>${t('outside.h')}</h2><p>${t('outside.p', { x: fmt(grid.maxX), y: fmt(grid.maxY) })}</p></section>`);
   } else {
@@ -264,12 +270,7 @@ function info(world, x, y, terrain, a, w) {
   }
   parts.push(`<section><h2>${w.name}</h2><div class="box"><span class="ico">🌡</span>${w.temp > 0 ? '+' : ''}${w.temp} °C. <span class="ico">🙂</span>${signed(w.comfort)}.</div></section>`);
 
-  const dom = ownerOf(world.settlements, x, y);
-  // постройка на клетке: пока только площадь в центре поселения
-  if (dom && x === dom.x && y === dom.y) parts.push(`<section><h2>${t('bld.square')}</h2>
-    <p class="desc">${firstSentence(t('bld.square.text'))} <a class="more" href="${encUrl('square')}">[…]</a></p></section>`);
-  if (dom) parts.push(settlementSection(world, dom, x, y));
-  else if (terrain !== 'outside') parts.push(foundSection(world, x, y, a));
+  if (!dom && terrain !== 'outside') parts.push(foundSection(world, x, y, a));
   // «Материк» в данных — общее слово, а не имя собственное: переводится
   const cname = !props.name || props.name === 'Материк' ? t('continent') : esc(props.name);
   parts.push(`<section class="continent"><h2>${cname}</h2>
