@@ -110,6 +110,18 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .units .unit-mini svg { width:100%; height:auto; }
 .units .unit-txt { display:flex; flex-direction:column; line-height:1.25; min-width:0; }
 .units .unit-txt .dim { font-size:12px; }
+.move-panel { margin-bottom:10px; border:1px solid rgba(255,255,255,.16); background:rgba(0,0,0,.22); color:#f3eee2; }
+.move-panel[hidden] { display:none; }
+.move-panel .mp-head { padding:8px 14px 0; font:600 18px/1.2 Georgia, 'Times New Roman', serif; color:#7fb2ff; }
+.move-panel .mp-body { position:relative; display:flex; align-items:center; gap:12px; padding:8px 14px 10px; min-height:70px; overflow:hidden;
+  background:linear-gradient(90deg, transparent 55%, rgba(61,139,255,.22)); }
+.move-panel .mp-unit { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:12px; z-index:1; }
+.move-panel .mp-mini { width:46px; display:flex; } .move-panel .mp-mini svg { width:100%; height:auto; }
+.move-panel .mp-arrow { position:absolute; right:22px; top:4px; width:90px; height:62px; opacity:.35;
+  background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 62'%3E%3Cpath d='M4 60 C20 30 45 18 70 14 L66 4 L88 14 L70 30 L70 22 C48 26 26 38 14 60 Z' fill='%23c9d6e6'/%3E%3C/svg%3E"); }
+.move-panel .mp-go { margin-left:auto; z-index:1; width:52px; height:44px; border:0; border-radius:6px; background:#3d8bff; color:#fff; font-size:22px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+.move-panel .mp-go:hover { background:#5a9cff; } .move-panel .mp-go:disabled { opacity:.6; cursor:default; }
+.move-panel .mp-foot { display:flex; justify-content:space-between; gap:10px; padding:5px 14px; background:rgba(255,255,255,.08); color:#7fb2ff; font:600 15px/1.2 Georgia, 'Times New Roman', serif; }
 .act-panel .pawn-go { display:inline-block; margin:8px 0 0; padding:6px 12px; }
 .act-panel p { margin:6px 0 0; }
 .field-msg { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:30px; text-align:center; color:#e8e2d4; }

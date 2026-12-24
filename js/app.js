@@ -15,8 +15,8 @@ import { account } from './account.js';
 import { navigate } from './router.js';
 import { mySettlements, viewOf } from './mydomains.js';
 import './settlestrings.js';
-import { watchPawns, pawnsState, selectedPawn, selectPawn, onSelect, movePawn, mapOffset } from './pawns.js';
-import { pawnError } from './pawnstrings.js';
+import { watchPawns, pawnsState, selectedPawn, selectPawn, onSelect, mapOffset, pendingMove, setPendingMove } from './pawns.js';
+import './pawnstrings.js';
 import { lordMiniature } from './lordart.js';
 
 // Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
@@ -69,53 +69,39 @@ view.onHover = (f) => {
   let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }
   $('hover').textContent = code ? t('hover', { code, x: fmt(f.x), y: fmt(f.y), kind: KIND[grid.kind(f.x, f.y)] }) : '';
 };
-// пешки (js/pawns.js): касание своей пешки выбирает её (синяя подсветка); пока пешка выбрана, касание
-// клетки предлагает переместить её туда — внизу панель «Переместить … на …?»; «Открыть клетку» там же.
-let pawnTarget = null, pawnBusy = false, pawnNote = '';
+// пешки (js/pawns.js): касание своей пешки выбирает её (синяя подсветка, внизу — панель с подсказкой);
+// пока пешка выбрана, касание точки открывает эту клетку, а там панель «Движение» с кнопкой «Идти»
+// (как в образце автора, Lands of Lords). К выбранной цели на карте тянется путь огоньками.
 const selMine = () => { const id = selectedPawn(); return id ? pawnsState().mine.find((p) => p.id === id) || null : null; };
 const codeOf = (x, y) => { try { return formatCode(x, y); } catch { return ''; } };
-const onWater = (f) => { if (grid.kind(f.x, f.y) !== 'land') return true; const c = hexCenter(f.x, f.y); return !!world.surface.at(c.X, c.Y).water; };
 const bar = $('pawn-bar');
 function renderBar() {
-  const p = selMine();
-  view.setPawns(pawnsState().pawns, p ? p.id : null, p ? pawnTarget : null);
+  const p = selMine(), to = p ? pendingMove() : null;
+  view.setPawns(pawnsState().pawns, p ? p.id : null, to);
   bar.hidden = !p;
   if (!p) return;
   const name = esc(p.name), mini = `<span class="pb-mini">${lordMiniature(p.look, p.sex) || ''}</span>`;
-  let text, buttons;
-  if (pawnTarget) {
-    const water = onWater(pawnTarget);
-    text = water ? t('pawn.water') : t('pawn.map.confirm', { name, code: codeOf(pawnTarget.x, pawnTarget.y) });
-    buttons = (water ? '' : `<button type="button" class="pb-go" data-pb="go"${pawnBusy ? ' disabled' : ''}>${t(pawnBusy ? 'pawn.busy' : 'pawn.map.go')}</button>`)
-      + `<button type="button" data-pb="open">${t('pawn.map.open')}</button><button type="button" data-pb="cancel">${t('pawn.map.cancel')}</button>`;
-  } else {
-    text = pawnNote || t('pawn.map.pick', { name });
-    buttons = (p.x != null ? `<button type="button" data-pb="show">${t('pawn.map.show')}</button>` : '')
-      + `<button type="button" data-pb="unselect" aria-label="${t('pawn.map.unselect')}" title="${t('pawn.map.unselect')}">×</button>`;
-  }
+  const text = to ? t('pawn.map.way', { name, code: codeOf(to.x, to.y) }) : t('pawn.map.pick', { name });
+  const buttons = (to ? `<button type="button" class="pb-go" data-pb="open">${t('pawn.map.open')}</button><button type="button" data-pb="cancel">${t('pawn.map.cancel')}</button>` : '')
+    + (p.x != null ? `<button type="button" data-pb="show">${t('pawn.map.show')}</button>` : '')
+    + `<button type="button" data-pb="unselect" aria-label="${t('pawn.map.unselect')}" title="${t('pawn.map.unselect')}">×</button>`;
   bar.innerHTML = `${mini}<span class="pb-text">${text}</span><span class="pb-btns">${buttons}</span>`;
 }
-bar.addEventListener('click', async (e) => {
+bar.addEventListener('click', (e) => {
   const b = e.target.closest('[data-pb]'), p = selMine();
   if (!b || !p) return;
-  const act = b.dataset.pb;
+  const act = b.dataset.pb, to = pendingMove();
   if (act === 'unselect') { selectPawn(null); return; }
-  if (act === 'cancel') { pawnTarget = null; pawnNote = ''; renderBar(); return; }
-  if (act === 'open' && pawnTarget) { const f = pawnTarget; pawnTarget = null; renderBar(); try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ } return; }
-  if (act === 'show' && p.x != null) { const c = hexCenter(p.x, p.y), o = mapOffset(p.slot); view.flyTo(c.X + o.dx, c.Y + o.dy, Math.max(view.cam.s, 60)); return; }
-  if (act === 'go' && pawnTarget && !pawnBusy) {
-    const f = pawnTarget;
-    pawnBusy = true; renderBar();
-    try { await movePawn(p.id, f.x, f.y); pawnTarget = null; pawnNote = t('pawn.map.done', { name: esc(p.name), code: codeOf(f.x, f.y) }); } catch (err) { pawnNote = pawnError(err.code); pawnTarget = null; }
-    pawnBusy = false; renderBar();
-  }
+  if (act === 'cancel') { setPendingMove(null); renderBar(); return; }
+  if (act === 'open' && to) { try { open(fieldPath(to.x, to.y)); } catch { /* вне формата */ } return; }
+  if (act === 'show' && p.x != null) { const c = hexCenter(p.x, p.y), o = mapOffset(p.slot); view.flyTo(c.X + o.dx, c.Y + o.dy, Math.max(view.cam.s, 60)); }
 });
-onSelect(() => { pawnTarget = null; pawnNote = ''; renderBar(); });
+onSelect(() => renderBar());
 watchPawns(() => renderBar());
 view.onPick = (f, pt) => {
   const hit = pt ? view.pawnAt(pt[0], pt[1]) : null;
   if (hit) { selectPawn(selectedPawn() === hit ? null : hit); return; }
-  if (selMine()) { pawnTarget = f; pawnNote = ''; renderBar(); return; }
+  if (selMine()) { setPendingMove(f); renderBar(); } // цель хода: путь огоньками на карте, а на клетке — «Движение»
   try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ }
 };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
@@ -170,6 +156,7 @@ return {
     const a = atOf(url.search);
     if (a) { autoHome = false; goTo(a); }
     loadSettlements(); // за время в других разделах могли основать поселения
+    renderBar(); // пешку могли переместить или выбрать другую на странице клетки
   },
   hide() { shown = false; view.onHover(null); },
 };

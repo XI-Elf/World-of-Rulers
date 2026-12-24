@@ -55,10 +55,20 @@ const selListeners = new Set();
 let selected = (() => { try { return Number(sessionStorage.getItem(SEL_KEY)) || null; } catch { return null; } })();
 export const selectedPawn = () => selected;
 export function selectPawn(id) {
+  if ((id || null) !== selected) setPendingMove(null);
   selected = id || null;
   try { selected ? sessionStorage.setItem(SEL_KEY, String(selected)) : sessionStorage.removeItem(SEL_KEY); } catch { /* без хранилища */ }
   for (const fn of selListeners) { try { fn(selected); } catch { /* ошибка подписчика */ } }
 }
+// клетка, куда игрок собрался вести выбранную пешку (нажал её на общей карте): к ней на карте — путь огоньками
+const TO_KEY = 'wor-pawn-to';
+let pending = (() => { try { return JSON.parse(sessionStorage.getItem(TO_KEY) || 'null'); } catch { return null; } })();
+export const pendingMove = () => pending;
+export function setPendingMove(to) {
+  pending = to ? { x: to.x, y: to.y } : null;
+  try { pending ? sessionStorage.setItem(TO_KEY, JSON.stringify(pending)) : sessionStorage.removeItem(TO_KEY); } catch { /* без хранилища */ }
+}
+
 /** fn(id) после каждой смены выбора; signal снимает подписку. */
 export function onSelect(fn, signal) {
   selListeners.add(fn);

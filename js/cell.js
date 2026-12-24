@@ -23,7 +23,7 @@ import { mountEncPopup } from './encpopup.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
-import { watchPawns, pawnsState, pawnsAt, selectedPawn, selectPawn, onSelect, movePawn, myLord, slotNear, layoutOnField, PAWN_SLOTS } from './pawns.js';
+import { watchPawns, pawnsState, pawnsAt, selectedPawn, selectPawn, onSelect, movePawn, myLord, slotNear, layoutOnField, PAWN_SLOTS, setPendingMove } from './pawns.js';
 import { pawnError } from './pawnstrings.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
@@ -354,11 +354,33 @@ if (cell) {
     box.innerHTML = `<h2>${t('pawn.chars.h')}</h2>${rows || `<p class="dim">${t(st.error && !st.loaded ? 'pawn.chars.offline' : st.loaded ? 'pawn.chars.none' : 'pawn.chars.load')}</p>`}`;
   }
   // нижняя панель действий: что можно делать выбранной пешкой здесь
+  // панель «Движение» над вкладками действий (образец автора — Lands of Lords): выбранная своя пешка стоит
+  // в другом месте — портрет, сколько клеток пути, когда прибудет, и кнопка-стрелка «Идти».
+  // Скорости в игре пока нет: ход мгновенный, прибытие — сразу.
+  function renderMove(p) {
+    let box = document.getElementById('move-panel');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'move-panel'; box.className = 'move-panel';
+      document.querySelector('.actions')?.prepend(box);
+    }
+    const show = !!p && !(p.x === x && p.y === y) && !isWater();
+    box.hidden = !show;
+    if (!show) { box.innerHTML = ''; return; }
+    const dist = p.x == null ? t('pawn.move.first') : `${fmt(stepDistance({ x: p.x, y: p.y }, { x, y }))} ${plural(stepDistance({ x: p.x, y: p.y }, { x, y }), 'pl.cell')}`;
+    box.innerHTML = `<div class="mp-head">${t('pawn.move.h')}</div>
+      <div class="mp-body"><span class="mp-unit"><span class="mp-mini">${lordMiniature(p.look, p.sex) || ''}</span><b>${esc(p.name)}</b></span>
+        <span class="mp-arrow" aria-hidden="true"></span>
+        <button type="button" class="mp-go" id="pawn-here" aria-label="${t('pawn.move.go')}" title="${t('pawn.move.go')}"${busy ? ' disabled' : ''}>${busy ? '…' : '▶'}</button></div>
+      <div class="mp-foot"><span>${dist}</span><span>${t('pawn.move.now')}</span></div>`;
+  }
+  // нижняя панель действий: что можно делать выбранной пешкой здесь
   function renderActs() {
     const panel = document.querySelector('.act-panel');
     if (!panel) return;
     panel.removeAttribute('data-i18n');
     const p = selectedMine();
+    renderMove(p);
     document.querySelector('.act-tabs')?.setAttribute('aria-disabled', String(!(p && p.x === x && p.y === y)));
     if (!p) { panel.textContent = t('act.none'); return; }
     const name = esc(p.name);
@@ -366,7 +388,7 @@ if (cell) {
     if (p.x === x && p.y === y) html = `${t('pawn.act.here', { name })} ${t('pawn.act.drag')}`;
     else {
       html = p.x == null ? t('pawn.act.off', { name }) : t('pawn.act.away', { name, code: `<a href="${fieldPath(p.x, p.y)}">${formatCode(p.x, p.y)}</a>` });
-      html += isWater() ? `<br><span class="dim">${t('pawn.water')}</span>` : ` <button type="button" class="btn pawn-go" id="pawn-here"${busy ? ' disabled' : ''}>${t(busy ? 'pawn.busy' : 'pawn.act.move')}</button>`;
+      if (isWater()) html += `<br><span class="dim">${t('pawn.water')}</span>`;
     }
     panel.innerHTML = html + (actMsg ? `<p class="neg" role="alert">${esc(actMsg)}</p>` : '');
   }
@@ -380,7 +402,7 @@ if (cell) {
   };
   const move = async (id, slot = null) => {
     busy = true; actMsg = ''; renderActs();
-    try { await movePawn(id, x, y, slot); } catch (err) { actMsg = pawnError(err.code); }
+    try { await movePawn(id, x, y, slot); setPendingMove(null); } catch (err) { actMsg = pawnError(err.code); }
     busy = false; refreshPawns();
   };
   document.querySelector('.actions').addEventListener('click', (e) => {
