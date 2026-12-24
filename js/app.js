@@ -7,7 +7,7 @@
 import { parseCode, formatCode, fieldPath, hexCenter, hexAt } from './coords.js';
 import { terrainOf, weather } from './cellinfo.js';
 import { MapView } from './mapview.js';
-import { $, fmt, KIND, loadWorld } from './common.js';
+import { $, fmt, KIND, loadWorld, esc } from './common.js';
 import { startTerrain, startTreeCells } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
 import { loadTrees } from './trees.js';
@@ -15,6 +15,9 @@ import { account } from './account.js';
 import { navigate } from './router.js';
 import { mySettlements, viewOf } from './mydomains.js';
 import './settlestrings.js';
+import { watchPawns, pawnsState, selectedPawn, selectPawn, onSelect, movePawn, mapOffset } from './pawns.js';
+import { pawnError } from './pawnstrings.js';
+import { lordMiniature } from './lordart.js';
 
 // Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
 /** hidden — собрать карту в фоне, не показывая; возвращает { show(url), hide() } для js/router.js. */
@@ -66,7 +69,55 @@ view.onHover = (f) => {
   let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }
   $('hover').textContent = code ? t('hover', { code, x: fmt(f.x), y: fmt(f.y), kind: KIND[grid.kind(f.x, f.y)] }) : '';
 };
-view.onPick = (f) => { try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ } };
+// пешки (js/pawns.js): касание своей пешки выбирает её (синяя подсветка); пока пешка выбрана, касание
+// клетки предлагает переместить её туда — внизу панель «Переместить … на …?»; «Открыть клетку» там же.
+let pawnTarget = null, pawnBusy = false, pawnNote = '';
+const selMine = () => { const id = selectedPawn(); return id ? pawnsState().mine.find((p) => p.id === id) || null : null; };
+const codeOf = (x, y) => { try { return formatCode(x, y); } catch { return ''; } };
+const onWater = (f) => { if (grid.kind(f.x, f.y) !== 'land') return true; const c = hexCenter(f.x, f.y); return !!world.surface.at(c.X, c.Y).water; };
+const bar = $('pawn-bar');
+function renderBar() {
+  const p = selMine();
+  view.setPawns(pawnsState().pawns, p ? p.id : null, p ? pawnTarget : null);
+  bar.hidden = !p;
+  if (!p) return;
+  const name = esc(p.name), mini = `<span class="pb-mini">${lordMiniature(p.look, p.sex) || ''}</span>`;
+  let text, buttons;
+  if (pawnTarget) {
+    const water = onWater(pawnTarget);
+    text = water ? t('pawn.water') : t('pawn.map.confirm', { name, code: codeOf(pawnTarget.x, pawnTarget.y) });
+    buttons = (water ? '' : `<button type="button" class="pb-go" data-pb="go"${pawnBusy ? ' disabled' : ''}>${t(pawnBusy ? 'pawn.busy' : 'pawn.map.go')}</button>`)
+      + `<button type="button" data-pb="open">${t('pawn.map.open')}</button><button type="button" data-pb="cancel">${t('pawn.map.cancel')}</button>`;
+  } else {
+    text = pawnNote || t('pawn.map.pick', { name });
+    buttons = (p.x != null ? `<button type="button" data-pb="show">${t('pawn.map.show')}</button>` : '')
+      + `<button type="button" data-pb="unselect" aria-label="${t('pawn.map.unselect')}" title="${t('pawn.map.unselect')}">×</button>`;
+  }
+  bar.innerHTML = `${mini}<span class="pb-text">${text}</span><span class="pb-btns">${buttons}</span>`;
+}
+bar.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pb]'), p = selMine();
+  if (!b || !p) return;
+  const act = b.dataset.pb;
+  if (act === 'unselect') { selectPawn(null); return; }
+  if (act === 'cancel') { pawnTarget = null; pawnNote = ''; renderBar(); return; }
+  if (act === 'open' && pawnTarget) { const f = pawnTarget; pawnTarget = null; renderBar(); try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ } return; }
+  if (act === 'show' && p.x != null) { const c = hexCenter(p.x, p.y), o = mapOffset(p.slot); view.flyTo(c.X + o.dx, c.Y + o.dy, Math.max(view.cam.s, 60)); return; }
+  if (act === 'go' && pawnTarget && !pawnBusy) {
+    const f = pawnTarget;
+    pawnBusy = true; renderBar();
+    try { await movePawn(p.id, f.x, f.y); pawnTarget = null; pawnNote = t('pawn.map.done', { name: esc(p.name), code: codeOf(f.x, f.y) }); } catch (err) { pawnNote = pawnError(err.code); pawnTarget = null; }
+    pawnBusy = false; renderBar();
+  }
+});
+onSelect(() => { pawnTarget = null; pawnNote = ''; renderBar(); });
+watchPawns(() => renderBar());
+view.onPick = (f, pt) => {
+  const hit = pt ? view.pawnAt(pt[0], pt[1]) : null;
+  if (hit) { selectPawn(selectedPawn() === hit ? null : hit); return; }
+  if (selMine()) { pawnTarget = f; pawnNote = ''; renderBar(); return; }
+  try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ }
+};
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
 document.querySelector('[data-fit]').addEventListener('click', () => view.fit());
 const geoBtn = document.querySelector('[data-geology]');
@@ -97,7 +148,7 @@ startTerrain(view, world).then((t) => {
 // телефон: в углу — погода и код клетки в центре экрана
 let hudKey = '';
 // смена языка: заголовок, подпись под курсором, подписи месторождений на карте
-onLangChange(() => { if (shown) document.title = t('title.map'); view.onHover(lastHover); hudKey = ''; view.invalidate(true); });
+onLangChange(() => { if (shown) document.title = t('title.map'); view.onHover(lastHover); hudKey = ''; view.invalidate(true); renderBar(); });
 setInterval(() => {
   if (!shown || !$('hud').offsetParent) return; // блок скрыт (на компьютере виден только код, под датой и временем)
   const h = hexAt(view.cam.x, view.cam.y), key = `${h.x},${h.y}`;

@@ -3,6 +3,7 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'settle.away': 'To found a settlement here, move your lord {name} to this cell.', 'settle.err.away': 'Your lord must stand on this cell to found a settlement here.',
     'settle.home': 'My domains',
     'settle.h': 'Found a settlement', 'settle.p': 'This cell will be its centre forever. You get a domain of 0.4 square mile; its shape is random.',
     'settle.first': 'The first settlement is free.', 'settle.have': 'Your settlements: {n} of {limit}.',
@@ -19,6 +20,7 @@ const STRINGS = {
     'settle.err.bad_name': 'Name: 2 to 40 letters or digits; spaces, hyphens, apostrophes and dots inside.', 'settle.err.mixed_name': 'Name: letters of one alphabet only (no mixing Latin and Cyrillic).',
   },
   uk: {
+    'settle.away': 'Щоб заснувати тут поселення, перемістіть сюди лорда: {name}.', 'settle.err.away': 'Щоб заснувати тут поселення, ваш лорд має стояти на цій клітинці.',
     'settle.home': 'Мої володіння',
     'settle.h': 'Заснувати поселення', 'settle.p': 'Ця клітинка назавжди стане його центром. Ви отримаєте домен у 0,4 квадратної милі, форма випадкова.',
     'settle.first': 'Перше поселення безкоштовне.', 'settle.have': 'Ваші поселення: {n} з {limit}.',
@@ -35,6 +37,7 @@ const STRINGS = {
     'settle.err.bad_name': 'Назва: від 2 до 40 літер або цифр; пробіли, дефіси, апострофи й крапки — всередині.', 'settle.err.mixed_name': 'Назва: літери лише одного алфавіту (без змішування латиниці й кирилиці).',
   },
   ru: {
+    'settle.away': 'Чтобы основать здесь поселение, переместите сюда лорда: {name}.', 'settle.err.away': 'Чтобы основать здесь поселение, ваш лорд должен стоять на этой клетке.',
     'settle.home': 'Мои владения',
     'settle.h': 'Основать поселение', 'settle.p': 'Эта клетка навсегда станет его центром. Вы получите домен в 0,4 квадратной мили, форма случайная.',
     'settle.first': 'Первое поселение бесплатно.', 'settle.have': 'Ваши поселения: {n} из {limit}.',

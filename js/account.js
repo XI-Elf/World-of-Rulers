@@ -96,6 +96,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (status === 401 || msg.includes('not signed in')) throw new AccountError('signed_out', status);
     const forum = /^forum: (\w+)$/.exec(msg);
     if (forum) throw new AccountError(forum[1], status);
+    const pawn = /^pawn: (\w+)$/.exec(msg);
+    if (pawn) throw new AccountError(`pawn_${pawn[1]}`, status);
     if (msg.includes('too many')) throw new AccountError('rate', status);
     if (msg.includes('unknown action') || msg.includes('bad payload')) throw new AccountError('bad_action', status);
     throw new AccountError('server', status);
@@ -203,6 +205,14 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
         if (!ok) throw new AccountError(j?.code || 'server', status);
         return Number(j.id);
       },
+    },
+    pawns: {
+      /** { seq, pawns } — пешки на карте (все или в квадрате ±r клеток) и последний номер общего журнала. */
+      async map(near = null) { return rpc('pawns_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
+      /** Свои персонажи и где стоит каждый (x, y, slot — null, если ещё не на карте). */
+      async mine() { return (await rpc('my_pawns', {}, { auth: true })) ?? []; },
+      /** Переставить свою пешку на клетку (x, y), место slot 0…6 (null — первое свободное). */
+      async move(id, x, y, slot = null) { return rpc('pawn_move', { p_character: id, p_x: x, p_y: y, p_slot: slot }, { auth: true }); },
     },
     async deleteAccount() { await rpc('delete_my_account', {}, { auth: true }); save(null); },
   };
