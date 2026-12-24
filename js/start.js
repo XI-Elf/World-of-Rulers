@@ -6,6 +6,7 @@ import { SCREENS, screenFromPath, dayParts, nextPath } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
 import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
 import { rollLook, FACES, OUTFITS } from './lordlook.js';
+import { cleanName } from './namerule.js';
 import { lordPortrait, lordMiniature } from './lordart.js';
 import { esc, fmt } from './common.js';
 import './accountstrings.js';
@@ -161,7 +162,7 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       else if (kind === 'forgot') res = await forgot(v);
       else if (kind === 'newpass') res = await newPassword(v);
       else res = await register({ email: v.email, password: v.password, captcha: captchaToken,
-        character: { name: v.charName, house: v.house, sex: v.sex, look: looks[v.sex] } });
+        character: { name: cleanName(v.charName), house: cleanName(v.house), sex: v.sex, look: looks[v.sex] } });
     } finally {
       delete form.dataset.busy;
       btn.disabled = false;

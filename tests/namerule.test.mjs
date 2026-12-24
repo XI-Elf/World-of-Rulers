@@ -1,0 +1,33 @@
+// Правило имён (латиница, пробелы и апострофы): js/namerule.js и supabase/functions/_shared/http.ts должны совпадать.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { LATIN_NAME_RE, cleanName, latinNameOk } from '../js/namerule.js';
+import { checkRegistration } from '../js/auth.js';
+
+const server = fs.readFileSync(new URL('../supabase/functions/_shared/http.ts', import.meta.url), 'utf8');
+
+test('the server uses the same name rule as the site', () => {
+  assert.ok(server.includes(`export const LATIN_NAME_RE = ${LATIN_NAME_RE};`));
+  assert.ok(server.includes('s.length >= 2 && s.length <= 40'));
+});
+
+test('Latin letters with single spaces and apostrophes pass', () => {
+  for (const ok of ['Bars', "O'Neil", 'Van der Berg', 'Al', "D'Arcy Hall", 'x'.repeat(40)]) assert.ok(latinNameOk(cleanName(ok)), ok);
+  assert.equal(cleanName('  O’Neil   Hall '), "O'Neil Hall"); // typographic apostrophe and extra spaces
+  assert.equal(cleanName('Ｂａｒｓ'), 'Bars'); // fullwidth letters become plain
+});
+
+test('Cyrillic, digits, other signs and bad spacing are refused', () => {
+  for (const bad of ['Барс', 'Бaрс', 'Bars92', 'Bars-Hall', 'Bars.', 'St. Ives', "'Bars", "Bars'", "O''Neil", "O' Neil", 'Élan', 'B', 'x'.repeat(41), 'Bars@']) {
+    assert.ok(!latinNameOk(cleanName(bad)), bad);
+  }
+});
+
+test('the registration form checks the lord and house names before sending', () => {
+  const base = { password: '12345678', password2: '12345678' };
+  assert.equal(checkRegistration({ ...base, charName: 'Барс', house: 'Stark' }), 'acc.err.bad_char_name');
+  assert.equal(checkRegistration({ ...base, charName: 'Bars', house: 'Stark 2' }), 'acc.err.bad_house');
+  assert.equal(checkRegistration({ ...base, charName: 'Bars', house: "O’Neil" }), null);
+  assert.equal(checkRegistration(base), null); // the new password form has no names
+});

@@ -1,6 +1,7 @@
 // Страница клетки: /map/XXXXX[E|W]YYYYY[N|S]. Отдельная страница в той же вкладке.
 // Слева — мини-карта (клетка и два кольца соседей), посередине — игровое поле клетки,
 // справа — поверхность, описание, качество, погода, материк и домен.
+import { cleanName, latinNameOk } from './namerule.js';
 import { parseCode, formatCode, fieldPath, neighbor, neighbors, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { $, esc, fmt, loadWorld } from './common.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, hash01 } from './cellinfo.js';
@@ -326,7 +327,9 @@ if (cell) {
     e.preventDefault();
     const btn = e.target.querySelector('button');
     btn.disabled = true; btn.textContent = t('settle.busy'); $('found-err').textContent = '';
-    try { await account.settlements.found(x, y, $('found-name').value); location.reload(); } catch (err) {
+    const name = cleanName($('found-name').value);
+    if (!latinNameOk(name)) { btn.disabled = false; btn.textContent = t('settle.btn'); $('found-err').textContent = settleText('bad_name'); return; }
+    try { await account.settlements.found(x, y, name); location.reload(); } catch (err) {
       if (!$('found')) return;
       const b = $('found').querySelector('button');
       b.disabled = false; b.textContent = t('settle.btn');

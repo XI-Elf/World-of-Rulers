@@ -16,7 +16,7 @@ const STRINGS = {
     'settle.err.taken': 'This cell already belongs to a domain.', 'settle.err.limit': 'You already hold as many settlements as you may.',
     'settle.err.wait': 'A new settlement can be founded 24 hours after the previous one.', 'settle.err.no_lord': 'You have no lord yet.',
     'settle.err.no_room': 'There is not enough free land around this cell. Choose another one.', 'settle.err.busy': 'Someone is founding a settlement nearby. Try again.',
-    'settle.err.bad_name': 'Name: 2 to 40 letters or digits; spaces, hyphens, apostrophes and dots inside.', 'settle.err.mixed_name': 'Name: letters of one alphabet only (no mixing Latin and Cyrillic).',
+    'settle.err.bad_name': 'Name: 2 to 40 Latin letters (A–Z); only spaces and apostrophes between them.',
   },
   uk: {
     'settle.home': 'Мої володіння',
@@ -32,7 +32,7 @@ const STRINGS = {
     'settle.err.taken': 'Ця клітинка вже належить до домену.', 'settle.err.limit': 'У вас уже найбільша дозволена кількість поселень.',
     'settle.err.wait': 'Нове поселення можна заснувати через 24 години після попереднього.', 'settle.err.no_lord': 'У вас ще немає лорда.',
     'settle.err.no_room': 'Навколо цієї клітинки замало вільної суші. Оберіть іншу.', 'settle.err.busy': 'Поруч хтось саме засновує поселення. Спробуйте ще раз.',
-    'settle.err.bad_name': 'Назва: від 2 до 40 літер або цифр; пробіли, дефіси, апострофи й крапки — всередині.', 'settle.err.mixed_name': 'Назва: літери лише одного алфавіту (без змішування латиниці й кирилиці).',
+    'settle.err.bad_name': 'Назва: від 2 до 40 латинських літер (A–Z); між ними лише пробіли й апострофи.',
   },
   ru: {
     'settle.home': 'Мои владения',
@@ -48,7 +48,7 @@ const STRINGS = {
     'settle.err.taken': 'Эта клетка уже принадлежит домену.', 'settle.err.limit': 'У вас уже наибольшее дозволенное число поселений.',
     'settle.err.wait': 'Новое поселение можно основать через 24 часа после предыдущего.', 'settle.err.no_lord': 'У вас ещё нет лорда.',
     'settle.err.no_room': 'Вокруг этой клетки слишком мало свободной суши. Выберите другую.', 'settle.err.busy': 'Рядом кто-то как раз основывает поселение. Попробуйте ещё раз.',
-    'settle.err.bad_name': 'Название: от 2 до 40 букв или цифр; пробелы, дефисы, апострофы и точки — внутри.', 'settle.err.mixed_name': 'Название: буквы только одного алфавита (без смешения латиницы и кириллицы).',
+    'settle.err.bad_name': 'Название: от 2 до 40 латинских букв (A–Z); между ними только пробелы и апострофы.',
   },
 };
 for (const [lang, s] of Object.entries(STRINGS)) Object.assign(DICT[lang], s);
