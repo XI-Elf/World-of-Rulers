@@ -3,6 +3,7 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'settle.home': 'My domains',
     'settle.h': 'Found a settlement', 'settle.p': 'This cell will be its centre forever. You get a domain of 0.4 square mile; its shape is random.',
     'settle.first': 'The first settlement is free.', 'settle.have': 'Your settlements: {n} of {limit}.',
     'settle.name': 'Settlement name', 'settle.btn': 'Found', 'settle.busy': 'Founding…', 'settle.next': 'Next settlement: from {time}',
@@ -15,9 +16,10 @@ const STRINGS = {
     'settle.err.taken': 'This cell already belongs to a domain.', 'settle.err.limit': 'You already hold as many settlements as you may.',
     'settle.err.wait': 'A new settlement can be founded 24 hours after the previous one.', 'settle.err.no_lord': 'You have no lord yet.',
     'settle.err.no_room': 'There is not enough free land around this cell. Choose another one.', 'settle.err.busy': 'Someone is founding a settlement nearby. Try again.',
-    'settle.err.bad_name': 'Name: 2 to 40 letters or digits; spaces, hyphens, apostrophes and dots inside.',
+    'settle.err.bad_name': 'Name: 2 to 40 letters or digits; spaces, hyphens, apostrophes and dots inside.', 'settle.err.mixed_name': 'Name: letters of one alphabet only (no mixing Latin and Cyrillic).',
   },
   uk: {
+    'settle.home': 'Мої володіння',
     'settle.h': 'Заснувати поселення', 'settle.p': 'Ця клітинка назавжди стане його центром. Ти отримаєш домен у 0,4 квадратної милі, форма випадкова.',
     'settle.first': 'Перше поселення безкоштовне.', 'settle.have': 'Твої поселення: {n} з {limit}.',
     'settle.name': 'Назва поселення', 'settle.btn': 'Заснувати', 'settle.busy': 'Засновуємо…', 'settle.next': 'Наступне поселення: з {time}',
@@ -30,9 +32,10 @@ const STRINGS = {
     'settle.err.taken': 'Ця клітинка вже належить до домену.', 'settle.err.limit': 'У тебе вже найбільша дозволена кількість поселень.',
     'settle.err.wait': 'Нове поселення можна заснувати через 24 години після попереднього.', 'settle.err.no_lord': 'У тебе ще немає лорда.',
     'settle.err.no_room': 'Навколо цієї клітинки замало вільної суші. Обери іншу.', 'settle.err.busy': 'Поруч хтось саме засновує поселення. Спробуй ще раз.',
-    'settle.err.bad_name': 'Назва: від 2 до 40 літер або цифр; пробіли, дефіси, апострофи й крапки — всередині.',
+    'settle.err.bad_name': 'Назва: від 2 до 40 літер або цифр; пробіли, дефіси, апострофи й крапки — всередині.', 'settle.err.mixed_name': 'Назва: літери лише одного алфавіту (без змішування латиниці й кирилиці).',
   },
   ru: {
+    'settle.home': 'Мои владения',
     'settle.h': 'Основать поселение', 'settle.p': 'Эта клетка навсегда станет его центром. Ты получишь домен в 0,4 квадратной мили, форма случайная.',
     'settle.first': 'Первое поселение бесплатно.', 'settle.have': 'Твои поселения: {n} из {limit}.',
     'settle.name': 'Название поселения', 'settle.btn': 'Основать', 'settle.busy': 'Основываем…', 'settle.next': 'Следующее поселение: с {time}',
@@ -45,7 +48,7 @@ const STRINGS = {
     'settle.err.taken': 'Эта клетка уже принадлежит домену.', 'settle.err.limit': 'У тебя уже наибольшее дозволенное число поселений.',
     'settle.err.wait': 'Новое поселение можно основать через 24 часа после предыдущего.', 'settle.err.no_lord': 'У тебя ещё нет лорда.',
     'settle.err.no_room': 'Вокруг этой клетки слишком мало свободной суши. Выбери другую.', 'settle.err.busy': 'Рядом кто-то как раз основывает поселение. Попробуй ещё раз.',
-    'settle.err.bad_name': 'Название: от 2 до 40 букв или цифр; пробелы, дефисы, апострофы и точки — внутри.',
+    'settle.err.bad_name': 'Название: от 2 до 40 букв или цифр; пробелы, дефисы, апострофы и точки — внутри.', 'settle.err.mixed_name': 'Название: буквы только одного алфавита (без смешения латиницы и кириллицы).',
   },
 };
 for (const [lang, s] of Object.entries(STRINGS)) Object.assign(DICT[lang], s);

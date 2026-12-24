@@ -49,5 +49,14 @@
   body > aside > header, aside .enc-link, .tile-brand, .tile-nav .enc-link { display:none; }
 }
 
+/* подсказка к значку (js/sitenav.js, mountTips): при наведении мыши и при долгом нажатии пальцем */
+.sn-tip { position:fixed; z-index:120; padding:5px 9px; border-radius:5px; background:#1f1c18; color:#f3eee2; border:1px solid #5b5244;
+  box-shadow:0 3px 10px rgba(0,0,0,.45); font:13px/1.2 system-ui, sans-serif; white-space:nowrap; pointer-events:none; }
+.sn-tip[hidden] { display:none; }
+.sitenav [data-tip], .topbar .tb-btn { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+
 /* ---------- страницы разделов: рейтинг, гербовник (section.html) и форум (forum.html) ---------- */
 .sec-page .enc { max-width:760px; }
+
+/* гость: ссылки только для игроков (карта, клетки) скрыты — см. sitenav.js */
+html.wor-guest [data-players] { display:none !important; }

@@ -32,7 +32,13 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N}\p{M} '’.\-]{0,38}[\p{L}\p{N}\p{M}]$/u;
 /** Code of a lord's looks: LOOK_RE of js/lordlook.js, also in migration 0003 (change together). */
 export const LOOK_RE = /^2[0-9a-z][0-9a-z]$/;
-export const cleanName = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ");
+// NFKC turns look-alike forms into plain letters (fullwidth "Ｂ" -> "B", ligatures) before the checks.
+export const cleanName = (v: unknown) => String(v ?? "").normalize("NFKC").trim().replace(/\s+/g, " ");
+
+// Letters of one name must come from one alphabet, so "Бaрс" (Cyrillic with a Latin "a") cannot pass for "Барс".
+const SCRIPTS = [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u, /\p{Script=Armenian}/u, /\p{Script=Georgian}/u,
+  /\p{Script=Arabic}/u, /\p{Script=Hebrew}/u];
+export const oneScript = (s: string) => SCRIPTS.filter((re) => re.test(s)).length <= 1;
 
 export const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 export const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";

@@ -61,3 +61,14 @@ test('энциклопедия: картинки предметов сущест
     for (const u of [i.img, i.thumb]) if (u) assert.ok(existsSync(new URL(`..${u}`, import.meta.url)), u);
   }
 });
+
+test('энциклопедия: ссылки «[…]» со страницы клетки находят статью для окна', async () => {
+  const { encUrl, parsePath } = await import('../js/enctree.js');
+  for (const [k, kind] of [['square'], ['meadow'], ['granite'], ['oak', 'trees']]) {
+    const url = encUrl(k, kind);
+    if (!url) continue; // породы деревьев зависят от данных
+    assert.equal(parsePath(url).item.key, k, url);
+  }
+  assert.ok(encUrl('square'));
+  for (const { code } of LANGS) for (const key of ['enc.more', 'enc.close']) assert.ok(DICT[code][key], `${code} ${key}`);
+});

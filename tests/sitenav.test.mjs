@@ -40,7 +40,7 @@ test('поиск: статьи энциклопедии и код клетки',
   assert.deepEqual(search('  '), []);
   const g = search('gran');
   assert.equal(g[0].href, '/encyclopedia/geology/mountains/granite');
-  const c = search('2900e1000n');
+  const c = search('2900e1000n', 8, true); // игрок; гостю код клетки не предлагается (account.test.mjs)
   assert.equal(c[0].href, '/map/02900E01000N');
   assert.ok(search('zzzzqq').length === 0);
   for (const { code } of LANGS) for (const k of ['title', 'ph', 'hint', 'none', 'cell']) assert.ok(DICT[code][`search.${k}`], `${code} search.${k}`);

@@ -4,15 +4,17 @@
 import { TREE } from './enctree.js';
 import { parseCode } from './coords.js';
 import { t, locale } from './i18n.js';
+import { signedInNow } from './navstrings.js';
 
 const norm = (s) => s.toLocaleLowerCase(locale()).replace(/ё/g, 'е');
 
 /** Результаты поиска: [{ title, where, href }]; не больше limit. */
-export function search(query, limit = 8) {
+export function search(query, limit = 8, signedIn = signedInNow()) {
   const q = norm(query.trim());
   if (!q) return [];
   const out = [];
-  try {
+  // клетка открывается только игрокам, поэтому гостю код клетки не предлагается
+  if (signedIn) try {
     const { canonical } = parseCode(query);
     out.push({ title: canonical, where: t('search.cell'), href: `/map/${canonical}` });
   } catch { /* не код клетки */ }

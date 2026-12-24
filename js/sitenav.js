@@ -1,10 +1,13 @@
 // Полоса вкладок для компьютера (шире 760 px): название игры, вкладки разделов значками
-// без подписей (карта, форум, энциклопедия, рейтинг, гербовник; название — во всплывающей
-// подсказке), поиск (лупа), дата и время. На телефоне она
+// без подписей (карта, форум, энциклопедия, рейтинг, гербовник; название — в подсказке
+// при наведении мыши или долгом нажатии пальцем, mountTips), поиск (лупа), дата и время. На телефоне она
 // скрыта стилями (sitenav.css) — там остаётся прежняя узкая полоса кнопок.
 // Подключается отдельным <script type="module"> перед скриптом страницы, чтобы кнопка
 // языка на слове «World» уже была на месте, когда страница вызывает initPage().
-import { TABS, activeTab } from './navstrings.js';
+import { visibleTabs, activeTab, signedInNow } from './navstrings.js';
+
+// Гость не видит ссылок, ведущих туда, куда ему нельзя (карта, клетки): элементы с data-players скрыты (sitenav.css).
+document.documentElement.classList.toggle('wor-guest', !signedInNow());
 import { t, getLang, locale, onLangChange } from './i18n.js';
 import { navigate } from './router.js';
 
@@ -30,10 +33,10 @@ function build() {
   nav.innerHTML = `
     <span class="sn-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="${t('lang.title')}">World</button> <a href="/">of Rulers</a></span>
     <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
-      ${TABS.map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-i18n-title="nav.${key}" title="${t(`nav.${key}`)}" data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('')}
+      ${visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-tip data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('')}
     </nav>
     <div class="sn-search">
-      <button type="button" class="sn-search-btn" aria-haspopup="dialog" aria-expanded="false" data-i18n-title="search.title" title="${t('search.title')}" data-i18n-aria-label="search.title" aria-label="${t('search.title')}">${svg('search')}</button>
+      <button type="button" class="sn-search-btn" aria-haspopup="dialog" aria-expanded="false" data-tip data-i18n-aria-label="search.title" aria-label="${t('search.title')}">${svg('search')}</button>
       <div class="sn-search-pop" hidden>
         <input type="search" class="sn-search-in" autocomplete="off" spellcheck="false" data-i18n-placeholder="search.ph" placeholder="${t('search.ph')}" data-i18n-aria-label="search.title" aria-label="${t('search.title')}">
         <div class="sn-search-res" role="listbox"></div>
@@ -86,7 +89,66 @@ function mountSearch(nav) {
   onLangChange(() => { if (!pop.hidden) draw(); });
 }
 
+/**
+ * Подсказки к значкам: название раздела сразу при наведении мыши или фокусе с клавиатуры,
+ * а на сенсорном экране — по долгому нажатию (~0,45 с; переход по ссылке тогда не делается).
+ * Работает для значков полосы ([data-tip]) и кнопок узкой полосы телефона (.topbar .tb-btn).
+ * Текст — aria-label или title элемента, поэтому он всегда на текущем языке.
+ */
+function mountTips() {
+  const SEL = '.sitenav [data-tip], .topbar .tb-btn';
+  const tip = document.createElement('div');
+  tip.className = 'sn-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+  document.body.append(tip);
+  let owner = null, hideTimer = 0, pressTimer = 0, eatClick = false;
+  const text = (el) => el.getAttribute('aria-label') || el.getAttribute('title') || '';
+  const show = (el) => {
+    const s = text(el);
+    if (!s) return;
+    owner = el; clearTimeout(hideTimer);
+    tip.textContent = s; tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth;
+    tip.style.left = `${Math.max(4, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 4))}px`;
+    tip.style.top = `${r.bottom + 6}px`;
+  };
+  const hide = () => { tip.hidden = true; owner = null; };
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest?.(SEL);
+    if (el && el !== owner && !el.closest('[aria-expanded="true"]')) show(el);
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (e.pointerType === 'touch' || !owner) return;
+    if (!owner.contains(e.relatedTarget)) hide();
+  });
+  document.addEventListener('focusin', (e) => { const el = e.target.closest?.(SEL); if (el && el.matches(':focus-visible')) show(el); });
+  document.addEventListener('focusout', () => hide());
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') { hide(); return; }
+    const el = e.target.closest?.(SEL);
+    clearTimeout(pressTimer);
+    if (!el) return;
+    eatClick = false;
+    pressTimer = setTimeout(() => { show(el); eatClick = true; }, 450);
+  });
+  const release = () => {
+    clearTimeout(pressTimer);
+    if (owner) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 1500); }
+  };
+  document.addEventListener('pointerup', release);
+  document.addEventListener('pointercancel', release);
+  // после долгого нажатия палец отпускают — переход по значку не нужен, только подсказка
+  document.addEventListener('click', (e) => {
+    if (eatClick && e.target.closest?.(SEL)) { e.preventDefault(); e.stopPropagation(); }
+    eatClick = false;
+  }, true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest?.(SEL)) e.preventDefault(); });
+  addEventListener('scroll', hide, true);
+  addEventListener('resize', hide);
+}
+
 const nav = build();
+mountTips();
 mountSearch(nav);
 // переход в другой раздел без перезагрузки (js/router.js): отметить вкладку раздела
 addEventListener('wor:navigate', () => {
