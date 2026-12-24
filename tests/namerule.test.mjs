@@ -31,3 +31,15 @@ test('the registration form checks the lord and house names before sending', () 
   assert.equal(checkRegistration({ ...base, charName: 'Bars', house: "O’Neil" }), null);
   assert.equal(checkRegistration(base), null); // the new password form has no names
 });
+
+test('renaming in the database checks the same rule', () => {
+  const sql = fs.readFileSync(new URL('../supabase/migrations/0007_rename.sql', import.meta.url), 'utf8');
+  const re = LATIN_NAME_RE.source.replace(/'/g, "''");
+  assert.ok(sql.includes(`char_length(p) between 2 and 40 and p ~ '${re}'`));
+  for (const fn of ['lord_rename(text, text)', 'settlement_rename(bigint, text)']) assert.ok(sql.includes(`grant execute on function public.${fn}`) || sql.includes(`public.${fn}`), fn);
+});
+
+test('the rename screen has its texts in three languages', async () => {
+  const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
+  for (const lang of ['en', 'uk', 'ru']) for (const k of ['acc.rename.h', 'acc.rename.p', 'acc.rename.settlement', 'acc.rename.btn', 'acc.rename.done']) assert.ok(ACCOUNT_STRINGS[lang][k], `${lang} ${k}`);
+});

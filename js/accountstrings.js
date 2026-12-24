@@ -3,6 +3,9 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'acc.rename.h': 'Rename in Latin letters',
+    'acc.rename.p': 'Names in the game are now written in Latin letters only (A–Z, spaces and apostrophes). Give new names to:',
+    'acc.rename.settlement': 'Settlement «{name}»', 'acc.rename.btn': 'Save names', 'acc.rename.done': 'The names are saved.',
     'acc.newpass.h': 'New password', 'acc.newpass.p': 'Choose a new password for your account.', 'acc.newpass.btn': 'Save password',
     'acc.newpass.done': 'The password is changed.', 'acc.link.bad': 'This link no longer works. Ask for a new one.',
     'acc.me.h': 'You are signed in', 'acc.me.as': 'Player: {name}', 'acc.me.play': 'Enter the game', 'acc.me.out': 'Sign out', 'acc.busy': 'Please wait…',
@@ -33,6 +36,9 @@ const STRINGS = {
     'acc.reset.sent': 'If such an account exists, a link to change the password has been sent to that email.',
   },
   uk: {
+    'acc.rename.h': 'Перейменуйте латиницею',
+    'acc.rename.p': 'Імена в грі тепер пишуться лише латиницею (A–Z, пробіли й апострофи). Дайте нові імена:',
+    'acc.rename.settlement': 'Поселення «{name}»', 'acc.rename.btn': 'Зберегти імена', 'acc.rename.done': 'Імена збережено.',
     'acc.newpass.h': 'Новий пароль', 'acc.newpass.p': 'Придумайте новий пароль для свого акаунта.', 'acc.newpass.btn': 'Зберегти пароль',
     'acc.newpass.done': 'Пароль змінено.', 'acc.link.bad': 'Це посилання вже не діє. Попросіть нове.',
     'acc.me.h': 'Ви увійшли', 'acc.me.as': 'Гравець: {name}', 'acc.me.play': 'Увійти в гру', 'acc.me.out': 'Вийти', 'acc.busy': 'Зачекайте…',
@@ -63,6 +69,9 @@ const STRINGS = {
     'acc.reset.sent': 'Якщо такий акаунт є, на цю пошту надіслано посилання для зміни пароля.',
   },
   ru: {
+    'acc.rename.h': 'Переименуйте латиницей',
+    'acc.rename.p': 'Имена в игре теперь пишутся только латиницей (A–Z, пробелы и апострофы). Дайте новые имена:',
+    'acc.rename.settlement': 'Поселение «{name}»', 'acc.rename.btn': 'Сохранить имена', 'acc.rename.done': 'Имена сохранены.',
     'acc.newpass.h': 'Новый пароль', 'acc.newpass.p': 'Придумайте новый пароль для своего аккаунта.', 'acc.newpass.btn': 'Сохранить пароль',
     'acc.newpass.done': 'Пароль изменён.', 'acc.link.bad': 'Эта ссылка больше не действует. Запросите новую.',
     'acc.me.h': 'Вы вошли', 'acc.me.as': 'Игрок: {name}', 'acc.me.play': 'Войти в игру', 'acc.me.out': 'Выйти', 'acc.busy': 'Подождите…',
