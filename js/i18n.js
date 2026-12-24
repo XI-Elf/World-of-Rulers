@@ -1,6 +1,9 @@
-// Языки интерфейса: английский (по умолчанию), украинский, русский.
-// Выбор хранится в localStorage ('wor-lang'). Переключатель — слово «World» в названии
+// Языки интерфейса: английский, украинский, русский.
+// Выбор игрока хранится в localStorage ('wor-lang'). Переключатель — слово «World» в названии
 // «World of Rulers» (mountLangSwitch). Модуль работает и без DOM (тесты в node).
+// Пока игрок сам не выбрал язык, он берётся по стране (просьба автора, 2026-12-24): Украина —
+// украинский, страны СНГ — русский, остальной мир — английский. Страну ставит middleware.js
+// в куку 'wor-cc' по заголовку Vercel x-vercel-ip-country (без внешних сервисов).
 
 export const LANGS = [
   { code: 'en', name: 'English', locale: 'en-US' },
@@ -10,10 +13,31 @@ export const LANGS = [
 const DEFAULT = 'en';
 const KEY = 'wor-lang';
 
+/**
+ * Страны, где по умолчанию русский: Россия, Беларусь, Казахстан, Кыргызстан, Таджикистан,
+ * Узбекистан, Армения, Азербайджан. Грузия и Туркменистан — английский (ответ автора:
+ * «Там английский»); Молдова тоже пока английский — спорная, как и они.
+ */
+export const RU_COUNTRIES = new Set(['RU', 'BY', 'KZ', 'KG', 'TJ', 'UZ', 'AM', 'AZ']);
+
+/** Язык по коду страны (ISO 3166-1 alpha-2). */
+export function langForCountry(cc) {
+  const c = String(cc || '').toUpperCase();
+  if (c === 'UA') return 'uk';
+  if (RU_COUNTRIES.has(c)) return 'ru';
+  return DEFAULT;
+}
+
 function stored() {
   try { return globalThis.localStorage?.getItem(KEY) || null; } catch { return null; }
 }
-let lang = LANGS.some((l) => l.code === stored()) ? stored() : DEFAULT;
+function country() {
+  try {
+    const m = /(?:^|;\s*)wor-cc=([A-Za-z]{2})(?:;|$)/.exec(globalThis.document?.cookie || '');
+    return m ? m[1] : null;
+  } catch { return null; }
+}
+let lang = LANGS.some((l) => l.code === stored()) ? stored() : langForCountry(country());
 
 export const getLang = () => lang;
 export const locale = () => LANGS.find((l) => l.code === lang).locale;
@@ -306,9 +330,11 @@ export function onLangChange(fn, signal) {
 }
 
 export function setLang(code) {
-  if (!LANGS.some((l) => l.code === code) || code === lang) return;
-  lang = code;
+  if (!LANGS.some((l) => l.code === code)) return;
+  // выбор игрока запоминаем, даже если он совпал с языком по стране: дальше страна его не перебивает
   try { globalThis.localStorage?.setItem(KEY, code); } catch { /* приватный режим */ }
+  if (code === lang) return;
+  lang = code;
   if (typeof document !== 'undefined') applyStatic();
   for (const fn of listeners) fn(code);
 }
