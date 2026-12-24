@@ -8,6 +8,11 @@ import { accountError } from './accountstrings.js';
 import { lordMiniature } from './lordart.js';
 import { t, plural, LANGS, getLang, locale, initPage, onLangChange } from './i18n.js';
 
+// Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
+// signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
+// Тело функции нарочно без лишнего отступа — так правки других задач в этом файле не конфликтуют.
+export default async function mount({ signal } = {}) {
+
 initPage();
 
 const root = document.getElementById('page');
@@ -238,7 +243,8 @@ root.addEventListener('click', (e) => {
   e.preventDefault();
   go(a.getAttribute('href'));
 });
-addEventListener('popstate', () => { if (location.pathname + location.search !== shown) load(); });
-onLangChange(draw);
-account.onChange((s) => { if (!s) draw(); }); // сессия кончилась: вместо формы — «Войди, чтобы писать», черновик цел
+addEventListener('popstate', () => { if (location.pathname + location.search !== shown) load(); }, { signal });
+onLangChange(draw, signal);
+signal?.addEventListener('abort', account.onChange((s) => { if (!s) draw(); })); // сессия кончилась: вместо формы — «Войдите, чтобы писать», черновик цел
 load();
+}

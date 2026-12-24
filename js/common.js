@@ -13,18 +13,26 @@ export const KIND = named('kind', ['land', 'water', 'outside']);
 
 const load = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
 
-/** Данные мира: контур суши, поверхность (GeoJSON), индекс объектов. */
+/**
+ * Данные мира: контур суши, поверхность (GeoJSON), индекс объектов. Собираются один раз за заход на сайт:
+ * карта и страницы клеток (переходы без перезагрузки, js/router.js) берут общие; каждому — свой объект-обёртка,
+ * чтобы поля, которые дописывает страница клетки (поселения, черновик названия), не переходили на другие.
+ */
+let worldParts = null;
 export async function loadWorld() {
-  const [fc, sfc, objs] = await Promise.all([
-    load('/data/continent.geojson'), load('/data/surface.geojson'), load('/data/objects/index.json'),
-  ]);
-  return {
-    props: fc.features[0].properties,
-    grid: new FieldGrid(fc.features[0]),
-    surface: new Surface(sfc),
-    sfc,
-    objects: { ...objs, base: '/data/objects' },
-  };
+  worldParts ??= (async () => {
+    const [fc, sfc, objs] = await Promise.all([
+      load('/data/continent.geojson'), load('/data/surface.geojson'), load('/data/objects/index.json'),
+    ]);
+    return {
+      props: fc.features[0].properties,
+      grid: new FieldGrid(fc.features[0]),
+      surface: new Surface(sfc),
+      sfc,
+      objects: { ...objs, base: '/data/objects' },
+    };
+  })().catch((e) => { worldParts = null; throw e; });
+  return { ...(await worldParts) };
 }
 
 /** Строки описания клетки (dt/dd): вода, поверхность, геология, добыча, высота. */

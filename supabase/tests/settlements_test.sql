@@ -30,6 +30,8 @@ do $$ begin
   assert (select count(*) from public.settlements) = 2, 'failed attempts leave nothing';
   assert (select count(*) from public.domain_cells d join public.settlements s on s.id = d.settlement_id where s.x = 100) = 11;
   assert (select land from public.settlements where x = 100) = 9, 'water is not counted';
+  assert (select name from public.settlements where x = 100) = 'Reedstead', 'first domain: house + stead (0008)';
+  assert (select name from public.settlements where x = 148) = 'Oakstead';
 end $$;
 -- up to 5 settlements
 update public.settlements set founded_at = now() - interval '25 hours';
@@ -47,6 +49,7 @@ do $$ declare m jsonb := public.settlements_map(110, 100, 60); me jsonb := publi
   assert m::text not like '%00000000-0000%', 'account ids are not shown';
   assert jsonb_array_length(public.settlements_map()->'settlements') = 6;
   assert (me->>'count')::int = 5 and (me->>'limit')::int = 5 and (me->>'lord')::boolean, me::text;
+  assert me->'first_name' = 'null'::jsonb, 'the first domain is already founded';
 end $$;
 do $$ begin perform public.settlement_found('00000000-0000-0000-0000-000000000011', 1, 1, 'X1', '[[1,1,1,0]]'); raise exception 'a player must not found directly'; exception when insufficient_privilege then null; end $$;
 do $$ begin perform public.settlement_site('00000000-0000-0000-0000-000000000011', 1, 1); raise exception 'site open'; exception when insufficient_privilege then null; end $$;

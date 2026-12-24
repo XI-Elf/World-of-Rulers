@@ -1,6 +1,7 @@
 // Страница клетки: /map/XXXXX[E|W]YYYYY[N|S]. Отдельная страница в той же вкладке.
 // Слева — мини-карта (клетка и два кольца соседей), посередине — игровое поле клетки,
 // справа — поверхность, описание, качество, погода, материк и домен.
+import { cleanName, latinNameOk } from './namerule.js';
 import { parseCode, formatCode, fieldPath, neighbor, neighbors, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { $, esc, fmt, loadWorld } from './common.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, hash01 } from './cellinfo.js';
@@ -15,14 +16,22 @@ import { accountError } from './accountstrings.js';
 import { groundCode } from './ground.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { drawTopo } from './topomap.js';
-import { ownerOf, influenceOf, whyNot } from './settlements.js';
+import { ownerOf, influenceOf, whyNot, INFLUENCE_ON } from './settlements.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
+import { navigate } from './router.js';
+import { mountEncPopup } from './encpopup.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
 
-initPage(); // язык: статичные строки и переключатель на слове «World»
+// Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
+// signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
+// Тело функции нарочно без лишнего отступа — так правки других задач в этом файле не конфликтуют.
+export default async function mount({ signal } = {}) {
 
-const open = (path) => location.assign(path); // новая страница, та же вкладка
+initPage(); // язык: статичные строки и переключатель на слове «World»
+mountEncPopup($('info')); // «[…]» у описаний — окно со статьёй энциклопедии, а не переход
+
+const open = (path) => navigate(path); // другая клетка: без перезагрузки (js/router.js)
 const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#977f76', basalt: '#3d3c3d', limestone: '#dbc2a2', sandstone: '#c27647', marble: '#e7e7ea', clay: '#b6552f', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 // побережье и берег своих рисунков не имеют: выглядят как их поверхность (равнина, луг, степь…)
 // побережье и берег — своим рисунком; пока его нет (AWAITED в js/textures.js) — рисунком своей поверхности
@@ -45,7 +54,7 @@ try {
   if (raw.includes('/')) throw new CoordError('Лишние части в адресе клетки.', 'format', 'extra');
   cell = parseCode(raw);
   if (cell.canonical !== raw) history.replaceState(null, '', `/map/${cell.canonical}`);
-} catch (e) { showError(raw, e); onLangChange(() => showError(raw, e)); }
+} catch (e) { showError(raw, e); onLangChange(() => showError(raw, e), signal); }
 
 const stars = (q) => `<div class="stars" style="--q:${q}" title="${t('stars', { q })}">${'<span>★</span>'.repeat(5)}</div>`;
 const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</span>`;
@@ -158,7 +167,6 @@ function drawField(terrain, x, y, bank, photo = null, square = false) {
     </g>
     <path class="edge outer" d="${line(outlineOf(slots))}"/>
     <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/></svg>`;
-  document.dispatchEvent(new Event('field-drawn')); // лорды на клетке — js/unitcell.js
 }
 
 // Площадь — постройка в центре поселения (автор, 23.12.2026): мощёный круг поверх фото почвы, камни кольцами.
@@ -197,7 +205,7 @@ function settlementSection(world, s, x, y) {
     <p>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</p>
     <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div>
     <figcaption>${esc(t('settle.map', { name: s.name }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
-    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${t('settle.influence', { r: influenceOf(s) })}<br>${t('settle.founded', { date: when(s.founded_at) })}</div>
+    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${INFLUENCE_ON ? `${t('settle.influence', { r: influenceOf(s) })}<br>` : ''}${t('settle.founded', { date: when(s.founded_at) })}</div>
     ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
 }
 
@@ -215,14 +223,22 @@ function foundSection(world, x, y, a) {
     return `${head}<p class="desc">${text}</p>${have}</section>`;
   }
   return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}
-    <form id="found" autocomplete="off"><label for="found-name">${t('settle.name')}</label>
-    <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">
+    <form id="found" autocomplete="off">${me.first_name
+    ? `<p class="first-name">${t('settle.firstName', { name: `<b>${esc(me.first_name)}</b>` })}</p>` // первый домен: «дом + stead», не вводится
+    : `<label for="found-name">${t('settle.name')}</label>
+    <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">`}
     <button class="btn">${t('settle.btn')}</button><p class="neg" id="found-err" role="alert"></p></form></section>`;
 }
 
 function info(world, x, y, terrain, a, w) {
   const { grid, props } = world;
   const parts = [];
+  // всё, что построено на клетке (постройки, поселение), идёт в списке выше поверхности (автор, 24.12.2026)
+  const dom = ownerOf(world.settlements, x, y);
+  // постройка на клетке: пока только площадь в центре поселения
+  if (dom && x === dom.x && y === dom.y) parts.push(`<section><h2>${t('bld.square')}</h2>
+    <p class="desc">${firstSentence(t('bld.square.text'))} <a class="more" href="${encUrl('square')}">[…]</a></p></section>`);
+  if (dom) parts.push(settlementSection(world, dom, x, y));
   if (terrain === 'outside') {
     parts.push(`<section><h2>${t('outside.h')}</h2><p>${t('outside.p', { x: fmt(grid.maxX), y: fmt(grid.maxY) })}</p></section>`);
   } else {
@@ -257,12 +273,7 @@ function info(world, x, y, terrain, a, w) {
   }
   parts.push(`<section><h2>${w.name}</h2><div class="box"><span class="ico">🌡</span>${w.temp > 0 ? '+' : ''}${w.temp} °C. <span class="ico">🙂</span>${signed(w.comfort)}.</div></section>`);
 
-  const dom = ownerOf(world.settlements, x, y);
-  // постройка на клетке: пока только площадь в центре поселения
-  if (dom && x === dom.x && y === dom.y) parts.push(`<section><h2>${t('bld.square')}</h2>
-    <p class="desc">${firstSentence(t('bld.square.text'))} <a class="more" href="${encUrl('square')}">[…]</a></p></section>`);
-  if (dom) parts.push(settlementSection(world, dom, x, y));
-  else if (terrain !== 'outside') parts.push(foundSection(world, x, y, a));
+  if (!dom && terrain !== 'outside') parts.push(foundSection(world, x, y, a));
   // «Материк» в данных — общее слово, а не имя собственное: переводится
   const cname = !props.name || props.name === 'Материк' ? t('continent') : esc(props.name);
   parts.push(`<section class="continent"><h2>${cname}</h2>
@@ -318,7 +329,9 @@ if (cell) {
     e.preventDefault();
     const btn = e.target.querySelector('button');
     btn.disabled = true; btn.textContent = t('settle.busy'); $('found-err').textContent = '';
-    try { await account.settlements.found(x, y, $('found-name').value); location.reload(); } catch (err) {
+    const name = $('found-name') ? cleanName($('found-name').value) : ''; // первому домену название даёт сервер
+    if ($('found-name') && !latinNameOk(name)) { btn.disabled = false; btn.textContent = t('settle.btn'); $('found-err').textContent = settleText('bad_name'); return; }
+    try { await account.settlements.found(x, y, name); location.reload(); } catch (err) {
       if (!$('found')) return;
       const b = $('found').querySelector('button');
       b.disabled = false; b.textContent = t('settle.btn');
@@ -331,7 +344,7 @@ if (cell) {
     document.querySelector('.field-svg')?.setAttribute('aria-label', t('field.aria'));
     $('copy').textContent = t('copy');
     $('dist-out').innerHTML = '';
-  });
+  }, signal);
 
   // телефон: вкладки под полем переключают, какой блок показан (на широком экране видны все)
   // выбранная вкладка помнится в пределах вкладки браузера: переход на соседнюю клетку
@@ -380,5 +393,6 @@ if (cell) {
     e.preventDefault();
     const n = neighbor(x, y, k);
     try { open(fieldPath(n.x, n.y)); } catch { /* вне формата */ }
-  });
+  }, { signal });
+}
 }

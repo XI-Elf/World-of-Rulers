@@ -4,7 +4,7 @@
 // (limit, 24 hours, distance, taken cells) in one transaction: migration 0006_settlements.sql.
 // Deploy without the gateway's JWT check (as signup and signin): the player's token is verified below.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { cleanName, cors, jsonFor, NAME_RE, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL } from "../_shared/http.ts";
+import { cleanName, cors, jsonFor, latinNameOk, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL } from "../_shared/http.ts";
 import { GROUND, makeGround, rollDomain, toRuns } from "../_shared/domainshape.js";
 
 const DATA = Deno.env.get("GROUND_URL") ?? "https://raw.githubusercontent.com/XI-Elf/World-of-Rulers/main/data";
@@ -29,7 +29,7 @@ const STATUS: Record<string, number> = { rate: 429, busy: 409 };
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 1, ready: READY });
+  if (req.method === "GET") return json({ version: 3, ready: READY });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "server" }, 503);
   const origin = req.headers.get("origin");
@@ -44,7 +44,8 @@ Deno.serve(async (req) => {
   if (!body || body === "too_big") return json({ code: "bad_request" }, 400);
   const x = body.x, y = body.y, name = cleanName(body.name);
   if (!Number.isInteger(x) || !Number.isInteger(y)) return json({ code: "bad_request" }, 400);
-  if (!NAME_RE.test(name)) return json({ code: "bad_name" }, 400);
+  // An empty name is allowed: the first domain is named by the database (house + "stead", migration 0008).
+  if (name && !latinNameOk(name)) return json({ code: "bad_name" }, 400);
   const cx = x as number, cy = y as number;
 
   let ground: Ground;

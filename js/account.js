@@ -94,7 +94,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (ok) return j;
     const msg = String(j?.message || '');
     if (status === 401 || msg.includes('not signed in')) throw new AccountError('signed_out', status);
-    const forum = /^forum: (\w+)$/.exec(msg);
+    const forum = /^(?:forum|rename): (\w+)$/.exec(msg);
     if (forum) throw new AccountError(forum[1], status);
     if (msg.includes('too many')) throw new AccountError('rate', status);
     if (msg.includes('unknown action') || msg.includes('bad payload')) throw new AccountError('bad_action', status);
@@ -169,6 +169,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     async touch() { const rows = await rpc('player_touch', {}, { auth: true }); return rows?.[0] ?? null; },
     /** Персонажи вошедшего игрока. */
     async myCharacters() { return (await rpc('my_characters', {}, { auth: true })) ?? []; },
+    /** Новое имя и/или дом лорда, если старые не подходят под правило имён (null — оставить); миграция 0007. */
+    async renameLord({ name = null, house = null }) { await rpc('lord_rename', { p_name: name, p_house: house }, { auth: true }); },
     async nameFree(name) { return !!(await rpc('player_name_free', { p_name: name })); },
     /** Сколько игроков в игре и сколько в сети (за последние 5 минут). */
     async stats() { const rows = await rpc('world_stats'); const r = rows?.[0] ?? {}; return { players: Number(r.players) || 0, online: Number(r.online) || 0 }; },
@@ -202,6 +204,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async map(near = null) { return rpc('settlements_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
       /** { lord, count, limit, next_at } — что может лорд игрока. */
       async me() { return rpc('settlement_me', {}, { auth: true }); },
+      /** Новое название своего поселения, если старое не подходит под правило имён; миграция 0007. */
+      async rename(id, name) { await rpc('settlement_rename', { p_id: id, p_name: name }, { auth: true }); },
       /** Основать поселение; возвращает его номер. */
       async found(x, y, name) {
         const t = await token();

@@ -28,11 +28,15 @@ export async function readBody(req: Request): Promise<Record<string, unknown> | 
 }
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-/** Player, character and house names: 2 to 40 letters or digits; spaces, hyphens, apostrophes and dots inside. */
-export const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N}\p{M} '’.\-]{0,38}[\p{L}\p{N}\p{M}]$/u;
 /** Code of a lord's looks: LOOK_RE of js/lordlook.js, also in migration 0003 (change together). */
 export const LOOK_RE = /^2[0-9a-z][0-9a-z]$/;
-export const cleanName = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ");
+// NFKC turns look-alike forms into plain letters (fullwidth "Ｂ" -> "B"); a typographic apostrophe becomes '.
+export const cleanName = (v: unknown) => String(v ?? "").normalize("NFKC").replace(/[\u2019\u02BC]/g, "'").trim().replace(/\s+/g, " ");
+
+// Lord, house and domain names (game author's rule, 24.12.2026): Latin letters A-Z only, single spaces and
+// apostrophes between letters, no digits or other signs, 2 to 40 characters. Same as js/namerule.js (change together).
+export const LATIN_NAME_RE = /^[A-Za-z](?:[A-Za-z]|[ '](?=[A-Za-z]))*$/;
+export const latinNameOk = (s: string) => s.length >= 2 && s.length <= 40 && LATIN_NAME_RE.test(s);
 
 export const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 export const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";

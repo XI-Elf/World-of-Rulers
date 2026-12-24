@@ -6,18 +6,26 @@ import { SCREENS, screenFromPath, dayParts, nextPath } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
 import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
 import { rollLook, FACES, OUTFITS } from './lordlook.js';
+import { cleanName, latinNameOk } from './namerule.js';
+import { account } from './account.js';
 import { lordPortrait, lordMiniature } from './lordart.js';
 import { esc, fmt } from './common.js';
-import './accountstrings.js';
+import { ACCOUNT_STRINGS } from './accountstrings.js';
 import { TURNSTILE_SITE_KEY } from './serverconfig.js';
 import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i18n.js';
+import { navigate } from './router.js';
+
+// Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
+// signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
+// Тело функции нарочно без лишнего отступа — так правки других задач в этом файле не конфликтуют.
+export default async function mount({ signal } = {}) {
 
 initPage();
 
 const $ = (id) => document.getElementById(id);
 
 // ---------- экраны ----------
-// Экраны без своего адреса: новый пароль (по ссылке из письма) и «ты вошёл» (на / для вошедшего игрока).
+// Экраны без своего адреса: новый пароль (по ссылке из письма) и «вы вошли» (на / для вошедшего игрока).
 const EXTRA = ['newpass', 'me'];
 function show(screen, push) {
   for (const k of [...Object.keys(SCREENS), ...EXTRA]) $(`screen-${k}`).hidden = k !== screen;
@@ -30,9 +38,9 @@ document.addEventListener('click', (e) => {
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
   e.preventDefault();
   show(a.dataset.screen, true);
-});
-addEventListener('popstate', () => show(pick(screenFromPath(location.pathname))));
-// вошедший игрок на «/» видит «ты вошёл» вместо формы входа
+}, { signal });
+addEventListener('popstate', () => show(pick(screenFromPath(location.pathname))), { signal });
+// вошедший игрок на «/» видит «вы вошли» вместо формы входа
 const pick = (screen) => (screen === 'login' && signedIn() ? 'me' : screen);
 
 // ссылка из письма «Забыл пароль» возвращает с #access_token=…&type=recovery (или #error=… для просроченной)
@@ -47,7 +55,8 @@ else {
 // гость пришёл с карты или клетки: объяснить и запомнить, куда вернуть после входа
 const next = nextPath(location.search);
 $('screen-me').querySelector('a.st-primary').href = next;
-if (new URLSearchParams(location.search).has('next') && !signedIn()) message($('screen-login').querySelector('form'), 'start.needLogin', 'info');
+// сообщение по тому, куда гость шёл: на форум (писать) или на карту и клетки
+if (new URLSearchParams(location.search).has('next') && !signedIn()) message($('screen-login').querySelector('form'), next.startsWith('/forum') ? 'start.needLogin.forum' : 'start.needLogin', 'info');
 
 async function showMe() {
   const me = await whoAmI();
@@ -57,7 +66,69 @@ async function showMe() {
   el.textContent = me.name ? t('acc.me.as', { name: me.name }) : '';
   meLord = await myLord();
   renderMyLord();
+  await loadRename();
 }
+
+// ---------- переименование: имена, сделанные до правила «только латиница» (24.12.2026) ----------
+let renameList = []; // [{ kind: 'name' | 'house' | 'settlement', id?, old }]
+async function loadRename() {
+  const list = [];
+  if (meLord && !latinNameOk(meLord.name)) list.push({ kind: 'name', old: meLord.name });
+  if (meLord && !latinNameOk(meLord.house)) list.push({ kind: 'house', old: meLord.house });
+  if (meLord) {
+    try {
+      const m = await account.settlements.map();
+      for (const st of m?.settlements ?? []) if (st.mine && !latinNameOk(st.name)) list.push({ kind: 'settlement', id: st.id, old: st.name });
+    } catch { /* без списка поселений форма покажет только лорда */ }
+  }
+  renameList = list;
+  renderRename();
+  return list.length > 0;
+}
+function renameLabel(r) {
+  if (r.kind === 'settlement') return t('acc.rename.settlement', { name: r.old });
+  return `${t(r.kind === 'name' ? 'start.reg.charName' : 'start.reg.house')} «${r.old}»`;
+}
+function renderRename() {
+  const form = $('rename');
+  form.hidden = !renameList.length;
+  const keep = Object.fromEntries([...form.querySelectorAll('input')].map((i) => [i.name, i.value]));
+  $('rename-fields').innerHTML = renameList.map((r, i) =>
+    `<label><span>${esc(renameLabel(r))}</span><input name="r${i}" required maxlength="40" value="${esc(keep[`r${i}`] ?? '')}"></label>`).join('');
+}
+$('rename').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  if (form.dataset.busy) return;
+  message(form, null);
+  const vals = renameList.map((r, i) => cleanName(form.elements[`r${i}`].value));
+  const bad = renameList.findIndex((r, i) => !latinNameOk(vals[i]));
+  if (bad >= 0) {
+    form.elements[`r${bad}`].focus();
+    return message(form, renameList[bad].kind === 'house' ? 'acc.err.bad_house' : renameList[bad].kind === 'name' ? 'acc.err.bad_char_name' : 'acc.err.bad_name');
+  }
+  const btn = form.querySelector('button[type="submit"]');
+  form.dataset.busy = '1'; btn.disabled = true;
+  try {
+    const lord = {};
+    renameList.forEach((r, i) => { if (r.kind !== 'settlement') lord[r.kind] = vals[i]; });
+    if (lord.name || lord.house) await account.renameLord(lord);
+    for (const [i, r] of renameList.entries()) if (r.kind === 'settlement') await account.settlements.rename(r.id, vals[i]);
+  } catch (err) {
+    const key = `acc.err.${err.code}`;
+    message(form, key in ACCOUNT_STRINGS.en ? key : 'acc.err.server');
+    return;
+  } finally {
+    delete form.dataset.busy; btn.disabled = false;
+  }
+  form.reset();
+  meLord = await myLord();
+  renderMyLord();
+  await loadRename();
+  message($('rename'), 'acc.rename.done', 'info');
+  $('rename').hidden = false; // показать «Имена сохранены», пока игрок не ушёл с экрана
+  if (!renameList.length) $('rename-fields').innerHTML = '';
+});
 let meLord = null;
 function renderMyLord() {
   const face = meLord?.look ? lordPortrait(meLord.look, meLord.sex, { label: t('lord.portrait') }) : '';
@@ -120,10 +191,15 @@ if (TURNSTILE_SITE_KEY) {
       callback: (tok) => { captchaToken = tok; }, 'expired-callback': () => { captchaToken = ''; }, 'error-callback': () => { captchaToken = ''; },
     });
   };
-  const sc = document.createElement('script');
-  sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit';
-  sc.async = true;
-  document.head.append(sc);
+  signal?.addEventListener('abort', () => { if (captchaWidget !== null) window.turnstile?.remove(captchaWidget); }, { once: true });
+  if (window.turnstile) window.onTurnstileLoad(); // капча уже загружена при прошлом заходе на страницу
+  else if (!document.querySelector('script[data-turnstile]')) {
+    const sc = document.createElement('script');
+    sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit';
+    sc.async = true;
+    sc.dataset.turnstile = '';
+    document.head.append(sc);
+  }
 }
 
 for (const form of document.querySelectorAll('form[data-form]')) {
@@ -149,7 +225,7 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       else if (kind === 'forgot') res = await forgot(v);
       else if (kind === 'newpass') res = await newPassword(v);
       else res = await register({ email: v.email, password: v.password, captcha: captchaToken,
-        character: { name: v.charName, house: v.house, sex: v.sex, look: looks[v.sex] } });
+        character: { name: cleanName(v.charName), house: cleanName(v.house), sex: v.sex, look: looks[v.sex] } });
     } finally {
       delete form.dataset.busy;
       btn.disabled = false;
@@ -159,7 +235,8 @@ for (const form of document.querySelectorAll('form[data-form]')) {
     if (!res.ok) return message(form, ERR[res.error] || res.message || 'start.notReady', res.error === 'not-ready' ? 'info' : 'err');
     if (kind === 'forgot') return message(form, res.message, 'info');
     if (kind === 'newpass') { form.reset(); show('me', true); showMe(); return; }
-    location.assign(next); // вошёл (или зарегистрировался и вошёл): в игру
+    if (kind === 'login') { meLord = await myLord(); if (await loadRename()) { show('me', true); showMe(); return; } }
+    navigate(next); // вошёл (или зарегистрировался и вошёл): в игру
   });
 }
 
@@ -184,7 +261,8 @@ function day() {
 function scheduleMidnight() {
   const now = new Date();
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
-  setTimeout(() => { day(); scheduleMidnight(); }, next - now);
+  const timer = setTimeout(() => { day(); scheduleMidnight(); }, next - now);
+  signal?.addEventListener('abort', () => clearTimeout(timer), { once: true });
 }
 
 // ---------- игроки и темы ----------
@@ -204,14 +282,15 @@ function renderLobby() {
 }
 
 function rerender() {
-  langs(); day(); renderLobby(); renderLord(); renderMyLord();
+  langs(); day(); renderLobby(); renderLord(); renderMyLord(); renderRename();
   const me = $('me-name'); if (me.dataset.name) me.textContent = t('acc.me.as', { name: me.dataset.name });
-  for (const form of document.querySelectorAll('form[data-form]')) {
+  for (const form of document.querySelectorAll('form[data-form], #rename')) {
     const p = form.querySelector('.st-msg');
     if (!p.hidden && p.dataset.key) p.textContent = t(p.dataset.key);
   }
 }
-onLangChange(rerender);
+onLangChange(rerender, signal);
 rerender();
 scheduleMidnight();
 loadLobby().then((d) => { lobby = d; renderLobby(); });
+}

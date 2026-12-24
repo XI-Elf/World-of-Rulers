@@ -15,7 +15,8 @@ function buildData(w, h, surface) {
     let worker;
     try { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); }
     catch { buildTerrainData({ w, h, surface }).then(resolve, reject); return; }
-    worker.onmessage = (e) => { worker.terminate(); if (e.data.ok) resolve(e.data.data); else reject(new Error(e.data.error)); };
+    // поток закрывается сам, дописав посчитанное на устройство (worker.js)
+    worker.onmessage = (e) => { if (e.data.ok) resolve(e.data.data); else reject(new Error(e.data.error)); };
     worker.onerror = () => { worker.terminate(); buildTerrainData({ w, h, surface }).then(resolve, reject); }; // нет модульных воркеров
     worker.postMessage({ w, h, surface });
   });
@@ -28,7 +29,7 @@ function status(text) {
   if (!DEBUG) return;
   if (text != null) statusText = text;
   let el = document.getElementById('terrain-status');
-  if (!el) { el = Object.assign(document.createElement('pre'), { id: 'terrain-status' }); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;background:#fffd;padding:4px 6px;font:11px monospace;max-width:70%;white-space:pre-wrap;pointer-events:none'; document.querySelector('main').append(el); }
+  if (!el) { el = Object.assign(document.createElement('pre'), { id: 'terrain-status' }); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;background:#fffd;padding:4px 6px;font:11px monospace;max-width:70%;white-space:pre-wrap;pointer-events:none'; (document.getElementById('map')?.parentNode || document.body).append(el); }
   el.textContent = statusText + meter;
 }
 // ?debug: сколько загружено с сервера и как часто обновляется экран (для замеров скорости)
@@ -39,6 +40,9 @@ if (DEBUG) {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) inp = Math.max(inp, e.duration); })
       .observe({ type: 'event', durationThreshold: 16, buffered: true });
   } catch { /* браузер не умеет */ }
+  // последняя перерисовка снимка карты (js/mapview.js): сколько работы и за сколько кадров
+  const nav = () => { const n = globalThis.__lastNav; return n ? `\nпоследний переход (${n.doc}): ${n.ms} мс до первого кадра` : ''; };
+  const redraw = () => { const r = window.__view && window.__view.lastRedraw; return r ? `\nперерисовка снимка: ${Math.round(r.ms)} мс работы (деревья ${Math.round(r.trees || 0)} мс) за ${r.frames} кадр.` : ''; };
   let last = 0, gaps = [];
   const tick = (now) => {
     if (last) gaps.push(now - last);
@@ -46,7 +50,7 @@ if (DEBUG) {
     if (gaps.length >= 60) {
       const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length, worst = Math.max(...gaps);
       const res = performance.getEntriesByType('resource'), mb = res.reduce((a, r) => a + (r.transferSize || r.encodedBodySize || 0), 0) / 1e6;
-      meter = `\nкадр: ${avg.toFixed(1)} мс в среднем (${(1000 / avg).toFixed(0)} к/с), худший ${worst.toFixed(0)} мс\nзагружено: ${mb.toFixed(1)} МБ, ${res.length} файлов\nотклик на действие (INP): худший ${Math.round(inp)} мс`;
+      meter = `\nкадр: ${avg.toFixed(1)} мс в среднем (${(1000 / avg).toFixed(0)} к/с), худший ${worst.toFixed(0)} мс\nзагружено: ${mb.toFixed(1)} МБ, ${res.length} файлов\nотклик на действие (INP): худший ${Math.round(inp)} мс${redraw()}${nav()}`;
       gaps = [];
       status();
     }
@@ -101,7 +105,7 @@ export async function startTerrain(view, world) {
       view.invalidate(true);
     }).catch((e) => console.warn('Деревья WebGL не запустились, рисует 2D-холст:', e));
     const system = { gl, store, fields, updater, buildMs: data.ms, baked: data.baked, readyMs: Math.round(performance.now() - t0) };
-    status(`ландшафт: данные ${data.ms} мс${data.baked ? ' (готовые поля)' : ''}, готов через ${system.readyMs} мс, ${Math.round(performance.now())} мс от открытия страницы`);
+    status(`ландшафт: данные ${data.ms} мс${data.baked ? ' (готовые поля)' : ''}${data.saved ? ' (высоты и свет с устройства)' : ''}, готов через ${system.readyMs} мс, ${Math.round(performance.now())} мс от открытия страницы`);
     return system;
   } catch (e) {
     console.warn('Ландшафт WebGL не запустился, остаётся 2D-карта:', e);
