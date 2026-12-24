@@ -222,6 +222,13 @@ export class MapView {
 
   fit(instant = false) { this.flyTo(this.grid.maxX / 2, (this.grid.maxY * ROW_H) / 2, this.fitScale(), instant); }
 
+  /** Показать прямоугольник мира [x0, y0, x1, y1] (инь) целиком, с полями; не крупнее maxS. */
+  flyToRect([x0, y0, x1, y1], maxS = Infinity, instant = false) {
+    const W = this.W || this.canvas.clientWidth || innerWidth, H = this.H || this.canvas.clientHeight || innerHeight;
+    const s = Math.min((W - 80) / Math.max(x1 - x0, 1), (H - 80) / Math.max(y1 - y0, 1), maxS);
+    this.flyTo((x0 + x1) / 2, (y0 + y1) / 2, s, instant);
+  }
+
   flyTo(x, y, s, instant = false) {
     s = clamp(s, this.minScale, MAX_SCALE);
     if (instant || !this.W) { Object.assign(this.cam, { x, y, s }); this.target = null; this.draw(); return; }

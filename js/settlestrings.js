@@ -3,6 +3,7 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'settle.home': 'My domains',
     'settle.h': 'Found a settlement', 'settle.p': 'This cell will be its centre forever. You get a domain of 0.4 square mile; its shape is random.',
     'settle.first': 'The first settlement is free.', 'settle.have': 'Your settlements: {n} of {limit}.',
     'settle.name': 'Settlement name', 'settle.btn': 'Found', 'settle.busy': 'Founding…', 'settle.next': 'Next settlement: from {time}',
@@ -18,6 +19,7 @@ const STRINGS = {
     'settle.err.bad_name': 'Name: 2 to 40 letters or digits; spaces, hyphens, apostrophes and dots inside.',
   },
   uk: {
+    'settle.home': 'Мої володіння',
     'settle.h': 'Заснувати поселення', 'settle.p': 'Ця клітинка назавжди стане його центром. Ти отримаєш домен у 0,4 квадратної милі, форма випадкова.',
     'settle.first': 'Перше поселення безкоштовне.', 'settle.have': 'Твої поселення: {n} з {limit}.',
     'settle.name': 'Назва поселення', 'settle.btn': 'Заснувати', 'settle.busy': 'Засновуємо…', 'settle.next': 'Наступне поселення: з {time}',
@@ -33,6 +35,7 @@ const STRINGS = {
     'settle.err.bad_name': 'Назва: від 2 до 40 літер або цифр; пробіли, дефіси, апострофи й крапки — всередині.',
   },
   ru: {
+    'settle.home': 'Мои владения',
     'settle.h': 'Основать поселение', 'settle.p': 'Эта клетка навсегда станет его центром. Ты получишь домен в 0,4 квадратной мили, форма случайная.',
     'settle.first': 'Первое поселение бесплатно.', 'settle.have': 'Твои поселения: {n} из {limit}.',
     'settle.name': 'Название поселения', 'settle.btn': 'Основать', 'settle.busy': 'Основываем…', 'settle.next': 'Следующее поселение: с {time}',
