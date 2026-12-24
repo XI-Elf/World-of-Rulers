@@ -5,6 +5,8 @@ import { GROUND, MIN_CENTRES } from '../supabase/functions/_shared/domainshape.j
 
 /** Радиус района влияния по виду поселения (хутор, деревня, городок, город), инь. */
 export const INFLUENCE = [24, 32, 40, 48];
+/** Район влияния пока отключён (автор игры, 24.12.2026: правила его роста обсудят позже): не рисуется и не пишется. */
+export const INFLUENCE_ON = false;
 export const influenceOf = (s) => INFLUENCE[(s.level || 1) - 1] ?? INFLUENCE[0];
 
 /** Клетки домена из отрезков рядов [y, x0, x1, вода]. */

@@ -2,7 +2,7 @@
 // Всё рисуется в мировых координатах (инях) на одном canvas, поэтому при любом масштабе
 // нет тайлов, швов и пустых участков: за пределами данных — тот же цвет моря.
 
-import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf } from './settlements.js';
+import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf, INFLUENCE_ON } from './settlements.js';
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA, TILE_YIN } from './textures.js';
 import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer } from './trees.js';
@@ -757,7 +757,7 @@ export class MapView {
       ctx.lineCap = 'butt'; ctx.lineWidth = w;
       ctx.setLineDash([]); ctx.strokeStyle = 'rgba(15,15,15,.9)'; ctx.stroke(d.path);
       if (s >= LABEL_MIN) { ctx.setLineDash([5 * px, 5 * px]); ctx.strokeStyle = '#fff'; ctx.stroke(d.path); }
-      if (d.mine && s >= LABEL_MIN) {
+      if (INFLUENCE_ON && d.mine && s >= LABEL_MIN) {
         ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = 1.6 * px; ctx.strokeStyle = 'rgba(255,255,255,.8)';
         ctx.beginPath(); ctx.arc(d.at.X, d.at.Y, d.reach, 0, 2 * Math.PI); ctx.stroke();
       }

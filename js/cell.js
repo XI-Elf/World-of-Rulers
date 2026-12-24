@@ -16,7 +16,7 @@ import { accountError } from './accountstrings.js';
 import { groundCode } from './ground.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { drawTopo } from './topomap.js';
-import { ownerOf, influenceOf, whyNot } from './settlements.js';
+import { ownerOf, influenceOf, whyNot, INFLUENCE_ON } from './settlements.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
 import { navigate } from './router.js';
@@ -205,7 +205,7 @@ function settlementSection(world, s, x, y) {
     <p>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</p>
     <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div>
     <figcaption>${esc(t('settle.map', { name: s.name }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
-    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${t('settle.influence', { r: influenceOf(s) })}<br>${t('settle.founded', { date: when(s.founded_at) })}</div>
+    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${INFLUENCE_ON ? `${t('settle.influence', { r: influenceOf(s) })}<br>` : ''}${t('settle.founded', { date: when(s.founded_at) })}</div>
     ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
 }
 
@@ -223,8 +223,10 @@ function foundSection(world, x, y, a) {
     return `${head}<p class="desc">${text}</p>${have}</section>`;
   }
   return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}
-    <form id="found" autocomplete="off"><label for="found-name">${t('settle.name')}</label>
-    <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">
+    <form id="found" autocomplete="off">${me.first_name
+    ? `<p class="first-name">${t('settle.firstName', { name: `<b>${esc(me.first_name)}</b>` })}</p>` // первый домен: «дом + stead», не вводится
+    : `<label for="found-name">${t('settle.name')}</label>
+    <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">`}
     <button class="btn">${t('settle.btn')}</button><p class="neg" id="found-err" role="alert"></p></form></section>`;
 }
 
@@ -327,8 +329,8 @@ if (cell) {
     e.preventDefault();
     const btn = e.target.querySelector('button');
     btn.disabled = true; btn.textContent = t('settle.busy'); $('found-err').textContent = '';
-    const name = cleanName($('found-name').value);
-    if (!latinNameOk(name)) { btn.disabled = false; btn.textContent = t('settle.btn'); $('found-err').textContent = settleText('bad_name'); return; }
+    const name = $('found-name') ? cleanName($('found-name').value) : ''; // первому домену название даёт сервер
+    if ($('found-name') && !latinNameOk(name)) { btn.disabled = false; btn.textContent = t('settle.btn'); $('found-err').textContent = settleText('bad_name'); return; }
     try { await account.settlements.found(x, y, name); location.reload(); } catch (err) {
       if (!$('found')) return;
       const b = $('found').querySelector('button');
