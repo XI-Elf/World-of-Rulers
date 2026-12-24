@@ -16,7 +16,7 @@ test('лес — около 35 % суши, как в Европе', () => {
 });
 
 test('нет деревьев на воде, лугу, мраморе и сухом русле; породы — только известные игре', () => {
-  const bad = new Set(['meadow', 'marsh', 'marble', 'drybed']);
+  const bad = new Set(['marsh', 'marble', 'drybed']);
   let n = 0, land = 0;
   for (let i = 0; i < cells.length; i++) {
     const s = SURFACES[cellSurf(cells[i])], water = cellWater(cells[i]);
@@ -59,4 +59,8 @@ test('loadTrees: загружает и распаковывает слой', asy
     assert.equal(l.w, meta.w);
     assert.deepEqual(Array.from(l.sp.subarray(0, 1000)), Array.from(layer.sp.subarray(0, 1000)));
   } finally { globalThis.fetch = saved; }
+});
+
+test('12 % леса — на лугах (автор, 24.12.2026)', () => {
+  assert.ok(meta.meadow_share_of_forest >= 10 && meta.meadow_share_of_forest <= 14, `${meta.meadow_share_of_forest} %`);
 });
