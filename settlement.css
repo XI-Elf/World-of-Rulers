@@ -2,7 +2,7 @@
    на компьютере (лорд | разделы | сводка и миникарта домена), на телефоне одна колонка. */
 .stl { max-width:1180px; margin:0 auto; padding:14px 12px 32px; }
 .stl a { color:#8fb6e8; }
-.stl .dim { color:#a59e8f; }
+.stl .dim { color:#a59e8f; font-size:inherit; }
 .stl .small { font-size:13px; }
 .stl .neg { color:#ff9c88; min-height:1.2em; margin:4px 0 0; }
 .stl-grid { display:grid; grid-template-columns:200px minmax(0, 1fr) 260px; gap:16px; align-items:start; }
