@@ -169,4 +169,4 @@ addEventListener('wor:navigate', () => {
 tick(nav);
 setTimeout(function loop() { tick(nav); setTimeout(loop, 1000 - (Date.now() % 1000)); }, 1000 - (Date.now() % 1000));
 onLangChange(() => tick(nav));
-mountUserMenu(nav, document.querySelector('.topbar')); // миниатюра лорда справа: на компьютере и на телефоне
+mountUserMenu(nav); // миниатюра лорда справа: на компьютере и на телефоне

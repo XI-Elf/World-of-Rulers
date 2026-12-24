@@ -4,26 +4,33 @@ import { fieldPath, formatCode, hexCenter } from './coords.js';
 import { loadWorld, esc, fmt } from './common.js';
 import { terrainOf, weather } from './cellinfo.js';
 import { account } from './account.js';
-import { loadLord, whereIs, select } from './unit.js';
-import { duration, STEP_SEC } from './march.js';
+import { whereIs, selectPawn } from './pawns.js';
+import './pawnstrings.js'; // подписи времени
+import { duration } from './march.js';
+import { STEP_SEC } from '../supabase/functions/_shared/march.js';
 import { portraitOf } from './lordface.js';
 import { SLOTS, SKILLS, UNIT_TABS, unitTab } from './unitstrings.js';
 import './encsections.js'; // подпись «Карта» для кнопки «←» на телефоне
 import './settlestrings.js';
 import { t, locale, plural, initPage, onLangChange } from './i18n.js';
 
+// Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
+// signal отменяется, когда игрок уходит из раздела: им снимаются подписки, таймер и язык.
+export default async function mount({ signal } = {}) {
+
 initPage();
 
 const root = document.getElementById('page');
-const manage = location.pathname.replace(/\/+$/, '') === '/lord/unit';
-const other = /^\/lord\/(\d{1,15})\/?$/.exec(location.pathname)?.[1]; // номер в адресе; свой лорд по номеру — та же своя страница
+const path = location.pathname.replace(/\/+$/, '');
+const manage = path === '/lord/unit';
+const other = /^\/lord\/(\d{1,15})$/.exec(path)?.[1]; // номер в адресе; свой лорд по номеру — та же своя страница
 if (other) document.body.dataset.open = ''; // конец сессии не уводит гостя (js/presence.js)
 const BASE_HAPPINESS = 50;
-let lord = null, status = 'unit.loading', world = null;
+let lord = null, got = 0, status = 'unit.loading', world = null;
 
 const date = (d) => new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const link = (c, text = formatCode(c.x, c.y)) => `<a href="${fieldPath(c.x, c.y)}">${esc(text)}</a>`;
-const place = (at) => (!at ? t('march.noPlace') : at.walking ? t('march.walking', { to: link(at.to), time: duration(at.rest) }) : t('march.stands', { at: link(at) }));
+const place = (at) => (!at ? t('unit.off') : at.walking ? t('unit.goes', { to: link(at.to), time: duration(at.left) }) : t('unit.at', { at: link(at) }));
 const mapHref = (at) => (at ? `/map?at=${formatCode(at.x, at.y)}` : '/map');
 const find = (at) => `<a href="${mapHref(at)}" data-find>${t('unit.find')}</a>`;
 const head = () => `<h1 class="ld-name">${esc(lord.name)}</h1><p class="ld-house">${esc(t('unit.house', { house: lord.house }))}</p>`;
@@ -55,7 +62,7 @@ const PANELS = {
   skills: () => `<p class="dim">${t('unit.skills.note')}</p><ul class="ld-rows">${SKILLS.map((k) => row(t(`skill.${k}`), 0)).join('')}</ul>`,
   auto: () => `<ul class="ld-rows">${row(`<span><b>${t('unit.auto.retreat')}</b><br><span class="dim">${t('unit.auto.retreat.d')}</span></span>`, `<span class="dim">${t('unit.auto.off')}</span>`)}</ul><p class="dim">${t('unit.auto.note')}</p>`,
   happiness: (at, w) => {
-    if (at && !w) return `<p class="dim">${t(world === false ? 'march.err.offline' : 'unit.loading')}</p>`;
+    if (at && !w) return `<p class="dim">${t(world === false ? 'unit.offline' : 'unit.loading')}</p>`;
     return `<ul class="ld-rows">${row(t('unit.happy.base'), `${BASE_HAPPINESS}%`)}${w ? row(t('unit.happy.weather', { name: w.name, temp: temp(w) }), signed(w.comfort)) : ''}
       ${row(t('unit.happy.sum'), `${BASE_HAPPINESS + (w?.comfort ?? 0)}%`, 'sum')}</ul><p class="dim">${t(w ? 'unit.happy.note' : 'unit.happy.noPlace')}</p>`;
   },
@@ -80,25 +87,30 @@ let shown = '';
 function render() {
   document.title = `${lord ? lord.name : t(manage ? 'unit.manage' : 'um.title')} — World of Rulers`;
   if (!lord) { root.innerHTML = `<p class="enc-empty">${t(status)}</p>`; return; }
-  const at = whereIs(lord);
+  const at = whereIs(lord, got);
   shown = at ? `${at.x},${at.y},${at.walking}` : '';
   root.innerHTML = manage ? unitPage(at) : infoPage(at);
 }
 
-root.addEventListener('click', (e) => { if (e.target.closest('[data-find]')) select(lord); }); // дальше открывается карта у лорда
-addEventListener('hashchange', render);
-onLangChange(render);
+root.addEventListener('click', (e) => { if (e.target.closest('[data-find]')) selectPawn(lord.id); }); // дальше открывается карта у лорда
+addEventListener('hashchange', render, { signal });
+onLangChange(render, signal);
 render();
 /** Лорд этой страницы: свой — с местом на карте, чужой — как его видят все. */
 async function load() {
-  if (!other) return loadLord();
-  const l = await account.lord.page(Number(other));
-  return l?.mine ? { ...(await loadLord()), mine: true } : l;
+  let l = other ? await account.lord.page(Number(other)) : await account.lord.me();
+  if (other && l?.mine) l = { ...(await account.lord.me()), mine: true };
+  got = performance.now();
+  lord = l;
 }
-load().then((l) => { lord = l; status = other ? 'unit.gone' : 'unit.none'; }, () => { status = 'unit.error'; }).then(render);
-if (manage) loadWorld().then((w) => { world = w; }, () => { world = false; }).then(render);
-setInterval(() => { // лорд идёт: обновить место, а на новой клетке — и погоду
-  if (!lord?.place?.path) return;
-  const at = whereIs(lord);
-  if (`${at.x},${at.y},${at.walking}` !== shown) render(); else if (at.walking) document.getElementById('place').innerHTML = place(at);
+const refresh = () => load().then(() => { status = other ? 'unit.gone' : 'unit.none'; }, () => { status = 'unit.error'; }).then(() => { if (!signal?.aborted) render(); });
+refresh();
+if (manage) loadWorld().then((w) => { world = w; }, () => { world = false; }).then(() => { if (!signal?.aborted) render(); });
+const timer = setInterval(() => { // лорд идёт: обновить место, а на новой клетке — и погоду
+  if (!lord?.walk) return;
+  const at = whereIs(lord, got);
+  if (!at.left) { lord = { ...lord, walk: null }; render(); refresh(); return; }
+  if (`${at.x},${at.y},${at.walking}` !== shown) render(); else document.getElementById('place').innerHTML = place(at);
 }, 1000);
+signal?.addEventListener('abort', () => clearInterval(timer), { once: true });
+}

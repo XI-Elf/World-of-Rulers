@@ -3,7 +3,7 @@
 import { account } from './account.js';
 import { miniatureOf } from './lordface.js';
 import { t, onLangChange } from './i18n.js';
-import { select } from './unit.js';
+import { selectPawn } from './pawns.js';
 import './unitstrings.js';
 
 const CACHE = 'wor.lord'; // лорд прошлой страницы: миниатюра видна сразу, без мигания
@@ -14,27 +14,26 @@ const write = (lord) => { try { if (lord) sessionStorage.setItem(CACHE, JSON.str
 /** «Выйти»: забыть лорда и выбор, закончить сессию, начальная страница. */
 export async function leave() {
   document.body.dataset.leaving = '';
-  write(null); select(null);
+  write(null); selectPawn(null);
   await account.signOut();
   location.assign('/');
 }
 
-export function mountUserMenu(...bars) {
-  if (!account.session) return;
-  let lord = read();
-  const boxes = bars.filter(Boolean).map((bar) => {
+/** Миниатюра и меню в полосе вкладок nav и в узкой полосе телефона (.topbar), которая у каждого раздела своя. */
+export function mountUserMenu(nav) {
+  let lord = read(), boxes = [];
+  const close = (b) => { b.pop.hidden = true; b.btn.setAttribute('aria-expanded', 'false'); };
+  const make = (bar) => {
     const box = document.createElement('div');
     box.className = 'um';
     box.innerHTML = '<button type="button" class="um-btn" aria-haspopup="true" aria-expanded="false"></button><div class="um-pop" hidden></div>';
     bar.append(box);
-    const btn = box.firstChild, pop = box.lastChild;
-    const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-    btn.addEventListener('click', () => { pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); });
-    document.addEventListener('click', (e) => { if (!box.contains(e.target)) close(); });
-    box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { close(); btn.focus(); } });
-    pop.addEventListener('click', (e) => { const out = e.target.closest('[data-out]'); if (out) { out.disabled = true; leave(); } });
-    return { btn, pop };
-  });
+    const b = { box, btn: box.firstChild, pop: box.lastChild };
+    b.btn.addEventListener('click', () => { b.pop.hidden = !b.pop.hidden; b.btn.setAttribute('aria-expanded', String(!b.pop.hidden)); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !b.pop.hidden) { close(b); b.btn.focus(); } });
+    b.pop.addEventListener('click', (e) => { const out = e.target.closest('[data-out]'); if (out) { out.disabled = true; leave(); } });
+    return b;
+  };
   const draw = () => {
     for (const { btn, pop } of boxes) {
       btn.innerHTML = miniatureOf(lord ?? {});
@@ -45,11 +44,28 @@ export function mountUserMenu(...bars) {
         <a href="/account">${t('acct.h')}</a><button type="button" data-out>${t('um.out')}</button>`;
     }
   };
-  draw();
+  let asked = null; // для какого игрока лорд уже запрошен
+  function place() { // после загрузки, входа, выхода и каждого перехода между разделами
+    const bars = account.session ? [nav, ...document.querySelectorAll('.topbar')] : [];
+    for (const b of boxes) if (!bars.includes(b.box.parentElement)) b.box.remove();
+    boxes = boxes.filter((b) => b.box.isConnected);
+    for (const b of boxes) close(b);
+    for (const bar of bars) if (!boxes.some((b) => b.box.parentElement === bar)) boxes.push(make(bar));
+    if (account.session && asked !== account.user?.id) ask();
+    draw();
+  }
+  function ask() {
+    asked = account.user?.id; lord = read();
+    account.myCharacters().then((list) => {
+      const c = list[0];
+      lord = c ? { name: c.name, house: c.house, sex: c.sex, look: c.look } : null;
+      write(lord); draw();
+    }).catch(() => { asked = null; /* сервер недоступен: остаётся прежняя миниатюра или силуэт, спросим при переходе */ });
+  }
+  place();
+  document.addEventListener('click', (e) => { for (const b of boxes) if (!b.box.contains(e.target)) close(b); });
+  addEventListener('wor:navigate', place);
+  addEventListener('wor:lord', ask); // лорда переименовали
+  account.onChange((s) => { if (!s) asked = null; place(); });
   onLangChange(draw);
-  account.myCharacters().then((list) => {
-    const c = list[0];
-    lord = c ? { name: c.name, house: c.house, sex: c.sex, look: c.look } : null;
-    write(lord); draw();
-  }).catch(() => { /* сервер недоступен: остаётся прежняя миниатюра или силуэт */ });
 }

@@ -9,6 +9,9 @@ import { leave } from './usermenu.js';
 import { esc } from './common.js';
 import { t, LANGS, getLang, setLang, initPage, onLangChange } from './i18n.js';
 
+// Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
+export default async function mount({ signal } = {}) {
+
 initPage();
 const root = document.getElementById('page');
 
@@ -40,5 +43,6 @@ root.addEventListener('submit', async (e) => {
   try { await account.setPassword(v.password); form.reset(); say(t('acc.newpass.done'), true); } catch (err) { say(accountError(err.code)); }
   btn.disabled = false;
 });
-onLangChange(render);
+onLangChange(render, signal);
 render();
+}

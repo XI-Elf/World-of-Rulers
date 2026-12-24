@@ -112,7 +112,7 @@ $('rename').addEventListener('submit', async (e) => {
   try {
     const lord = {};
     renameList.forEach((r, i) => { if (r.kind !== 'settlement') lord[r.kind] = vals[i]; });
-    if (lord.name || lord.house) await account.renameLord(lord);
+    if (lord.name || lord.house) { await account.renameLord(lord); dispatchEvent(new Event('wor:lord')); } // меню в шапке (js/usermenu.js)
     for (const [i, r] of renameList.entries()) if (r.kind === 'settlement') await account.settlements.rename(r.id, vals[i]);
   } catch (err) {
     const key = `acc.err.${err.code}`;
