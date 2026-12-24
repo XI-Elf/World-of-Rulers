@@ -104,7 +104,7 @@ function treeRow(g) {
   const sp = TREES[g.species], url = encUrl(g.species, 'trees');
   return `<li class="stl-item"><img class="stl-thumb contain" src="${stageUrl(g.species, g.stage)}" alt="" loading="lazy"><div>
     <b>${url ? `<a href="${url}">${esc(trl(sp.name))}</a>` : esc(trl(sp.name))}</b> <small>(${esc(trl(STAGES[g.stage - 1]).toLowerCase())})</small>
-    <p>${t('stl.trees.row', { n: fmt(g.trees), trees: plural(g.trees, 'pl.tree'), k: fmt(g.cells.length), cells: plural(g.cells.length, 'pl.cell') })}</p>${cellsList(g.cells)}</div></li>`;
+    <p>${t('stl.trees.row', { n: fmt(g.trees), trees: plural(g.trees, 'pl.tree'), k: fmt(g.cells.length), cells: plural(g.cells.length, 'pl.cellOn') })}</p>${cellsList(g.cells)}</div></li>`;
 }
 function depositRow(d) {
   const ore = d.resources.find((r) => ORE_PICTURES.includes(r));
@@ -174,7 +174,7 @@ function render() {
   const center = `${crumbs()}${route.view === 'overview' ? '' : header()}${navBar()}${VIEW_HTML[route.view]()}`;
   root.innerHTML = `<div class="stl-grid">${lordCard()}<div class="stl-main">${center}</div>${side()}</div>`;
   showTopo();
-  if (route.view === 'buildings/land' && !store().objects) countObjects();
+  if (route.view.startsWith('buildings') && !store().objects) countObjects(); // счётчики — на обеих вкладках
 }
 
 // ---------- данные мира: миникарта домена и объекты территории ----------
@@ -189,7 +189,7 @@ function showTopo() {
 function countObjects() {
   const c = store(), id = route.id;
   c.counting ??= world().then((w) => { c.objects = domainObjects(w.sfc, s); }).catch(() => { c.objects = { trees: [], deposits: [], treeTotal: 0, forestCells: 0, landCells: s.land }; });
-  c.counting.then(() => { if (route.id === id && route.view === 'buildings/land') render(); });
+  c.counting.then(() => { if (route.id === id && route.view.startsWith('buildings')) render(); });
 }
 
 // ---------- переходы внутри страницы ----------

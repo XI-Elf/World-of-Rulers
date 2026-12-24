@@ -1,5 +1,5 @@
 // Тексты страницы поселения (js/settlement.js) на трёх языках: EN, UK, RU. К игроку — на «вы».
-// stl.origin.* — названия мест добычи из data/surface.geojson (там они по-русски, поле origin).
+// pl.cellOn — «на N клетках» (предложный падеж). stl.origin.* — названия мест добычи из data/surface.geojson (там они по-русски, поле origin).
 import { DICT } from './i18n.js';
 
 const STRINGS = {
@@ -26,7 +26,7 @@ const STRINGS = {
     'stl.edit.rule': 'Name: 2 to 45 Latin letters (A–Z); only spaces and apostrophes between them. Motto: up to 80 characters.',
     'stl.err.bad_name': 'Name: 2 to 45 Latin letters (A–Z); only spaces and apostrophes between them.',
     'stl.err.bad_motto': 'Motto: up to 80 characters, on one line.', 'stl.err.gone': 'This settlement is not yours or no longer exists.',
-    'pl.acre': { one: 'acre', other: 'acres' },
+    'pl.acre': { one: 'acre', other: 'acres' }, 'pl.cellOn': { one: 'cell', other: 'cells' },
     'stl.origin.скалы': 'Rocky outcrop', 'stl.origin.гора': 'Mountain', 'stl.origin.птичий базар': 'Bird colony', 'stl.origin.торфяник': 'Peat bog',
     'stl.origin.глиняный карьер': 'Clay pit', 'stl.origin.соляные выпарки': 'Salt pans', 'stl.origin.болотная руда': 'Bog iron',
     'stl.origin.железистые выходы': 'Iron outcrops', 'stl.origin.россыпное золото': 'Placer gold', 'stl.origin.медистые выходы': 'Copper outcrops',
@@ -55,7 +55,7 @@ const STRINGS = {
     'stl.edit.rule': 'Назва: від 2 до 45 латинських літер (A–Z); між ними лише пробіли й апострофи. Девіз: до 80 знаків.',
     'stl.err.bad_name': 'Назва: від 2 до 45 латинських літер (A–Z); між ними лише пробіли й апострофи.',
     'stl.err.bad_motto': 'Девіз: до 80 знаків, в один рядок.', 'stl.err.gone': 'Це поселення не ваше або його вже немає.',
-    'pl.acre': { one: 'акр', few: 'акри', many: 'акрів', other: 'акра' },
+    'pl.acre': { one: 'акр', few: 'акри', many: 'акрів', other: 'акра' }, 'pl.cellOn': { one: 'клітинці', other: 'клітинках' },
     'stl.origin.скалы': 'Скелі', 'stl.origin.гора': 'Гора', 'stl.origin.птичий базар': 'Пташиний базар', 'stl.origin.торфяник': 'Торфовище',
     'stl.origin.глиняный карьер': 'Глиняний кар’єр', 'stl.origin.соляные выпарки': 'Соляні випарні', 'stl.origin.болотная руда': 'Болотна руда',
     'stl.origin.железистые выходы': 'Залізисті виходи', 'stl.origin.россыпное золото': 'Розсипне золото', 'stl.origin.медистые выходы': 'Мідисті виходи',
@@ -84,7 +84,7 @@ const STRINGS = {
     'stl.edit.rule': 'Название: от 2 до 45 латинских букв (A–Z); между ними только пробелы и апострофы. Девиз: до 80 знаков.',
     'stl.err.bad_name': 'Название: от 2 до 45 латинских букв (A–Z); между ними только пробелы и апострофы.',
     'stl.err.bad_motto': 'Девиз: до 80 знаков, в одну строку.', 'stl.err.gone': 'Это поселение не ваше или его уже нет.',
-    'pl.acre': { one: 'акр', few: 'акра', many: 'акров', other: 'акра' },
+    'pl.acre': { one: 'акр', few: 'акра', many: 'акров', other: 'акра' }, 'pl.cellOn': { one: 'клетке', other: 'клетках' },
     'stl.origin.скалы': 'Скалы', 'stl.origin.гора': 'Гора', 'stl.origin.птичий базар': 'Птичий базар', 'stl.origin.торфяник': 'Торфяник',
     'stl.origin.глиняный карьер': 'Глиняный карьер', 'stl.origin.соляные выпарки': 'Соляные выпарки', 'stl.origin.болотная руда': 'Болотная руда',
     'stl.origin.железистые выходы': 'Железистые выходы', 'stl.origin.россыпное золото': 'Россыпное золото', 'stl.origin.медистые выходы': 'Медистые выходы',
