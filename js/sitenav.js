@@ -4,7 +4,10 @@
 // скрыта стилями (sitenav.css) — там остаётся прежняя узкая полоса кнопок.
 // Подключается отдельным <script type="module"> перед скриптом страницы, чтобы кнопка
 // языка на слове «World» уже была на месте, когда страница вызывает initPage().
-import { TABS, activeTab } from './navstrings.js';
+import { visibleTabs, activeTab, signedInNow } from './navstrings.js';
+
+// Гость не видит ссылок, ведущих туда, куда ему нельзя (карта, клетки): элементы с data-players скрыты (sitenav.css).
+document.documentElement.classList.toggle('wor-guest', !signedInNow());
 import { t, getLang, locale, onLangChange } from './i18n.js';
 
 const ICON = {
@@ -29,7 +32,7 @@ function build() {
   nav.innerHTML = `
     <span class="sn-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="${t('lang.title')}">World</button> <a href="/">of Rulers</a></span>
     <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
-      ${TABS.map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-tip data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('')}
+      ${visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-tip data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('')}
     </nav>
     <div class="sn-search">
       <button type="button" class="sn-search-btn" aria-haspopup="dialog" aria-expanded="false" data-tip data-i18n-aria-label="search.title" aria-label="${t('search.title')}">${svg('search')}</button>

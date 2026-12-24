@@ -126,3 +126,21 @@ test('actions of all players arrive in order, from the last seen number, with re
   assert.equal(sync.last, 6);
   sync.stop();
 });
+
+test('guests do not see the map: no Map tab, no cell code in search', async () => {
+  const { visibleTabs } = await import('../js/navstrings.js');
+  assert.ok(!visibleTabs(false).some((x) => x.key === 'map'));
+  assert.ok(visibleTabs(true).some((x) => x.key === 'map'));
+  const { search } = await import('../js/sitesearch.js');
+  assert.equal(search('02900E01000N', 8, false).filter((h) => h.href.startsWith('/map')).length, 0);
+  assert.equal(search('02900E01000N', 8, true)[0].href, '/map/02900E01000N');
+});
+
+test('new error texts for mixed alphabets and the forum sign-in note exist in three languages', async () => {
+  const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
+  const { STRINGS } = await import('../js/startstrings.js');
+  for (const lang of ['en', 'uk', 'ru']) {
+    assert.ok(ACCOUNT_STRINGS[lang]['acc.err.mixed_char_name'] && ACCOUNT_STRINGS[lang]['acc.err.mixed_house']);
+    assert.ok(STRINGS[lang]['start.needLogin.forum'] && STRINGS[lang]['start.needLogin']);
+  }
+});

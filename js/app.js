@@ -9,6 +9,8 @@ import { startTerrain, startTreeCells } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
 import { loadTrees } from './trees.js';
 import { account } from './account.js';
+import { mySettlements, viewOf } from './mydomains.js';
+import './settlestrings.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -25,7 +27,27 @@ const view = new MapView($('map'), { grid, surface: sfc, objects, relief: '/data
 window.__view = view; // для замеров производительности
 loadTrees().then((l) => { if (l) view.invalidate(true); }); // слой лесов (js/trees.js)
 // домены и названия поселений; после возвращения на вкладку — свежие
-const loadSettlements = () => account.settlements.map().then((m) => view.setSettlements(m.settlements)).catch(() => { /* сервер недоступен — карта без доменов */ });
+// «Мои владения»: при первом открытии карты (без ?at и пока игрок сам не двигал карту) — к своему
+// домену; кнопка ⌂ ведёт к своим поселениям по очереди. Нет поселений — кнопки нет, карта как была.
+const HOME_MAX_SCALE = 28; // не крупнее, чем при возврате к клетке
+let mine = [], homeIdx = -1, autoHome = !new URLSearchParams(location.search).get('at');
+const homeBtn = document.querySelector('[data-home]');
+const goHome = (instant = false) => {
+  if (!mine.length) return;
+  homeIdx = (homeIdx + 1) % mine.length;
+  const s = mine[homeIdx];
+  view.setSelected({ x: s.x, y: s.y });
+  view.flyToRect(viewOf(s), HOME_MAX_SCALE, instant);
+};
+homeBtn.addEventListener('click', () => goHome());
+for (const ev of ['pointerdown', 'wheel']) $('map').addEventListener(ev, () => { autoHome = false; }, { once: true, passive: true });
+const loadSettlements = () => account.settlements.map().then((m) => {
+  view.setSettlements(m.settlements);
+  mine = mySettlements(m.settlements);
+  homeBtn.hidden = !mine.length;
+  if (homeIdx >= mine.length) homeIdx = -1;
+  if (autoHome && mine.length) { autoHome = false; goHome(); }
+}).catch(() => { /* сервер недоступен — карта без доменов */ });
 loadSettlements();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadSettlements(); });
 let lastHover = null;

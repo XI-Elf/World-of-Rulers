@@ -47,7 +47,8 @@ else {
 // гость пришёл с карты или клетки: объяснить и запомнить, куда вернуть после входа
 const next = nextPath(location.search);
 $('screen-me').querySelector('a.st-primary').href = next;
-if (new URLSearchParams(location.search).has('next') && !signedIn()) message($('screen-login').querySelector('form'), 'start.needLogin', 'info');
+// сообщение по тому, куда гость шёл: на форум (писать) или на карту и клетки
+if (new URLSearchParams(location.search).has('next') && !signedIn()) message($('screen-login').querySelector('form'), next.startsWith('/forum') ? 'start.needLogin.forum' : 'start.needLogin', 'info');
 
 async function showMe() {
   const me = await whoAmI();
