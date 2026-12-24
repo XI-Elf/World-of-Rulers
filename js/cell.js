@@ -334,7 +334,10 @@ if (cell) {
       const who = t('pawn.aria', { name: esc(p.name), house: esc(p.house) }) + (p.mine ? ` (${t('pawn.yours')})` : '');
       return `<g class="pawn${p.mine ? ' mine' : ''}${on ? ' sel' : ''}" data-pawn="${p.id}" transform="translate(${f3(px)} ${f3(py)})"><title>${who}</title>`
         + (on ? `<polygon class="pawn-halo" points="${hexPts(1.08)}"/>` : '')
-        + pawnArt(p) + (on ? `<polygon class="pawn-ring" points="${hexPts(1.0)}"/>` : '') + `<polygon class="pawn-hit" points="${hexPts(1)}"/></g>`;
+        + pawnArt(p) + (on ? `<polygon class="pawn-ring" points="${hexPts(1.0)}"/>` : '')
+        // подпись имени внизу пешки, как на карточках персонажей в образце автора (Lands of Lords)
+        + `<text class="pawn-name" y="${f3(SLOT_R * 0.62)}">${esc(p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name)}</text>`
+        + `<polygon class="pawn-hit" points="${hexPts(1)}"/></g>`;
     }).join('');
   }
   // список своих персонажей слева: где стоит каждый; касание выбирает

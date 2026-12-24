@@ -102,6 +102,7 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .field-svg .pawn.mine.dragging { cursor:grabbing; opacity:.85; }
 .field-svg .pawn-halo { fill:rgba(74,163,255,.35); stroke:rgba(74,163,255,.55); stroke-width:.14; stroke-linejoin:round; }
 .field-svg .pawn-ring { fill:none; stroke:#3d8bff; stroke-width:.07; stroke-linejoin:round; }
+.field-svg .pawn-name { fill:#fff; font:600 .15px Georgia, 'Times New Roman', serif; text-anchor:middle; dominant-baseline:middle; paint-order:stroke; stroke:rgba(12,10,8,.9); stroke-width:.045px; stroke-linejoin:round; pointer-events:none; }
 .field-svg .pawn-letter { fill:#f3eee2; font:600 .5px Georgia, serif; text-anchor:middle; }
 .units .unit { display:flex; align-items:center; gap:8px; width:100%; padding:4px 6px; text-align:left; background:rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.14); color:#f3eee2; font-size:14px; }
 .units .unit.sel { border-color:#3d8bff; box-shadow:0 0 0 1px #3d8bff, 0 0 10px rgba(74,163,255,.45); }
@@ -147,6 +148,7 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 }
 canvas.terrain { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; background:var(--sea); }
 canvas.over-terrain { position:relative; background:transparent; }
+canvas.pawn-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; background:transparent; }
 
 /* ---------- телефон: упрощённый вид ---------- */
 .topbar, .hud, .tabs, .tab-hint { display:none; }

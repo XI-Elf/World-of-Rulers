@@ -29,7 +29,8 @@ function treeShadow() {
 }
 import { RESOURCE_NAMES } from './surface.js';
 import { visibleDeposits, oreOf } from './hidden.js';
-import { mapOffset, MAP_PAWN_R } from './pawns.js';
+import { mapOffset, MAP_PAWN_R, PAWN_SLOTS } from './pawns.js';
+const PAWN_ORDER = PAWN_SLOTS.map((s) => s.i);
 
 const SEA = '#2f6585';
 const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
@@ -219,6 +220,7 @@ export class MapView {
     const dpr = pixelRatio();
     this.canvas.width = Math.round(this.W * dpr);
     this.canvas.height = Math.round(this.H * dpr);
+    this.#sizePawnLayer();
     this.invalidate(true);
   }
 
@@ -258,58 +260,99 @@ export class MapView {
   setSelected(f) { this.selected = f; this.draw(); }
 
   /** Пешки на карте: [{ id, name, x, y, slot, mine }]; выбранная — sel, цель хода — target ({x, y} или null). */
-  setPawns(list, sel = this.pawnSel, target = this.pawnTarget) { this.pawns = list || []; this.pawnSel = sel; this.pawnTarget = target; this.draw(); }
-
-  /** Где пешка на экране: центр и радиус в css-пикселях (не меньше 4,5 px — видна при любом масштабе). */
-  pawnScreen(p) {
-    const c = hexCenter(p.x, p.y), o = mapOffset(p.slot), [sx, sy] = this.toScreen(c.X + o.dx, c.Y + o.dy);
-    return { sx, sy, r: Math.max(MAP_PAWN_R * this.cam.s, 4.5) };
+  setPawns(list, sel = this.pawnSel, target = this.pawnTarget) {
+    this.pawns = list || []; this.pawnSel = sel; this.pawnTarget = target;
+    // место, куда встанет пешка в клетке цели: первое свободное, центр первым (то же правило, что на сервере)
+    this.targetSlot = target ? (PAWN_ORDER.find((s) => !this.pawns.some((p) => p.id !== sel && p.x === target.x && p.y === target.y && p.slot === s)) ?? 0) : null;
+    this.#pawnLayer();
+    this.#paintPawns();
+    if (target && sel) this.#animate();
   }
 
-  /** Своя пешка под точкой экрана (касание чуть шире самой пешки), иначе null. */
+  /** Где пешка на экране: центр и радиус её гекса (1/7 клетки) в css-пикселях. */
+  pawnScreen(p) { return this.#slotScreen(p.x, p.y, p.slot); }
+  #slotScreen(x, y, slot) {
+    const c = hexCenter(x, y), o = mapOffset(slot), [sx, sy] = this.toScreen(c.X + o.dx, c.Y + o.dy);
+    return { sx, sy, r: MAP_PAWN_R * this.cam.s };
+  }
+
+  /** Своя пешка под точкой экрана (касание шире самой точки), иначе null. */
   pawnAt(sx, sy) {
     let best = null, bd = Infinity;
     for (const p of this.pawns) {
       if (!p.mine) continue;
       const q = this.pawnScreen(p), d = Math.hypot(q.sx - sx, q.sy - sy);
-      if (d <= Math.max(q.r, 11) && d < bd) { bd = d; best = p.id; }
+      if (d <= Math.max(q.r, 12) && d < bd) { bd = d; best = p.id; }
     }
     return best;
   }
 
+  // Пешки рисуются на отдельном прозрачном холсте поверх карты: путь «бежит» каждый кадр,
+  // а саму карту (снимок сцены и ландшафт WebGL) ради этого перерисовывать не нужно.
+  #pawnLayer() {
+    if (this.pawnCanvas || !this.canvas.parentNode) return;
+    const c = document.createElement('canvas');
+    c.className = 'pawn-layer';
+    c.setAttribute('aria-hidden', 'true');
+    this.canvas.after(c);
+    this.pawnCanvas = c;
+    this.#sizePawnLayer();
+  }
+  #sizePawnLayer() {
+    const c = this.pawnCanvas;
+    if (!c) return;
+    const dpr = pixelRatio(), w = Math.round(this.W * dpr), h = Math.round(this.H * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  }
+  #animate() {
+    if (this.pawnRaf) return;
+    const step = () => {
+      this.pawnRaf = 0;
+      if (!this.pawnTarget || !this.pawnSel || !this.pawnCanvas?.isConnected) return;
+      this.#paintPawns();
+      this.pawnRaf = requestAnimationFrame(step);
+    };
+    this.pawnRaf = requestAnimationFrame(step);
+  }
+
   #paintPawns() {
-    const { ctx } = this, dpr = pixelRatio(), W = this.W, H = this.H;
-    ctx.save();
+    const c = this.pawnCanvas;
+    if (!c) return;
+    this.#sizePawnLayer();
+    const ctx = c.getContext('2d'), dpr = pixelRatio(), W = this.W, H = this.H;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const hex = (sx, sy, r) => { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 3; ctx[k ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); } ctx.closePath(); };
-    const sel = this.pawns.find((p) => p.id === this.pawnSel && p.mine);
-    if (this.pawnTarget) { // куда пойдёт выбранная пешка: пунктир клетки и линия от пешки
-      const c = hexCenter(this.pawnTarget.x, this.pawnTarget.y), [tx, ty] = this.toScreen(c.X, c.Y), tr = Math.max(HEX_R * this.cam.s, 7);
-      ctx.setLineDash([5, 4]); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3d8bff';
-      if (sel) { const q = this.pawnScreen(sel); ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(tx, ty); ctx.stroke(); }
-      hex(tx, ty, tr); ctx.fillStyle = 'rgba(74,163,255,.18)'; ctx.fill(); ctx.stroke();
-      ctx.setLineDash([]);
+    const sel = this.pawns.find((p) => p.id === this.pawnSel && p.mine && p.x != null);
+    if (this.pawnTarget && this.pawnSel) {
+      // малый гекс, куда встанет пешка (1/7 клетки), — подсвечен синим
+      const t = this.#slotScreen(this.pawnTarget.x, this.pawnTarget.y, this.targetSlot ?? 0), tr = Math.max(t.r, 5);
+      if (sel) { // путь — бегущие огоньки, как на гирлянде: от пешки к цели
+        const off = -(performance.now() * 0.03) % 12;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,24,30,.35)';
+        const q = this.pawnScreen(sel);
+        ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(t.sx, t.sy); ctx.stroke();
+        ctx.save();
+        ctx.setLineDash([0.01, 12]); ctx.lineDashOffset = off; ctx.lineWidth = 4.5;
+        ctx.shadowColor = '#ffd76a'; ctx.shadowBlur = 7; ctx.strokeStyle = '#fff6cf';
+        ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(t.sx, t.sy); ctx.stroke();
+        ctx.restore();
+      }
+      hex(t.sx, t.sy, tr); ctx.fillStyle = 'rgba(61,139,255,.4)'; ctx.fill();
+      ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = '#3d8bff'; ctx.stroke();
     }
+    // персонаж — маленькая белая точка; выбранная — с синим кольцом
     for (const p of [...this.pawns].sort((a, b) => (a.id === this.pawnSel) - (b.id === this.pawnSel))) {
-      const { sx, sy, r } = this.pawnScreen(p);
-      if (sx < -r - 20 || sy < -r - 20 || sx > W + r + 20 || sy > H + r + 20) continue;
+      if (p.x == null) continue;
+      const { sx, sy } = this.pawnScreen(p);
+      if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue;
       const on = p.mine && p.id === this.pawnSel;
-      if (on) { hex(sx, sy, r + 4); ctx.fillStyle = 'rgba(74,163,255,.45)'; ctx.fill(); }
-      hex(sx, sy, r);
-      ctx.fillStyle = `hsl(${lordHue(p.id)},40%,${p.mine ? 34 : 26}%)`; ctx.fill();
-      ctx.lineWidth = r > 9 ? 2 : 1.4; ctx.strokeStyle = on ? '#3d8bff' : p.mine ? '#e0bd6a' : '#cfc8b8'; ctx.stroke();
-      if (on) { ctx.lineWidth = 2.5; ctx.stroke(); }
-      if (r >= 9) {
-        ctx.fillStyle = '#f6f0e2'; ctx.font = `600 ${Math.round(r * 1.05)}px Georgia, 'Times New Roman', serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText((p.name || '?')[0].toUpperCase(), sx, sy + r * 0.06);
-      }
-      if (r >= 16) { // крупно — подпись имени под пешкой
-        ctx.font = `600 ${Math.min(14, Math.round(r * 0.55))}px Georgia, 'Times New Roman', serif`; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(10,10,10,.85)'; ctx.lineWidth = 3; ctx.strokeText(p.name, sx, sy + r + 3);
-        ctx.fillStyle = '#fff'; ctx.fillText(p.name, sx, sy + r + 3);
-      }
+      if (on) { ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 2 * Math.PI); ctx.fillStyle = 'rgba(61,139,255,.35)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3d8bff'; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(20,20,20,.75)'; ctx.stroke();
     }
-    ctx.restore();
   }
 
   /**
@@ -420,6 +463,7 @@ export class MapView {
     } else { ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H); }
     if (c) ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
     this.#paintMarks(cam.s);
+    if (this.pawnCanvas) this.#paintPawns(); // пешки — на своём холсте, вслед за камерой
   }
 
   /** Размер снимка (css px) с запасом 25% по краям — целым и одинаковым с двух сторон, чтобы снимок
@@ -870,7 +914,6 @@ export class MapView {
       if (s >= 2) { mark(this.aim, '#1d2a33', 5); mark(this.aim, '#fff', 2.5, 'rgba(255,255,255,.25)'); }
       else dot(this.aim, '#1d2a33');
     }
-    if (this.pawns.length || this.pawnTarget) this.#paintPawns();
   }
 
   // ---------- ввод: перетаскивание с инерцией, колесо, щипок ----------
