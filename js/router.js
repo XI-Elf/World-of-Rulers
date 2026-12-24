@@ -117,8 +117,7 @@ function leave() {
   if (!cur) return;
   cur.scope?.abort();
   if (cur.doc === 'map') hideMap();
-  const keep = new Set(map ? map.nodes : []);
-  for (const n of [...document.body.children]) if (n.id !== 'sitenav' && !keep.has(n)) n.remove();
+  for (const n of cur.nodes) n.remove(); // всплывающие окна раздела закрываются сами по событию wor:navigate
 }
 function setBody(tpl) {
   const b = document.body;

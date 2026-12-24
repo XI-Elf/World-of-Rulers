@@ -21,6 +21,9 @@ const ICON = {
 };
 const svg = (key) => `<svg class="sn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICON[key]}</svg>`;
 
+/** Вкладки, которые видит этот посетитель (here — открытая). */
+const tabsHtml = (here) => visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-tip data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('');
+
 function build() {
   let nav = document.getElementById('sitenav');
   if (!nav) {
@@ -33,7 +36,7 @@ function build() {
   nav.innerHTML = `
     <span class="sn-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="${t('lang.title')}">World</button> <a href="/">of Rulers</a></span>
     <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
-      ${visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-tip data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('')}
+      ${tabsHtml(here)}
     </nav>
     <div class="sn-search">
       <button type="button" class="sn-search-btn" aria-haspopup="dialog" aria-expanded="false" data-tip data-i18n-aria-label="search.title" aria-label="${t('search.title')}">${svg('search')}</button>
@@ -150,11 +153,15 @@ function mountTips() {
 const nav = build();
 mountTips();
 mountSearch(nav);
-// переход в другой раздел без перезагрузки (js/router.js): отметить вкладку раздела
+// переход в другой раздел без перезагрузки (js/router.js): отметить вкладку раздела; после входа
+// или выхода — показать или спрятать вкладки только для игроков (как при загрузке страницы)
 addEventListener('wor:navigate', () => {
-  const here = activeTab(location.pathname);
-  for (const a of nav.querySelectorAll('.sn-tab')) {
-    if (a.getAttribute('href') === TABS.find((x) => x.key === here)?.href) a.setAttribute('aria-current', 'page');
+  document.documentElement.classList.toggle('wor-guest', !signedInNow());
+  const here = activeTab(location.pathname), tabs = nav.querySelector('.sn-tabs');
+  const want = visibleTabs().map((x) => x.href).join(), have = [...tabs.querySelectorAll('.sn-tab')].map((a) => a.getAttribute('href')).join();
+  if (want !== have) { tabs.innerHTML = tabsHtml(here); return; }
+  for (const a of tabs.querySelectorAll('.sn-tab')) {
+    if (activeTab(a.getAttribute('href')) === here) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
 });
