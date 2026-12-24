@@ -328,7 +328,8 @@ if (cell) {
     const layer = document.getElementById('pawn-layer');
     if (!layer) return;
     const sel = selectedPawn();
-    layer.innerHTML = layoutOnField(pawnsAt(x, y)).map(({ pawn: p, x: px, y: py }) => {
+    // выбранная — последней, поверх соседних
+    layer.innerHTML = layoutOnField(pawnsAt(x, y)).sort((u, v) => (u.pawn.id === sel) - (v.pawn.id === sel)).map(({ pawn: p, x: px, y: py }) => {
       const on = p.mine && p.id === sel;
       const who = t('pawn.aria', { name: esc(p.name), house: esc(p.house) }) + (p.mine ? ` (${t('pawn.yours')})` : '');
       return `<g class="pawn${p.mine ? ' mine' : ''}${on ? ' sel' : ''}" data-pawn="${p.id}" transform="translate(${f3(px)} ${f3(py)})"><title>${who}</title>`
