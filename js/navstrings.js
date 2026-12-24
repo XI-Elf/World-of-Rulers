@@ -4,12 +4,19 @@ import { DICT } from './i18n.js';
 
 /** Вкладки по порядку: ключ, адрес, проверка «эта вкладка открыта». */
 export const TABS = [
-  { key: 'map', href: '/map', match: (p) => p === '/map' || p.startsWith('/map/') || p === '/map.html' || p === '/cell.html' },
+  { key: 'map', href: '/map', players: true, match: (p) => p === '/map' || p.startsWith('/map/') || p === '/map.html' || p === '/cell.html' },
   { key: 'forum', href: '/forum', match: (p) => p === '/forum' || p.startsWith('/forum/') },
   { key: 'encyclopedia', href: '/encyclopedia', match: (p) => p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html' },
   { key: 'rating', href: '/rating', match: (p) => p === '/rating' || p.startsWith('/rating/') },
   { key: 'armorial', href: '/armorial', match: (p) => p === '/armorial' || p.startsWith('/armorial/') },
 ];
+
+/** Вошёл ли игрок (есть сохранённая сессия; ключ — SESSION_KEY в account.js). Карта — только для игроков. */
+export const signedInNow = () => {
+  try { return !!JSON.parse(globalThis.localStorage?.getItem('wor.session') || 'null')?.refresh_token; } catch { return false; }
+};
+/** Вкладки, которые видит этот посетитель: гость не видит вкладок только для игроков. */
+export const visibleTabs = (signedIn = signedInNow()) => TABS.filter((tab) => signedIn || !tab.players);
 
 /** Ключ открытой вкладки по адресу страницы (или null). */
 export const activeTab = (pathname) => TABS.find((tab) => tab.match(pathname))?.key ?? null;

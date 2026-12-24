@@ -51,3 +51,6 @@
 
 /* ---------- страницы разделов: рейтинг, гербовник (section.html) и форум (forum.html) ---------- */
 .sec-page .enc { max-width:760px; }
+
+/* гость: ссылки только для игроков (карта, клетки) скрыты — см. sitenav.js */
+html.wor-guest [data-players] { display:none !important; }
