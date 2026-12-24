@@ -23,8 +23,7 @@ let mapStale = false; // игрок вышел: карту прежнего вх
 let newBuild = false; // вышла новая версия сайта: следующий переход — обычной загрузкой, с новыми файлами
 const templates = new Map();
 
-const signedIn = () => true; // TEMP для проверки на тестовой версии
-const signedInReal = () => {
+const signedIn = () => {
   try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return !!(s && s.refresh_token); } catch { return false; }
 };
 
@@ -247,13 +246,3 @@ function start() {
 }
 
 if (live) start();
-
-// TEMP: ошибки на экране (для проверки в браузере без консоли)
-if (live) {
-  const box = () => document.getElementById('tmp-err') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'tmp-err', style: 'position:fixed;left:0;bottom:0;z-index:99;background:#fee;color:#900;font:11px monospace;max-height:40vh;overflow:auto;margin:0;padding:4px;white-space:pre-wrap' }));
-  const say = (m) => { box().textContent += m + '\n'; };
-  addEventListener('error', (e) => say('ERR ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
-  addEventListener('unhandledrejection', (e) => say('REJ ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
-  const oe = console.error; console.error = (...a) => { say('CE ' + a.map((x) => (x && x.stack) || String(x)).join(' ')); oe(...a); };
-  addEventListener('wor:navigate', () => say('nav ' + location.pathname + ' map=' + (map ? (map.hidden ? 'hidden' : 'shown') : 'none')));
-}
