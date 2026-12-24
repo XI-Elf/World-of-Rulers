@@ -193,21 +193,29 @@ export class Elevation {
   at(X, Y) {
     const fx = (X - this.ox) / this.cell, fy = (Y - this.oy) / this.cell;
     const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j;
-    const wx = cr(tx), wy = cr(ty);
+    // то же, что сумма по cr(tx) × cr(ty) в том же порядке, без массивов: вызывается миллионы раз
+    const x2 = tx * tx, x3 = x2 * tx, y2 = ty * ty, y3 = y2 * ty;
+    const wx0 = -0.5 * x3 + x2 - 0.5 * tx, wx1 = 1.5 * x3 - 2.5 * x2 + 1, wx2 = -1.5 * x3 + 2 * x2 + 0.5 * tx, wx3 = 0.5 * x3 - 0.5 * x2;
+    const wy = [-0.5 * y3 + y2 - 0.5 * ty, 1.5 * y3 - 2.5 * y2 + 1, -1.5 * y3 + 2 * y2 + 0.5 * ty, 0.5 * y3 - 0.5 * y2];
+    const { nx, ny, v, scale } = this, n1 = nx - 1;
+    const c0 = i - 1 < 0 ? 0 : i - 1 > n1 ? n1 : i - 1, c1 = i < 0 ? 0 : i > n1 ? n1 : i;
+    const c2 = i + 1 < 0 ? 0 : i + 1 > n1 ? n1 : i + 1, c3 = i + 2 < 0 ? 0 : i + 2 > n1 ? n1 : i + 2;
     let s = 0;
     for (let b = 0; b < 4; b++) {
+      let jj = j - 1 + b;
+      jj = jj < 0 ? 0 : jj >= ny ? ny - 1 : jj;
+      const o = jj * nx;
       let r = 0;
-      for (let a = 0; a < 4; a++) r += wx[a] * this.#g(i - 1 + a, j - 1 + b);
+      r += wx0 * (v[o + c0] * scale);
+      r += wx1 * (v[o + c1] * scale);
+      r += wx2 * (v[o + c2] * scale);
+      r += wx3 * (v[o + c3] * scale);
       s += wy[b] * r;
     }
     return s < 0 ? 0 : s;
   }
 }
 
-function cr(t) {
-  const t2 = t * t, t3 = t2 * t;
-  return [-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1, -1.5 * t3 + 2 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2];
-}
 
 /** Распаковка data/elevation.bin.gz (gzip или уже распакованные сервером байты). */
 export async function decodeElevation(meta, buf) {

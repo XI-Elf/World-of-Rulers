@@ -35,9 +35,7 @@ import { TREES } from '../js/trees.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const D = (f) => path.join(ROOT, 'data', f);
-// доля леса там, где он может расти (без луга, болота, мрамора, сухих русел, берегов): автор прислал
-// образец плотности — весь материк Lands of Lords, где лес — плотные пятна с прогалинами (23.12.2026)
-const TARGET = 0.72; // ≈ 35 % всей суши, как в Европе
+const TARGET = 0.35;   // доля суши под лесом
 const MIN_FOREST = 6;  // гексов: меньше — не лес (FAO: от 0,5 га)
 const SEED = 20261222;
 
@@ -152,6 +150,9 @@ const dMeadow = bfs((i) => SURF[i] === 'meadow' && LAND[i], 8); // лес отс
 console.log('расстояния', Date.now() - t0, 'мс');
 
 // ---------- пригодность и сообщество ----------
+// На скалах и на глине деревья не растут (автор, 23.12.2026). Пригодность ниже считается как раньше, чтобы
+// леса на остальных местах остались на своих клетках; деревья с этих клеток убираются при записи.
+const BARE = new Set(['rock', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay']);
 const STONE = new Set(['granite', 'basalt', 'limestone', 'sandstone']);
 const suit = new Float32Array(N), comm = new Int8Array(N).fill(-1), cap = new Uint8Array(N).fill(4);
 const X = (i) => { const y = (i / w) | 0; return i - y * w + 0.5 * (y & 1); };
@@ -167,10 +168,10 @@ for (let i = 0; i < N; i++) {
     u = s === 'clay' ? 0.85 : 1;
     k = s === 'clay' || fert > 0.62 ? C.dubrava : fert > 0.36 ? C.sugrudok : C.subor;
   } else if (s === 'sand') { u = 0.9; k = C.bor; }
-  // на болоте деревьев нет (автор, 23.12.2026: «на болоте не должно быть деревьев»)
+  else if (s === 'marsh') { u = 0.55; k = dRiver[i] <= 5 ? C.alder : C.bogwood; cap[i] = 3; }
   else if (STONE.has(s)) { u = 0.45; k = C.rockpine; cap[i] = 2; }
   else if (s === 'steppe') { if (dRiver[i] <= 3) { u = 0.75 - dRiver[i] * 0.12; k = C.ravine; cap[i] = 3; } }
-  // meadow, marsh, marble, drybed — без леса
+  // meadow, marble, drybed — без леса
   // на береге и побережье деревьев нет (автор, 23.12.2026: «деревья на воде не должны быть, ровно как на
   // берегу и побережье»); пойменный лес — со второго гекса от реки или озера
   if (sh) { u = 0; k = -1; }
@@ -197,11 +198,11 @@ for (let i = 0; i < N; i++) {
   const wy = y + 40 * fbm(x, y, 200, 3, SEED + 12) + 10 * fbm(x, y, 30, 2, SEED + 14);
   // крупные массивы + поляны и языки (десятки гексов) + мелкая рвань края (несколько гексов),
   // как лес на карте Lands of Lords, который автор прислал образцом (23.12.2026)
-  const f = 0.15 * fbm(wx, wy, 320, 3, SEED + 1) + 0.65 * fbm(wx, wy, 22, 3, SEED + 2) + 0.2 * fbm(x, y, 7, 2, SEED + 3);
+  const f = 0.55 * fbm(wx, wy, 320, 3, SEED + 1) + 0.33 * fbm(wx, wy, 55, 3, SEED + 2) + 0.12 * fbm(x, y, 9, 2, SEED + 3);
   score[i] = f + 0.3 * (suit[i] - 1) - 0.16 * Math.max(0, 1 - dMeadow[i] / 7) * (0.6 + fbm(x, y, 14, 2, SEED + 4) * 1.6);
 }
 let lo = -1, hi = 1, landN = 0;
-for (let i = 0; i < N; i++) landN += suit[i] ? 1 : 0; // доля — от земли, где лес может расти
+for (let i = 0; i < N; i++) landN += LAND[i];
 for (let it = 0; it < 40; it++) {
   const mid = (lo + hi) / 2;
   let n = 0;
@@ -247,6 +248,7 @@ function standStage(x, y) {
   for (let s = 0; s < STAGE_CUM.length; s++) if (a < STAGE_CUM[s]) return s + 1;
   return 6;
 }
+const NB = new Int32Array(6);
 const stat = { forest: 0, lone: 0, bySurf: {}, bySp: {}, byStage: [0, 0, 0, 0, 0, 0, 0, 0], byComm: {}, landBySurf: {} };
 for (let i = 0; i < N; i++) {
   if (!LAND[i]) continue;
@@ -273,7 +275,9 @@ for (let i = 0; i < N; i++) {
   // сухостой и ветровал: ~6 % деревьев
   const dead = r01(xx, yy, SEED + 61) < 0.035 || fbm(x, y, 11, 2, SEED + 62) > 0.36;
   let sp = pickSpecies(i, x, y, stage);
-  if (!sp) continue;
+  if (!sp || BARE.has(s)) continue;
+  // рядом со скалой или глиной — одно дерево посередине клетки: группа шире гекса, её края стояли бы на камне
+  if (count > 1) { const n = nbrs(i, NB); for (let k = 0; k < n; k++) if (BARE.has(SURF[NB[k]]) && LAND[NB[k]]) { count = 1; break; } }
   if (LIFE_MAX[sp] && stage > LIFE_MAX[sp] && r01(xx, yy, SEED + 71) > 0.1) stage = LIFE_MAX[sp];
   if (dead && stage >= 3) stage = 7;
   spOut[i] = SP_IDX[sp];
@@ -301,7 +305,7 @@ const pct = (n, d) => Math.round((1000 * n) / d) / 10;
 const out = {
   file: 'trees.bin.gz', encoding: 'gzip; два слоя w×h байт (породы, затем (стадия−1)·4+(густота−1)); ряд y хранится как XOR с рядом y−1; ряд 0 — юг',
   w, h, species: SPECIES, available: AVAIL, target_share: TARGET,
-  forest_share: pct(stat.forest, landN), share_of_all_land: pct(stat.forest, LAND.reduce((a, v) => a + v, 0)), forest_hexes: stat.forest, suitable_hexes: landN, lone_trees: stat.lone,
+  forest_share: pct(stat.forest, landN), forest_hexes: stat.forest, land_hexes: landN, lone_trees: stat.lone,
   share_by_surface: Object.fromEntries(Object.entries(stat.landBySurf).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, pct(stat.bySurf[k] || 0, v)])),
   species_share: Object.fromEntries(Object.entries(stat.bySp).map(([k, v]) => [k, pct(v, stat.forest)])),
   stage_share: stat.byStage.slice(1).map((v) => pct(v, stat.forest)),

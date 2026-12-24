@@ -5,7 +5,8 @@ import { buildTerrainData } from './build.js';
 self.onmessage = async (e) => {
   try {
     const data = await buildTerrainData(e.data);
-    const transfer = Object.values(data.arrays).map((a) => a.buffer).concat([data.cells.buffer, data.elevationValues.buffer]);
+    // готовые поля лежат частями одного буфера — каждый буфер в списке передачи только один раз
+    const transfer = [...new Set(Object.values(data.arrays).concat([data.cells, data.elevationValues]).map((a) => a.buffer))];
     self.postMessage({ ok: true, data }, transfer);
   } catch (err) {
     self.postMessage({ ok: false, error: String(err && err.stack || err) });

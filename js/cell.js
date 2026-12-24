@@ -3,16 +3,22 @@
 // справа — поверхность, описание, качество, погода, материк и домен.
 import { parseCode, formatCode, fieldPath, neighbor, neighbors, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { $, esc, fmt, loadWorld } from './common.js';
-import { RESOURCE_NAMES } from './surface.js';
-import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, domainOf, hash01 } from './cellinfo.js';
+import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, hash01 } from './cellinfo.js';
 import { shoreKind, NO_SHORE } from './shore.js';
 import { visibleDeposits, oreOf } from './hidden.js';
 import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
 import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
-import { t, plural, initPage, onLangChange } from './i18n.js';
+import { t, plural, locale, initPage, onLangChange } from './i18n.js';
+import { account } from './account.js';
+import { accountError } from './accountstrings.js';
+import { groundCode } from './ground.js';
+import { RESOURCE_NAMES } from './surface.js';
+import { drawTopo } from './topomap.js';
+import { ownerOf, influenceOf, whyNot } from './settlements.js';
+import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
-import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, stageUrl, forestUrl, FOREST_PHOTO_STAGES } from './trees.js';
+import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
@@ -50,7 +56,7 @@ function terrainAt(world, x, y) {
   // руды и уголь скрыты, пока клетка не вошла в домен (js/hidden.js): до тех пор видна только поверхность
   // рисунок руды (без названия) виден всегда — по нему руду и ищут; фото руды — только в домене
   a.ore = a.deposits.map(oreOf).find(Boolean) || null;
-  a.revealed = !!(world.domains && domainOf(world.domains, x, y));
+  a.revealed = !!ownerOf(world.settlements, x, y);
   a.deposits = visibleDeposits(a.deposits, a.revealed);
   // побережье и берег — по воде шести соседей (то же правило, что на карте: js/shore.js)
   let shore = null;
@@ -129,7 +135,7 @@ function drawMini(world, x, y, w) {
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null, tree = null) {
+function drawField(terrain, x, y, bank, photo = null, square = false) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
@@ -146,7 +152,7 @@ function drawField(terrain, x, y, bank, photo = null, tree = null) {
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
-      ${tree ? fieldTrees(tree, x, y) : ''}
+      ${square ? fieldSquare(x, y) : ''}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
     </g>
@@ -154,22 +160,67 @@ function drawField(terrain, x, y, bank, photo = null, tree = null) {
     <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/></svg>`;
 }
 
-// Деревья клетки поверх фото почвы на большом гексе (автор: «гекс должен показывать фото дерева», 23.12.2026):
-// столько деревьев стадии, сколько на клетке (1–4), высота — по стадии, с севера на юг; у каждого тень.
-const FIELD_TREE_H = [0.1, 0.24, 0.42, 0.56, 0.64, 0.7, 0.6];
-const FIELD_TREE_AT = [[[0, 0.45]], [[-0.75, 0.25], [0.7, 0.65]], [[0, -0.05], [-0.85, 0.7], [0.85, 0.75]], [[-0.6, -0.1], [0.65, 0.05], [-0.9, 0.95], [0.75, 1.0]]];
-function fieldTrees(tree, x, y) {
-  const H = FIELD_H * FIELD_TREE_H[tree.stage - 1], url = stageUrl(tree.species, tree.stage);
-  return FIELD_TREE_AT[tree.count - 1].map(([tx, ty], i) => {
-    const s = 0.9 + 0.2 * hash01(x, y, 70 + i), h = H * s, bx = tx + (hash01(x, y, 80 + i) - 0.5) * 0.2, by = ty;
-    const flip = hash01(x, y, 90 + i) < 0.5 ? ` transform="matrix(-1 0 0 1 ${(2 * bx).toFixed(3)} 0)"` : '';
-    const shadow = tree.stage > 2 ? `<ellipse cx="${(bx + h * 0.08).toFixed(3)}" cy="${by.toFixed(3)}" rx="${(h * 0.32).toFixed(3)}" ry="${(h * 0.09).toFixed(3)}" fill="#1e200c" fill-opacity="0.35" filter="url(#tree-blur)"/>` : '';
-    return `${shadow}<image href="${url}" x="${(bx - h).toFixed(3)}" y="${(by - h).toFixed(3)}" width="${(2 * h).toFixed(3)}" height="${h.toFixed(3)}" preserveAspectRatio="xMidYMax meet"${flip}/>`;
-  }).join('');
+// Площадь — постройка в центре поселения (автор, 23.12.2026): мощёный круг поверх фото почвы, камни кольцами.
+// Рисунок временный, пока нет картинки автора. Круг сплюснут: поле показано наискосок.
+function fieldSquare(x, y) {
+  const RX = 2.35, FLAT = 0.64, rings = 13, f = (v) => v.toFixed(3);
+  let stones = '';
+  for (let r = 1; r <= rings; r++) {
+    const a = ((r - 1) / rings) * RX + 0.012, b = (r / rings) * RX - 0.012, n = Math.max(6, Math.round((2 * Math.PI * (r - 0.5)) / 1.25)), turn = hash01(x, y, r) * 6.28;
+    for (let i = 0; i < n; i++) {
+      if (r === rings && hash01(x, y, r, i) < 0.3) continue; // край неровный
+      const p = turn + (i / n) * 2 * Math.PI + 0.014 / b, q = turn + ((i + 1) / n) * 2 * Math.PI - 0.014 / b, at = (R, t) => `${f(R * Math.cos(t))} ${f(R * Math.sin(t) * FLAT)}`;
+      const v = hash01(x, y, r * 100 + i);
+      stones += `<path d="M${at(a, p)}L${at(b, p)}A${f(b)} ${f(b * FLAT)} 0 0 1 ${at(b, q)}L${at(a, q)}Z" fill="hsl(${Math.round(32 + v * 12)},${Math.round(8 + v * 8)}%,${Math.round(46 + hash01(x, y, i, r) * 20)}%)"/>`;
+    }
+  }
+  return `<g transform="translate(0 .1)"><title>${t('bld.square')}</title><ellipse rx="${RX + 0.12}" ry="${f((RX + 0.12) * FLAT)}" fill="#3b3226" fill-opacity=".8" filter="url(#tree-blur)"/>${stones}</g>`;
+}
+
+// Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
+function showDomainMap(world, s, x, y) {
+  world.topo ??= drawTopo(world.sfc, s, { x, y });
+  world.topo.then(({ canvas, every }) => {
+    const box = $('domain-map');
+    if (!box) return;
+    box.replaceChildren(canvas);
+    $('domain-every').textContent = t('settle.contours', { n: fmt(every, every % 1 ? 1 : 0) });
+  }).catch(() => $('domain-map')?.parentElement.remove()); // без высот — без миникарты
+}
+
+const when = (d, withTime) => new Date(d).toLocaleString(locale(), withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
+
+function settlementSection(world, s, x, y) {
+  const here = x === s.x && y === s.y;
+  return `<section class="settlement"><h2>${esc(s.name)} <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
+    <p>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</p>
+    <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div>
+    <figcaption>${esc(t('settle.map', { name: s.name }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
+    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${t('settle.influence', { r: influenceOf(s) })}<br>${t('settle.founded', { date: when(s.founded_at) })}</div>
+    ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
+}
+
+// Основание: форма, если клетка подходит, иначе причина. Окончательно решает сервер.
+function foundSection(world, x, y, a) {
+  if (world.offline) return `<section><p class="dim">${t('settle.offline')}</p></section>`;
+  if (!world.me) return ''; // ответа сервера ещё нет
+  const { me } = world, no = whyNot({ x, y }, groundCode(a.surface, a.water), world.settlements, me);
+  if (no?.code === 'water') return ''; // на воде об основании речи нет
+  const head = `<section class="found"><h2>${t('settle.h')}</h2>`;
+  const have = me.lord && me.count ? `<p class="dim">${t('settle.have', { n: me.count, limit: me.limit })}</p>` : '';
+  if (no) {
+    const text = no.code === 'near' ? t('settle.near', { name: esc(no.name), d: fmt(Math.floor(no.d * 10) / 10, 1) })
+      : settleText(no.code) + (no.code === 'wait' ? ` ${t('settle.next', { time: when(no.at, true) })}` : '');
+    return `${head}<p class="desc">${text}</p>${have}</section>`;
+  }
+  return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}
+    <form id="found" autocomplete="off"><label for="found-name">${t('settle.name')}</label>
+    <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">
+    <button class="btn">${t('settle.btn')}</button><p class="neg" id="found-err" role="alert"></p></form></section>`;
 }
 
 function info(world, x, y, terrain, a, w) {
-  const { grid, props, domains } = world;
+  const { grid, props } = world;
   const parts = [];
   if (terrain === 'outside') {
     parts.push(`<section><h2>${t('outside.h')}</h2><p>${t('outside.p', { x: fmt(grid.maxX), y: fmt(grid.maxY) })}</p></section>`);
@@ -205,21 +256,20 @@ function info(world, x, y, terrain, a, w) {
   }
   parts.push(`<section><h2>${w.name}</h2><div class="box"><span class="ico">🌡</span>${w.temp > 0 ? '+' : ''}${w.temp} °C. <span class="ico">🙂</span>${signed(w.comfort)}.</div></section>`);
 
-  const dom = domainOf(domains, x, y);
-  if (dom) {
-    const n = (dom.cells || []).length;
-    parts.push(`<section><h2>${esc(dom.name)}</h2>
-      ${dom.kind ? `<p class="dim">${esc(dom.kind)}</p>` : ''}
-      <p>${t('domain.size', { n: fmt(n), cells: plural(n, 'pl.cell'), area: fmt(n * HEX_AREA_QING, 2) })}</p></section>`);
-  }
-  const nd = (domains.domains || []).length;
+  const dom = ownerOf(world.settlements, x, y);
+  // постройка на клетке: пока только площадь в центре поселения
+  if (dom && x === dom.x && y === dom.y) parts.push(`<section><h2>${t('bld.square')}</h2>
+    <p class="desc">${firstSentence(t('bld.square.text'))} <a class="more" href="${encUrl('square')}">[…]</a></p></section>`);
+  if (dom) parts.push(settlementSection(world, dom, x, y));
+  else if (terrain !== 'outside') parts.push(foundSection(world, x, y, a));
   // «Материк» в данных — общее слово, а не имя собственное: переводится
   const cname = !props.name || props.name === 'Материк' ? t('continent') : esc(props.name);
   parts.push(`<section class="continent"><h2>${cname}</h2>
-    <p>${t('continent.area', { qing: fmt(props.area_qing, 0), km: fmt(props.area_km2, 0) })}<br>
-    ${fmt(nd)} ${plural(nd, 'pl.domain')}</p>
-    ${dom ? '' : `<p class="dim">${t('noDomain')}</p>`}</section>`);
+    <p>${t('continent.area', { qing: fmt(props.area_qing, 0) })}<br>
+    ${world.total == null ? '' : `${fmt(world.total)} ${plural(world.total, 'pl.domain')}`}</p>
+    ${dom || !world.me ? '' : `<p class="dim">${t('noDomain')}</p>`}</section>`);
   $('info').innerHTML = parts.join('');
+  if (dom) showDomainMap(world, dom, x, y);
 }
 
 if (cell) {
@@ -228,13 +278,15 @@ if (cell) {
   $('code').textContent = code;
   $('back').href = `/map?at=${code}`;
   $('tb-back').href = `/map?at=${code}`;
-  const [world, domains] = await Promise.all([
+  // поселения и то, что может лорд игрока, — с сервера; страница показывается, не дожидаясь их
+  const people = Promise.all([account.settlements.map({ x, y, r: 100 }), account.settlements.me()]);
+  people.catch(() => { /* разбирается ниже */ });
+  const [world] = await Promise.all([
     loadWorld(),
-    fetch('/data/domains.json').then((r) => (r.ok ? r.json() : { domains: [] })).catch(() => ({ domains: [] })),
     loadTrees(), // слой лесов (js/trees.js); без него клетка показывается без деревьев
   ]);
-  world.domains = domains;
-  const { terrain, a } = terrainAt(world, x, y);
+  world.settlements = []; world.me = null; world.total = null; world.offline = false;
+  let { terrain, a } = terrainAt(world, x, y);
   const w = weather(x, y, new Date(), a, terrain === 'outside' ? 'sea' : terrain);
   const render = () => {
     document.title = terrain !== 'outside' ? `${TERRAIN[terrain].name} ${code} — World of Rulers` : t('title.cellCode', { code });
@@ -244,12 +296,34 @@ if (cell) {
   };
   render();
   // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
-  // зрелый, высокий или древний сомкнутый лес (3–4 дерева) — фото леса породы вместо фото поверхности
-  // (руда в домене важнее); редкие деревья на скалах и у опушки фото поверхности не заменяют
-  const forest = a && a.tree && FOREST_PHOTO_STAGES.has(a.tree.stage) && a.tree.count >= 3 ? forestUrl(a.tree.species) : null;
-  // иначе деревья клетки рисуются поверх фото почвы
-  const fieldTree = a && a.tree && !forest ? a.tree : null;
-  drawField(looksAs(terrain, a), x, y, a && a.surface, a && a.revealed && a.ore ? orePhotoUrl(a.ore) : forest, fieldTree);
+  // клетка с деревьями — фото её породы и возраста (автор, 23.12.2026); руда в домене важнее,
+  // а в центре поселения стоит площадь, под ней остаётся фото почвы
+  const field = () => {
+    const square = world.settlements.some((s) => s.x === x && s.y === y);
+    const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !square ? fieldTreeUrl(a.tree.species, a.tree.stage) : null;
+    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, square);
+  };
+  field();
+  people.then(([map, me]) => {
+    Object.assign(world, { settlements: map.settlements, total: map.total, me });
+    ({ terrain, a } = terrainAt(world, x, y));
+    render();
+    if (a?.revealed) field(); // в домене руда открыта, в центре — площадь
+  }).catch(() => { world.offline = true; render(); });
+  // основание поселения: сервер бросает форму домена, после успеха страница открывается заново
+  $('info').addEventListener('input', (e) => { if (e.target.id === 'found-name') world.draft = e.target.value; });
+  $('info').addEventListener('submit', async (e) => {
+    if (e.target.id !== 'found') return;
+    e.preventDefault();
+    const btn = e.target.querySelector('button');
+    btn.disabled = true; btn.textContent = t('settle.busy'); $('found-err').textContent = '';
+    try { await account.settlements.found(x, y, $('found-name').value); location.reload(); } catch (err) {
+      if (!$('found')) return;
+      const b = $('found').querySelector('button');
+      b.disabled = false; b.textContent = t('settle.btn');
+      $('found-err').textContent = hasSettleError(err.code) ? settleText(err.code) : accountError(err.code);
+    }
+  });
   // смена языка: всё, что собрано из строк, перерисовывается; картинка поля остаётся
   onLangChange(() => {
     render();

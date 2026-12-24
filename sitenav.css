@@ -49,5 +49,5 @@
   body > aside > header, aside .enc-link, .tile-brand, .tile-nav .enc-link { display:none; }
 }
 
-/* ---------- страницы разделов: форум, рейтинг, гербовник (section.html) ---------- */
+/* ---------- страницы разделов: рейтинг, гербовник (section.html) и форум (forum.html) ---------- */
 .sec-page .enc { max-width:760px; }

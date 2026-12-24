@@ -12,11 +12,11 @@ const fc = JSON.parse(fs.readFileSync('data/surface.geojson'));
 const cells = rasterizeCells(fc, meta.w, meta.h);
 
 test('лес — около 35 % суши, как в Европе', () => {
-  assert.ok(meta.share_of_all_land >= 33 && meta.share_of_all_land <= 37, `${meta.share_of_all_land} %`);
+  assert.ok(meta.forest_share >= 33 && meta.forest_share <= 37, `${meta.forest_share} %`);
 });
 
-test('нет деревьев на воде, лугу, болоте, мраморе и сухом русле; породы — только известные игре', () => {
-  const bad = new Set(['meadow', 'marsh', 'marble', 'drybed']);
+test('нет деревьев на воде, лугу, мраморе и сухом русле; породы — только известные игре', () => {
+  const bad = new Set(['meadow', 'marble', 'drybed']);
   let n = 0, land = 0;
   for (let i = 0; i < cells.length; i++) {
     const s = SURFACES[cellSurf(cells[i])], water = cellWater(cells[i]);
@@ -60,4 +60,3 @@ test('loadTrees: загружает и распаковывает слой', asy
     assert.deepEqual(Array.from(l.sp.subarray(0, 1000)), Array.from(layer.sp.subarray(0, 1000)));
   } finally { globalThis.fetch = saved; }
 });
-

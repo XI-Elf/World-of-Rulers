@@ -82,7 +82,7 @@ const loaded = new Set();
 function preload(sex) {
   if (loaded.has(sex)) return;
   loaded.add(sex);
-  for (const [kind, n] of [['face', FACES], ['outfit', OUTFITS]]) for (let i = 0; i < n; i++) new Image().src = `/assets/lords/${sex}-${kind}-${i}.webp`;
+  for (const [kind, n] of [['face', FACES], ['outfit', OUTFITS], ['collar', OUTFITS], ['shade', OUTFITS]]) for (let i = 0; i < n; i++) new Image().src = `/assets/lords/${sex}-${kind}-${i}.webp`;
 }
 const regSex = () => regForm.elements.sex.value;
 function renderLord() {
@@ -198,7 +198,7 @@ function renderLobby() {
     ? topics.map((x) => `<article class="st-topic">
         <a class="st-topic-t" href="${esc(x.href)}">${esc(x.title)}</a>
         <time datetime="${esc(x.at || '')}">${x.at ? esc(new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })) : ''}</time>
-        <span class="st-topic-by">${t('start.topics.by', { who: `<a href="${esc(x.author.href)}">${esc(x.author.name)}</a>` })}</span>
+        <span class="st-topic-by">${t('start.topics.by', { who: x.author.href ? `<a href="${esc(x.author.href)}">${esc(x.author.name)}</a>` : `<b>${esc(x.author.name)}</b>` })}</span>
       </article>`).join('')
     : `<p class="st-empty">${esc(t('start.topics.empty'))}</p>`;
 }

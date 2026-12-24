@@ -7,9 +7,10 @@
 //     нормированные; у каждого гекса — своя текстура типа поверхности со своим сдвигом и
 //     отражением (вариант гекса по координатам и seed мира) — так узор не повторяется.
 //     Смешивание сохраняет контраст (mean + Σw(c − mean)/√Σw²), чтобы переходы не мылились.
-//  3. Дальний план (гекс мельче нескольких пикселей): цвет из долей типов поверхности
-//     (мип-уровни сглаживают), детали — из текстур по крупной решётке; ближний и дальний
-//     планы плавно смешиваются по масштабу.
+//  3. Дальний план (гекс мельче пары пикселей): те же узоры, но с весами из долей типов
+//     поверхности — отдельные гексы там уже неразличимы, мип-уровни сглаживают края.
+//     Вид карты не зависит от масштаба (автор, 23.12.2026; образец — самое крупное приближение):
+//     размер узора, рельеф, линии заданы в инях, масштаб лишь уменьшает готовую картинку.
 //  4. Цветокоррекция каждого типа (оттенок, насыщенность, яркость, контраст) в линейном
 //     пространстве; крупная вариация цвета шумом.
 //  5. Рельеф: градиент поля высот (+ мелкий шум рельефа по склонам) → нормаль → единое
@@ -19,7 +20,7 @@
 //  7. Горизонтали по поясам высот.
 
 import { DOMAIN, NX1, NY1, NX2, NY2 } from './fields.js';
-import { hasOwnArt } from '../textures.js';
+import { hasOwnArt, TILE_YIN, TILE_MIX } from '../textures.js';
 
 export const LAYERS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake'];
 // Слои массива текстур: типы по порядку LAYERS, вторая текстура равнины (из первого набора
@@ -63,9 +64,9 @@ export const PARAMS = {
   widen: 0.6,        // на сколько пикселей экрана расширять воду (тонкие реки на общем плане)
   uvWarp: 0.06,      // искажение узора против повторов (доля плитки)
   variant: 0,        // разброс яркости по вариантам гексов (выключен: текстуры автора как есть)
-  texDensity: 1.25,  // размер пикселя текстуры в пикселях экрана
-  coarseCell: 9.0,   // шаг крупной решётки деталей дальнего плана, инь
-  fadeFrom: 2.0, fadeTo: 6.0, // размер гекса в пикселях: переход дальнего плана в ближний
+  patch: 26.0,       // шаг шума, по которому узор меняет сдвиг (против повторов плитки), инь
+  fadeFrom: 1.5, fadeTo: 3.5, // размер гекса в пикселях: переход дальнего плана в ближний
+  refScale: 120,     // образцовый масштаб (самое крупное приближение), px на инь: толщина линий
   wetWidth: 2.5,     // ширина влажного берега, инь
 };
 
@@ -125,19 +126,36 @@ vec3 gradedMean(int m) { return grade(uMean[m], m); }
 vec3 gradeSample(vec3 c, int m) { vec3 g = grade(c, m), mu = gradedMean(m); return max(mu + (g - mu) * uGradeB[m].y, 0.0); }
 float decGrad(float b) { float e = (b * 255.0 - 127.5) / 127.5, a = e * e; return sign(e) * a / max(1e-4, 1.0 - a); }
 // шум: в текстуре 256×256 узлы решётки через 8 текселей (32 на период); p — в шагах решётки
-float noise1(vec2 p) { return texture(uNoise, p / 32.0).b; }
-vec2 noise2(vec2 p) { return texture(uNoise, p / 32.0).rg * 2.0 - 1.0; }
+// (уровень 0: смещения узоров и границ одинаковы при любом масштабе)
+float noise1(vec2 p) { return textureLod(uNoise, p / 32.0, 0.0).b; }
+vec2 noise2(vec2 p) { return textureLod(uNoise, p / 32.0, 0.0).rg * 2.0 - 1.0; }
+// то же для мелкого рельефа: мип-уровни убирают детали мельче пикселя
+vec2 noise2m(vec2 p) { return texture(uNoise, p / 32.0).rg * 2.0 - 1.0; }
 
 // узор текстуры слоя m с вариантом h (сдвиг и отражения), смешение двух соседних масштабов.
 // Производные берутся от непрерывных координат (gU0, gU1), иначе на стыках вариантов
 // выбирался бы мелкий мип-уровень и проступала бы сетка.
 vec2 gU0, gU1, gDx0, gDy0, gDx1, gDy1;
+// против повторов: местность разбита шумом на пятна, в каждом узор со своим сдвигом; между пятнами
+// узкий переход по самому рисунку. Пятна заданы в инях, поэтому не меняются при зуме.
+vec2 gOffA, gOffB; float gPatch;
+void patches(vec2 P) {
+  float k = noise1(P / uQ.y + 0.23) * 9.0, i = floor(k);
+  gPatch = k - i;
+  gOffA = fract(sin(vec2(3.0, 7.0) * i) * 43.7585); gOffB = fract(sin(vec2(3.0, 7.0) * (i + 1.0)) * 43.7585);
+}
+vec3 tap(vec2 uv, float L, vec2 dx, vec2 dy) {
+  if (gPatch < 0.3) return textureGrad(uTex, vec3(uv + gOffA, L), dx, dy).rgb;
+  if (gPatch > 0.7) return textureGrad(uTex, vec3(uv + gOffB, L), dx, dy).rgb;
+  vec3 a = textureGrad(uTex, vec3(uv + gOffA, L), dx, dy).rgb, b = textureGrad(uTex, vec3(uv + gOffB, L), dx, dy).rgb;
+  return mix(a, b, smoothstep(0.4, 0.6, gPatch + 0.4 * (gPatch - 0.3) * (0.7 - gPatch) * dot(b - a, vec3(4.0))));
+}
 vec3 texSample(int m, uint h) {
   vec2 off = vec2(float(h & 0xffffu), float(h >> 16)) / 65536.0;
   vec2 fl = vec2((h & 0x100u) != 0u ? -1.0 : 1.0, (h & 0x20000u) != 0u ? -1.0 : 1.0);
   float L = float(uLayer[m]);
-  vec3 a = textureGrad(uTex, vec3(gU0 * fl + off, L), gDx0 * fl, gDy0 * fl).rgb;
-  vec3 b = textureGrad(uTex, vec3(gU1 * fl + off.yx, L), gDx1 * fl, gDy1 * fl).rgb;
+  vec3 a = tap(gU0 * fl + off, L, gDx0 * fl, gDy0 * fl);
+  vec3 b = tap(gU1 * fl + off.yx, L, gDx1 * fl, gDy1 * fl);
   return mix(a, b, uLodF);
 }
 // равнина: две текстуры (слои 0 и 8) пятнами по мировым координатам, с мягкими переходами
@@ -182,6 +200,7 @@ void main() {
   vec2 P = rel + uOrigin;                             // мировые координаты, инь
   vec2 T = uv2(P);
   plainK = plainMix(P);
+  patches(P);
   float s = uCam.z, hexPx = s * uDpr;
   gU0 = rel / uLod0.xy + uLod0.zw; gU1 = rel / uLod1.xy + uLod1.zw;
   gDx0 = dFdx(gU0); gDy0 = dFdy(gU0); gDx1 = dFdx(gU1); gDy1 = dFdy(gU1);
@@ -197,8 +216,8 @@ void main() {
   vec2 g = vec2(decGrad(lt.r), decGrad(lt.g));
   float slope = length(g);
   g *= uL.x;
-  // мелкий рельеф на склонах (виден, когда гекс крупнее пары пикселей)
-  vec2 gm = noise2(P / 9.7 + 0.71) * uR.w + noise2(P / 3.1 + 0.17) * smoothstep(1.0, 4.0, hexPx) + 0.5 * noise2(P / 1.13 + 0.53) * smoothstep(3.0, 10.0, hexPx);
+  // мелкий рельеф на склонах
+  vec2 gm = noise2m(P / 9.7 + 0.71) * uR.w + noise2m(P / 3.1 + 0.17) + 0.5 * noise2m(P / 1.13 + 0.53);
   g += gm * uL.z * (0.12 + slope);
   vec3 n = normalize(vec3(-g, 1.0));
   vec3 Ld = normalize(vec3(-0.7071 * cos(uT.w), 0.7071 * cos(uT.w), sin(uT.w))); // свет с северо-запада, высота солнца uT.w
@@ -239,6 +258,7 @@ void main() {
     vec2 Pw = P + noise2(P / 4.1) * uP.z * 0.55 + noise2(P / 1.3 + 0.41) * uP.z * 0.45 + noise2(P / 0.47 + 0.77) * uP.z * 0.2;
     ivec2 v[3]; triangle(Pw, v);
     float ws[3]; vec3 cs[3], ms[3]; float sw = 0.0;
+    int tms[3]; vec3 raw[3]; // одинаковый материал соседних гексов читается один раз
     for (int k = 0; k < 3; k++) {
       ivec2 h = axialToOffset(v[k]);
       vec2 c = axialCenter(v[k]);
@@ -264,7 +284,11 @@ void main() {
       uint hv = hash(h, 0u);
       vec3 vt = 1.0 + uS.y * (vec3(float(hv & 255u), float((hv >> 8) & 255u), float((hv >> 16) & 255u)) / 127.5 - 1.0) * vec3(1.0, 0.6, 0.6).xxx;
       vt = mix(vec3(vt.x), vt, 0.3);
-      cs[k] = matSample(tm, uint(tm) * 0x9E3779B9u) * vt * bed;
+      tms[k] = tm;
+      if (k > 0 && tms[0] == tm) raw[k] = raw[0];
+      else if (k == 2 && tms[1] == tm) raw[k] = raw[1];
+      else raw[k] = matSample(tm, uint(tm) * 0x9E3779B9u);
+      cs[k] = raw[k] * vt * bed;
       ms[k] = matMean(tm) * vt * bed;
     }
     vec3 mu = vec3(0.0), dev = vec3(0.0); float w2 = 0.0, wmax = 0.0;
@@ -278,23 +302,26 @@ void main() {
     // в центре гекса (вес своего гекса ≈ 1) — свой тип без примеси: одиночный гекс не теряется
     col *= mix(vec3(1.0), clamp(alb / max(mu, vec3(1e-3)), 0.5, 2.0), uS.z * step(0.0, D) * clamp(2.0 * (1.0 - wmax), 0.0, 1.0));
   }
-  // ---- дальний план: доли типов + детали по крупной решётке ----
+  // ---- дальний план: те же узоры, веса — доли типов ----
   if (uFade < 1.0) {
-    vec3 alb = vec3(0.0);
     float fs[7] = float[7](fA.x, fA.y, fA.z, fA.w, fB.x, fB.y, fBv.a);
-    for (int m = 0; m < 7; m++) alb += fs[m] * matMean(fracMat(m, rockM));
-    vec2 Pc = P / uQ.y;
-    ivec2 v[3]; triangle(Pc, v);
-    vec3 r = vec3(0.0); float sw = 0.0, w2 = 0.0; float ws[3]; vec3 rs[3];
-    for (int k = 0; k < 3; k++) {
-      vec2 c = axialCenter(v[k]) * uQ.y;
-      float w = 1.0 - smoothstep(0.0, 0.866, distance(Pc, axialCenter(v[k])));
-      int m = fracMat(argmaxFrac(textureLod(uFracA, uv2(c), 2.0), textureLod(uFracB, uv2(c), 2.0)), rockM);
-      rs[k] = matSample(m, hash(v[k], 7919u)) / max(matMean(m), vec3(1e-3));
-      ws[k] = w; sw += w;
+    vec3 far = vec3(0.0);
+    for (int m = 0; m < 7; m++) if (fs[m] > 0.02) { int fm = fracMat(m, rockM); far += fs[m] * matSample(fm, uint(fm) * 0x9E3779B9u); }
+      else far += fs[m] * matMean(fracMat(m, rockM));
+    // полоса побережья и берега (клетки суши у воды, шириной около иня): доля пикселя, которую она занимает
+    float px = 1.0 / hexPx, cov = clamp((min(D + px * 0.5, 1.0) - max(D - px * 0.5, 0.0)) / px, 0.0, 1.0);
+    if (cov > 0.01) {
+      vec2 gd = vec2(sdfAt(P + vec2(1.0, 0.0)) - sdfAt(P - vec2(1.0, 0.0)), sdfAt(P + vec2(0.0, 1.0)) - sdfAt(P - vec2(0.0, 1.0)));
+      vec2 pw = P - gd / max(length(gd), 1e-3) * (D + 0.7); // ближайшая вода: море — побережье, иначе берег
+      ivec2 pv[3]; triangle(pw, pv);
+      uint wt = 0u;
+      for (int k = 0; k < 3; k++) { uint t = (hexCell(axialToOffset(pv[k])) >> 4) & 3u; if (t != 0u) { wt = t; break; } }
+      int sm = wt == 1u ? 15 : 16;
+      if (wt != 0u && (sm == 15 ? uShoreOwn.x : uShoreOwn.y) == 1) {
+        cov *= clamp(1.0 - fA.w - fB.y, 0.0, 1.0); // на скалах и болоте полосы нет (js/shore.js)
+        far = mix(far, matSample(sm, uint(sm) * 0x9E3779B9u), cov);
+      }
     }
-    for (int k = 0; k < 3; k++) { float w = ws[k] / max(sw, 1e-5); r += w * (rs[k] - 1.0); w2 += w * w; }
-    vec3 far = alb * max(1.0 + r / mix(1.0, sqrt(max(w2, 1e-5)), uR.x), 0.0);
     col = uFade <= 0.0 ? far : mix(far, col, uFade);
   }
 
@@ -325,15 +352,17 @@ void main() {
     col = mix(col, water, smoothstep(-aa, aa, -D));
   }
   // береговая линия — тонкая, как раньше
-  float dpx = abs(D) * hexPx;
-  col = mix(col, vec3(0.11, 0.085, 0.027), (1.0 - smoothstep(0.4, 1.4, dpx)) * 0.4 * smoothstep(0.15, 0.6, s));
+  // толщина линий задана в инях по образцовому масштабу: мельче пикселя линия бледнеет
+  float q = hexPx / uS.w, thick = max(q, 1.0), faint = min(q, 1.0);
+  float dpx = abs(D) * hexPx / thick;
+  col = mix(col, vec3(0.11, 0.085, 0.027), (1.0 - smoothstep(0.4, 1.4, dpx)) * 0.4 * faint);
 
   // ---- горизонтали ----
-  if (uContour > 0.004 && D > 0.0) {
+  if (uContour * faint > 0.004 && D > 0.0) {
     float ln = 0.0;
     const float LV[6] = float[6](2.0, 5.0, 10.0, 16.0, 24.0, 34.0);
-    for (int i = 0; i < 6; i++) ln = max(ln, 1.0 - smoothstep(0.5, 1.4, abs(hgt - LV[i]) / hfw));
-    col = mix(col, vec3(0.1, 0.06, 0.021), ln * uContour);
+    for (int i = 0; i < 6; i++) ln = max(ln, 1.0 - smoothstep(0.5, 1.4, abs(hgt - LV[i]) / hfw / thick));
+    col = mix(col, vec3(0.1, 0.06, 0.021), ln * uContour * faint);
   }
 
   // линейный цвет → sRGB, лёгкий дизеринг против полос
@@ -449,9 +478,10 @@ export class GLTerrain {
     this.tex.fracB = tex2(5, gl.RGBA8, true);
     for (const f of ['heights', 'lighting', 'fractions']) this.#upload2(f, 0, 0, NX2, NY2);
     this.tex.noise = this.#make(6, gl.TEXTURE_2D, (g) => {
-      this.#params(g, g.TEXTURE_2D, g.LINEAR, g.REPEAT);
+      this.#params(g, g.TEXTURE_2D, g.LINEAR, g.REPEAT, true);
       this.#unpack();
       g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, 256, 256, 0, g.RGBA, g.UNSIGNED_BYTE, makeNoise(store.seed));
+      g.generateMipmap(g.TEXTURE_2D);
     });
   }
 
@@ -536,8 +566,9 @@ export class GLTerrain {
     this.ready = true;
   }
 
-  /** Кадр. cam — камера MapView (x, y в инях, s — css px на инь), W×H — размер вида в css px. */
-  render(cam, W, H) {
+  /** Кадр. cam — камера MapView (x, y в инях, s — css px на инь), W×H — размер вида в css px,
+   *  withTrees — рисовать деревья (js/terrain/gltrees.js); на самом крупном плане их рисует 2D-холст. */
+  render(cam, W, H, withTrees = true) {
     if (!this.ready || this.lost) return;
     const gl = this.gl, P = this.params;
     const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.quality;
@@ -564,15 +595,14 @@ export class GLTerrain {
     gl.uniform1f(u.uDpr, rdpr);
     gl.uniform4f(u.uDomain, DOMAIN.x0, DOMAIN.y0, DOMAIN.w, DOMAIN.h);
     gl.uniform1ui(u.uSeed, this.store.seed >>> 0);
-    // масштаб узора: пиксель текстуры ≈ texDensity пикселей экрана, два соседних масштаба степенью двойки
-    const t = P.texDensity / (cam.s * rdpr), L = Math.log2(t), L0 = Math.floor(L);
-    const lod = (lv) => {
-      const sx = 2 ** lv * this.tile[0], sy = 2 ** lv * this.tile[1];
+    // размер узора постоянный в инях (два масштаба вместе, js/textures.js): карта одна при любом зуме
+    const lod = (k) => {
+      const sx = TILE_YIN[0] * k, sy = TILE_YIN[1] * k;
       const fr = (v, p) => { const q = v / p; return q - Math.floor(q); };
       return [sx, sy, fr(ox, sx), fr(oy, sy)];
     };
-    gl.uniform4f(u.uLod0, ...lod(L0)); gl.uniform4f(u.uLod1, ...lod(L0 + 1));
-    gl.uniform1f(u.uLodF, L - L0);
+    gl.uniform4f(u.uLod0, ...lod(1)); gl.uniform4f(u.uLod1, ...lod(2));
+    gl.uniform1f(u.uLodF, TILE_MIX);
     const ga = [], gb = [], mm = [];
     TEX_LAYERS.forEach((k, i) => { const g = this.grade[k]; ga.push(g[0], g[1], g[2], g[3]); gb.push(g[4], g[5], 0, 0); mm.push(...this.means[i]); });
     gl.uniform4fv(u.uGradeA, ga); gl.uniform4fv(u.uGradeB, gb); gl.uniform3fv(u.uMean, mm);
@@ -580,15 +610,16 @@ export class GLTerrain {
     gl.uniform2i(u.uShoreOwn, hasOwnArt('coast') ? 1 : 0, hasOwnArt('bank') ? 1 : 0);
     gl.uniform4f(u.uP, P.blendInner, P.blendOuter, P.warp, P.macro);
     gl.uniform4f(u.uL, P.exaggeration, P.shade, P.micro, P.ao);
-    gl.uniform4f(u.uQ, P.lightWarp, P.coarseCell, 0, P.wetWidth);
+    gl.uniform4f(u.uQ, P.lightWarp, P.patch, 0, P.wetWidth);
     gl.uniform4f(u.uR, P.contrastKeep, P.waterWarp, P.widen, P.ridges);
-    gl.uniform4f(u.uS, P.uvWarp, P.variant, P.wideBlend, 0);
+    gl.uniform4f(u.uS, P.uvWarp, P.variant, P.wideBlend, P.refScale);
     gl.uniform4f(u.uT, P.castShadow, P.castStrength, P.castExaggeration, P.sunHeight);
     const sm = (a, b, v) => { const x = Math.max(0, Math.min(1, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
-    gl.uniform1f(u.uContour, sm(0.35, 1.2, cam.s) * 0.5);
+    gl.uniform1f(u.uContour, 0.5);
     gl.uniform1f(u.uFade, sm(P.fadeFrom, P.fadeTo, cam.s * rdpr));
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (withTrees && this.trees) this.trees.render(cam, W, H, rdpr);
   }
 
   /** Подстройка разрешения под скорость устройства (во время движения карты). */

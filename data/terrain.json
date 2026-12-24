@@ -1,0 +1,17 @@
+{
+ "format": 1,
+ "file": "terrain.bin.gz",
+ "w": 5802,
+ "h": 2386,
+ "seed": 20261218,
+ "surface": "50cec739",
+ "elevation": "a043417d",
+ "offsets": {
+  "cells": 0,
+  "sdf": 13843572,
+  "wd": 26870244,
+  "fracA": 33383580,
+  "fracB": 46410252
+ },
+ "note": "готовые клетки, вода и доли поверхности для js/terrain/build.js; пересобрать: node tools/terrain_bake.mjs"
+}

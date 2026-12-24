@@ -26,7 +26,7 @@ test('полоса вкладок и разделы: подписи на все�
     for (const k of ['aria', ...TABS.map((x) => x.key)]) assert.ok(DICT[code][`nav.${k}`], `${code} nav.${k}`);
     for (const k of ['empty']) assert.ok(DICT[code][`page.${k}`], `${code} page.${k}`);
   }
-  assert.deepEqual(PAGES, ['forum', 'rating', 'armorial']);
+  assert.deepEqual(PAGES, ['rating', 'armorial']);
 });
 
 test('vercel.json: адреса разделов ведут на section.html', async () => {

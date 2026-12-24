@@ -2,6 +2,7 @@
 """Слои портретов лордов: атласы художника → assets/lords/*.webp.
 
   python3 tools/build_lords.py <папка с атласами>
+  python3 tools/build_lords.py --collars    # только изнанка и тень ворота, из готовой одежды
 
 Исходники — Google Диск, «Персонажі — портрети й одяг» → «Портрети v3» и «Одяг V3», папки «Вихідні атласи»:
 male_atlas_1/2, female_atlas_1/2, male_clothes_atlas_2/3, female_clothes_atlas_2/3 (.png, 1536×1024, клетки 384×512).
@@ -13,12 +14,14 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 OUT = Path(__file__).resolve().parent.parent / 'assets' / 'lords'
 W, H = 384, {'m': 501, 'f': 566}  # низ слоя — пояс
 CELL = (384, 512)
 FADE = 18
+BACK_DARK = .32   # изнанка ворота темнее его лицевой стороны
+SHADE, SHADE_BLUR = .6, 6  # тень ворота на шее: сила и ширина
 SHOULDERS = {'m': 300, 'f': 332}  # ниже этой строки на краях только плечи: волосы кончаются выше
 # Порядок = номер в коде внешности (js/lordlook.js): только дописывать в конец.
 FACES = {'m': [('male_atlas_1', 7), ('male_atlas_2', 6)], 'f': [('female_atlas_1', 7), ('female_atlas_2', 6)]}
@@ -64,6 +67,49 @@ def trim_shoulders(face, outfits, top):
     return Image.fromarray(a)
 
 
+def collar_hole(outfit):
+    """Вырез ворота: прозрачные точки между левым и правым краем ворота, от верха одежды до места, где ворот сходится."""
+    a = np.array(outfit)[..., 3] > 100
+    hole = np.zeros(a.shape, bool)
+    cx = a.shape[1] // 2
+    rows = np.where(a.any(1))[0]
+    for y in range(rows[0], a.shape[0]):
+        if a[y, cx]:
+            if y > rows[0] + 10:
+                break  # ворот сошёлся
+            continue
+        left, right = np.where(a[y, :cx])[0], np.where(a[y, cx:])[0]
+        if len(left) and len(right):
+            hole[y, left[-1] + 1:cx + right[0]] = True
+    return Image.fromarray((hole * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.5))
+
+
+def collar_layers(outfit):
+    """Слои, с которыми шея уходит в ворот, а не лежит под нарисованной поверх одеждой.
+
+    back — изнанка ворота, кладётся под лицо: тёмная, цвета самого ворота; видна в щели между шеей и воротом.
+    shade — тень от ворота на шее, кладётся поверх лица и только внутри выреза.
+    """
+    a = np.array(outfit).astype(float)
+    hole = np.array(collar_hole(outfit)).astype(float)
+    near = (np.array(Image.fromarray(hole.astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0) & (a[..., 3] > 200)
+    tint = np.median(a[near][:, :3], 0) * BACK_DARK if near.any() else np.array([30, 28, 25])
+    back = np.zeros(a.shape, np.uint8)
+    back[..., :3] = tint.astype(np.uint8)
+    back[..., 3] = hole.astype(np.uint8)
+    blur = np.array(outfit.getchannel('A').filter(ImageFilter.GaussianBlur(SHADE_BLUR))).astype(float) / 255
+    shade = np.zeros(a.shape, np.uint8)
+    shade[..., :3] = (12, 9, 6)
+    shade[..., 3] = np.clip(blur * SHADE * hole, 0, 255).astype(np.uint8)
+    return Image.fromarray(back), Image.fromarray(shade)
+
+
+def save_collar(outfit, sex, i):
+    back, shade = collar_layers(outfit)
+    save(back, f'{sex}-collar-{i}')
+    save(shade, f'{sex}-shade-{i}')
+
+
 def save(img, name):
     img.save(OUT / f'{name}.webp', quality=88, alpha_quality=90, method=6)
 
@@ -81,6 +127,7 @@ def main(src):
             layer = clean(cell).transform((W, H[sex]), Image.AFFINE, (1 / scale, 0, ox, 0, 1 / scale, oy), Image.BICUBIC)
             layer.paste((0, 0, 0, 0), (0, 0, W, 200))  # выше ворота одежды нет: там край костюма из верхнего ряда
             save(layer, f'{sex}-outfit-{i}')
+            save_collar(layer, sex, i)
             outfits.append(layer)
         n = 0
         for name, count in FACES[sex]:
@@ -92,5 +139,12 @@ def main(src):
                 n += 1
 
 
+def collars_only():
+    """Только слои ворота из уже готовой одежды assets/lords (атласы не нужны)."""
+    for sex in 'mf':
+        for i in range(len(OUTFITS[sex])):
+            save_collar(Image.open(OUT / f'{sex}-outfit-{i}.webp').convert('RGBA'), sex, i)
+
+
 if __name__ == '__main__':
-    main(sys.argv[1])
+    collars_only() if sys.argv[1] == '--collars' else main(sys.argv[1])

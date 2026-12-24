@@ -2,9 +2,10 @@
 // Всё рисуется в мировых координатах (инях) на одном canvas, поэтому при любом масштабе
 // нет тайлов, швов и пустых участков: за пределами данных — тот же цвет моря.
 
+import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf } from './settlements.js';
 import { hexCenter, hexAt, ROW_H } from './coords.js';
-import { loadTexture, ORE_TEXTURES, ORE_ALPHA } from './textures.js';
-import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H } from './trees.js';
+import { loadTexture, ORE_TEXTURES, ORE_ALPHA, TILE_YIN } from './textures.js';
+import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
 let floorImg = null;
@@ -31,11 +32,11 @@ import { visibleDeposits, oreOf } from './hidden.js';
 
 const SEA = '#2f6585';
 const HEX_R = 1 / Math.sqrt(3); // радиус описанной окружности гекса, инь
+// названия поселений, пунктир границы и круг района влияния — с этого масштаба (пикселей на инь)
+const LABEL_MIN = 1.4;
 const HEX_V = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(Math.PI / 6 + k * Math.PI / 3) * HEX_R, Math.sin(Math.PI / 6 + k * Math.PI / 3) * HEX_R]);
-// Рисованные текстуры поверхности заливаются узором в мировых координатах, в полном
-// разрешении. Размер пикселя текстуры в мире подбирается под масштаб степенью двойки так,
-// чтобы на экране он был не больше одного физического пикселя: текстура чёткая при любом
-// зуме, в том числе на самом крупном (там — 1/256 иня на пиксель текстуры).
+// Рисованные текстуры поверхности заливаются узором постоянного размера в инях (TILE_YIN), как на
+// ландшафте WebGL: при зуме рисунок не меняется, только становится мельче.
 const TEX_KINDS = ['plain', 'meadow', 'steppe', 'marsh', 'sand', 'rock', 'sea', 'lake', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay', ...ORE_TEXTURES];
 const STYLE = {
   land: '#cfc48a',
@@ -52,10 +53,39 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // пиксель картинки (плитка ≈ 16 × 24 иня), поэтому рисунок не смещается при приближении.
 export const MAX_SCALE = 120, ZOOM_STEP = 1.6;
 export const ORE_MIN_SCALE = MAX_SCALE / ZOOM_STEP ** 3;
-/** С какого приближения деревья рисуются вживую по одному (группы атласа); дальше — та же картинка,
- *  запечённая заранее (tools/trees_bake.py, textures/trees/far), уменьшенная вместе с картой. */
-const TREE_LIVE_SCALE = 4;
+/** Без WebGL: с какого приближения деревья рисуются по одному; дальше — слой леса картинкой. */
+const TREE_SPRITE_SCALE = 9;
+// цвет кроны породы на дальних приближениях (по атласам, приглушён как деревья)
+const FOREST_RGB = { oak: [78, 96, 42], birch: [122, 136, 66], pine: [70, 84, 46] };
+function buildForestCanvas(l) {
+  const W = Math.ceil(l.w / 2), H = Math.ceil(l.h / 2);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
+  const acc = new Float32Array(W * H * 4);
+  for (let y = 0; y < l.h; y++) {
+    const row = H - 1 - (y >> 1);
+    for (let x = 0; x < l.w; x++) {
+      const i = y * l.w + x, sp = l.sp[i];
+      if (!sp) continue;
+      const rgb = FOREST_RGB[l.species[sp - 1]] || [80, 96, 50], cnt = (l.sc[i] & 3) + 1, st = (l.sc[i] >> 2) + 1;
+      const a = Math.min(1, (0.2 + 0.2 * cnt) * (st <= 2 ? 0.45 : st === 7 ? 0.6 : 1));
+      const v = 0.85 + 0.3 * (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296; // крапчатость крон
+      const o = (row * W + (x >> 1)) * 4;
+      acc[o] += rgb[0] * v * a; acc[o + 1] += rgb[1] * v * a; acc[o + 2] += rgb[2] * v * a; acc[o + 3] += a;
+    }
+  }
+  for (let p = 0; p < W * H; p++) {
+    const a = acc[p * 4 + 3];
+    if (!a) continue;
+    d[p * 4] = acc[p * 4] / a; d[p * 4 + 1] = acc[p * 4 + 1] / a; d[p * 4 + 2] = acc[p * 4 + 2] / a;
+    d[p * 4 + 3] = Math.min(255, (a / 4) * 255 * 0.95);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
 const ORE_TEX_SCALE = 1 / 64;
+// перерисовка снимка частями: мс за кадр; запас отбора в полосе — в инях и в css-пикселях
+const JOB_MS = 8, JOB_IDLE_MS = 30, STRIP_PAD_YIN = 4, STRIP_PAD_PX = 64;
 // Плотность пикселей ограничена 2: на телефонах с 3x закадровый снимок сцены иначе в 2,25 раза
 // больше по площади, а разница на глаз не видна.
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -82,6 +112,13 @@ function pathOf(geom) {
   return p;
 }
 
+/** Рамка геометрии: [x0, y0, x1, y1]. */
+function boxOf(geom) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of geom.coordinates.flat(geom.type === 'MultiPolygon' ? 2 : 1)) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+  return b;
+}
+
 export class MapView {
   constructor(canvas, { grid, surface, objects, relief }) {
     this.canvas = canvas;
@@ -95,10 +132,11 @@ export class MapView {
     this.onPick = () => {};
     this.#prepare(surface, objects);
     this.relief = new Image();
-    this.relief.onload = () => this.invalidate();
+    this.relief.onload = () => { if (!this.terrain) this.invalidate(); };
     // текстуры подгружаются в фоне; пока их нет — сплошные цвета STYLE
     this.tiles = {};
-    for (const k of TEX_KINDS) loadTexture(k).then((t) => { if (t) { this.tiles[k] = t; this.invalidate(); } }).catch(() => {});
+    // одна перерисовка на все сразу: каждая стоит сотни миллисекунд, пока карту рисует 2D-холст
+    Promise.all(TEX_KINDS.map((k) => loadTexture(k).then((t) => { if (t) this.tiles[k] = t; }).catch(() => {}))).then(() => { if (!this.terrain) this.invalidate(); });
     this.relief.src = relief;
     this.#bind();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -129,7 +167,7 @@ export class MapView {
         if (d) this.deposits.push({ ...d, path });
         // но сама руда видна на карте неприметным рисунком — её ищут глазами
         const ore = oreOf(p);
-        if (ore) this.ores.push({ kind: `ore_${ore}`, path, center: p.center });
+        if (ore) this.ores.push({ kind: `ore_${ore}`, path, box: boxOf(f.geometry) });
       }
     }
     // объекты (здания и т. п.) — отдельный слой, грузится кусками по мере приближения
@@ -200,6 +238,12 @@ export class MapView {
     this.draw();
   }
 
+  /** Поселения с сервера (settlements_map): домены, центры, названия. */
+  setSettlements(list) {
+    this.settlements = list.map((s) => ({ ...s, path: new Path2D(contourPath(contour(s.runs))), box: boundsOf(s.runs), at: hexCenter(s.x, s.y), hue: lordHue(s.lord_id), reach: influenceOf(s) }));
+    this.invalidate(true);
+  }
+
   setSelected(f) { this.selected = f; this.draw(); }
 
   /**
@@ -216,6 +260,7 @@ export class MapView {
     this.treeStore = store; // гексы для деревьев (js/trees.js): поверхность, вода, побережье
     this.canvas.classList.toggle('over-terrain', !!terrain);
     for (const c of this.chunks.values()) for (const o of c.list) o.z = heightAt ? heightAt(o.x, o.y) : 0;
+    this.cache = null; // прежний снимок рисовал и поверхность — поверх ландшафта его показывать нельзя
     this.invalidate(true);
   }
 
@@ -230,8 +275,8 @@ export class MapView {
 
   /** Сцена (всё, кроме наведения/выделения) устарела: перерисовать кэш (сразу или в простое). */
   invalidate(now = false) {
-    if (this.cache) this.cache.dirty = true;
-    if (now) this.cache = null;
+    if (this.cache) { this.cache.dirty = true; if (now) this.cache.stale = true; }
+    if (this.job) { if (now) this.job = null; else this.job.dirty = true; } // now — начать заново с новым содержимым
     this.draw();
   }
 
@@ -262,7 +307,7 @@ export class MapView {
       this.raf = 0;
       const moving = this.#step(now) || this.#inertia();
       this.#paint(moving || this.pointers.size > 0);
-      if (moving) this.draw();
+      if (moving || this.job) this.draw(); // перерисовка снимка идёт частями, по кадру на часть
     });
   }
 
@@ -272,81 +317,165 @@ export class MapView {
   // только переносит/масштабирует этот снимок и рисует поверх наведение и выделение.
   // Полная перерисовка — когда камера остановилась (~120 мс простоя) или снимок уже
   // не покрывает экран / слишком растянут.
+  // Перерисовка снимка — самое долгое (сотни мс, если на экране тысячи деревьев). Чтобы карта не
+  // замирала после касания, колёсика или кнопки, снимок рисуется в запасной холст горизонтальными
+  // полосами, по нескольку миллисекунд за кадр (#runJob); пока он не готов, на экране прежний снимок,
+  // сдвинутый и растянутый, как при движении. Полосы режутся по целым пикселям — готовый снимок тот же,
+  // что при отрисовке целиком. Так — с ландшафтом WebGL; 2D-карта без WebGL, как прежде, перерисовывается сразу.
   #paint(moving) {
     const { ctx, cam } = this, dpr = pixelRatio();
     const W = this.W, H = this.H;
-    let c = this.cache;
-    const place = () => {
+    if (!this.cache && !this.job && !this.terrain) this.#renderCache();
+    const place = (c) => {
       const k = cam.s / c.cam.s;
       const ox = (c.cam.x - cam.x) * cam.s - (c.w / 2) * k + W / 2;
       const oy = H / 2 + (cam.y - c.cam.y) * cam.s - (c.h / 2) * k; // ось y мира смотрит вверх
       return { k, ox, oy, covers: ox <= 0.5 && oy <= 0.5 && ox + c.w * k >= W - 0.5 && oy + c.h * k >= H - 0.5 };
     };
-    let pl = c && place();
-    if (!c || !pl.covers || pl.k < 0.55 || pl.k > 2.2 || (!moving && c.dirty)) { this.#renderCache(); c = this.cache; pl = place(); }
+    let c = this.cache, pl = c && place(c);
+    // 2D-карта без WebGL: снимок — вся карта со всеми контурами, по полосам она дорисовывалась бы в разы
+    // дольше (контуры обрезаются заново в каждой полосе). Здесь — как прежде, целиком.
+    if (!this.terrain) {
+      if (!c || c.stale || !pl.covers || pl.k < 0.55 || pl.k > 2.2 || (!moving && c.dirty)) { this.job = null; this.#renderCache(); c = this.cache; pl = place(c); }
+    } else if (!this.job && (!c || c.stale || !pl.covers || pl.k < 0.55 || pl.k > 2.2 || (!moving && c.dirty))) this.#startJob();
+    // пока карту двигают — понемногу за кадр; в покое — крупнее, чтобы снимок дорисовался быстрее
+    if (this.job && this.#runJob(moving || this.target ? JOB_MS : JOB_IDLE_MS)) { c = this.cache; pl = place(c); }
     clearTimeout(this.idleTimer);
-    const exact = c.cam.x === cam.x && c.cam.y === cam.y && c.cam.s === cam.s;
-    if (!exact || c.dirty) this.idleTimer = setTimeout(() => { if (!this.target && !this.vel) this.invalidate(); }, 120);
+    const exact = c && c.cam.x === cam.x && c.cam.y === cam.y && c.cam.s === cam.s;
+    if (c && (!exact || c.dirty)) this.idleTimer = setTimeout(() => { if (!this.target && !this.vel) this.invalidate(); }, 120);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
     if (this.terrain) {
       const now = performance.now();
       if (moving && this.lastPaint && now - this.lastPaint < 200) this.terrain.adapt(now - this.lastPaint);
       this.lastPaint = now;
-      this.terrain.render(cam, W, H);
+      this.terrain.render(cam, W, H, !(c && c.trees)); // деревья — WebGL, если их нет на снимке
       ctx.clearRect(0, 0, W, H);
     } else { ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H); }
-    ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
+    if (c) ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
     this.#paintMarks(cam.s);
   }
 
+  /** Размер снимка (css px) с запасом 25% по краям — целым и одинаковым с двух сторон, чтобы снимок
+   *  ложился на экран без полупиксельного сдвига. */
+  #cacheSize() {
+    const M = 0.25, vw = this.canvas.clientWidth, vh = this.canvas.clientHeight;
+    return { w: vw + 2 * Math.ceil(vw * M), h: vh + 2 * Math.ceil(vh * M) };
+  }
+
+  #canvasFor(w, h, spare) {
+    const dpr = pixelRatio(), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+    return spare && spare.width === cw && spare.height === ch ? spare : Object.assign(document.createElement('canvas'), { width: cw, height: ch });
+  }
+
   #renderCache() {
-    const dpr = pixelRatio(), M = 0.25;
-    const vw = this.canvas.clientWidth, vh = this.canvas.clientHeight;
-    // запас целый и одинаковый с двух сторон — снимок ложится на экран без полупиксельного сдвига
-    const w = vw + 2 * Math.ceil(vw * M), h = vh + 2 * Math.ceil(vh * M);
-    const old = this.cache;
-    const canvas = old && old.canvas.width === Math.round(w * dpr) && old.canvas.height === Math.round(h * dpr)
-      ? old.canvas : Object.assign(document.createElement('canvas'), { width: Math.round(w * dpr), height: Math.round(h * dpr) });
+    const { w, h } = this.#cacheSize();
+    const canvas = this.#canvasFor(w, h, this.cache && this.cache.canvas); // перерисовка сразу — можно в тот же холст
     const main = this.ctx;
     this.ctx = canvas.getContext('2d'); this._vw = w; this._vh = h;
+    const t0 = performance.now();
+    this.treeMs = 0;
     try { this.#paintScene(); } finally { this.ctx = main; this._vw = this._vh = undefined; }
-    this.cache = { canvas, w, h, cam: { ...this.cam }, dirty: false };
+    this.cache = { canvas, w, h, cam: { ...this.cam }, dirty: false, trees: this.treesOnCanvas };
     this.stats = (this.stats || 0) + 1; // число полных перерисовок (для замеров)
+    this.lastRedraw = { ms: performance.now() - t0, frames: 1, trees: this.treeMs };
+  }
+
+  #startJob() {
+    const { w, h } = this.#cacheSize();
+    const canvas = this.#canvasFor(w, h, this.spare);
+    this.spare = null;
+    this.job = { canvas, w, h, cam: { ...this.cam }, row: 0, rows: canvas.height, rate: 0, dirty: false, ms: 0, frames: 0, treesOnCanvas: false };
+    // видны ли руды — решается для всего снимка сразу: от этого зависит, рисуются ли деревья на холсте,
+    // и во всех полосах решение должно быть одно (иначе часть снимка с деревьями, часть без)
+    const main = this.cam;
+    this.cam = this.job.cam; this._vw = w; this._vh = h;
+    try { this.job.ores = this.#oresInView(); } finally { this.cam = main; this._vw = this._vh = undefined; }
+  }
+
+  /** Есть ли на снимке руды (то же условие, что в #paintOres). */
+  #oresInView() {
+    if (!this.land || !this.ores.length || smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s) <= 0.01) return false;
+    const [ox0, oy0, ox1, oy1] = this.#visible(3);
+    return this.ores.some((o) => !(o.box[2] < ox0 || o.box[0] > ox1 || o.box[3] < oy0 || o.box[1] > oy1));
+  }
+
+  /** Часть перерисовки снимка, не дольше budget мс (кроме первой полосы). true — снимок готов и подменён. */
+  #runJob(budget) {
+    const j = this.job, t0 = performance.now();
+    j.frames++;
+    while (j.row < j.rows && (j.row === 0 || performance.now() - t0 < budget)) {
+      // высота полосы — по скорости предыдущих полос, чтобы уложиться в бюджет кадра
+      const n = j.rate ? clamp(Math.round((budget * 0.7) / j.rate), 16, j.rows) : Math.ceil(j.rows / 16);
+      const r1 = Math.min(j.rows, j.row + n), ts = performance.now();
+      this.#paintStrip(j, j.row, r1);
+      const dt = performance.now() - ts;
+      j.ms += dt;
+      j.rate = Math.max(dt / (r1 - j.row), 1e-4);
+      j.row = r1;
+    }
+    if (j.row < j.rows) return false;
+    if (this.cache && this.cache.canvas !== j.canvas) this.spare = this.cache.canvas; // для следующей перерисовки
+    this.cache = { canvas: j.canvas, w: j.w, h: j.h, cam: j.cam, dirty: j.dirty, trees: j.treesOnCanvas };
+    this.job = null;
+    this.stats = (this.stats || 0) + 1;
+    this.lastRedraw = { ms: j.ms, frames: j.frames, trees: j.trees }; // для замеров (?debug)
+    return true;
+  }
+
+  /** Строки r0…r1 (пиксели холста) снимка задачи j: та же сцена, обрезанная полосой. */
+  #paintStrip(j, r0, r1) {
+    const ctx = j.canvas.getContext('2d'), dpr = j.canvas.height / j.h;
+    const main = this.ctx, cam = this.cam;
+    this.ctx = ctx; this.cam = j.cam; this._vw = j.w; this._vh = j.h; this._strip = [r0 / dpr, r1 / dpr]; this._stripOres = j.ores;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.rect(0, r0, j.canvas.width, r1 - r0); ctx.clip();
+    this.treeMs = 0;
+    try { this.#paintScene(); } finally {
+      j.trees = (j.trees || 0) + this.treeMs;
+      if (this.treesOnCanvas) j.treesOnCanvas = true;
+      ctx.restore();
+      this.ctx = main; this.cam = cam; this._vw = this._vh = undefined; this._strip = null; this._stripOres = undefined;
+    }
   }
 
   /** Заливка для типа поверхности: узор из текстуры в мировых координатах или цвет. */
   #fillOf(ctx, kind, color) {
     const tile = this.tiles[kind];
     if (!tile) return color;
+    // уменьшенная копия под масштаб (плитка на экране не мельче рисунка вдвое), размер в мире тот же
+    const lv = clamp(Math.floor(Math.log2(tile.naturalWidth / (TILE_YIN[0] * 1.415 * this.cam.s * pixelRatio()))), 0, 8);
     let pats = this.patterns.get(ctx);
     if (!pats) { pats = {}; this.patterns.set(ctx, pats); }
-    if (!pats[kind]) {
-      const p = ctx.createPattern(tile, 'repeat');
+    const key = `${kind}/${lv}`;
+    if (!pats[key]) {
+      const [w, h] = [1024 >> lv, 1536 >> lv], c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high'; g.drawImage(tile, 0, 0, w, h);
+      const p = ctx.createPattern(c, 'repeat');
       if (!p || typeof p.setTransform !== 'function' || typeof DOMMatrix === 'undefined') return color;
-      pats[kind] = { p, scale: 0 };
+      // ось y мира смотрит вверх — отражаем, чтобы текстура не была вверх ногами
+      p.setTransform(new DOMMatrix([(TILE_YIN[0] * 1.415) / w, 0, 0, -(TILE_YIN[1] * 1.415) / h, 0, 0]));
+      pats[key] = p;
     }
-    const e = pats[kind];
-    if (e.scale !== this.texScale) { // ось y мира смотрит вверх — отражаем, чтобы текстура не была вверх ногами
-      e.p.setTransform(new DOMMatrix([this.texScale, 0, 0, -this.texScale, 0, 0]));
-      e.scale = this.texScale;
-    }
-    return e.p;
+    return pats[key];
   }
 
   #paintScene() {
     const { ctx, cam } = this, dpr = pixelRatio(), s = cam.s;
     const W = this.W, H = this.H;
     this.patterns ||= new WeakMap(); // узоры привязаны к контексту холста
-    this.texScale = 2 ** Math.floor(Math.log2(1 / (s * dpr))); // инь на пиксель текстуры
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.terrain) { // поверхность рисует WebGL; здесь — только слои поверх
       ctx.clearRect(0, 0, W, H);
       ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       this.#paintOres(ctx); // поверх ландшафта WebGL
-      this.#paintTrees(ctx);
+      { const t0 = performance.now(); this.#paintTrees(ctx); this.treeMs += performance.now() - t0; }
       this.#paintOverlays(s);
+      this.#paintDomains(s);
       return;
     }
     ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
@@ -375,7 +504,7 @@ export class MapView {
     }
     this.#paintOres(ctx);
     ctx.restore();
-    this.#paintTrees(ctx);
+    { const t0 = performance.now(); this.#paintTrees(ctx); this.treeMs += performance.now() - t0; }
     // поверх текстур автора не кладём тонировку: высоту показывают отмывка и горизонтали
     // отмывка рельефа — одна гладкая растровая подложка на всю карту
     if (this.relief.complete && this.relief.naturalWidth) {
@@ -417,6 +546,7 @@ export class MapView {
     ctx.restore();
 
     this.#paintOverlays(s);
+    this.#paintDomains(s);
     // линий сетки гексов (швов) на карте нет: граница поля видна только при удержании пальца/кнопки
   }
 
@@ -439,21 +569,31 @@ export class MapView {
 
   /** Руды видны только вблизи: на наибольшем приближении и ещё три нажатия «−» от него. */
   #paintOres(ctx) {
+    this.oresSeen = false;
     if (!this.land || !this.ores.length) return;
     const k = smooth(ORE_MIN_SCALE * 0.9, ORE_MIN_SCALE, this.cam.s);
     if (k <= 0.01) return;
     this.orePats ||= new WeakMap();
     ctx.save();
     ctx.clip(this.land, 'evenodd'); // мягкий край не заходит в море и озёра
-    const [ox0, oy0, ox1, oy1] = this.#visible(120);
+    const [ox0, oy0, ox1, oy1] = this.#visible(3);
     for (const o of this.ores) {
-      const [cx, cy] = o.center;
-      if (cx < ox0 || cx > ox1 || cy < oy0 || cy > oy1) continue;
+      if (o.box[2] < ox0 || o.box[0] > ox1 || o.box[3] < oy0 || o.box[1] > oy1) continue;
+      this.oresSeen = true;
       const fill = this.#orePattern(ctx, o.kind);
       if (!fill) continue;
       ctx.strokeStyle = fill;
       for (const [w, a] of [[6, 0.25], [3, 0.5]]) { ctx.globalAlpha = a * ORE_ALPHA * k; ctx.lineWidth = w; ctx.stroke(o.path); }
       ctx.globalAlpha = ORE_ALPHA * k; ctx.fillStyle = fill; ctx.fill(o.path, 'evenodd');
+    }
+    // на реке рисунка руды нет (автор, 23.12.2026): вырезаем русла, кромка мягкая. На 2D-карте реки
+    // рисуются поверх руд, а здесь под этим холстом — ландшафт WebGL с готовой водой
+    if (this.terrain && this.oresSeen) {
+      ctx.globalCompositeOperation = 'destination-out'; ctx.strokeStyle = '#000';
+      for (const [w, a] of [[1.2, 0.4], [0.8, 0.6], [0.4, 1]]) {
+        ctx.globalAlpha = a;
+        for (const r of this.rivers) if (!r.dry) { ctx.lineWidth = r.width + w; ctx.stroke(r.path); }
+      }
     }
     ctx.restore();
   }
@@ -461,17 +601,20 @@ export class MapView {
   /** Деревья (js/trees.js): на клетке — группа атласа из 1–4 деревьев одного возраста (столбец — число
    *  деревьев, строка — стадия), сдвиг и зеркало из treeSprites. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
-    // деревья визуально неизменны при любом приближении (автор, 23.12.2026: «как они выглядят при максимуме,
-    // так и остаются»): вблизи — сами спрайты, издали — та же картинка плитками, уменьшенная вместе с картой
-    if (this.cam.s < TREE_LIVE_SCALE) { this.#paintBakedTrees(ctx); return; }
-    const st = this.#treeReady();
-    if (st) this.#drawTreesArea(ctx, st, ...this.#visible(1.5));
-  }
-
-  /** Хранилище клеток, если атласы деревьев уже загружены (иначе начинает загрузку и даёт null). */
-  #treeReady() {
+    this.treesOnCanvas = false;
+    // деревья рисует WebGL (js/terrain/gltrees.js); здесь — только когда видны руды (они на этом холсте,
+    // а деревья должны их заслонять) или когда картинки WebGL уже мелки для такого приближения
+    const gl = this.terrain?.trees;
+    const ores = this._strip ? this._stripOres : this.oresSeen; // в полосе снимка — решение на весь снимок
+    if (gl && !ores && this.cam.s * pixelRatio() <= gl.maxScale) return;
+    // деревья видны на любом приближении (автор, 23.12.2026): издали — слой леса одной картинкой
+    // (полгекса на пиксель, цвет породы, густота — прозрачностью), ближе — отдельные группы деревьев
+    const far = gl ? 0 : 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
+    if (far > 0.01) this.#paintForestLayer(ctx, far);
     const st = this.treeStore || this.treeFallback;
-    if (!st) return null;
+    if (!st) return;
+    const k = smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);
+    if (k <= 0.01) return;
     if (!this.treeImgs) {
       this.treeImgs = {};
       for (const key of TREE_KEYS) {
@@ -480,17 +623,14 @@ export class MapView {
         img.src = groupUrl(key);
       }
     }
-    return TREE_KEYS.every((k) => this.treeImgs[k]) ? st : null;
-  }
-
-  /** Все деревья в прямоугольнике мира (ax, ay)–(bx, by) отдельными спрайтами; ctx — в мировых
-   *  координатах (ось y вверх). Так же рисуются и плитки для дальних приближений. */
-  #drawTreesArea(ctx, st, ax, ay, bx, by) {
+    if (gl && TREE_KEYS.some((key) => !this.treeImgs[key])) return; // картинки ещё грузятся — пока рисует WebGL
+    this.treesOnCanvas = true;
+    const [ax, ay, bx, by] = this.#visible(2.5);
     const y0 = Math.max(0, Math.floor(ay / ROW_H)), y1 = Math.min(st.h - 1, Math.ceil(by / ROW_H));
     const x0 = Math.max(0, Math.floor(ax) - 1), x1 = Math.min(st.w - 1, Math.ceil(bx) + 1);
-    const base = ctx.getTransform();
-    // по порядку с севера на юг (вид под 45°: южные заслоняют северные); под лесом — подстилка,
-    // чтобы между стволами не светила трава
+    const base = ctx.getTransform(); // мировые координаты, как у остальных слоёв
+    // все деревья видимой части — отдельными спрайтами, по порядку с севера на юг (вид под 45°:
+    // южные заслоняют северные); под лесом — тень, чтобы между стволами не светила трава
     const list = [], floor = [];
     for (let y = y1; y >= y0; y--) {
       for (let x = x0; x <= x1; x++) {
@@ -506,12 +646,12 @@ export class MapView {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     const blob = treeFloor();
     for (let j = 0; j < floor.length; j += 3) {
-      ctx.globalAlpha = 0.12 + 0.07 * floor[j + 2];
+      ctx.globalAlpha = k * (0.12 + 0.07 * floor[j + 2]);
       ctx.drawImage(blob, floor[j] - 0.85, floor[j + 1] - 0.85, 1.7, 1.7);
     }
     // тени деревьев на земле — до самих деревьев, чтобы деревья их перекрывали
     const shadow = treeShadow();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = k;
     for (const { X, Y, p } of list) {
       if (p.stage <= 2) continue; // у ростков и молодых тени не видно, остаются одни тёмные точки
       const w = p.size * STAGE_H[p.stage - 1] * (0.6 + 0.22 * p.col), hgt = p.size * STAGE_H[p.stage - 1] * 0.32;
@@ -526,84 +666,19 @@ export class MapView {
     ctx.restore();
   }
 
-  /** Догрузить недорисованные плитки деревьев в следующий раз (один таймер). */
-  #treeMore() {
-    if (this.treeMoreTimer) return;
-    this.treeMoreTimer = setTimeout(() => { this.treeMoreTimer = null; this.invalidate(); }, 30);
-  }
-
-  /** Плитка крупного уровня (их нет файлами): рисуется здесь из тех же спрайтов, раз и в запас. */
-  #makeTreeTile(st, ix, lv, tx, ty) {
-    const T = ix.tile, r = ix.base / 2 ** lv, span = T / r;
-    const c = document.createElement('canvas'); c.width = c.height = T;
-    const g = c.getContext('2d');
-    g.setTransform(r, 0, 0, -r, -(ix.x0 + tx * span) * r, (ix.yTop - ty * span) * r);
-    const X0 = ix.x0 + tx * span, Y1 = ix.yTop - ty * span;
-    this.#drawTreesArea(g, st, X0 - 2, Y1 - span - 3, X0 + span + 2, Y1 + 3);
-    return c;
-  }
-
-  /** Запечённые деревья: плитки уровня, где пикселей на гекс не меньше, чем на экране (или самого
-   *  крупного); пока плитка грузится — кусок плитки грубее. */
-  #paintBakedTrees(ctx) {
-    const ix = this.bakedIndex;
-    if (ix === undefined) {
-      this.bakedIndex = null;
-      fetch('/textures/trees/far/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
-        if (!j) return;
-        j.have = j.tiles.map((l) => new Set(l.map(([x, y]) => `${x}_${y}`)));
-        this.bakedIndex = j; this.bakedImgs = new Map(); this.invalidate();
-      }).catch(() => {});
-      return;
-    }
-    if (!ix) return;
-    const dpr = pixelRatio(), T = ix.tile;
-    const L = clamp(Math.floor(Math.log2(ix.base / (this.cam.s * dpr))), 0, ix.levels - 1);
-    const st = L < ix.saved_from ? this.#treeReady() : null;
-    let budget = performance.now() + 40; // крупные плитки рисуются понемногу, чтобы карта не замирала
-    const img = (lv, x, y) => {
-      const f = 2 ** Math.max(0, ix.saved_from - lv); // есть ли лес — по плитке-файлу, что её покрывает
-      if (!ix.have[Math.max(lv, ix.saved_from)].has(`${Math.floor(x / f)}_${Math.floor(y / f)}`)) return false;
-      const key = `${lv}/${x}_${y}`;
-      let im = this.bakedImgs.get(key);
-      if (im) { this.bakedImgs.delete(key); this.bakedImgs.set(key, im); } // свежие — в конец (LRU)
-      if (!im && lv < ix.saved_from) {
-        if (!st || performance.now() > budget) { this.#treeMore(); return null; }
-        im = this.#makeTreeTile(st, ix, lv, x, y);
-        this.bakedImgs.set(key, im);
-        if (this.bakedImgs.size > 160) this.bakedImgs.delete(this.bakedImgs.keys().next().value);
-        return im;
-      }
-      if (!im) {
-        im = new Image(); im.decoding = 'async';
-        im.onload = () => this.invalidate();
-        im.src = `/textures/trees/far/${key}.webp`;
-        this.bakedImgs.set(key, im);
-      }
-      return im instanceof HTMLCanvasElement || (im.complete && im.naturalWidth) ? im : null;
-    };
-    const [ax, ay, bx, by] = this.#visible(1);
-    const r = ix.base / 2 ** L, span = T / r; // гексов на плитку
-    const tx0 = Math.max(0, Math.floor((ax - ix.x0) / span)), tx1 = Math.floor((bx - ix.x0) / span);
-    const ty0 = Math.max(0, Math.floor((ix.yTop - by) / span)), ty1 = Math.floor((ix.yTop - ay) / span);
-    const base = ctx.getTransform();
+  /** Слой леса для дальних приближений: картинка, где пиксель — два гекса по ширине и два ряда. */
+  #paintForestLayer(ctx, alpha) {
+    const l = treeLayer();
+    if (!l) return;
+    if (!this.forestCanvas) this.forestCanvas = buildForestCanvas(l);
+    const c = this.forestCanvas, base = ctx.getTransform();
     ctx.save();
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      let im = img(L, tx, ty), lv = L, sx = 0, sy = 0, sw = T;
-      if (im === false) continue;
-      while (!im && lv < ix.levels - 1) { // запасная — кусок плитки уровнем грубее
-        lv++; sw /= 2;
-        const f = 2 ** (lv - L);
-        sx = (tx % f) * sw; sy = (ty % f) * sw;
-        im = img(lv, Math.floor(tx / f), Math.floor(ty / f));
-        if (im === false) break;
-      }
-      if (!im) continue;
-      ctx.setTransform(base);
-      ctx.translate(ix.x0 + tx * span, ix.yTop - ty * span); ctx.scale(1, -1);
-      ctx.drawImage(im, sx, sy, sw, sw, 0, 0, span, span);
-    }
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = true;
+    ctx.setTransform(base);
+    const HY = c.height * 2 * ROW_H;
+    ctx.translate(0, HY); ctx.scale(1, -1); // строка 0 картинки — север
+    ctx.drawImage(c, 0, 0, c.width * 2, HY);
     ctx.restore();
   }
 
@@ -622,7 +697,10 @@ export class MapView {
   setGeology(on) { this.showGeology = on; this.invalidate(true); }
 
   #visible(pad = 0) {
-    const [ax, by] = this.toWorld(0, 0), [bx, ay] = this.toWorld(this.W, this.H);
+    const st = this._strip;
+    // в полосе снимка — с большим запасом: дерево или подпись, стоящие ниже полосы, могут в неё заходить
+    if (st) pad += STRIP_PAD_YIN + STRIP_PAD_PX / this.cam.s;
+    const [ax, by] = this.toWorld(0, st ? st[0] : 0), [bx, ay] = this.toWorld(this.W, st ? st[1] : this.H);
     return [ax - pad, ay - pad, bx + pad, by + pad];
   }
 
@@ -646,6 +724,52 @@ export class MapView {
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Домены (образцы автора, 23.12.2026): чёрно-белый пунктир по границе, внутри вдоль неё полоса
+   * цвета лорда, название у центра. У своих поселений — ещё и круг района влияния.
+   * Рисуются в снимок сцены, а не каждый кадр.
+   */
+  #paintDomains(s) {
+    const { ctx } = this, px = 1 / s;
+    const [ax, ay, bx, by] = this.#visible(50);
+    const seen = (this.settlements || []).filter((d) => d.box[0] < bx && d.box[2] > ax && d.box[1] < by && d.box[3] > ay);
+    if (!seen.length) return;
+    ctx.save();
+    for (const d of seen) {
+      ctx.save();
+      ctx.clip(d.path, 'evenodd');
+      if (s < LABEL_MIN) { ctx.fillStyle = `hsla(${d.hue},80%,50%,.45)`; ctx.fill(d.path, 'evenodd'); } // издалека домен — пятно
+      ctx.strokeStyle = `hsla(${d.hue},85%,52%,.5)`;
+      ctx.lineWidth = 2 * Math.min(2.4, 9 * px); ctx.stroke(d.path); // внутрь попадает половина ширины
+      ctx.restore();
+    }
+    const w = Math.min(2.2, 0.6 + s * 0.5) * px;
+    for (const d of seen) {
+      ctx.lineCap = 'butt'; ctx.lineWidth = w;
+      ctx.setLineDash([]); ctx.strokeStyle = 'rgba(15,15,15,.9)'; ctx.stroke(d.path);
+      if (s >= LABEL_MIN) { ctx.setLineDash([5 * px, 5 * px]); ctx.strokeStyle = '#fff'; ctx.stroke(d.path); }
+      if (d.mine && s >= LABEL_MIN) {
+        ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = 1.6 * px; ctx.strokeStyle = 'rgba(255,255,255,.8)';
+        ctx.beginPath(); ctx.arc(d.at.X, d.at.Y, d.reach, 0, 2 * Math.PI); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    if (s >= LABEL_MIN) {
+      const dpr = pixelRatio();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+      ctx.font = `600 ${s < 4 ? 13 : 16}px Georgia, 'Times New Roman', serif`;
+      for (const d of seen) {
+        const [sx, sy] = this.toScreen(d.at.X, d.at.Y), r = s < 4 ? 4 : 6;
+        ctx.fillStyle = `hsl(${d.hue},75%,42%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.rect(sx - r, sy - r, 2 * r, 2 * r); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(10,10,10,.85)'; ctx.lineWidth = 3.5; ctx.strokeText(d.name, sx, sy + r + 4);
+        ctx.fillStyle = '#fff'; ctx.fillText(d.name, sx, sy + r + 4);
+      }
+    }
+    ctx.restore();
   }
 
   #hexPath(ctx, x, y) {
@@ -772,7 +896,7 @@ export class MapView {
       }
       if ((e.pointerType || 'mouse') === 'mouse') { // наведение — только мышью: на сенсоре его нет
         const h = hexUnder(p);
-        if (!this.hover || h.x !== this.hover.x || h.y !== this.hover.y) { this.hover = h; this.onHover(h); this.draw(); }
+        if (!this.hover || h.x !== this.hover.x || h.y !== this.hover.y) { this.hover = h; this.onHover(h); } // только подпись: сама карта от наведения не меняется
       }
     });
 
@@ -801,7 +925,7 @@ export class MapView {
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
     c.addEventListener('pointerleave', (e) => {
-      if ((e.pointerType || 'mouse') === 'mouse' && !this.pointers.size) { this.hover = null; this.onHover(null); this.draw(); }
+      if ((e.pointerType || 'mouse') === 'mouse' && !this.pointers.size) { this.hover = null; this.onHover(null); }
     });
     c.addEventListener('contextmenu', (e) => e.preventDefault()); // долгое нажатие — прицел, а не меню
     c.addEventListener('wheel', (e) => {

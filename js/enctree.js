@@ -37,6 +37,9 @@ export function encUrl(key, kind = null) {
 
 /** Раздел -> { intro: ключ вступления, subs: [{ key, items }] }. Разделов без записи пока нет содержимого. */
 export const TREE = {
+  buildings: { intro: 'enc.buildings.intro', subs: [
+    { key: 'public', items: [{ key: 'square', title: 'bld.square', text: 'bld.square.text', img: null, thumb: null, swatch: '#a39a8a' }] },
+  ] },
   geology: { intro: 'enc.geology.intro', subs: [
     { key: 'plains', items: ['plain', 'meadow', 'steppe', 'sand'].map(terrain) },
     { key: 'mountains', items: ['rock', 'granite', 'basalt', 'limestone', 'sandstone', 'marble'].map(terrain) },
@@ -83,18 +86,24 @@ export function firstSentence(s, title = '') {
 const STRINGS = {
   en: {
     'enc.geology.intro': 'The type of land decides what can be built, grown and mined on each cell. Here are all the kinds of land on the continent: plains, mountains, water and shores.',
+    'enc.buildings.intro': 'Buildings stand on the cells of a domain. The first of them, the square, appears together with the settlement.', 'enc.sub.public': 'Public buildings',
+    'bld.square': 'Square', 'bld.square.text': 'An open paved place in the centre of a settlement, where people gather. The square appears on the chosen cell when the settlement is founded, and the domain grows around it.',
     'enc.resources.intro': 'Resources are what people take from the land: stone, ore and more.',
     'enc.sub.plains': 'Plains and steppes', 'enc.sub.mountains': 'Mountains and rocks', 'enc.sub.water': 'Water', 'enc.sub.shores': 'Shores and wetlands', 'enc.sub.ores': 'Ores', 'enc.sub.trees': 'Trees',
     'enc.noPicture': 'No picture yet',
   },
   uk: {
     'enc.geology.intro': 'Тип місцевості визначає, що можна будувати, вирощувати й добувати на кожній клітинці. Тут зібрано всі види місцевості материка: рівнини, гори, воду й береги.',
+    'enc.buildings.intro': 'Споруди стоять на клітинках домену. Перша з них, площа, з’являється разом із поселенням.', 'enc.sub.public': 'Громадські споруди',
+    'bld.square': 'Площа', 'bld.square.text': 'Відкрите мощене місце в центрі поселення, де збираються люди. Площа з’являється на обраній клітинці під час заснування поселення, і домен росте навколо неї.',
     'enc.resources.intro': 'Ресурси — це те, що люди беруть від землі: камінь, руду та інше.',
     'enc.sub.plains': 'Рівнини й степи', 'enc.sub.mountains': 'Гори й скелі', 'enc.sub.water': 'Вода', 'enc.sub.shores': 'Береги й болота', 'enc.sub.ores': 'Руди', 'enc.sub.trees': 'Дерева',
     'enc.noPicture': 'Зображення поки немає',
   },
   ru: {
     'enc.geology.intro': 'Тип местности определяет, что можно строить, выращивать и добывать на каждой клетке. Здесь собраны все виды местности материка: равнины, горы, вода и берега.',
+    'enc.buildings.intro': 'Постройки стоят на клетках домена. Первая из них, площадь, появляется вместе с поселением.', 'enc.sub.public': 'Общественные постройки',
+    'bld.square': 'Площадь', 'bld.square.text': 'Открытое мощёное место в центре поселения, где собираются люди. Площадь появляется на выбранной клетке при основании поселения, и домен растёт вокруг неё.',
     'enc.resources.intro': 'Ресурсы — это то, что люди берут у земли: камень, руду и другое.',
     'enc.sub.plains': 'Равнины и степи', 'enc.sub.mountains': 'Горы и скалы', 'enc.sub.water': 'Вода', 'enc.sub.shores': 'Берега и болота', 'enc.sub.ores': 'Руды', 'enc.sub.trees': 'Деревья',
     'enc.noPicture': 'Изображения пока нет',

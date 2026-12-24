@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hexArea, quality, weather, terrainOf, domainOf, TERRAIN, hash01 } from '../js/cellinfo.js';
+import { hexArea, quality, weather, terrainOf, TERRAIN, hash01 } from '../js/cellinfo.js';
 import { stepDistance } from '../js/coords.js';
 import { Surface } from '../js/surface.js';
 
@@ -36,14 +36,9 @@ test('погода: одна на район в течение дня, разу�
   }
 });
 
-test('тип клетки из данных поверхности и домены', () => {
+test('тип клетки из данных поверхности', () => {
   const s = new Surface(JSON.parse(readFileSync(new URL('../data/surface.geojson', import.meta.url))));
   assert.equal(terrainOf(s.at(-100, -100)), 'sea');
   assert.ok(TERRAIN[terrainOf(s.at(2900, 1000))]);
-  const doms = JSON.parse(readFileSync(new URL('../data/domains.json', import.meta.url)));
-  assert.ok(Array.isArray(doms.domains));
-  assert.equal(domainOf(doms, 2901, 1000), null);
-  const one = { domains: [{ id: 'd1', name: 'Тест', cells: ['02901E01000N'] }] };
-  assert.equal(domainOf(one, 2901, 1000).name, 'Тест');
   assert.ok(hash01(1, 2) >= 0 && hash01(1, 2) < 1);
 });
