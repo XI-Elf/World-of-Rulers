@@ -23,7 +23,7 @@ initPage();
 const $ = (id) => document.getElementById(id);
 
 // ---------- экраны ----------
-// Экраны без своего адреса: новый пароль (по ссылке из письма) и «ты вошёл» (на / для вошедшего игрока).
+// Экраны без своего адреса: новый пароль (по ссылке из письма) и «вы вошли» (на / для вошедшего игрока).
 const EXTRA = ['newpass', 'me'];
 function show(screen, push) {
   for (const k of [...Object.keys(SCREENS), ...EXTRA]) $(`screen-${k}`).hidden = k !== screen;
@@ -38,7 +38,7 @@ document.addEventListener('click', (e) => {
   show(a.dataset.screen, true);
 }, { signal });
 addEventListener('popstate', () => show(pick(screenFromPath(location.pathname))), { signal });
-// вошедший игрок на «/» видит «ты вошёл» вместо формы входа
+// вошедший игрок на «/» видит «вы вошли» вместо формы входа
 const pick = (screen) => (screen === 'login' && signedIn() ? 'me' : screen);
 
 // ссылка из письма «Забыл пароль» возвращает с #access_token=…&type=recovery (или #error=… для просроченной)

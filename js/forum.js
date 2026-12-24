@@ -245,6 +245,6 @@ root.addEventListener('click', (e) => {
 });
 addEventListener('popstate', () => { if (location.pathname + location.search !== shown) load(); }, { signal });
 onLangChange(draw, signal);
-signal?.addEventListener('abort', account.onChange((s) => { if (!s) draw(); })); // сессия кончилась: вместо формы — «Войди, чтобы писать», черновик цел
+signal?.addEventListener('abort', account.onChange((s) => { if (!s) draw(); })); // сессия кончилась: вместо формы — «Войдите, чтобы писать», черновик цел
 load();
 }
