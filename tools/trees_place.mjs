@@ -41,6 +41,9 @@ const TARGET = 0.343;
 // часть леса — на лугах (автор, 24.12.2026: «Не все равнины должны быть в лесу, ровно как и луга без леса.
 // Возьми 12 процента леса размести на лугах»); остальные 88 % — на прочей земле
 const MEADOW_SHARE = 0.12;
+// и ещё 20 % леса (от всего леса) убрано с равнин без переноса (автор, 24.12.2026: «Ещё минус 20 процентов
+// леса с равнин убери. Без переноса. Просто убрать»); всего леса становится меньше
+const PLAIN_CUT = 0.2;
 const MIN_FOREST = 6;  // гексов: меньше — не лес (FAO: от 0,5 га)
 const SEED = 20261222;
 
@@ -222,9 +225,14 @@ function threshold(pick, want) {
   return (lo + hi) / 2;
 }
 const isMeadow = (i) => SURF[i] === 'meadow';
+const isPlain = (i) => SURF[i] === 'plain';
 const Tm = threshold(isMeadow, goal * MEADOW_SHARE), To = threshold((i) => !isMeadow(i) && !BARE.has(SURF[i]), goal * (1 - MEADOW_SHARE));
+let plainN = 0;
+for (let i = 0; i < N; i++) if (isPlain(i) && score[i] > To) plainN++;
+const Tp = threshold(isPlain, plainN - PLAIN_CUT * goal);
+const Tof = (i) => (isMeadow(i) ? Tm : isPlain(i) ? Tp : To);
 const forest = new Uint8Array(N);
-for (let i = 0; i < N; i++) if (score[i] > (isMeadow(i) ? Tm : To)) forest[i] = 1;
+for (let i = 0; i < N; i++) if (score[i] > Tof(i)) forest[i] = 1;
 // клочки меньше 0,5 га — не лес; уберём, затем подберём порог ещё раз не нужно: доля проверяется ниже
 {
   const seen = new Uint8Array(N), q = new Int32Array(N), nb = new Int32Array(6);
@@ -274,7 +282,7 @@ for (let i = 0; i < N; i++) {
     const e = dEdge[i];
     if (e <= 2 && r01(xx, yy, SEED + 31) < 0.3) stage = Math.max(1, stage - 2); // опушка: подрост
     // густота плавно растёт от края вглубь (по запасу над порогом), с прогалинами и густыми местами
-    const deep = Math.min(1, (score[i] - (isMeadow(i) ? Tm : To)) / 0.09);
+    const deep = Math.min(1, (score[i] - Tof(i)) / 0.09);
     const u = densNoise(x, y) * 0.6 + deep * 0.55 + (r01(xx, yy, SEED + 42) - 0.5) * 0.3;
     count = u < 0.3 ? 1 : u < 0.5 ? 2 : u < 0.75 ? 3 : 4;
     count = Math.min(count, cap[i]);

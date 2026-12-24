@@ -12,7 +12,7 @@ const fc = JSON.parse(fs.readFileSync('data/surface.geojson'));
 const cells = rasterizeCells(fc, meta.w, meta.h);
 
 test('лес — около 35 % суши, как в Европе', () => {
-  assert.ok(meta.share_of_all_land >= 30 && meta.share_of_all_land <= 37, `${meta.share_of_all_land} %`);
+  assert.ok(meta.share_of_all_land >= 25 && meta.share_of_all_land <= 37, `${meta.share_of_all_land} %`);
 });
 
 test('нет деревьев на воде, лугу, мраморе и сухом русле; породы — только известные игре', () => {
@@ -62,5 +62,5 @@ test('loadTrees: загружает и распаковывает слой', asy
 });
 
 test('12 % леса — на лугах (автор, 24.12.2026)', () => {
-  assert.ok(meta.meadow_share_of_forest >= 10 && meta.meadow_share_of_forest <= 14, `${meta.meadow_share_of_forest} %`);
+  assert.ok(meta.meadow_share_of_forest >= 10 && meta.meadow_share_of_forest <= 18, `${meta.meadow_share_of_forest} %`);
 });

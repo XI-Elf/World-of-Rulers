@@ -14,14 +14,14 @@
   "pine"
  ],
  "target_share": 0.343,
- "forest_share": 34.2,
- "share_of_all_land": 34.2,
- "meadow_share_of_forest": 11.9,
- "forest_hexes": 2048490,
+ "forest_share": 27.3,
+ "share_of_all_land": 27.3,
+ "meadow_share_of_forest": 14.9,
+ "forest_hexes": 1636832,
  "land_hexes": 5990807,
- "lone_trees": 243154,
+ "lone_trees": 289459,
  "share_by_surface": {
-  "plain": 71.2,
+  "plain": 54.3,
   "meadow": 16.1,
   "steppe": 0.1,
   "marsh": 0,
@@ -44,27 +44,27 @@
   "bank:sand": 0
  },
  "species_share": {
-  "pine": 36,
-  "birch": 12.2,
-  "oak": 51.8
+  "pine": 37.3,
+  "birch": 12.4,
+  "oak": 50.3
  },
  "stage_share": [
-  7.2,
-  11.9,
-  18.1,
-  26.8,
-  21.7,
-  10.8,
-  3.5
+  8,
+  12.5,
+  18.3,
+  26.3,
+  21.1,
+  10.4,
+  3.4
  ],
  "community_share": {
-  "bor": 3.7,
-  "sugrudok": 53.6,
-  "subor": 20.4,
-  "dubrava": 17.9,
-  "floodplain": 1.1,
-  "ravine": 0,
-  "beech": 3.3,
+  "bor": 4.6,
+  "sugrudok": 53.1,
+  "subor": 21.3,
+  "dubrava": 16.9,
+  "floodplain": 1,
+  "ravine": 0.1,
+  "beech": 3.1,
   "montane": 0
  },
  "generated": "2026-12-24",
