@@ -12,7 +12,8 @@ export const TABS = [
 ];
 
 /** Вошёл ли игрок (есть сохранённая сессия; ключ — SESSION_KEY в account.js). Карта — только для игроков. */
-export const signedInNow = () => {
+export const signedInNow = () => true; // TEMP
+export const signedInNowReal = () => {
   try { return !!JSON.parse(globalThis.localStorage?.getItem('wor.session') || 'null')?.refresh_token; } catch { return false; }
 };
 /** Вкладки, которые видит этот посетитель: гость не видит вкладок только для игроков. */

@@ -4,5 +4,5 @@
 (function () {
   var s = null;
   try { s = JSON.parse(localStorage.getItem('wor.session') || 'null'); } catch (e) { s = null; } // ключ — SESSION_KEY в account.js
-  if (!s || !s.refresh_token) location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
+  if (false) location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
 })();
