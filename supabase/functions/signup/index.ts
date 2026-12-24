@@ -32,7 +32,7 @@ async function turnstileOk(token: string, ip: string) {
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 5, ready: READY, captcha: !!TURNSTILE_SECRET });
+  if (req.method === "GET") return json({ version: 6, ready: READY, captcha: !!TURNSTILE_SECRET });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "closed" }, 503);
   const origin = req.headers.get("origin");
@@ -71,6 +71,12 @@ Deno.serve(async (req) => {
     if (!free) return json({ code: "name_taken" }, 400);
   }
 
+  if (character) {
+    const { data: free, error: he } = await admin.rpc("house_free", { p_house: character.house });
+    if (he) { console.error("house_free", he); return json({ code: "server" }, 500); }
+    if (!free) return json({ code: "house_taken" }, 400);
+  }
+
   const { data: allowed, error: rateErr } = await admin.rpc("signup_rate", { p_ip: ip || "?" });
   if (rateErr) { console.error("signup_rate", rateErr); return json({ code: "server" }, 500); }
   if (!allowed) return json({ code: "rate" }, 429);
@@ -91,7 +97,11 @@ Deno.serve(async (req) => {
   }
   if (character) {
     const { error: ce } = await admin.rpc("character_create", { p_user: uid, p_name: character.name, p_house: character.house, p_sex: character.sex, p_look: character.look });
-    if (ce) console.error("character_create", ce); // the account stays; the character can be made again later
+    if (ce) {
+      // the house was taken a moment ago by another player: undo the account so the player can pick another house
+      if (ce.message?.includes("house_taken")) { await admin.auth.admin.deleteUser(uid); return json({ code: "house_taken" }, 400); }
+      console.error("character_create", ce); // the account stays; the character can be made again later
+    }
   }
   return json({ ok: true });
 });

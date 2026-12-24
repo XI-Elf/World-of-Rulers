@@ -43,3 +43,13 @@ test('the rename screen has its texts in three languages', async () => {
   const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
   for (const lang of ['en', 'uk', 'ru']) for (const k of ['acc.rename.h', 'acc.rename.p', 'acc.rename.settlement', 'acc.rename.btn', 'acc.rename.done']) assert.ok(ACCOUNT_STRINGS[lang][k], `${lang} ${k}`);
 });
+
+test('house names are unique between players: database, signup and texts', async () => {
+  const sql = fs.readFileSync(new URL('../supabase/migrations/0008_unique_house.sql', import.meta.url), 'utf8');
+  assert.match(sql, /lower\(c\.house\) = lower\(btrim\(p_house\)\)/);
+  assert.match(sql, /rename_fail\('house_taken'\)/);
+  const signup = fs.readFileSync(new URL('../supabase/functions/signup/index.ts', import.meta.url), 'utf8');
+  assert.ok(signup.includes('"house_free"') && signup.includes('code: "house_taken"'));
+  const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
+  for (const lang of ['en', 'uk', 'ru']) assert.ok(ACCOUNT_STRINGS[lang]['acc.err.house_taken'], lang);
+});
