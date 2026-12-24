@@ -11,6 +11,7 @@
 // Модуль страницы экспортирует default async function mount({ signal, hidden }). signal отменяется,
 // когда игрок уходит из раздела: им страница снимает подписки на window/document и язык (i18n.onLangChange).
 import { DOC_FILE, GATED, SELF_ROUTED, SHARED_SCRIPTS, docOf } from './routes.js';
+import { BUILD } from './buildinfo.js';
 
 const live = typeof document !== 'undefined';
 const SESSION_KEY = 'wor.session'; // как в js/account.js и js/gate.js
@@ -19,6 +20,7 @@ let navSeq = 0;
 let cur = null; // { doc, nodes, scope } — открытый раздел (кроме карты)
 let map = null; // { nodes, ready: Promise<{show, hide}> } — карта, живая с первого открытия
 let mapStale = false; // игрок вышел: карту прежнего входа не показываем, следующий заход — с загрузкой
+let newBuild = false; // вышла новая версия сайта: следующий переход — обычной загрузкой, с новыми файлами
 const templates = new Map();
 
 const signedIn = () => true; // TEMP для проверки на тестовой версии
@@ -157,15 +159,18 @@ export async function navigate(href, { replace = false } = {}) {
   if (url.origin !== location.origin) { location.assign(url.href); return; }
   let doc = docOf(url.pathname);
   if (doc && GATED.has(doc) && !signedIn()) { url = gateUrl(url); doc = 'index'; }
-  if (!doc || (mapStale && GATED.has(doc))) { location.assign(url.href); return; }
-  const seq = ++navSeq;
+  if (!doc || newBuild || (mapStale && GATED.has(doc))) { location.assign(url.href); return; }
+  const seq = ++navSeq, t0 = performance.now();
   let tpl;
   try { tpl = await template(doc); } catch { location.assign(url.href); return; }
   if (seq !== navSeq) return;
   if (replace || url.href === location.href) history.replaceState(null, '', url.href);
   else history.pushState(null, '', url.href);
   await swap(doc, tpl, url, seq);
-  if (seq === navSeq && !url.hash) scrollTo(0, 0);
+  if (seq !== navSeq) return;
+  if (!url.hash) scrollTo(0, 0);
+  // для замеров (/map?debug, js/terrain/terrain.js): от нажатия до первого кадра нового раздела
+  requestAnimationFrame(() => { globalThis.__lastNav = { doc, ms: Math.round(performance.now() - t0) }; });
 }
 
 // ---------- заранее: разметка и модули разделов, карта в фоне ----------
@@ -185,6 +190,16 @@ function warm() {
     }
   }
   if (!map && canPreloadMap()) template('map').then((tpl) => { if (!map && canPreloadMap()) createMap(tpl, true); }).catch(() => {});
+}
+
+// ---------- файлы на устройстве (sw.js) ----------
+function registerWorker() {
+  const sw = navigator.serviceWorker;
+  if (!sw) return;
+  if (BUILD === 'dev') { sw.getRegistration().then((r) => r?.unregister()).catch(() => {}); return; } // без номера выкладки — без кеша
+  const had = !!sw.controller;
+  sw.addEventListener('controllerchange', () => { if (had) newBuild = true; });
+  sw.register('/sw.js').catch((e) => console.warn('Кеш файлов на устройстве не включился:', e));
 }
 
 // ---------- запуск ----------
@@ -223,7 +238,7 @@ function start() {
   addEventListener('popstate', onPopState);
   addEventListener('storage', (e) => { if (e.key === SESSION_KEY && !e.newValue) mapStale = !!map; });
   import('./account.js').then(({ account }) => account.onChange((s) => { if (!s && map) mapStale = true; })).catch(() => {});
-  const go = () => setTimeout(() => later(warm), 1000); // сначала — сама страница и её картинки
+  const go = () => setTimeout(() => { later(warm); later(registerWorker); }, 1000); // сначала — сама страница и её картинки
   if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
 }
 

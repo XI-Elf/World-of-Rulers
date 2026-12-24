@@ -6,6 +6,7 @@
 import { rasterizeCells, decodeElevation, HexStore, Elevation } from './hexstore.js';
 import { VisualFields, WaterGeometry, NX2, NY2 } from './fields.js';
 import { decodeBaked, elevationKey, gunzip } from './baked.js';
+import { BUILD } from '../buildinfo.js';
 
 const FIELDS = ['h2', 'wd', 'light', 'sdf', 'fracA', 'fracB'];
 
@@ -22,6 +23,41 @@ async function loadBaked(base, w, h, surface) {
   } catch { return null; }
 }
 
+// Высоты и освещение (h2, light) — самая долгая часть расчёта (секунды на телефоне). Посчитанные,
+// они хранятся на устройстве (IndexedDB) до следующей выкладки: ключ — номер выкладки (код расчёта)
+// и отпечатки готовых полей. Без номера выкладки (BUILD = 'dev') и без IndexedDB — всегда расчёт.
+const DB = 'wor-terrain', STORE = 'fields';
+function openDb() {
+  return new Promise((ok, no) => {
+    if (!globalThis.indexedDB) { no(new Error('нет IndexedDB')); return; }
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+}
+async function readSaved(key) {
+  const db = await openDb();
+  try {
+    return await new Promise((ok, no) => { const q = db.transaction(STORE).objectStore(STORE).get(key); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); });
+  } finally { db.close(); }
+}
+/** Запись на устройство, если идёт (фоновый поток дожидается её, прежде чем закрыться). */
+let saving = Promise.resolve();
+export const savingDone = () => saving;
+
+/** Сохраняет поля под ключом; прежние (другой выкладки) удаляются. */
+async function save(key, value) {
+  const db = await openDb();
+  try {
+    await new Promise((ok, no) => {
+      const tx = db.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
+      st.clear(); st.put(value, key);
+      tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+    });
+  } finally { db.close(); }
+}
+
 /** {w, h} — размер сетки гексов, surface — отпечаток поверхности. Возвращает массивы для передачи в основной поток. */
 export async function buildTerrainData({ w, h, base = '', surface = null }) {
   const t0 = performance.now();
@@ -35,9 +71,17 @@ export async function buildTerrainData({ w, h, base = '', surface = null }) {
       const store = new HexStore({ w, h, cells: b.cells, elevation, seed: baked.meta.seed });
       const fields = new VisualFields(store, null);
       Object.assign(fields, { sdf: b.sdf, wd: b.wd, fracA: b.fracA, fracB: b.fracB });
-      fields.heights(0, 0, NX2, NY2);
-      fields.lighting(0, 0, NX2, NY2);
-      return pack(w, h, baked.meta.seed, b.cells, meta, elevation, fields, t0, true);
+      const key = BUILD !== 'dev' && `${BUILD}|${baked.meta.surface}|${baked.meta.elevation}|${w}x${h}`;
+      const hit = key ? await readSaved(key).catch(() => null) : null;
+      const fits = hit && hit.h2?.length === fields.h2.length && hit.light?.length === fields.light.length;
+      if (fits) Object.assign(fields, { h2: hit.h2, light: hit.light });
+      else {
+        fields.heights(0, 0, NX2, NY2);
+        fields.lighting(0, 0, NX2, NY2);
+        // копии: сами массивы сейчас уйдут в основной поток (worker.js передаёт их без копирования)
+        if (key) saving = save(key, { h2: fields.h2.slice(), light: fields.light.slice() }).catch(() => {});
+      }
+      return { ...pack(w, h, baked.meta.seed, b.cells, meta, elevation, fields, t0, true), saved: !!fits };
     } catch (e) { console.warn('Готовые поля ландшафта не подошли, считаю заново:', e); }
   }
   const fc = await getJSON(`${base}/data/surface.geojson`);

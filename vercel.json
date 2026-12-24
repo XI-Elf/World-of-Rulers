@@ -1,4 +1,6 @@
 {
+  "buildCommand": "node tools/stamp_build.mjs",
+  "outputDirectory": ".",
   "rewrites": [
     { "source": "/map", "destination": "/map.html" },
     { "source": "/map/:path*", "destination": "/cell.html" },
