@@ -253,3 +253,29 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .enc-pop-x { position:absolute; top:8px; right:8px; width:34px; height:34px; padding:0; border-radius:50%; border:1px solid rgba(255,255,255,.2); background:rgba(0,0,0,.25); color:#e8e2d4; font-size:22px; line-height:1; }
 .enc-pop-more { display:block; text-align:center; padding:10px; border-radius:8px; text-decoration:none; color:#f3eee2 !important;
   font:600 15px/1.25 Georgia, 'Times New Roman', serif; background:#5a2a22 linear-gradient(#6b332a, #4a221c); }
+/* ---------- начало игры на карте: подсказки «Первые шаги» и приветственное письмо (js/firststeps.js) ---------- */
+.fs-box { position:absolute; left:12px; bottom:40px; z-index:20; width:min(360px, calc(100% - 80px)); padding:12px 14px; border-radius:8px;
+  background:rgba(40,34,28,.94); color:#f3eee2; box-shadow:0 2px 12px rgba(0,0,0,.45); font:14px/1.45 system-ui, sans-serif; }
+.fs-box[hidden], .fs-pill[hidden], .fs-letter-wrap[hidden] { display:none; }
+.fs-box header { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px; }
+.fs-box header b { font:600 16px/1.2 Georgia, 'Times New Roman', serif; }
+.fs-box header span { color:#b9b2a3; font-size:12px; font-variant-numeric:tabular-nums; }
+.fs-box p { margin:0 0 10px; }
+.fs-row { display:flex; gap:8px; }
+.fs-btn { padding:6px 14px; border:0; border-radius:5px; background:#4a86d4; color:#fff; font:14px system-ui, sans-serif; cursor:pointer; }
+.fs-btn:hover { background:#5a96e4; }
+.fs-ghost { background:rgba(255,255,255,.12); }
+.fs-ghost:hover { background:rgba(255,255,255,.2); }
+.fs-pill { position:absolute; left:12px; bottom:40px; z-index:20; padding:6px 12px; border:0; border-radius:16px; background:rgba(40,34,28,.9); color:#f3eee2;
+  font:600 13px system-ui, sans-serif; box-shadow:0 1px 6px rgba(0,0,0,.4); cursor:pointer; }
+.fs-letter-wrap { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.55); }
+.fs-letter { width:min(520px, 100%); max-height:calc(100% - 32px); overflow:auto; padding:22px 24px; border-radius:8px; color:#2b2721;
+  background:#f3eee2; box-shadow:0 6px 30px rgba(0,0,0,.5); font:15px/1.5 system-ui, sans-serif; }
+.fs-letter h2 { margin:0 0 10px; font:600 22px/1.2 Georgia, 'Times New Roman', serif; color:#2b2721; letter-spacing:0; }
+.fs-letter .fs-from { margin:0 0 4px; color:#6b6254; font-size:13px; }
+.fs-letter p { margin:0 0 10px; }
+.fs-letter a { color:#2a64b0; }
+@media (max-width:760px) {
+  .fs-box { left:8px; right:8px; bottom:8px; width:auto; }
+  .fs-pill { left:8px; bottom:8px; }
+}
