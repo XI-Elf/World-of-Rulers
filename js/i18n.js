@@ -296,8 +296,12 @@ export function named(prefix, keys) {
 }
 
 const listeners = new Set();
-/** Вызвать fn после каждой смены языка. */
-export const onLangChange = (fn) => listeners.add(fn);
+/** Вызвать fn после каждой смены языка; signal (AbortSignal страницы) снимает подписку, когда игрок уходит со страницы. */
+export function onLangChange(fn, signal) {
+  if (signal?.aborted) return;
+  listeners.add(fn);
+  signal?.addEventListener('abort', () => listeners.delete(fn), { once: true });
+}
 
 export function setLang(code) {
   if (!LANGS.some((l) => l.code === code) || code === lang) return;
@@ -322,9 +326,13 @@ export function applyStatic(root = document) {
 
 /**
  * Переключатель языка на слове «World» в названии: каждая кнопка [data-lang-switch]
- * открывает список EN / UK / RU под собой.
+ * открывает список EN / UK / RU под собой. Один обработчик на документ: кнопки, которые
+ * появятся позже (переходы между разделами без перезагрузки, js/router.js), работают сами.
  */
+let langSwitchOn = false;
 export function mountLangSwitch() {
+  if (langSwitchOn) return;
+  langSwitchOn = true;
   let menu = null, owner = null;
   const close = () => {
     if (!menu) return;
@@ -351,16 +359,15 @@ export function mountLangSwitch() {
     });
     (menu.querySelector('[aria-checked="true"]') || menu.firstChild).focus({ preventScroll: true });
   };
-  for (const btn of document.querySelectorAll('[data-lang-switch]')) {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      if (owner === btn) close(); else openFor(btn);
-    });
-  }
-  document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) close(); });
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('[data-lang-switch]');
+    if (btn) { e.preventDefault(); if (owner === btn) close(); else openFor(btn); return; }
+    if (menu && !menu.contains(e.target)) close();
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   addEventListener('resize', close);
   addEventListener('scroll', close, true);
+  addEventListener('wor:navigate', close); // переход в другой раздел
 }
 
 /** Начальная настройка страницы: язык разметки, статичные строки, переключатель. */

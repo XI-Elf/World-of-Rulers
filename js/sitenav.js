@@ -6,6 +6,7 @@
 // языка на слове «World» уже была на месте, когда страница вызывает initPage().
 import { TABS, activeTab } from './navstrings.js';
 import { t, getLang, locale, onLangChange } from './i18n.js';
+import { navigate } from './router.js';
 
 const ICON = {
   map: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/><path d="M12 6.5l1.2 4.3L17.5 12l-4.3 1.2L12 17.5l-1.2-4.3L6.5 12l4.3-1.2z" fill="currentColor" stroke="none" opacity=".55"/>',
@@ -78,7 +79,7 @@ function mountSearch(nav) {
       e.preventDefault();
       if (hits.length) { sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; draw(); }
     } else if (e.key === 'Enter' && hits[sel]) {
-      e.preventDefault(); location.assign(hits[sel].href);
+      e.preventDefault(); close(); navigate(hits[sel].href);
     } else if (e.key === 'Escape') { close(); btn.focus(); }
   });
   document.addEventListener('click', (e) => { if (!pop.hidden && !nav.querySelector('.sn-search').contains(e.target)) close(); });
@@ -87,6 +88,14 @@ function mountSearch(nav) {
 
 const nav = build();
 mountSearch(nav);
+// переход в другой раздел без перезагрузки (js/router.js): отметить вкладку раздела
+addEventListener('wor:navigate', () => {
+  const here = activeTab(location.pathname);
+  for (const a of nav.querySelectorAll('.sn-tab')) {
+    if (a.getAttribute('href') === TABS.find((x) => x.key === here)?.href) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+});
 tick(nav);
 setTimeout(function loop() { tick(nav); setTimeout(loop, 1000 - (Date.now() % 1000)); }, 1000 - (Date.now() % 1000));
 onLangChange(() => tick(nav));

@@ -18,11 +18,17 @@ import { drawTopo } from './topomap.js';
 import { ownerOf, influenceOf, whyNot } from './settlements.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
+import { navigate } from './router.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
+
+// Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
+// signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
+// Тело функции нарочно без лишнего отступа — так правки других задач в этом файле не конфликтуют.
+export default async function mount({ signal } = {}) {
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
-const open = (path) => location.assign(path); // новая страница, та же вкладка
+const open = (path) => navigate(path); // другая клетка: без перезагрузки (js/router.js)
 const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#977f76', basalt: '#3d3c3d', limestone: '#dbc2a2', sandstone: '#c27647', marble: '#e7e7ea', clay: '#b6552f', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
 // побережье и берег своих рисунков не имеют: выглядят как их поверхность (равнина, луг, степь…)
 // побережье и берег — своим рисунком; пока его нет (AWAITED в js/textures.js) — рисунком своей поверхности
@@ -45,7 +51,7 @@ try {
   if (raw.includes('/')) throw new CoordError('Лишние части в адресе клетки.', 'format', 'extra');
   cell = parseCode(raw);
   if (cell.canonical !== raw) history.replaceState(null, '', `/map/${cell.canonical}`);
-} catch (e) { showError(raw, e); onLangChange(() => showError(raw, e)); }
+} catch (e) { showError(raw, e); onLangChange(() => showError(raw, e), signal); }
 
 const stars = (q) => `<div class="stars" style="--q:${q}" title="${t('stars', { q })}">${'<span>★</span>'.repeat(5)}</div>`;
 const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</span>`;
@@ -330,7 +336,7 @@ if (cell) {
     document.querySelector('.field-svg')?.setAttribute('aria-label', t('field.aria'));
     $('copy').textContent = t('copy');
     $('dist-out').innerHTML = '';
-  });
+  }, signal);
 
   // телефон: вкладки под полем переключают, какой блок показан (на широком экране видны все)
   // выбранная вкладка помнится в пределах вкладки браузера: переход на соседнюю клетку
@@ -379,5 +385,6 @@ if (cell) {
     e.preventDefault();
     const n = neighbor(x, y, k);
     try { open(fieldPath(n.x, n.y)); } catch { /* вне формата */ }
-  });
+  }, { signal });
+}
 }

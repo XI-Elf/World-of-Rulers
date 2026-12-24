@@ -4,6 +4,11 @@ import './encsections.js'; // подпись «Карта» для кнопки 
 import { t, initPage, onLangChange } from './i18n.js';
 import { renderRating } from './rating.js';
 
+// Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
+// signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
+// Тело функции нарочно без лишнего отступа — так правки других задач в этом файле не конфликтуют.
+export default async function mount({ signal } = {}) {
+
 initPage();
 
 const root = document.getElementById('page');
@@ -15,5 +20,6 @@ function render() {
   root.innerHTML = `<h1 class="enc-h">${t(`nav.${page}`)}</h1><p class="enc-empty">${t('page.empty')}</p>`;
 }
 
-onLangChange(render);
+onLangChange(render, signal);
 render();
+}

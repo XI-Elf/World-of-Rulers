@@ -1,0 +1,33 @@
+// Какой страницей (HTML-файлом) открывается адрес сайта: то же, что rewrites в vercel.json.
+// Нужен js/router.js — переходам между разделами без перезагрузки.
+
+/** Файлы страниц; ключ — «документ», в котором живёт раздел. */
+export const DOC_FILE = {
+  index: '/index.html',
+  map: '/map.html',
+  cell: '/cell.html',
+  encyclopedia: '/encyclopedia.html',
+  forum: '/forum.html',
+  section: '/section.html',
+};
+
+/** Только для вошедших игроков (как js/gate.js). */
+export const GATED = new Set(['map', 'cell']);
+
+/** Страницы, которые сами ведут свои адреса внутри раздела (history + popstate). */
+export const SELF_ROUTED = new Set(['index', 'forum', 'encyclopedia']);
+
+/** Общие модули: грузятся один раз за заход на сайт и не перезапускаются при переходах. */
+export const SHARED_SCRIPTS = ['/js/sitenav.js', '/js/presence.js', '/js/router.js'];
+
+/** Документ для адреса (pathname) или null, если адрес не страница сайта. */
+export function docOf(pathname) {
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (p === '/' || p === '/register' || p === '/forgot' || p === '/index.html') return 'index';
+  if (p === '/map' || p === '/map.html') return 'map';
+  if (p.startsWith('/map/') || p === '/cell.html') return 'cell';
+  if (p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html') return 'encyclopedia';
+  if (p === '/forum' || p.startsWith('/forum/') || p === '/forum.html') return 'forum';
+  if (p === '/rating' || p === '/armorial' || p === '/section.html') return 'section';
+  return null;
+}

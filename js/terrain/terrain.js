@@ -28,7 +28,7 @@ function status(text) {
   if (!DEBUG) return;
   if (text != null) statusText = text;
   let el = document.getElementById('terrain-status');
-  if (!el) { el = Object.assign(document.createElement('pre'), { id: 'terrain-status' }); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;background:#fffd;padding:4px 6px;font:11px monospace;max-width:70%;white-space:pre-wrap;pointer-events:none'; document.querySelector('main').append(el); }
+  if (!el) { el = Object.assign(document.createElement('pre'), { id: 'terrain-status' }); el.style.cssText = 'position:absolute;left:8px;top:8px;z-index:5;background:#fffd;padding:4px 6px;font:11px monospace;max-width:70%;white-space:pre-wrap;pointer-events:none'; (document.getElementById('map')?.parentNode || document.body).append(el); }
   el.textContent = statusText + meter;
 }
 // ?debug: сколько загружено с сервера и как часто обновляется экран (для замеров скорости)
