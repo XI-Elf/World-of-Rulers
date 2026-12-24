@@ -242,3 +242,14 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .rt-name i { font-weight:400; color:#c9a55c; }
 .rt-name > span { color:#b9b2a3; font-size:14px; }
 .rt-mine td { background:#3a2c22; }
+/* окно со статьёй энциклопедии по «[…]» на странице клетки (js/encpopup.js) */
+.enc-pop { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.55); }
+.enc-pop-card { position:relative; width:min(460px, 100%); max-height:calc(100vh - 32px); overflow:auto; padding:16px 18px 18px; border-radius:12px;
+  background:#2b2620; border:1px solid #4a4136; box-shadow:0 8px 32px rgba(0,0,0,.6); color:#e8e2d4; font:15px/1.45 system-ui, sans-serif; }
+.enc-pop-card h2 { margin:0 36px 10px 0; color:#f3eee2; font:600 20px/1.25 Georgia, 'Times New Roman', serif; }
+.enc-pop-card p { margin:10px 0 12px; }
+.enc-pop-pic { display:block; width:100%; aspect-ratio:3 / 2; object-fit:cover; border-radius:8px; border:1px solid rgba(255,255,255,.15); }
+.enc-pop-pic.contain { object-fit:contain; background:rgba(0,0,0,.2); }
+.enc-pop-x { position:absolute; top:8px; right:8px; width:34px; height:34px; padding:0; border-radius:50%; border:1px solid rgba(255,255,255,.2); background:rgba(0,0,0,.25); color:#e8e2d4; font-size:22px; line-height:1; }
+.enc-pop-more { display:block; text-align:center; padding:10px; border-radius:8px; text-decoration:none; color:#f3eee2 !important;
+  font:600 15px/1.25 Georgia, 'Times New Roman', serif; background:#5a2a22 linear-gradient(#6b332a, #4a221c); }
