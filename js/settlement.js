@@ -112,7 +112,8 @@ function depositRow(d) {
     : ROCK_THUMB[d.rock] ? `<img class="stl-thumb" src="/field-photos/thumb/${d.rock}.webp" alt="" loading="lazy">`
       : `<span class="stl-thumb stl-swatch" style="background:${SWATCH[d.rock] || '#5b5244'}" aria-hidden="true"></span>`;
   const name = t(`stl.origin.${d.origin}`) === `stl.origin.${d.origin}` ? d.origin : t(`stl.origin.${d.origin}`);
-  return `<li class="stl-item">${pic}<div><b>${esc(name)}</b>
+  const url = ROCK_THUMB[d.rock] ? encUrl(d.rock) : null; // горы и карьеры пород — статьи энциклопедии
+  return `<li class="stl-item">${pic}<div><b>${url ? `<a href="${url}">${esc(name)}</a>` : esc(name)}</b>
     <p>${d.resources.map((r) => esc(RESOURCE_NAMES[r] ?? r)).join(', ')} <span class="dim" title="${t('stl.richness')}">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span> · ${t('stl.dep.row', { k: fmt(d.cells.length), cells: plural(d.cells.length, 'pl.cell') })}</p>${cellsList(d.cells)}</div></li>`;
 }
 function buildings() {
@@ -171,7 +172,7 @@ function render() {
   if (!s) { root.innerHTML = `<p class="stl-note">${t('stl.loading')}</p>`; return; }
   document.title = `${levelName()} ${s.name} — World of Rulers`;
   $('tb-back').href = `/map?at=${formatCode(s.x, s.y)}`;
-  const center = `${crumbs()}${route.view === 'overview' ? '' : header()}${navBar()}${VIEW_HTML[route.view]()}`;
+  const center = `${crumbs()}${route.view === 'overview' || route.view === 'edit' ? '' : header()}${navBar()}${VIEW_HTML[route.view]()}`;
   root.innerHTML = `<div class="stl-grid">${lordCard()}<div class="stl-main">${center}</div>${side()}</div>`;
   showTopo();
   if (route.view.startsWith('buildings') && !store().objects) countObjects(); // счётчики — на обеих вкладках
