@@ -9,6 +9,7 @@ export const START_CELLS = 1077; // 0,4 мили² / (√3/2 · (100/3 м)²)
 export const START_REACH = 24;   // дальше от центра клеток домена нет (радиус влияния хутора), инь
 export const COAST_REACH = 3;    // полоса моря у берега домена, шагов
 export const MIN_CENTRES = 48;   // между центрами поселений, инь
+export const MIN_RINGS = 2;      // наименьший домен: центр и два кольца клеток вокруг (19 клеток), все — свободная суша
 
 const ROW_H = Math.sqrt(3) / 2;
 const odd = (y) => ((y % 2) + 2) % 2;
@@ -39,11 +40,14 @@ export function outline(seed) {
 /**
  * Клетки начального домена. Растёт от центра по соседям, поэтому домен связный; считаются только
  * клетки суши, реки и озёра внутри входят сверх счёта, у берега добавляется полоса моря.
- * taken(x, y) — клетка чужого домена. Возвращает { land, water } или null, если суши не хватает.
+ * taken(x, y) — клетка чужого домена. Возвращает { land, water } или null, если основать нельзя.
+ * Домен растёт до 1077 клеток суши, сколько поместится; основать можно, если центр и два кольца
+ * клеток вокруг него — свободная суша (правило автора игры, 24.12.2026), иначе null.
  */
 export function rollDomain(ground, cx, cy, seed, taken = () => false) {
   const g0 = ground.at(cx, cy);
   if (g0 !== GROUND.GOOD || taken(cx, cy)) return null;
+  if (!ringsFree(ground, cx, cy, taken)) return null;
   const shape = outline(seed);
   const X0 = cx + 0.5 * odd(cy);
   const seen = new Set([`${cx},${cy}`]);
@@ -69,7 +73,6 @@ export function rollDomain(ground, cx, cy, seed, taken = () => false) {
       push([d / shape(Math.atan2((ny - cy) * ROW_H, nx + 0.5 * odd(ny) - X0)), nx, ny]);
     }
   }
-  if (land.length < START_CELLS) return null;
   // полоса моря у берега домена
   const water = [...inland], sea = new Set();
   let edge = land;
@@ -85,6 +88,26 @@ export function rollDomain(ground, cx, cy, seed, taken = () => false) {
   }
   return { land, water };
 }
+
+/** Клетки на расстоянии не больше n шагов от центра (центр первым). */
+export function ringCells(cx, cy, n = MIN_RINGS) {
+  const seen = new Set([`${cx},${cy}`]), out = [[cx, cy]];
+  let edge = out;
+  for (let i = 0; i < n; i++) {
+    const next = [];
+    for (const [x, y] of edge) for (const [dx, dy] of NB[odd(y)]) {
+      const k = `${x + dx},${y + dy}`;
+      if (seen.has(k)) continue;
+      seen.add(k); next.push([x + dx, y + dy]);
+    }
+    out.push(...next); edge = next;
+  }
+  return out;
+}
+
+/** Центр и два кольца вокруг — свободная суша: не море, не река или озеро, не чужой домен. */
+export const ringsFree = (ground, cx, cy, taken = () => false) =>
+  ringCells(cx, cy).every(([x, y]) => { const g = ground.at(x, y); return (g === GROUND.GOOD || g === GROUND.ROUGH) && !taken(x, y); });
 
 /** Клетки → отрезки рядов [y, x0, x1, вода 0/1]: коротко для базы и сети. */
 export function toRuns({ land, water }) {
