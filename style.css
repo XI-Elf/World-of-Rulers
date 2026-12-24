@@ -257,9 +257,9 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .fs-box { position:absolute; left:12px; bottom:40px; z-index:20; width:min(360px, calc(100% - 80px)); padding:12px 14px; border-radius:8px;
   background:rgba(40,34,28,.94); color:#f3eee2; box-shadow:0 2px 12px rgba(0,0,0,.45); font:14px/1.45 system-ui, sans-serif; }
 .fs-box[hidden], .fs-pill[hidden], .fs-letter-wrap[hidden] { display:none; }
-.fs-box header { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px; }
-.fs-box header b { font:600 16px/1.2 Georgia, 'Times New Roman', serif; }
-.fs-box header span { color:#b9b2a3; font-size:12px; font-variant-numeric:tabular-nums; }
+.fs-box .fs-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px; }
+.fs-box .fs-head b { font:600 16px/1.2 Georgia, 'Times New Roman', serif; }
+.fs-box .fs-head span { color:#b9b2a3; font-size:12px; font-variant-numeric:tabular-nums; }
 .fs-box p { margin:0 0 10px; }
 .fs-row { display:flex; gap:8px; }
 .fs-btn { padding:6px 14px; border:0; border-radius:5px; background:#4a86d4; color:#fff; font:14px system-ui, sans-serif; cursor:pointer; }

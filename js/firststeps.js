@@ -86,7 +86,7 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
  * Возвращает update(mine, uid, visible): вызвать после загрузки своих поселений и при показе/скрытии карты.
  */
 export function mountFirstSteps(root, getLord) {
-  const box = document.createElement('aside');
+  const box = document.createElement('div'); // не aside и не header: у них на сайте общие стили боковой панели
   box.className = 'fs-box'; box.hidden = true; box.setAttribute('aria-live', 'polite');
   const pill = document.createElement('button');
   pill.type = 'button'; pill.className = 'fs-pill'; pill.hidden = true;
@@ -117,7 +117,7 @@ export function mountFirstSteps(root, getLord) {
     pill.hidden = true;
     const key = p.hints[p.step], last = p.step >= p.hints.length - 1;
     const text = t(key, { name: `<b>${esc(mine[0]?.name ?? '')}</b>` });
-    box.innerHTML = `<header><b>${t('fs.h')}</b><span>${p.step + 1} / ${p.hints.length}</span></header><p>${text}</p>
+    box.innerHTML = `<div class="fs-head"><b>${t('fs.h')}</b><span>${p.step + 1} / ${p.hints.length}</span></div><p>${text}</p>
       <div class="fs-row">${p.stage === 'before'
         ? `${last ? '' : `<button type="button" class="fs-btn" data-fs="next">${t('fs.next')}</button>`}<button type="button" class="fs-btn fs-ghost" data-fs="hide">${t('fs.hide')}</button>`
         : `<button type="button" class="fs-btn" data-fs="${last ? 'done' : 'next'}">${last ? t('fs.ok') : t('fs.next')}</button>`}</div>`;
