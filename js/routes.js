@@ -9,13 +9,14 @@ export const DOC_FILE = {
   encyclopedia: '/encyclopedia.html',
   forum: '/forum.html',
   section: '/section.html',
+  settlement: '/settlement.html',
 };
 
 /** Только для вошедших игроков (как js/gate.js). */
-export const GATED = new Set(['map', 'cell']);
+export const GATED = new Set(['map', 'cell', 'settlement']);
 
 /** Страницы, которые сами ведут свои адреса внутри раздела (history + popstate). */
-export const SELF_ROUTED = new Set(['index', 'forum', 'encyclopedia']);
+export const SELF_ROUTED = new Set(['index', 'forum', 'encyclopedia', 'settlement']);
 
 /** Общие модули: грузятся один раз за заход на сайт и не перезапускаются при переходах. */
 export const SHARED_SCRIPTS = ['/js/sitenav.js', '/js/presence.js', '/js/router.js'];
@@ -29,5 +30,6 @@ export function docOf(pathname) {
   if (p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html') return 'encyclopedia';
   if (p === '/forum' || p.startsWith('/forum/') || p === '/forum.html') return 'forum';
   if (p === '/rating' || p === '/armorial' || p === '/section.html') return 'section';
+  if (p.startsWith('/settlement/') || p === '/settlement.html') return 'settlement';
   return null;
 }
