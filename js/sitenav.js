@@ -9,6 +9,7 @@ import { visibleTabs, activeTab, signedInNow } from './navstrings.js';
 // Гость не видит ссылок, ведущих туда, куда ему нельзя (карта, клетки): элементы с data-players скрыты (sitenav.css).
 document.documentElement.classList.toggle('wor-guest', !signedInNow());
 import { t, getLang, locale, onLangChange } from './i18n.js';
+import { navigate } from './router.js';
 
 const ICON = {
   map: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/><path d="M12 6.5l1.2 4.3L17.5 12l-4.3 1.2L12 17.5l-1.2-4.3L6.5 12l4.3-1.2z" fill="currentColor" stroke="none" opacity=".55"/>',
@@ -19,6 +20,9 @@ const ICON = {
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5" stroke-width="2.4"/>',
 };
 const svg = (key) => `<svg class="sn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICON[key]}</svg>`;
+
+/** Вкладки, которые видит этот посетитель (here — открытая). */
+const tabsHtml = (here) => visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-tip data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('');
 
 function build() {
   let nav = document.getElementById('sitenav');
@@ -32,7 +36,7 @@ function build() {
   nav.innerHTML = `
     <span class="sn-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="${t('lang.title')}">World</button> <a href="/">of Rulers</a></span>
     <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
-      ${visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-tip data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('')}
+      ${tabsHtml(here)}
     </nav>
     <div class="sn-search">
       <button type="button" class="sn-search-btn" aria-haspopup="dialog" aria-expanded="false" data-tip data-i18n-aria-label="search.title" aria-label="${t('search.title')}">${svg('search')}</button>
@@ -81,7 +85,7 @@ function mountSearch(nav) {
       e.preventDefault();
       if (hits.length) { sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; draw(); }
     } else if (e.key === 'Enter' && hits[sel]) {
-      e.preventDefault(); location.assign(hits[sel].href);
+      e.preventDefault(); close(); navigate(hits[sel].href);
     } else if (e.key === 'Escape') { close(); btn.focus(); }
   });
   document.addEventListener('click', (e) => { if (!pop.hidden && !nav.querySelector('.sn-search').contains(e.target)) close(); });
@@ -149,6 +153,18 @@ function mountTips() {
 const nav = build();
 mountTips();
 mountSearch(nav);
+// переход в другой раздел без перезагрузки (js/router.js): отметить вкладку раздела; после входа
+// или выхода — показать или спрятать вкладки только для игроков (как при загрузке страницы)
+addEventListener('wor:navigate', () => {
+  document.documentElement.classList.toggle('wor-guest', !signedInNow());
+  const here = activeTab(location.pathname), tabs = nav.querySelector('.sn-tabs');
+  const want = visibleTabs().map((x) => x.href).join(), have = [...tabs.querySelectorAll('.sn-tab')].map((a) => a.getAttribute('href')).join();
+  if (want !== have) { tabs.innerHTML = tabsHtml(here); return; }
+  for (const a of tabs.querySelectorAll('.sn-tab')) {
+    if (activeTab(a.getAttribute('href')) === here) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+});
 tick(nav);
 setTimeout(function loop() { tick(nav); setTimeout(loop, 1000 - (Date.now() % 1000)); }, 1000 - (Date.now() % 1000));
 onLangChange(() => tick(nav));

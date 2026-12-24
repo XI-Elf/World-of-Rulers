@@ -42,3 +42,4 @@ export function mountEncPopup(root) {
     open(href, item);
   });
 }
+addEventListener('wor:navigate', close); // переход в другой раздел (js/router.js)

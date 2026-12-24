@@ -1,6 +1,9 @@
-// Общая карта: /map. Клик по гексу открывает страницу клетки /map/<код> — новой страницей
-// в той же вкладке (js/cell.js). Ссылка «к общей карте» со страницы клетки ведёт на
+// Общая карта: /map. Клик по гексу открывает страницу клетки /map/<код> (js/cell.js) — без
+// перезагрузки (js/router.js). Ссылка «к общей карте» со страницы клетки ведёт на
 // /map?at=<код>: карта приближается к этой клетке и выделяет её.
+// Карта создаётся один раз за заход на сайт и живёт, пока игрок в других разделах (скрыта),
+// поэтому возвращение на неё мгновенное. Её же js/router.js заранее собирает в фоне (hidden),
+// пока игрок на стартовой странице, форуме или в энциклопедии.
 import { parseCode, formatCode, fieldPath, hexCenter, hexAt } from './coords.js';
 import { terrainOf, weather } from './cellinfo.js';
 import { MapView } from './mapview.js';
@@ -9,19 +12,25 @@ import { startTerrain, startTreeCells } from './terrain/terrain.js';
 import { t, initPage, onLangChange } from './i18n.js';
 import { loadTrees } from './trees.js';
 import { account } from './account.js';
+import { navigate } from './router.js';
 import { mySettlements, viewOf } from './mydomains.js';
 import './settlestrings.js';
+
+// Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
+/** hidden — собрать карту в фоне, не показывая; возвращает { show(url), hide() } для js/router.js. */
+export default async function mount({ hidden = false } = {}) {
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
 
 const AT_SCALE = 28; // пикселей на инь при возврате к клетке
-const open = (path) => location.assign(path);
+const open = (path) => navigate(path);
+let shown = !hidden;
+if (shown && location.pathname !== '/map') history.replaceState(null, '', '/map' + location.search);
 
-if (location.pathname !== '/map') history.replaceState(null, '', '/map' + location.search);
 const world = await loadWorld();
 const { props, grid, sfc, objects } = world;
 
-document.title = t('title.map'); // боковой панели сведений больше нет (решение автора игры, 2026-12-22)
+if (shown) document.title = t('title.map'); // боковой панели сведений больше нет (решение автора игры, 2026-12-22)
 
 const view = new MapView($('map'), { grid, surface: sfc, objects, relief: '/data/relief.png' });
 window.__view = view; // для замеров производительности
@@ -49,7 +58,7 @@ const loadSettlements = () => account.settlements.map().then((m) => {
   if (autoHome && mine.length) { autoHome = false; goHome(); }
 }).catch(() => { /* сервер недоступен — карта без доменов */ });
 loadSettlements();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadSettlements(); });
+document.addEventListener('visibilitychange', () => { if (shown && document.visibilityState === 'visible') loadSettlements(); });
 let lastHover = null;
 view.onHover = (f) => {
   lastHover = f;
@@ -64,13 +73,15 @@ const geoBtn = document.querySelector('[data-geology]');
 geoBtn.addEventListener('click', () => { const on = !view.showGeology; view.setGeology(on); geoBtn.classList.toggle('on', on); });
 
 // возврат со страницы клетки: /map?at=<код>
-let at = null;
-try { const a = new URLSearchParams(location.search).get('at'); if (a) at = parseCode(a); } catch { /* неверный код — просто общая карта */ }
-if (at) {
+const atOf = (search) => { try { const a = new URLSearchParams(search).get('at'); return a ? parseCode(a) : null; } catch { return null; /* неверный код — просто общая карта */ } };
+const goTo = (at) => {
   const c = hexCenter(at.x, at.y);
   view.setSelected({ x: at.x, y: at.y });
   view.flyTo(c.X, c.Y, AT_SCALE, true);
-} else if (matchMedia('(max-width:760px)').matches) {
+};
+const at = shown ? atOf(location.search) : null;
+if (at) goTo(at);
+else if (matchMedia('(max-width:760px)').matches) {
   // телефон: материк вытянут вширь, поэтому крупнее — по высоте экрана, с центра материка
   const h = $('map').clientHeight || innerHeight;
   view.flyTo(props.width_yin / 2, props.height_yin / 2, h / props.height_yin, true);
@@ -86,9 +97,9 @@ startTerrain(view, world).then((t) => {
 // телефон: в углу — погода и код клетки в центре экрана
 let hudKey = '';
 // смена языка: заголовок, подпись под курсором, подписи месторождений на карте
-onLangChange(() => { document.title = t('title.map'); view.onHover(lastHover); hudKey = ''; view.invalidate(true); });
+onLangChange(() => { if (shown) document.title = t('title.map'); view.onHover(lastHover); hudKey = ''; view.invalidate(true); });
 setInterval(() => {
-  if (!$('hud').offsetParent) return; // блок скрыт (на компьютере виден только код, под датой и временем)
+  if (!shown || !$('hud').offsetParent) return; // блок скрыт (на компьютере виден только код, под датой и временем)
   const h = hexAt(view.cam.x, view.cam.y), key = `${h.x},${h.y}`;
   if (key === hudKey) return;
   hudKey = key;
@@ -98,3 +109,17 @@ setInterval(() => {
   const c = hexCenter(h.x, h.y), a = world.surface.at(c.X, c.Y), w = weather(h.x, h.y, new Date(), a, terrainOf(a));
   $('hud-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
 }, 300);
+
+return {
+  /** Карту снова показали (url — адрес /map, возможно с ?at=<код>). */
+  show(url) {
+    shown = true;
+    document.title = t('title.map');
+    if (url.pathname !== '/map') history.replaceState(null, '', '/map' + url.search);
+    const a = atOf(url.search);
+    if (a) { autoHome = false; goTo(a); }
+    loadSettlements(); // за время в других разделах могли основать поселения
+  },
+  hide() { shown = false; view.onHover(null); },
+};
+}

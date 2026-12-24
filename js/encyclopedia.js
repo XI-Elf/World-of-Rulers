@@ -7,6 +7,11 @@ import { TREE, parsePath, firstSentence } from './enctree.js';
 import { esc } from './common.js';
 import { t, initPage, onLangChange } from './i18n.js';
 
+// Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
+// signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
+// Тело функции нарочно без лишнего отступа — так правки других задач в этом файле не конфликтуют.
+export default async function mount({ signal } = {}) {
+
 initPage();
 
 const root = document.getElementById('enc');
@@ -60,6 +65,7 @@ root.addEventListener('click', (e) => {
   render();
   scrollTo(0, 0);
 });
-addEventListener('popstate', render);
-onLangChange(render);
+addEventListener('popstate', render, { signal });
+onLangChange(render, signal);
 render();
+}
