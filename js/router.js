@@ -96,11 +96,15 @@ function createMap(tpl, hidden) {
   document.body.append(...nodes);
   map = { nodes, hidden: false };
   if (hidden) {
+    // размер — как будет на странице карты: под полосой вкладок (компьютер) или узкой полосой (телефон, 48 px),
+    // чтобы при показе карта не перерисовывалась из-за смены размера
+    const sn = document.getElementById('sitenav');
+    const top = sn && sn.offsetHeight ? Math.round(sn.getBoundingClientRect().bottom) : matchMedia('(max-width:760px)').matches ? 48 : 0;
     map.hidden = true;
     for (const n of nodes) {
       n.dataset.routerStyle = n.getAttribute('style') ?? '';
       n.style.cssText = n.tagName === 'MAIN'
-        ? `position:fixed;left:0;top:0;width:${innerWidth}px;height:${innerHeight}px;flex:none;visibility:hidden;pointer-events:none;z-index:-1`
+        ? `position:fixed;left:0;top:${top}px;width:${innerWidth}px;height:${innerHeight - top}px;flex:none;visibility:hidden;pointer-events:none;z-index:-1`
         : 'display:none';
     }
   }

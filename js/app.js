@@ -119,7 +119,6 @@ return {
     const a = atOf(url.search);
     if (a) { autoHome = false; goTo(a); }
     loadSettlements(); // за время в других разделах могли основать поселения
-    view.invalidate(true);
   },
   hide() { shown = false; view.onHover(null); },
 };
