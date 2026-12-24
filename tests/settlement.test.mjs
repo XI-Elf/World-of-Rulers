@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { GROUND, START_CELLS, START_REACH, MIN_CENTRES, makeGround, centreDistance, rollDomain, toRuns } from '../supabase/functions/_shared/domainshape.js';
+import { GROUND, START_CELLS, START_REACH, MIN_CENTRES, makeGround, centreDistance, rollDomain, toRuns, ringCells, ringsFree } from '../supabase/functions/_shared/domainshape.js';
 import { groundBytes, groundCode } from '../js/ground.js';
 import { gridSize } from '../js/mapcheck.js';
 import { Surface } from '../js/surface.js';
@@ -50,8 +50,9 @@ test('начальный домен: 1077 клеток суши, связный,
     const d = rollDomain(ground, x, y, i);
     if (!d) continue;
     rolled++;
-    assert.equal(d.land.length, START_CELLS);
+    assert.ok(d.land.length >= 19 && d.land.length <= START_CELLS);
     assert.deepEqual(d.land[0], [x, y]);
+    for (const c of ringCells(x, y)) assert.ok(d.land.some((l) => l[0] === c[0] && l[1] === c[1]), `кольца ${c}`);
     for (const [a, b] of d.land) { assert.ok(centreDistance(a, b, x, y) <= START_REACH); assert.ok([GROUND.GOOD, GROUND.ROUGH].includes(ground.at(a, b))); }
     for (const [a, b] of d.water) assert.ok([GROUND.SEA, GROUND.INLAND].includes(ground.at(a, b)));
     const all = [...d.land, ...d.water];
@@ -76,6 +77,24 @@ test('домен не заходит на чужие клетки, а без м�
   assert.equal(rollDomain(flat(), 200, 200, 3, (x) => x > 201 || x < 195), null);
   assert.equal(rollDomain(flat(GROUND.ROUGH), 200, 200, 3), null);
   assert.equal(rollDomain(flat(), 200, 200, 3, () => true), null);
+});
+
+test('наименьший домен: центр и два кольца клеток вокруг (24.12.2026)', () => {
+  assert.equal(ringCells(200, 200).length, 19);
+  assert.equal(ringCells(201, 201).length, 19);
+  // свободной суши ровно на два кольца: домен из 19 клеток
+  const ring = new Set(ringCells(200, 200).map(String));
+  const d = rollDomain(flat(), 200, 200, 3, (x, y) => !ring.has(`${x},${y}`));
+  assert.equal(d.land.length, 19);
+  // большой домен, если места хватает, как раньше — 1077 клеток
+  assert.equal(rollDomain(flat(), 200, 200, 3).land.length, START_CELLS);
+  // одна занятая клетка во втором кольце — основать нельзя
+  const [bx, by] = ringCells(200, 200)[18];
+  assert.equal(ringsFree(flat(), 200, 200, (x, y) => x === bx && y === by), false);
+  assert.equal(rollDomain(flat(), 200, 200, 3, (x, y) => x === bx && y === by), null);
+  // море в кольце — тоже нельзя
+  const sea = { ...flat(), at: (x, y) => (x === bx && y === by ? GROUND.SEA : GROUND.GOOD) };
+  assert.equal(rollDomain(sea, 200, 200, 3), null);
 });
 
 test('отрезки рядов и контур описывают те же клетки', () => {
