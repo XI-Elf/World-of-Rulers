@@ -56,6 +56,16 @@
 .sn-tip[hidden] { display:none; }
 .sitenav [data-tip], .topbar .tb-btn { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 
+/* меню лорда: имя и дом слева, роза ветров справа (к лорду на карте) */
+.um-head { display:flex; align-items:center; gap:6px; margin-bottom:4px; border-bottom:1px solid #4a4136; }
+.um .um-head .um-lord { margin-bottom:0; border-bottom:0 !important; }
+.um-head .um-lord { flex:1; min-width:0; }
+.um .um-pop a.um-go { flex:none; display:flex; align-items:center; justify-content:center; width:40px; height:40px; padding:0; border-radius:50%; color:#f3eee2; }
+.um .um-pop a.um-go svg { width:30px; height:30px; }
+.um .um-pop a.um-go:hover, .um .um-pop a.um-go:focus-visible { background:rgba(255,255,255,.12); }
+/* узкая полоса телефона: открытый раздел выделен */
+.topbar .tb-btn[aria-current="page"] { background:rgba(255,255,255,.3); border-color:rgba(255,255,255,.55); }
+
 /* ---------- страницы разделов: рейтинг, гербовник (section.html) и форум (forum.html) ---------- */
 .sec-page .enc { max-width:760px; }
 
