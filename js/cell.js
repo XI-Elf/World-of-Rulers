@@ -163,7 +163,8 @@ function drawField(terrain, x, y, bank, photo = null, square = false) {
   const line = (segs) => segs.map(([[ax, ay], [bx, by]]) => `M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}`).join('');
   const W2 = FIELD_W / 2, H2 = FIELD_H / 2;
   const cells = slots.map((sl) => `<polygon class="slot" data-slot="${sl.id}" data-ring="${sl.ring}" points="${pts(sl)}"/>`).join('');
-  $('field').innerHTML = `<svg class="field-svg" viewBox="${-W2} ${-H2} ${FIELD_W} ${FIELD_H}" aria-label="${t('field.aria')}">
+  // за пределами гексов — размытое фото этой же клетки (автор, 25.12.2026)
+  $('field').innerHTML = `<div class="field-bg" aria-hidden="true"><i></i></div><svg class="field-svg" viewBox="${-W2} ${-H2} ${FIELD_W} ${FIELD_H}" aria-label="${t('field.aria')}">
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
@@ -174,6 +175,7 @@ function drawField(terrain, x, y, bank, photo = null, square = false) {
     <path class="edge outer" d="${line(outlineOf(slots))}"/>
     <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/>
     <g id="pawn-layer"></g></svg>`;
+  $('field').querySelector('.field-bg i').style.backgroundImage = `url("${art}")`;
 }
 
 // Площадь — постройка в центре поселения (автор, 23.12.2026): мощёный круг поверх фото почвы, камни кольцами.

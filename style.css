@@ -99,8 +99,11 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .tools button { background:#4a86d4; border-color:#4a86d4; }
 .hint { color:#a59e8f; font-size:12px; }
 .tile-center { min-width:0; }
-.field { position:relative; aspect-ratio:1.0825; } /* 19 гексов: ряды 3-4-5-4-3, без фона вокруг */
-.field-svg { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 2px 10px rgba(0,0,0,.45)); }
+.field { position:relative; aspect-ratio:1.0825; padding:3%; } /* 19 гексов: ряды 3-4-5-4-3 */
+/* вокруг гексов — размытое и притемнённое фото этой же клетки (автор, 25.12.2026) */
+.field-bg { position:absolute; inset:0; overflow:hidden; border-radius:6px; box-shadow:0 2px 10px rgba(0,0,0,.45); pointer-events:none; }
+.field-bg i { position:absolute; inset:-40px; background:center / cover no-repeat; filter:blur(16px) brightness(.6) saturate(.9); }
+.field-svg { position:relative; display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 2px 10px rgba(0,0,0,.45)); }
 /* места — невидимые гексы; внешнее кольцо темнее одной заливкой; видны только два контура */
 .field-svg .slot { fill:transparent; stroke:none; }
 .field-svg .outer-ring { fill:rgba(0,0,0,.32); }
