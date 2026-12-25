@@ -368,7 +368,9 @@ if (cell) {
       <span class="move-face" title="${esc(p.name)}">${lordMiniature(p.look, p.sex) || ''}</span></div>
     <svg class="move-arrow" viewBox="0 0 100 80" aria-hidden="true"><path d="M4 78C14 44 34 26 62 22L58 6 96 26 72 56 67 40C42 42 22 54 4 78Z"/></svg>
     ${button}
-    <div class="move-foot"><span title="${t('pawn.move.time')}" data-left>${duration(sec)}</span><span title="${t('pawn.move.arrival')}">${arrival(sec)}</span></div></div>`;
+    <div class="move-foot"><i class="move-fill" style="width:${f3(100 * walked(p))}%"></i><span title="${t('pawn.move.time')}" data-left>${duration(sec)}</span><span title="${t('pawn.move.arrival')}" data-at>${arrival(sec)}</span></div></div>`;
+  // доля пройденного пути идущей пешкой, 0–1: заполняет полосу внизу панели «Движение»
+  const walked = (p) => { const at = whereIs(p); return at?.walking && at.road.sec > 0 ? Math.min(1, Math.max(0, 1 - at.left / at.road.sec)) : 0; };
   let road = null, roadKey = ''; // дорога выбранной пешки сюда: null — ещё ищется
   function findRoad(p) {
     const key = p && p.x != null && !p.walk && !(p.x === x && p.y === y) && !isWater() ? `${p.id}:${p.x},${p.y}` : '';
@@ -455,14 +457,17 @@ if (cell) {
   const ticking = setInterval(() => {
     if (document.visibilityState === 'hidden') return;
     for (const card of document.querySelectorAll('.move-card')) {
-      const p = minePawn(Number(card.dataset.move)), at = whereIs(p), foot = card.querySelector('.move-foot');
-      if (at?.walking) foot.firstElementChild.textContent = duration(at.left); else if (road?.sec) foot.lastElementChild.textContent = arrival(road.sec);
+      const p = minePawn(Number(card.dataset.move)), at = whereIs(p);
+      if (at?.walking) {
+        card.querySelector('[data-left]').textContent = duration(at.left);
+        card.querySelector('.move-fill').style.width = `${f3(100 * walked(p))}%`;
+      } else if (road?.sec) card.querySelector('[data-at]').textContent = arrival(road.sec);
     }
     for (const b of document.querySelectorAll('.units .unit')) {
       const p = minePawn(Number(b.dataset.unit)), at = whereIs(p);
       if (at?.walking) b.querySelector('.unit-where').textContent = t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) });
     }
-  }, 1000);
+  }, 250);
   signal?.addEventListener('abort', () => clearInterval(ticking), { once: true });
   const lordHere = () => { const l = myLord(); return !!l && !l.walk && l.x === x && l.y === y; };
   let wasHere = null;
