@@ -3,6 +3,7 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'forecast.h': 'Forecast', 'forecast.land': 'Domain land: {n} {cells}, {area} qing.', 'forecast.note': 'The area is exact while the land around stays free. The shape is random, so the rest is approximate.', 'forecast.arable': 'Arable land', 'forecast.forest': 'Forest', 'forecast.other': 'Mountains, marsh, sand', 'forecast.water': 'Water, besides the land', 'forecast.near': 'Neighbours within 100 yin', 'forecast.near.d': '{d} yin', 'forecast.near.none': 'none', 'forecast.wait': 'Counting the land…',
     'settle.err.banned_name': 'This name is not allowed.',
     'settle.twin.brother': 'Brother city: {name}, house {house}', 'settle.twin.frenemy': 'Frenemy city: {name}, house {house}',
     'settle.firstName': 'Your first domain will be named {name}, after your house.',
@@ -23,6 +24,7 @@ const STRINGS = {
     'settle.err.bad_name': 'Name: 2 to 40 Latin letters (A–Z); only spaces and apostrophes between them.',
   },
   uk: {
+    'forecast.h': 'Прогноз', 'forecast.land': 'Землі в домені: {n} {cells}, {area} ціна.', 'forecast.note': 'Площа точна, доки земля навколо вільна. Форма випадкова, тому решта приблизна.', 'forecast.arable': 'Рілля', 'forecast.forest': 'Ліс', 'forecast.other': 'Гори, болота, піски', 'forecast.water': 'Вода, понад площу', 'forecast.near': 'Сусіди в межах 100 інів', 'forecast.near.d': '{d} інів', 'forecast.near.none': 'немає', 'forecast.wait': 'Рахуємо землю…',
     'settle.err.banned_name': 'Таке ім’я чи назву заборонено.',
     'settle.twin.brother': 'Місто-брат: {name}, дім {house}', 'settle.twin.frenemy': 'Заклятий друг: {name}, дім {house}',
     'settle.firstName': 'Ваш перший домен називатиметься {name}, за назвою вашого дому.',
@@ -43,6 +45,7 @@ const STRINGS = {
     'settle.err.bad_name': 'Назва: від 2 до 40 латинських літер (A–Z); між ними лише пробіли й апострофи.',
   },
   ru: {
+    'forecast.h': 'Прогноз', 'forecast.land': 'Земли в домене: {n} {cells}, {area} цина.', 'forecast.note': 'Площадь точная, пока земля вокруг свободна. Форма случайная, поэтому остальное приблизительно.', 'forecast.arable': 'Пашня', 'forecast.forest': 'Лес', 'forecast.other': 'Горы, болота, пески', 'forecast.water': 'Вода, сверх площади', 'forecast.near': 'Соседи в пределах 100 иней', 'forecast.near.d': '{d} иней', 'forecast.near.none': 'нет', 'forecast.wait': 'Считаем землю…',
     'settle.err.banned_name': 'Такое имя или название запрещено.',
     'settle.twin.brother': 'Город-брат: {name}, дом {house}', 'settle.twin.frenemy': 'Заклятый друг: {name}, дом {house}',
     'settle.firstName': 'Ваш первый домен будет называться {name}, по имени вашего дома.',
