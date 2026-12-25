@@ -29,7 +29,7 @@ const STATUS: Record<string, number> = { rate: 429, busy: 409 };
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 2, ready: READY });
+  if (req.method === "GET") return json({ version: 3, ready: READY });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "server" }, 503);
   const origin = req.headers.get("origin");
@@ -44,7 +44,8 @@ Deno.serve(async (req) => {
   if (!body || body === "too_big") return json({ code: "bad_request" }, 400);
   const x = body.x, y = body.y, name = cleanName(body.name);
   if (!Number.isInteger(x) || !Number.isInteger(y)) return json({ code: "bad_request" }, 400);
-  if (!latinNameOk(name)) return json({ code: "bad_name" }, 400);
+  // An empty name is allowed: the first domain is named by the database (house + "stead", migration 0008).
+  if (name && !latinNameOk(name)) return json({ code: "bad_name" }, 400);
   const cx = x as number, cy = y as number;
 
   let ground: Ground;

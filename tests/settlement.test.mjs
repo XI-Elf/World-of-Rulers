@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { GROUND, START_CELLS, START_REACH, MIN_CENTRES, makeGround, centreDistance, rollDomain, toRuns, ringCells, ringsFree } from '../supabase/functions/_shared/domainshape.js';
+import { GROUND, START_CELLS, MAX_CELLS, START_REACH, MIN_CENTRES, makeGround, centreDistance, rollDomain, toRuns, ringCells, ringsFree } from '../supabase/functions/_shared/domainshape.js';
 import { groundBytes, groundCode } from '../js/ground.js';
 import { gridSize } from '../js/mapcheck.js';
 import { Surface } from '../js/surface.js';
@@ -42,6 +42,7 @@ test('страница клетки и сервер одинаково судя�
 test('начальный домен: 1077 клеток суши, связный, не дальше 24 иней, форма случайная', () => {
   // 0,4 кв. мили в клетках: площадь гекса √3/2 кв. иня, инь = 100/3 м
   assert.equal(Math.round((0.4 * 1609.344 ** 2) / ((Math.sqrt(3) / 2) * (100 / 3) ** 2)), START_CELLS);
+  assert.equal(Math.round((10 * 1609.344 ** 2) / ((Math.sqrt(3) / 2) * (100 / 3) ** 2)), MAX_CELLS); // 10 миль²
   const forms = new Set();
   let rolled = 0;
   for (let i = 0; i < 400 && rolled < 60; i++) {

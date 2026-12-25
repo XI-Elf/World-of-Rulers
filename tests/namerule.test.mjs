@@ -45,7 +45,7 @@ test('the rename screen has its texts in three languages', async () => {
 });
 
 test('house names are unique between players: database, signup and texts', async () => {
-  const sql = fs.readFileSync(new URL('../supabase/migrations/0008_unique_house.sql', import.meta.url), 'utf8');
+  const sql = fs.readFileSync(new URL('../supabase/migrations/0009_unique_house.sql', import.meta.url), 'utf8');
   assert.match(sql, /lower\(c\.house\) = lower\(btrim\(p_house\)\)/);
   assert.match(sql, /rename_fail\('house_taken'\)/);
   const signup = fs.readFileSync(new URL('../supabase/functions/signup/index.ts', import.meta.url), 'utf8');
@@ -55,7 +55,7 @@ test('house names are unique between players: database, signup and texts', async
 });
 
 test('namesake settlements: random title in the database, texts in three languages', async () => {
-  const sql = fs.readFileSync(new URL('../supabase/migrations/0009_twin_cities.sql', import.meta.url), 'utf8');
+  const sql = fs.readFileSync(new URL('../supabase/migrations/0010_twin_cities.sql', import.meta.url), 'utf8');
   assert.match(sql, /random\(\) < 0\.5 then 'brother' else 'frenemy'/);
   assert.match(sql, /c\.user_id is distinct from v_user/); // only settlements of other players
   await import('../js/settlestrings.js');

@@ -4,6 +4,7 @@ import { DICT, t } from './i18n.js';
 const STRINGS = {
   en: {
     'settle.twin.brother': 'Brother city: {name}, house {house}', 'settle.twin.frenemy': 'Frenemy city: {name}, house {house}',
+    'settle.firstName': 'Your first domain will be named {name}, after your house.',
     'settle.home': 'My domains',
     'settle.h': 'Found a settlement', 'settle.p': 'This cell will be its centre forever. You get a domain of 0.4 square mile; its shape is random.',
     'settle.first': 'The first settlement is free.', 'settle.have': 'Your settlements: {n} of {limit}.',
@@ -21,6 +22,7 @@ const STRINGS = {
   },
   uk: {
     'settle.twin.brother': 'Місто-брат: {name}, дім {house}', 'settle.twin.frenemy': 'Заклятий друг: {name}, дім {house}',
+    'settle.firstName': 'Ваш перший домен називатиметься {name}, за назвою вашого дому.',
     'settle.home': 'Мої володіння',
     'settle.h': 'Заснувати поселення', 'settle.p': 'Ця клітинка назавжди стане його центром. Ви отримаєте домен у 0,4 квадратної милі, форма випадкова.',
     'settle.first': 'Перше поселення безкоштовне.', 'settle.have': 'Ваші поселення: {n} з {limit}.',
@@ -38,6 +40,7 @@ const STRINGS = {
   },
   ru: {
     'settle.twin.brother': 'Город-брат: {name}, дом {house}', 'settle.twin.frenemy': 'Заклятый друг: {name}, дом {house}',
+    'settle.firstName': 'Ваш первый домен будет называться {name}, по имени вашего дома.',
     'settle.home': 'Мои владения',
     'settle.h': 'Основать поселение', 'settle.p': 'Эта клетка навсегда станет его центром. Вы получите домен в 0,4 квадратной мили, форма случайная.',
     'settle.first': 'Первое поселение бесплатно.', 'settle.have': 'Ваши поселения: {n} из {limit}.',
