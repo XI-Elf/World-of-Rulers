@@ -32,7 +32,7 @@ export default async function mount({ signal } = {}) {
 
 initPage();
 const root = document.getElementById('page');
-let flash = '', view = mailView(location.hash), list = null, letter = null, status = 'mail.loading', note = '', compose = { to: null, subject: '', body: '' };
+let flash = '', flashUntil = 0, view = mailView(location.hash), list = null, letter = null, status = 'mail.loading', note = '', compose = { to: null, subject: '', body: '' };
 
 const when = (d) => new Date(d).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const who = (m) => (m.from_game && m.box === 'in' ? `<span class="ml-face ml-game">W</span><b>${t('mail.game')}</b>`
@@ -45,7 +45,7 @@ const tabs = () => `<nav class="ml-tabs">${[['in', '#in'], ['out', '#out'], ['ne
 
 function boxHtml() {
   if (!list) return `<p class="enc-empty">${t(status)}</p>`;
-  const top = flash ? `<p role="status" class="pos ml-note">${t(flash)}</p>` : '';
+  const top = flash && Date.now() < flashUntil ? `<p role="status" class="pos ml-note">${t(flash)}</p>` : '';
   if (!list.length) return `${top}<p class="dim ml-none">${t(`mail.empty.${view.box}`)}</p>`;
   return `${top}<ul class="ml-list">${list.map((m) => {
     const { subject, body } = letterText(m, getLang());
@@ -94,7 +94,6 @@ function render() {
 
 async function load() {
   note = '';
-  const shown = flash; // «Письмо отправлено» — один раз, в «Отправленных»
   view = mailView(location.hash);
   if (view.compose) {
     compose = { to: null, subject: compose.subject, body: compose.body };
@@ -111,7 +110,6 @@ async function load() {
     else list = await account.mail.box(view.box);
   } catch (e) { status = e.code === 'mail_no_lord' ? 'mail.err.no_lord' : 'mail.error'; }
   if (!signal?.aborted) render();
-  if (shown === flash) flash = '';
 }
 
 // «Кому»: подсказки по имени или дому, выбор из списка
@@ -151,7 +149,7 @@ root.addEventListener('click', async (e) => {
   const rm = e.target.closest('[data-remove]');
   if (rm && letter) {
     rm.disabled = true;
-    try { await account.mail.remove(letter.id); const box = letter.box; letter = null; flash = 'mail.removed'; location.hash = box; } catch (err) { note = t(mailError(err.code)); render(); }
+    try { await account.mail.remove(letter.id); const box = letter.box; letter = null; flash = 'mail.removed'; flashUntil = Date.now() + 5000; location.hash = box; } catch (err) { note = t(mailError(err.code)); render(); }
   }
 });
 root.addEventListener('submit', async (e) => {
@@ -163,7 +161,7 @@ root.addEventListener('submit', async (e) => {
   try {
     await account.mail.send(compose.to.id, compose.subject, compose.body);
     compose = { to: null, subject: '', body: '' };
-    flash = 'mail.sent';
+    flash = 'mail.sent'; flashUntil = Date.now() + 5000; // «Письмо отправлено» — сразу после отправки
     location.hash = 'out';
   } catch (err) { say(mailError(err.code)); btn.disabled = false; }
 });
