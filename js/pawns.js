@@ -1,9 +1,9 @@
 // Пешки — персонажи игроков на карте (просьба автора игры, 24.12.2026, образец — Lands of Lords).
-// Пешка стоит на одной клетке, в одном из 7 мест её внутреннего гекса (места поля js/fieldslots.js:
-// центр и кольцо вокруг него), то есть занимает 1/7 внутреннего гекса. Игрок выбирает свою пешку
+// Пешка стоит на одной клетке, в одном из 19 мест её гекса (места поля js/fieldslots.js: центр, кольцо вокруг него и,
+// по просьбе автора 25.12.2026, внешнее кольцо), то есть занимает 1/7 внутреннего гекса. Игрок выбирает свою пешку
 // (на поле клетки, в списке персонажей или на общей карте; выбранная подсвечена синим), затем
 // открывает другую клетку или нажимает её на карте — пешка идёт туда. Перетаскиванием её можно сразу переставить
-// на другое место внутри клетки. Действия на клетке доступны, только если пешка стоит на ней.
+// на другое место внутри клетки, а за грань гекса — отправить на соседний (js/cell.js). Действия на клетке доступны, только если пешка стоит на ней.
 // Переход занимает время, его длина не ограничена; в пути пешки на карте нет (правила автора, 24.12.2026):
 // дорогу видит только её игрок. Отменённый переход оставляет её там, куда она дошла.
 // Положение хранится на сервере (supabase/migrations/0009_pawns.sql, 0013_march.sql); каждый ход попадает в общий
@@ -16,29 +16,30 @@ import { routeTo } from './march.js';
 
 const SQ3 = Math.sqrt(3);
 
-// 7 мест пешки: 0 — центр, 1…6 — по кругу от востока по часовой стрелке (на поле y идёт вниз).
-const RING_ORDER = [[1, 0], [0.5, SQ3 / 2], [-0.5, SQ3 / 2], [-1, 0], [-0.5, -SQ3 / 2], [0.5, -SQ3 / 2]];
-const ALL = fieldSlots();
-export const PAWN_SLOTS = [[0, 0], ...RING_ORDER].map(([x, y], i) => {
-  const sl = ALL.find((s) => Math.abs(s.x - x) < 1e-6 && Math.abs(s.y - y) < 1e-6);
-  return { i, x, y, field: sl.id };
-});
+// 19 мест пешки: 0 — центр, 1…6 — внутреннее кольцо, 7…18 — внешнее; каждое кольцо — от востока по часовой стрелке
+// (на поле y идёт вниз). Номера хранит сервер: не менять.
+const turn = (s) => (Math.atan2(s.y, s.x) + 2 * Math.PI + 1e-9) % (2 * Math.PI);
+export const PAWN_SLOTS = fieldSlots().sort((a, b) => a.ring - b.ring || turn(a) - turn(b)).map((s, i) => ({ i, x: s.x, y: s.y, ring: s.ring, field: s.id }));
 export const PAWN_COUNT = PAWN_SLOTS.length;
 
-/** Ближайшее место пешки к точке поля (единицы поля, y вниз); null — точка вне внутреннего гекса. */
+const AXES = [[1, 0], [0.5, SQ3 / 2], [-0.5, SQ3 / 2]]; // направления граней гекса места
+/** Место пешки под точкой поля (единицы поля, y вниз); null — точка за внешней гранью гекса. */
 export function slotNear(x, y) {
-  let best = null, bd = Infinity;
-  for (const s of PAWN_SLOTS) { const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = s; } }
-  return bd <= 0.62 ? best.i : null; // чуть дальше радиуса места (1/√3): попадание по краю тоже считается
+  const s = PAWN_SLOTS.find((q) => AXES.every(([ax, ay]) => Math.abs((x - q.x) * ax + (y - q.y) * ay) <= 0.5 + 1e-9));
+  return s ? s.i : null;
 }
 
+// Соседи клетки по кругу от востока по часовой стрелке: ключи neighbor() из js/coords.js.
+const SIDES = ['E', 'SE', 'SW', 'W', 'NW', 'NE'];
+/** В какую сторону от середины гекса лежит точка поля: ключ соседа. */
+export const sideOf = (x, y) => SIDES[(Math.round(Math.atan2(y, x) / (Math.PI / 3)) + 6) % 6];
+
 /**
- * Пешка на общей карте: смещение места от центра гекса в инях (север вверх) и радиус пешки.
- * Гекс карты (радиус 1/√3 иня) уменьшен в √7 раз — 1/7 площади, как на поле; места чуть сдвинуты
- * к центру, чтобы группа из 7 не вылезала за края клетки.
+ * Пешка на общей карте: смещение места от центра гекса в инях (север вверх) и радиус гекса, где она встанет.
+ * Все 19 мест поля уменьшены так, чтобы и внешние оставались внутри клетки.
  */
 export const MAP_PAWN_R = (1 / SQ3) / Math.sqrt(7);
-const MAP_K = (MAP_PAWN_R / SLOT_R) * 0.88;
+const MAP_K = 0.193;
 export const mapOffset = (slot) => { const s = PAWN_SLOTS[slot] ?? PAWN_SLOTS[0]; return { dx: s.x * MAP_K, dy: -s.y * MAP_K }; };
 
 /** Где на поле рисовать пешки клетки: у нескольких на одном месте — лёгкий сдвиг, чтобы были видны все. */
@@ -167,13 +168,13 @@ export async function movePawn(id, slot) {
   try { await account.pawns.move(id, me.x, me.y, slot); } catch (e) { Object.assign(state, old); tell(); throw e; }
   await reload();
 }
-/** Отправить пешку в клетку to по дороге road (js/march.js routeTo); успела сдвинуться в другой вкладке — дорога ищется заново. */
-export async function marchPawn(id, to, road) {
+/** Отправить пешку в клетку to по дороге road (js/march.js routeTo); успела сдвинуться в другой вкладке — дорога ищется заново (reroute: false — отказ: шаг на соседний гекс не должен стать дальним). */
+export async function marchPawn(id, to, road, reroute = true) {
   const me = minePawn(id);
   try { await account.pawns.march(id, [me.x, me.y], road.dirs); } catch (e) {
     await reload();
     const now = minePawn(id);
-    if (e.code !== 'pawn_moved' || !now || now.walk) throw e;
+    if (!reroute || e.code !== 'pawn_moved' || !now || now.walk) throw e;
     const anew = await routeTo(now, to);
     if (anew.code) throw Object.assign(new Error(anew.code), { code: `pawn_${anew.code}` });
     await account.pawns.march(id, [now.x, now.y], anew.dirs);
