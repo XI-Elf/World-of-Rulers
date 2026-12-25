@@ -76,7 +76,7 @@ export function economyPage({ s, root, render, signal }) {
     return says() + card('', facts(rows) + `<p class="dim small">${t('eco.mood.why')}</p>`) + card(t('eco.ration'), setter('ration', t('eco.ration'), eco.ration_bp / 100, 125, ' %', t('eco.ration.note'))) + dayLine();
   }
 
-  const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${{ field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠', market: '⚖️',
+  const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${{ field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠',
     wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', food: '🍽' }[code] || ''}</span>`;
   const hexLink = (x, y) => `<a href="${fieldPath(x, y)}">${formatCode(x, y)}</a>`;
   /** Готовые постройки: строки списка после площади (рыночная площадь — она сама, перестроенная). Сносит лорд на месте: js/cell.js. */
@@ -105,7 +105,7 @@ export function economyPage({ s, root, render, signal }) {
     if (!eco.mine) return foreign();
     return `${says()}<p class="stl-note">${t('eco.new.how')}</p><ul class="stl-list">${cat.buildings.map((b) => {
       const block = buildBlock(cat, eco, b), spot = eco.spots?.[b.code], have = b.code === 'market' && eco.places.some((p) => p[2] === 'market');
-      return `<li class="stl-item"><span class="stl-thumb eco-ico" aria-hidden="true">${buildingIcon(b.code)}</span><div><b>${bld(b.code)}</b>
+      return `<li class="stl-item">${b.code === 'market' ? '<span class="stl-thumb stl-swatch square" aria-hidden="true"></span>' : `<span class="stl-thumb eco-ico" aria-hidden="true">${buildingIcon(b.code)}</span>`}<div><b>${bld(b.code)}</b>
         <p>${buildingGives(b)}</p><p class="dim">${buildingCosts(cat, eco, b)}</p>
         <p>${have ? t('eco.new.standing') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t('eco.new.nospot')}</p>${block && !have ? `<p class="dim small">${t(`eco.err.${block}`)}</p>` : ''}</div></li>`;
     }).join('')}</ul>`;

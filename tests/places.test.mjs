@@ -61,14 +61,15 @@ test('угодья по гексам сходятся со счётом доме
   assert.equal([...all].filter((c) => c === '7').length, n.water);
 });
 
-test('у каждой постройки сервера есть рисунок, знак на карте и запись в журнале', () => {
+test('у каждой постройки сервера, кроме рыночной площади, есть рисунок, знак на карте и запись в журнале', () => {
   const sql = ['0015_economy', '0016_places'].map((n) => readFileSync(new URL(`../supabase/migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
   const codes = [...sql.matchAll(/insert into economy\.building_types\([^)]*\) values([^;]+);/g)].flatMap((m) => [...m[1].matchAll(/\('(\w+)',\s+\d+,/g)].map((v) => v[1]));
   assert.equal(codes.length, 12);
-  assert.deepEqual([...DRAWN].sort(), [...codes].sort());
-  for (const c of codes) {
+  assert.deepEqual([...DRAWN].sort(), codes.filter((c) => c !== 'market').sort(), 'рыночная площадь не рисуется');
+  assert.equal(buildingArt('market', { building: true }) + buildingIcon('market'), '');
+  for (const c of codes.filter((v) => v !== 'market')) {
     assert.ok(buildingIcon(c).startsWith('<svg') && !/NaN|undefined/.test(buildingArt(c, { building: true })), c);
-    assert.ok(c === 'market' || DOT[c], c);
+    assert.ok(DOT[c], c);
   }
   const html = logHtml([{ at: '2026-12-25T10:00:00Z', kind: 'build', lord: 7, name: 'Ada', settlement: 3, title: 'Reed', building: 'mill' }]);
   assert.ok(html.includes(DICT.en['eco.b.mill'].toLowerCase()) && html.includes('/lord/7'), html);
