@@ -12,6 +12,7 @@
 // когда игрок уходит из раздела: им страница снимает подписки на window/document и язык (i18n.onLangChange).
 import { DOC_FILE, GATED, SELF_ROUTED, SHARED_SCRIPTS, docOf } from './routes.js';
 import { BUILD } from './buildinfo.js';
+import { watchUpdates, workerSettled } from './update.js';
 
 const live = typeof document !== 'undefined';
 const SESSION_KEY = 'wor.session'; // как в js/account.js и js/gate.js
@@ -162,6 +163,7 @@ export async function navigate(href, { replace = false } = {}) {
   if (url.origin !== location.origin) { location.assign(url.href); return; }
   let doc = docOf(url.pathname);
   if (doc && GATED.has(doc) && !signedIn()) { url = gateUrl(url); doc = 'index'; }
+  if (newBuild) await workerSettled();
   if (!doc || newBuild || (mapStale && GATED.has(doc))) { location.assign(url.href); return; }
   const seq = ++navSeq, t0 = performance.now();
   let tpl;
@@ -196,13 +198,15 @@ function warm() {
 }
 
 // ---------- файлы на устройстве (sw.js) ----------
+let checkUpdate = async () => null;
 function registerWorker() {
   const sw = navigator.serviceWorker;
   if (!sw) return;
   if (BUILD === 'dev') { sw.getRegistration().then((r) => r?.unregister()).catch(() => {}); return; } // без номера выкладки — без кеша
   const had = !!sw.controller;
-  sw.addEventListener('controllerchange', () => { if (had) newBuild = true; });
-  sw.register('/sw.js').catch((e) => console.warn('Кеш файлов на устройстве не включился:', e));
+  // новый воркер — вышла новая выкладка; но сама страница может быть уже из неё (sw.js, dropIfStale), поэтому сверяем номера
+  sw.addEventListener('controllerchange', async () => { if (had && (await checkUpdate(true)) === null) newBuild = true; });
+  sw.register('/sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('Кеш файлов на устройстве не включился:', e));
 }
 
 // ---------- запуск ----------
@@ -241,7 +245,13 @@ function start() {
   addEventListener('popstate', onPopState);
   addEventListener('storage', (e) => { if (e.key === SESSION_KEY && !e.newValue) mapStale = !!map; });
   import('./account.js').then(({ account }) => account.onChange((s) => { if (!s && map) mapStale = true; })).catch(() => {});
-  const go = () => setTimeout(() => { later(warm); later(registerWorker); }, 1000); // сначала — сама страница и её картинки
+  const go = () => setTimeout(() => {
+    checkUpdate = watchUpdates(() => {
+      newBuild = true;
+      navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {}); // пусть новый кеш готовится заранее
+    });
+    later(warm); later(registerWorker);
+  }, 1000); // сначала — сама страница и её картинки
   if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
 }
 
