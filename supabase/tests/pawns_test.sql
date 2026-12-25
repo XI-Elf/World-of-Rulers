@@ -1,4 +1,4 @@
--- Checks for 0009_pawns.sql and 0013_march.sql (test database with the auth stub, see README «Аккаунты»).
+-- Checks for 0009_pawns.sql and 0013_march.sql, 0017_outer_places.sql (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000021', 'p1@test'), ('00000000-0000-0000-0000-000000000022', 'p2@test'), ('00000000-0000-0000-0000-000000000023', 'p3@test');
@@ -73,7 +73,9 @@ do $$ declare m jsonb; r jsonb; seq0 bigint; begin
   assert (r->>'slot')::int = 5, r::text;
   assert pg_temp.code(format('select public.pawn_move(%s, 300, 200, 5)', pg_temp.id('Ari'))) = 'pawn: moved', 'another cell is a walk';
   assert pg_temp.code(format('select public.pawn_move(%s, 100, 200)', pg_temp.id('Ari'))) = 'pawn: bad_slot';
-  assert pg_temp.code(format('select public.pawn_move(%s, 100, 200, 7)', pg_temp.id('Ari'))) = 'pawn: bad_slot';
+  assert pg_temp.code(format('select public.pawn_move(%s, 100, 200, 19)', pg_temp.id('Ari'))) = 'pawn: bad_slot';
+  r := public.pawn_move(pg_temp.id('Ari'), 100, 200, 18);
+  assert (r->>'slot')::int = 18, 'the outer ring (0017): ' || r::text;
   assert pg_temp.code(format('select public.pawn_move(%s, 1, 1, 0)', pg_temp.id('Bor'))) = 'pawn: not_yours';
   assert jsonb_array_length(public.pawns_map(100, 200, 5)->'pawns') = 2 and jsonb_array_length(public.pawns_map(300, 300, 5)->'pawns') = 0;
 end $$;
