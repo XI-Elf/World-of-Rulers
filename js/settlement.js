@@ -1,7 +1,6 @@
 // Страница поселения: /settlement/<номер>[/<раздел>]. Раскладка — по снимкам Lands of Lords от автора игры (24.12.2026),
 // вид — наш. Разделы: обзор, жители, постройки (возведённое и всё на территории домена), ресурсы, финансы, правка
-// названия и девиза. Показывается только то, что есть в игре: где механик ещё нет (жители, ресурсы, финансы) —
-// пусто, с короткой пометкой. Адреса внутри страницы она ведёт сама (history), без перезагрузки.
+// названия и девиза. Жителей, стройки, ресурсы, рынок и финансы ведёт js/economypage.js. Адреса внутри страницы она ведёт сама (history), без перезагрузки.
 import { $, esc, fmt, loadWorld } from './common.js';
 import { t, plural, locale, initPage, onLangChange } from './i18n.js';
 import { account } from './account.js';
@@ -15,12 +14,13 @@ import { RESOURCE_NAMES } from './surface.js';
 import { encUrl } from './enctree.js';
 import { oreThumbUrl } from './fieldart.js';
 import { ORE_PICTURES } from './hidden.js';
+import { economyPage } from './economypage.js';
 import { LATIN_NAME_RE, nameBanned, cleanName } from './namerule.js';
 import './settlestrings.js'; // settle.level.*, settle.map
 import './settlementstrings.js';
 
 /** Разделы страницы: адрес → ключ. */
-export const VIEWS = ['overview', 'residents', 'buildings', 'buildings/land', 'resources', 'finances', 'edit'];
+export const VIEWS = ['overview', 'residents', 'buildings', 'buildings/land', 'buildings/new', 'resources', 'resources/short', 'resources/market', 'finances', 'edit'];
 /** Адрес → { id, view } или null. */
 export function parseSettlementPath(pathname) {
   const m = /^\/settlement\/(\d{1,15})(?:\/([a-z/]*?))?\/?$/.exec(pathname);
@@ -41,7 +41,7 @@ export default async function mount({ signal } = {}) {
 initPage();
 const root = $('page');
 let route = parseSettlementPath(location.pathname);
-let s = null, failed = null;
+let s = null, failed = null, eco = null; // eco — хозяйство (js/economypage.js), появляется вместе с s
 const store = () => (cache.get(route.id) ?? cache.set(route.id, {}).get(route.id));
 
 const when = (d) => new Date(d).toLocaleDateString(locale(), { dateStyle: 'long' });
@@ -81,22 +81,21 @@ function overview() {
     <p class="stl-founded">${t('stl.founded', { date: when(s.founded_at) })}</p>
     <dl class="stl-facts">
       <dt>${t('stl.area')}</dt><dd>${(() => { const y2 = Math.round(sqYinOf(s.land)); return t('stl.area.value', { n: fmt(y2), yin: plural(y2, 'pl.sqyin'), qing: fmt(qingOf(s.land), 2) }); })()}</dd>
-      <dt>${t('stl.population')}</dt><dd class="dim">${t('stl.notCounted')}</dd>
+      <dt>${t('stl.population')}</dt><dd>${eco.people() ?? '…'}</dd>
       <dt>${t('stl.people')}</dt><dd>${esc(s.lord)}, ${esc(s.house)}: ${t('stl.head').toLowerCase()}</dd>
     </dl></article>
     <p class="stl-links"><a href="/map?at=${formatCode(s.x, s.y)}">${t('stl.find')}</a>${s.mine ? ` · <a href="${settlementPath(s.id, 'edit')}">${t('stl.edit')}</a>` : ''}</p>
     ${row(t('stl.members'), lordTile())}
-    ${row(t('stl.nav.residents'), '')}
     ${row(t('stl.nav.buildings'), squareTile())}`;
 }
 
 function residents() {
-  return `${row(t('stl.members'), lordTile())}<p class="stl-empty">${t('stl.empty.residents')}</p>`;
+  return `${row(t('stl.members'), lordTile())}${eco.residents()}`;
 }
 
 function counters(o) {
   const c = (ico, n, label) => `<div class="stl-count" title="${esc(label)}"><span class="ico" aria-hidden="true">${ico}</span><b>${n == null ? '…' : fmt(n)}</b><small>${label}</small></div>`;
-  return `<div class="stl-counts">${c('🌳', o?.treeTotal, t('stl.count.trees'))}${c('🌲', o?.forestCells, t('stl.count.forest'))}${c('⛏', o?.deposits.length, t('stl.count.deposits'))}${c('🏠', 1, t('stl.count.buildings'))}</div>`;
+  return `<div class="stl-counts">${c('🌳', o?.treeTotal, t('stl.count.trees'))}${c('🌲', o?.forestCells, t('stl.count.forest'))}${c('⛏', o?.deposits.length, t('stl.count.deposits'))}${c('🏠', eco.ready ? 1 + eco.count() : null, t('stl.count.buildings'))}</div>`;
 }
 const cellsList = (cells) => `<details class="stl-cells"><summary>${t('stl.cells')}: ${fmt(cells.length)}</summary><p>${cells.map(({ x, y }) => cellLink(x, y)).join(' ')}</p></details>`;
 function treeRow(g) {
@@ -116,13 +115,14 @@ function depositRow(d) {
     <p>${d.resources.map((r) => esc(RESOURCE_NAMES[r] ?? r)).join(', ')} <span class="dim" title="${t('stl.richness')}">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span> · ${t('stl.dep.row', { k: fmt(d.cells.length), cells: plural(d.cells.length, 'pl.cell') })}</p>${cellsList(d.cells)}</div></li>`;
 }
 function buildings() {
-  const land = route.view === 'buildings/land', o = store().objects ?? null;
-  const tabs = `<div class="stl-tabs" role="tablist"><a role="tab" href="${settlementPath(s.id, 'buildings')}" aria-selected="${!land}">${t('stl.bld.built')}</a><a role="tab" href="${settlementPath(s.id, 'buildings/land')}" aria-selected="${land}">${t('stl.bld.land')}</a></div>`;
+  const land = route.view === 'buildings/land', fresh = route.view === 'buildings/new', o = store().objects ?? null;
+  const tabs = `<div class="stl-tabs" role="tablist"><a role="tab" href="${settlementPath(s.id, 'buildings')}" aria-selected="${!land && !fresh}">${t('stl.bld.built')}</a>${s.mine ? `<a role="tab" href="${settlementPath(s.id, 'buildings/new')}" aria-selected="${fresh}">${t('eco.new.tab')}</a>` : ''}<a role="tab" href="${settlementPath(s.id, 'buildings/land')}" aria-selected="${land}">${t('stl.bld.land')}</a></div>`;
   let body;
-  if (!land) {
+  if (fresh) body = eco.build();
+  else if (!land) {
     const url = encUrl('square');
-    body = `<ul class="stl-list"><li class="stl-item"><span class="stl-thumb stl-swatch square" aria-hidden="true"></span><div>
-      <b>${url ? `<a href="${url}">${t('bld.square')}</a>` : t('bld.square')}</b><p>${t('stl.centre')}: ${cellLink(s.x, s.y)}</p></div></li></ul>`;
+    body = `${eco.ready ? eco.says() : ''}<ul class="stl-list"><li class="stl-item"><span class="stl-thumb stl-swatch square" aria-hidden="true"></span><div>
+      <b>${url ? `<a href="${url}">${t('bld.square')}</a>` : t('bld.square')}</b><p>${t('stl.centre')}: ${cellLink(s.x, s.y)}</p></div></li>${eco.works()}</ul>${eco.sites()}`;
   } else if (!o) body = `<p class="stl-note">${t('stl.land.counting')}</p>`;
   else if (!o.trees.length && !o.deposits.length) body = `<p class="stl-empty">${t('stl.land.none')}</p>`;
   else body = `<ul class="stl-list">${o.deposits.map(depositRow).join('')}${o.trees.map(treeRow).join('')}</ul>`;
@@ -130,13 +130,11 @@ function buildings() {
 }
 
 function resources() {
-  const tabs = ['have', 'short', 'market'].map((k, i) => `<span role="tab" aria-selected="${i === 0}">${t(`stl.res.${k}`)}</span>`).join('');
-  return `<div class="stl-tabs static" role="tablist">${tabs}</div><p class="stl-empty">${t('stl.empty.resources')}</p>`;
+  const cur = route.view.split('/')[1] ?? 'have', view = { have: 'resources', short: 'resources/short', market: 'resources/market' };
+  const tabs = Object.keys(view).map((k) => `<a role="tab" href="${settlementPath(s.id, view[k])}" aria-selected="${k === cur}">${t(`stl.res.${k}`)}</a>`).join('');
+  return `<div class="stl-tabs" role="tablist">${tabs}</div>${{ have: eco.stock, short: eco.short, market: eco.market }[cur]()}`;
 }
-function finances() {
-  const box = (k) => `<section class="stl-card stl-fin"><h3>${t(`stl.fin.${k}`)}</h3><p class="dim">—</p></section>`;
-  return `<p class="stl-empty">${t('stl.empty.finances')}</p>${box('spend')}${box('income')}${box('log')}`;
-}
+const finances = () => eco.finances();
 function edit() {
   if (!s.mine) return `<p class="stl-empty">${t('stl.edit.notMine')}</p>`;
   return `<form class="stl-card stl-form" id="stl-edit" autocomplete="off">
@@ -152,10 +150,10 @@ function side() {
   return `<aside class="stl-side">
     <div class="stl-side-head">${shield()}<div><b>${esc(levelName())} ${esc(s.name)}</b><small>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</small></div></div>
     <dl class="stl-sum">
-      <dt><a href="${settlementPath(s.id, 'finances')}">${t('stl.sum.finances')}</a></dt><dd>${n('—')}</dd>
-      <dt><a href="${settlementPath(s.id, 'residents')}">${t('stl.sum.residents')}</a></dt><dd>${n(0)}</dd>
-      <dt><a href="${settlementPath(s.id, 'buildings')}">${t('stl.sum.buildings')}</a></dt><dd>${n(1)}</dd>
-      <dt><a href="${settlementPath(s.id, 'resources')}">${t('stl.sum.resources')}</a></dt><dd>${n(0)}</dd>
+      <dt><a href="${settlementPath(s.id, 'finances')}">${t('stl.sum.finances')}</a></dt><dd>${n(eco.cash() ?? '—')}</dd>
+      <dt><a href="${settlementPath(s.id, 'residents')}">${t('stl.sum.residents')}</a></dt><dd>${n(eco.people() ?? '—')}</dd>
+      <dt><a href="${settlementPath(s.id, 'buildings')}">${t('stl.sum.buildings')}</a></dt><dd>${n(eco.ready ? fmt(1 + eco.count()) : '—')}</dd>
+      <dt><a href="${settlementPath(s.id, 'resources')}">${t('stl.sum.resources')}</a></dt><dd>${n(eco.kinds() ?? '—')}</dd>
     </dl>
     <figure class="stl-domain"><div id="stl-topo" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div><figcaption>${esc(t('settle.map', { name: s.name }))}</figcaption></figure>
   </aside>`;
@@ -164,7 +162,7 @@ function lordCard() {
   return `<aside class="stl-lord">${portrait('stl-portrait')}<b>${esc(s.lord)}</b><small>${t('stl.head')} ${esc(s.name)}</small></aside>`;
 }
 
-const VIEW_HTML = { overview, residents, buildings, 'buildings/land': buildings, resources, finances, edit };
+const VIEW_HTML = { overview, residents, buildings, 'buildings/land': buildings, 'buildings/new': buildings, resources, 'resources/short': resources, 'resources/market': resources, finances, edit };
 
 function render() {
   if (failed) { root.innerHTML = `<p class="stl-empty">${failed}</p>`; return; }
@@ -248,6 +246,7 @@ world().catch(() => {}); // данные карты — заранее, пока
 try {
   s = await account.settlements.get(route.id);
   if (!s) failed = t('stl.notFound');
+  else eco = economyPage({ s, root, signal, render: () => { if (route.view !== 'edit') render(); } });
 } catch (ex) {
   failed = ex.code === 'signed_out' ? accountError(ex.code) : t('settle.offline');
 }

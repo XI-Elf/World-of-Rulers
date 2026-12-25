@@ -98,6 +98,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (forum) throw new AccountError(forum[1], status);
     const pawn = /^pawn: (\w+)$/.exec(msg);
     if (pawn) throw new AccountError(`pawn_${pawn[1]}`, status);
+    const eco = /^economy: (\w+)$/.exec(msg);
+    if (eco) throw new AccountError(`eco_${eco[1]}`, status);
     if (msg.includes('too many')) throw new AccountError('rate', status);
     if (msg.includes('unknown action') || msg.includes('bad payload')) throw new AccountError('bad_action', status);
     throw new AccountError('server', status);
@@ -108,6 +110,13 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (!t) throw new AccountError('signed_out');
     const { ok, status, j } = await call('/functions/v1/march', { token: t, body });
     if (!ok) throw new AccountError(j?.code ? `pawn_${j.code}` : 'server', status);
+  }
+
+  async function economyFn(body) {
+    const t = await token();
+    if (!t) throw new AccountError('signed_out');
+    const { ok, status, j } = await call('/functions/v1/economy', { token: t, body });
+    if (!ok) throw new AccountError(j?.code ? `eco_${j.code}` : 'server', status);
   }
 
   return {
@@ -236,6 +245,21 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async appear(id, cell) { await march({ pawn: id, appear: cell }); },
       /** Идти из клетки from по направлениям dirs (цифры 0–5). */
       async march(id, from, dirs) { await march({ pawn: id, from, dirs }); },
+    },
+    /** Хозяйство поселений (миграция 0015, функция economy); ошибки — eco_<code>, тексты в economystrings.js. */
+    economy: {
+      /** Хозяйство поселения ({ open: false } — ещё не открыто); чужое — только жители, жильё и постройки. */
+      async get(id) { return rpc('economy_settlement', { p_id: id }, { auth: true }); },
+      /** Правила: товары, постройки, числа. */
+      async catalog() { return rpc('economy_catalog', {}, { auth: true }); },
+      /** Рынок поселения: { goods, near, own }. */
+      async market(id) { return rpc('market_view', { p_id: id }, { auth: true }); },
+      /** Действие лорда; key — номер команды (uuid): повтор с тем же номером ничего не меняет. Возвращает хозяйство после действия. */
+      async act(id, action, args, key) { return rpc('economy_do', { p_id: id, p_action: action, p_args: args, p_command: key }, { auth: true }); },
+      /** Открыть хозяйство: сервер считает землю домена. */
+      async open(id) { await economyFn({ open: id }); },
+      /** Дорога между поселениями по направлениям dirs (цифры 0–5). */
+      async road(a, b, dirs) { await economyFn({ road: [a, b], dirs }); },
     },
     /** Страницы лорда (миграция 0013). */
     lord: {
