@@ -154,6 +154,8 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .tile-right .tree-stage { align-self:center; max-height:180px; max-width:100%; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
 .dim { color:#a59e8f; font-size:12px; }
 .box { border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.18); padding:7px 9px; border-radius:2px; font-size:13px; }
+.forecast { margin:8px 0; } .forecast p { margin:4px 0; }
+.forecast dl { display:grid; grid-template-columns:1fr auto; gap:2px 12px; margin:6px 0; } .forecast dt { color:inherit; } .forecast dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
 .box .ico { margin-right:3px; }
 .settlement a { color:#9cc4f5; }
 .domain-map { margin:0; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; color:#d8d1c2; }
