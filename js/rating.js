@@ -15,7 +15,7 @@ const tab = (r, open) => `<a class="rt-tab" href="#${r.key}"${r === open ? ' ari
 const row = (r) => `<tr${r.mine ? ' class="rt-mine"' : ''}>
   <td class="rt-place">${fmt(r.place)}</td>
   <td><span class="rt-lord"><span class="rt-face">${r.look ? lordMiniature(r.look, r.sex) : ''}</span>
-    <span class="rt-name"><b>${esc(r.name)}${r.mine ? ` <i>(${esc(t('rating.you'))})</i>` : ''}</b><span>${esc(t('lord.house', { house: r.house }))}</span></span></span></td>
+    <span class="rt-name"><b>${r.id ? `<a href="/lord/${Number(r.id)}">${esc(r.name)}</a>` : esc(r.name)}${r.mine ? ` <i>(${esc(t('rating.you'))})</i>` : ''}</b><span>${esc(t('lord.house', { house: r.house }))}</span></span></span></td>
   <td class="rt-num">${esc(plural(r.days, 'rating.days').replace('{n}', () => fmt(r.days)))}</td></tr>`;
 
 function table(open) {

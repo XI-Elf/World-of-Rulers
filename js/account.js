@@ -96,9 +96,18 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (status === 401 || msg.includes('not signed in')) throw new AccountError('signed_out', status);
     const forum = /^(?:forum|rename|edit): (\w+)$/.exec(msg);
     if (forum) throw new AccountError(forum[1], status);
+    const pawn = /^pawn: (\w+)$/.exec(msg);
+    if (pawn) throw new AccountError(`pawn_${pawn[1]}`, status);
     if (msg.includes('too many')) throw new AccountError('rate', status);
     if (msg.includes('unknown action') || msg.includes('bad payload')) throw new AccountError('bad_action', status);
     throw new AccountError('server', status);
+  }
+
+  async function march(body) {
+    const t = await token();
+    if (!t) throw new AccountError('signed_out');
+    const { ok, status, j } = await call('/functions/v1/march', { token: t, body });
+    if (!ok) throw new AccountError(j?.code ? `pawn_${j.code}` : 'server', status);
   }
 
   return {
@@ -211,6 +220,27 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
         if (!ok) throw new AccountError(j?.code || 'server', status);
         return Number(j.id);
       },
+    },
+    pawns: {
+      /** { seq, next, pawns } — стоящие пешки (все или в квадрате ±r клеток), последний номер общего журнала, через сколько секунд кто-то придёт. */
+      async map(near = null) { return rpc('pawns_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
+      /** Свои персонажи: где стоит каждый (x, y, slot — null, если ещё не на карте) или куда идёт (walk: { x, y, path, sec } — дорога). */
+      async mine() { return (await rpc('my_pawns', {}, { auth: true })) ?? []; },
+      /** Переставить свою пешку на другое место slot 0…6 той же клетки (x, y). */
+      async move(id, x, y, slot) { return rpc('pawn_move', { p_character: id, p_x: x, p_y: y, p_slot: slot }, { auth: true }); },
+      /** Отменить переход: пешка встаёт на последнюю пройденную клетку суши. */
+      async stop(id) { return rpc('pawn_stop', { p_character: id }, { auth: true }); },
+      /** Первое появление на карте в клетке [x, y] (один раз). */
+      async appear(id, cell) { await march({ pawn: id, appear: cell }); },
+      /** Идти из клетки from по направлениям dirs (цифры 0–5). */
+      async march(id, from, dirs) { await march({ pawn: id, from, dirs }); },
+    },
+    /** Страницы лорда (миграция 0013). */
+    lord: {
+      /** Лорд игрока: { id, name, house, sex, look, created_at, x, y, walk, settlements } или null. */
+      async me() { return rpc('lord_me', {}, { auth: true }); },
+      /** Любой лорд по номеру (открыто всем) или null; settlements — только вошедшему игроку. */
+      async page(id) { return rpc('lord_page', { p_id: id }, { auth: 'maybe' }); },
     },
     async deleteAccount() { await rpc('delete_my_account', {}, { auth: true }); save(null); },
   };

@@ -9,6 +9,7 @@ import { visibleTabs, activeTab, signedInNow } from './navstrings.js';
 // Гость не видит ссылок, ведущих туда, куда ему нельзя (карта, клетки): элементы с data-players скрыты (sitenav.css).
 document.documentElement.classList.toggle('wor-guest', !signedInNow());
 import { t, getLang, locale, onLangChange } from './i18n.js';
+import { mountUserMenu } from './usermenu.js';
 import { navigate } from './router.js';
 
 const ICON = {
@@ -168,3 +169,4 @@ addEventListener('wor:navigate', () => {
 tick(nav);
 setTimeout(function loop() { tick(nav); setTimeout(loop, 1000 - (Date.now() % 1000)); }, 1000 - (Date.now() % 1000));
 onLangChange(() => tick(nav));
+mountUserMenu(nav); // миниатюра лорда справа: на компьютере и на телефоне
