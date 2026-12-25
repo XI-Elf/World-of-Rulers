@@ -2,8 +2,10 @@
 // и берутся оттуда без запроса к серверу. Кеш свой у каждой выкладки: VERSION ставит
 // tools/stamp_build.mjs при сборке на Vercel, поэтому sw.js меняется с каждой выкладкой, браузер
 // ставит новый воркер, а тот начинает чистый кеш и удаляет старый. Так файлы разных выкладок
-// не смешиваются. Страница узнаёт о новой выкладке (controllerchange, js/router.js) и следующий
-// переход между разделами делает обычной загрузкой — уже с новыми файлами.
+// не смешиваются. Открытая страница узнаёт о новой выкладке сама (js/update.js) и показывает уведомление,
+// а следующий переход между разделами делает обычной загрузкой — уже с новыми файлами.
+// Открытие сайта по ссылке: сначала сверяем номер с сервером (/version.json), и если вышла новая
+// выкладка, кеш прежней удаляем и отдаём всё с сервера — ссылка всегда ведёт на актуальную игру.
 // Аварийное выключение: выложить sw.js, где VERSION = 'off' — он удалит кеши и снимет себя.
 const VERSION = 'dev';
 const CACHE = `wor-${VERSION}`;
@@ -34,6 +36,17 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+/** Сверка с сервером при открытии страницы. Нет сети или ответа за CHECK_MS — остаёмся на кеше (игра открывается и так). */
+const CHECK_MS = 2000;
+async function dropIfStale() {
+  try {
+    const r = await fetch('/version.json', { cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) });
+    const build = r.ok ? (await r.json()).build : null;
+    if (!build || build === 'dev' || build === VERSION) return;
+    await caches.delete(CACHE); // нового воркера поставит сама страница (js/router.js), когда загрузится
+  } catch { /* остаёмся на кеше */ }
+}
+
 /** Из кеша выкладки; нет — с сервера (через обычный кеш браузера) и в кеш. */
 async function cached(req, key = req) {
   const cache = await caches.open(CACHE);
@@ -48,12 +61,12 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (VERSION === 'dev' || VERSION === 'off' || req.method !== 'GET' || req.headers.has('range')) return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname === '/sw.js' || url.pathname.startsWith('/_vercel')) return;
+  if (url.origin !== self.location.origin || url.pathname === '/sw.js' || url.pathname === '/version.json' || url.pathname.startsWith('/_vercel')) return;
   if (req.mode === 'navigate') {
     const doc = docOf(url.pathname);
     if (!doc) return;
     // страница раздела — один файл на все его адреса (/map/<код> → cell.html), как на сервере
-    e.respondWith(cached(new Request(DOC_FILE[doc], { credentials: 'same-origin' })).catch(() => fetch(req)));
+    e.respondWith(dropIfStale().then(() => cached(new Request(DOC_FILE[doc], { credentials: 'same-origin' }))).catch(() => fetch(req)));
     return;
   }
   e.respondWith(cached(req).catch(() => fetch(req)));

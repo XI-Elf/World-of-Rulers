@@ -1,4 +1,5 @@
-// Сборка на Vercel (buildCommand в vercel.json): ставит номер выкладки в js/buildinfo.js и sw.js.
+// Сборка на Vercel (buildCommand в vercel.json): ставит номер выкладки в js/buildinfo.js, sw.js и version.json
+// (по нему открытые страницы узнают о новой версии, js/update.js).
 // Новый номер — новый sw.js: браузер ставит новый сервис-воркер, а тот заводит свой кеш файлов,
 // поэтому после выкладки игрок получает весь новый набор файлов разом, а не вперемешку со старыми.
 // Ошибки здесь не валят выкладку: без номера сайт работает как раньше, только без кеша на телефоне.
@@ -29,6 +30,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const p = root + file;
       writeFileSync(p, stamp(readFileSync(p, 'utf8'), pattern, id));
     }
+    writeFileSync(root + 'version.json', `${JSON.stringify({ build: id })}\n`);
     console.log(`номер выкладки: ${id}`);
   } catch (e) {
     console.warn('номер выкладки не поставлен (сайт будет без кеша на телефоне):', e.message);
