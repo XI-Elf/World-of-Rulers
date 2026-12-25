@@ -8,9 +8,10 @@ import { treeAt } from './trees.js';
 import { boundsOf } from './settlements.js';
 import { clipFeatures } from './topomap.js';
 
-/** Земля домена в цинах (единицы игры, как на странице клетки): клетка — √3/2 кв. иня, 1 цин = 60 кв. иней. */
-export const HEX_AREA_QING = (Math.sqrt(3) / 2) / 60;
-export const qingOf = (land) => land * HEX_AREA_QING;
+/** Земля домена в квадратных инях (автор, 25.12.2026): клетка — √3/2 кв. иня; в цинах — 1 цин = 60 кв. иней. */
+export const HEX_AREA_YIN2 = Math.sqrt(3) / 2;
+export const sqYinOf = (land) => land * HEX_AREA_YIN2;
+export const qingOf = (land) => sqYinOf(land) / 60;
 
 // Кольцо многоугольника, обрезанное прямоугольником (Сазерленд — Ходжмен). Для точек внутри прямоугольника
 // чётность пересечений та же, что у целого кольца, а вершин в разы меньше: у материка их десятки тысяч.

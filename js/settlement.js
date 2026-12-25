@@ -10,7 +10,7 @@ import { fieldPath, formatCode } from './coords.js';
 import { lordPortrait } from './lordart.js';
 import { drawTopo } from './topomap.js';
 import { loadTrees, TREES, STAGES, tr as trl, stageUrl } from './trees.js';
-import { domainObjects, qingOf } from './domainobjects.js';
+import { domainObjects, sqYinOf, qingOf } from './domainobjects.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { encUrl } from './enctree.js';
 import { oreThumbUrl } from './fieldart.js';
@@ -80,7 +80,7 @@ function overview() {
     ${s.motto ? `<p class="stl-motto">«${esc(s.motto)}»</p>` : ''}
     <p class="stl-founded">${t('stl.founded', { date: when(s.founded_at) })}</p>
     <dl class="stl-facts">
-      <dt>${t('stl.area')}</dt><dd>${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(qingOf(s.land), 2) })}</dd>
+      <dt>${t('stl.area')}</dt><dd>${(() => { const y2 = Math.round(sqYinOf(s.land)); return t('stl.area.value', { n: fmt(y2), yin: plural(y2, 'pl.sqyin'), qing: fmt(qingOf(s.land), 2) }); })()}</dd>
       <dt>${t('stl.population')}</dt><dd class="dim">${t('stl.notCounted')}</dd>
       <dt>${t('stl.people')}</dt><dd>${esc(s.lord)}, ${esc(s.house)}: ${t('stl.head').toLowerCase()}</dd>
     </dl></article>

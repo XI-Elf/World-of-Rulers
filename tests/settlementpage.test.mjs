@@ -7,7 +7,7 @@ import { hexCenter, neighbors } from '../js/coords.js';
 import { shoreKind } from '../js/shore.js';
 import { clipFeatures } from '../js/topomap.js';
 import { decodeTrees, setTreeLayer, treeAt } from '../js/trees.js';
-import { domainObjects, qingOf } from '../js/domainobjects.js';
+import { domainObjects, sqYinOf, qingOf } from '../js/domainobjects.js';
 import { parseSettlementPath, settlementPath } from '../js/settlement.js';
 import { STRINGS } from '../js/settlementstrings.js';
 import { nextPath } from '../js/startstrings.js';
@@ -29,7 +29,8 @@ test('адреса страницы поселения', () => {
   assert.equal(nextPath('?next=/settlement/3/x'), '/map');
 });
 
-test('площадь — в цинах, как на странице клетки: 1077 клеток — около 15,5 цина', () => {
+test('площадь — в квадратных инях и цинах: 1077 клеток — 933 кв. иня, около 15,5 цина', () => {
+  assert.equal(Math.round(sqYinOf(1077)), 933);
   assert.ok(Math.abs(qingOf(1077) - 15.545) < 0.001);
 });
 
