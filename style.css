@@ -60,6 +60,9 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .minimap polygon { stroke:none; }
 .minimap a:focus:not(:focus-visible) { outline:none; } /* без рамки после касания соседней клетки */
 .minimap .cross { stroke:#1f6fd0; stroke-width:.06; fill:none; pointer-events:none; } /* прицел на центральной клетке */
+/* пешки точками: не мешают касанию клетки под ними */
+.mini-pawn { pointer-events:none; } .mini-pawn .dot { fill:#fff; stroke:rgba(20,20,20,.8); stroke-width:.03; }
+.mini-pawn .halo { fill:rgba(61,139,255,.35); stroke:#3d8bff; stroke-width:.05; }
 /* погода — в левом верхнем углу мини-карты, код клетки — полосой внизу самой мини-карты */
 .mini-weather { position:absolute; left:0; top:0; display:flex; flex-direction:column; align-items:center; gap:1px; padding:4px 6px 3px;
   border-radius:4px; background:rgba(40,34,28,.62); color:#fff; font-size:14px; font-variant-numeric:tabular-nums; pointer-events:none; }

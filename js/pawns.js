@@ -9,6 +9,7 @@
 // Положение хранится на сервере (supabase/migrations/0009_pawns.sql, 0013_march.sql); каждый ход попадает в общий
 // журнал действий, по нему все игроки видят один и тот же мир (syncActions в js/account.js).
 import { fieldSlots, SLOT_R } from './fieldslots.js';
+import { hexCenter } from './coords.js';
 import { account, syncActions } from './account.js';
 import { readRoad, roadAt } from '../supabase/functions/_shared/march.js';
 import { routeTo } from './march.js';
@@ -141,6 +142,20 @@ export function whereIs(p, at = state.at) {
   if (!road) { road = readRoad(p.walk); roads.set(p.walk, road); }
   const sec = Number(p.walk.sec) + (performance.now() - at) / 1000, now = roadAt(road, sec);
   return { ...now, walking: true, next: road.cells[now.done + 1] ?? null, to: { x: p.x, y: p.y }, left: Math.max(0, road.sec - sec), road };
+}
+
+/**
+ * Точки пешек для миникарт: [{ id, X, Y, sel }] в инях. Стоящие — все, каждая на своём месте клетки; из идущих — только
+ * свои, там, где они сейчас (чужих в пути сервер не присылает). Выбранная — последней, поверх остальных.
+ */
+export function pawnDots(st = state, sel = selected) {
+  const out = st.pawns.map((p) => { const c = hexCenter(p.x, p.y), o = mapOffset(p.slot); return { id: p.id, X: c.X + o.dx, Y: c.Y + o.dy, sel: !!p.mine && p.id === sel }; });
+  for (const p of st.mine) {
+    if (!p.walk) continue;
+    const at = whereIs(p, st.at), a = hexCenter(at.x, at.y), b = at.next ? hexCenter(...at.next) : a;
+    out.push({ id: p.id, X: a.X + (b.X - a.X) * at.part, Y: a.Y + (b.Y - a.Y) * at.part, sel: p.id === sel });
+  }
+  return out.sort((a, b) => a.sel - b.sel);
 }
 
 /** Переставить свою пешку на другое место slot той же клетки. Сразу показывает новое место. */

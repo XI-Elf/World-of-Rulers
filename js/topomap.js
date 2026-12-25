@@ -56,7 +56,10 @@ export function clipFeatures(features, box) {
   return out;
 }
 
-/** Рисует карту домена s; cell — клетка страницы. Возвращает { canvas, top } (top — наивысшая точка домена). */
+/**
+ * Рисует карту домена s; cell — клетка страницы. Возвращает { canvas, every, top, pawns }: every — шаг горизонталей,
+ * top — наивысшая точка домена, pawns(dots) — поставить точки пешек (js/pawns.js pawnDots) поверх готовой карты.
+ */
 export async function drawTopo(sfc, s, cell, width = 480) {
   const elev = await loadElevation();
   const [bx0, by0, bx1, by1] = boundsOf(s.runs), pad = 5;
@@ -146,6 +149,21 @@ export async function drawTopo(sfc, s, cell, width = 480) {
   }
   ctx.fillStyle = `hsl(${hue},75%,42%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * unit;
   ctx.beginPath(); ctx.rect(ox - q, oy - q, 2 * q, 2 * q); ctx.fill(); ctx.stroke();
-  if (cell.x !== s.x || cell.y !== s.y) { const [mx, my] = at(hexCenter(cell.x, cell.y)); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.beginPath(); ctx.arc(mx, my, 5 * unit, 0, 7); ctx.fill(); ctx.stroke(); }
-  return { canvas, every, top };
+  if (cell.x !== s.x || cell.y !== s.y) { const [mx, my] = at(hexCenter(cell.x, cell.y)); // клетка страницы — кольцо, а не точка: точками показаны пешки
+    ctx.beginPath(); ctx.arc(mx, my, 9 * unit, 0, 7);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 5 * unit; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * unit; ctx.stroke(); }
+  let base = null, drawn = ''; // карта без точек: считать её заново ради них не нужно
+  const pawns = (dots) => {
+    const pts = dots.filter(({ X, Y }) => X > box[0] && X < box[2] && Y > box[1] && Y < box[3]).map((p) => ({ sel: p.sel, at: at(p).map(Math.round) }));
+    const key = JSON.stringify(pts);
+    if (key === drawn || (!pts.length && !base)) return;
+    drawn = key;
+    if (!base) { base = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }); base.getContext('2d').drawImage(canvas, 0, 0); }
+    ctx.drawImage(base, 0, 0);
+    for (const { sel, at: [px, py] } of pts) {
+      if (sel) { ctx.beginPath(); ctx.arc(px, py, 10 * unit, 0, 7); ctx.fillStyle = 'rgba(61,139,255,.35)'; ctx.fill(); ctx.strokeStyle = '#3d8bff'; ctx.lineWidth = 3 * unit; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(px, py, 4.5 * unit, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(20,20,20,.8)'; ctx.lineWidth = 1.5 * unit; ctx.stroke();
+    }
+  };
+  return { canvas, every, top, pawns };
 }
