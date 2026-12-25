@@ -10,7 +10,7 @@ import { logTime } from './cellactions.js';
 import { fieldPath, formatCode } from './coords.js';
 import { buildingIcon } from './buildingart.js';
 import { buildingGives, buildingCosts } from './cellbuild.js';
-import { hasMarket, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, merchantPays, command, loadEconomy, economyError } from './economy.js';
+import { hasMarket, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError } from './economy.js';
 
 const good = (code) => t(`eco.r.${code}`), bld = (code) => t(`eco.b.${code}`);
 const pct = (ppm) => Math.round(ppm / 1e4);
@@ -73,10 +73,28 @@ export function economyPage({ s, root, render, signal }) {
     rows.push([t('eco.food'), t('eco.food.v', { n: days(foodDays(cat, eco)) })]);
     if (l) rows.push([t('eco.labour'), t('eco.labour.v', { busy: amount(l.busy), all: amount(l.labour) })], [t('eco.fed'), `${l.need ? Math.round((100 * l.eaten) / l.need) : 100} %`],
       [t('eco.growth'), `${l.people > 0 ? '+' : ''}${coins(l.people * 1000)}`]);
-    return says() + card('', facts(rows) + `<p class="dim small">${t('eco.mood.why')}</p>`) + card(t('eco.ration'), setter('ration', t('eco.ration'), eco.ration_bp / 100, 125, ' %', t('eco.ration.note'))) + dayLine();
+    return says() + card('', facts(rows)) + moodCard() + comeCard() + card(t('eco.ration'), setter('ration', t('eco.ration'), eco.ration_bp / 100, 125, ' %', t('eco.ration.note'))) + dayLine();
   }
 
-  const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${{ field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠', market: '⚖️',
+  const tenth = (n) => coins(n * 1e6, 1); // «57,5»
+  /** Из чего складывается благополучие и куда оно идёт. */
+  function moodCard() {
+    const m = moodParts(eco);
+    if (!m) return card(t('eco.why'), `<p class="dim small">${t('eco.why.wait')}</p>`);
+    const part = (key, max) => [t(`eco.why.${key}`), t('eco.why.of', { n: tenth(m[key]), max })];
+    const way = Math.abs(m.goal * 1e4 - eco.mood) < 5000 ? 'same' : m.goal * 1e4 > eco.mood ? 'up' : 'down';
+    return card(t('eco.why'), facts([part('food', 50), part('house', 20), part('wage', 15), part('order', 15)])
+      + `<p>${t(`eco.why.${way}`, { now: tenth(eco.mood / 1e4), goal: tenth(m.goal) })}</p><p class="dim small">${t('eco.why.note')}</p>`);
+  }
+  /** Придут ли поселенцы: три условия с отметками. */
+  function comeCard() {
+    const c = newcomers(cat, eco);
+    const row = (ok, text, now) => `<li><span><span class="${ok ? 'pos' : 'neg'}" role="img" aria-label="${t(ok ? 'eco.come.yes' : 'eco.come.no')}">${ok ? '✓' : '✗'}</span> ${text}</span><b>${now}</b></li>`;
+    return card(t('eco.come'), `<ul class="eco-lines">${row(c.mood, t('eco.come.mood'), `${tenth(eco.mood / 1e4)} %`)}${row(c.house, t('eco.come.house'), t('eco.come.free', { n: amount(c.free) }))}${row(c.food, t('eco.come.food'), t('eco.food.v', { n: days(c.days) }))}</ul>`
+      + `<p>${c.come ? t('eco.come.rate', { n: coins(c.come * 1000) }) : t('eco.come.none')}</p>`);
+  }
+
+  const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${{ field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠',
     wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', food: '🍽' }[code] || ''}</span>`;
   const hexLink = (x, y) => `<a href="${fieldPath(x, y)}">${formatCode(x, y)}</a>`;
   /** Готовые постройки: строки списка после площади (рыночная площадь — она сама, перестроенная). Сносит лорд на месте: js/cell.js. */
@@ -84,7 +102,7 @@ export function economyPage({ s, root, render, signal }) {
     return cat.buildings.filter((b) => eco.works[b.code] && b.code !== 'market').map((b) => {
       const [count, crew] = eco.works[b.code], max = count * b.workers, made = eco.last?.made?.[b.code]?.[1];
       const about = b.housing ? t('eco.lives', { n: count * b.housing }) : made ? t('eco.made', { n: `${good(b.out).toLowerCase()} ${coins(made * 1000, 1)}` }) : eco.mine && eco.last ? t('eco.made.none') : '';
-      const at = eco.places.filter(([, , type, site]) => type === b.code && site == null);
+      const at = (eco.places ?? []).filter(([, , type, site]) => type === b.code && site == null);
       const tools = `${eco.mine && b.workers ? `<p class="eco-tools">${t('eco.crew')}: <button type="button" class="eco-btn" data-eco="crew" data-type="${b.code}" data-n="${crew - 1}" aria-label="${t('eco.less')}" ${crew ? '' : 'disabled'}>−</button>
         <b>${t('eco.crew.v', { n: crew, max })}</b> <button type="button" class="eco-btn" data-eco="crew" data-type="${b.code}" data-n="${crew + 1}" aria-label="${t('eco.more')}" ${crew < max ? '' : 'disabled'}>+</button></p>` : ''}
         ${at.length ? `<details class="stl-cells"><summary>${t('eco.places')}</summary><p>${at.map(([x, y]) => hexLink(x, y)).join(' ')}</p></details>` : ''}`;
@@ -94,7 +112,7 @@ export function economyPage({ s, root, render, signal }) {
   function sites() {
     if (!eco.mine) return '';
     const list = eco.sites.map((x) => {
-      const b = cat.buildings.find((v) => v.code === x.type), at = eco.places.find((p) => p[3] === x.id);
+      const b = cat.buildings.find((v) => v.code === x.type), at = (eco.places ?? []).find((p) => p[3] === x.id);
       return `<li class="stl-item">${icon(x.type)}<div><b>${bld(x.type)}</b><p>${t('eco.sites.done', { n: Math.floor((100 * x.done) / b.labour) })}${at ? `, ${hexLink(at[0], at[1])}` : ''}</p><progress max="${b.labour}" value="${x.done}"></progress>
         <p class="eco-tools"><button type="button" class="eco-btn quiet" data-eco="cancel_build" data-n="${x.id}">${t('eco.sites.cancel')}</button></p></div></li>`;
     }).join('');
@@ -104,8 +122,8 @@ export function economyPage({ s, root, render, signal }) {
   function build() {
     if (!eco.mine) return foreign();
     return `${says()}<p class="stl-note">${t('eco.new.how')}</p><ul class="stl-list">${cat.buildings.map((b) => {
-      const block = buildBlock(cat, eco, b), spot = eco.spots?.[b.code], have = b.code === 'market' && eco.places.some((p) => p[2] === 'market');
-      return `<li class="stl-item"><span class="stl-thumb eco-ico" aria-hidden="true">${buildingIcon(b.code)}</span><div><b>${bld(b.code)}</b>
+      const block = buildBlock(cat, eco, b), spot = eco.spots?.[b.code], have = b.code === 'market' && (eco.places ?? []).some((p) => p[2] === 'market');
+      return `<li class="stl-item">${b.code === 'market' ? '<span class="stl-thumb stl-swatch square" aria-hidden="true"></span>' : `<span class="stl-thumb eco-ico" aria-hidden="true">${buildingIcon(b.code)}</span>`}<div><b>${bld(b.code)}</b>
         <p>${buildingGives(b)}</p><p class="dim">${buildingCosts(cat, eco, b)}</p>
         <p>${have ? t('eco.new.standing') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t('eco.new.nospot')}</p>${block && !have ? `<p class="dim small">${t(`eco.err.${block}`)}</p>` : ''}</div></li>`;
     }).join('')}</ul>`;

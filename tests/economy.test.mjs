@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parsePrice, parseWhole, foodDays, freeLand, buildBlock, shortages, merchantPays, command, loadEconomy, economyError } from '../js/economy.js';
+import { parsePrice, parseWhole, foodDays, freeLand, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError } from '../js/economy.js';
 import { STRINGS } from '../js/economystrings.js';
 import { createAccount, AccountError } from '../js/account.js';
 
@@ -30,6 +30,22 @@ test('еда, земля и нехватка', () => {
   assert.equal(buildBlock(cat, eco(), cat.buildings[1]), 'no_goods');
   assert.deepEqual(shortages(cat, eco()), [{ code: 'food', days: 5 }, { code: 'wheat', days: 2 }], 'у мельницы половина работников: 50 зерна в день');
 });
+
+test('благополучие: слагаемые и условия прихода поселенцев те же, что в economy.sync', () => {
+  const last = { people: 500, eaten: 100000, wages: 45e6, tax: 4.5e6 }, base = { persons: 100500, housing: 120, mood: 900000, ration_bp: 10000, stocks: { bread: 2000000 }, last };
+  assert.deepEqual(moodParts(base), { food: 50, house: 20, wage: 15, order: 15, goal: 100 });
+  const poor = moodParts({ ...base, housing: 50, last: { ...last, eaten: 50000, wages: 20e6, tax: 0 } });
+  assert.deepEqual(poor, { food: 25, house: 10, wage: 7.5, order: 15, goal: 57.5 });
+  assert.equal(moodParts({ ...base, last: { ...last, eaten: 125000 } }).food, 62.5);
+  assert.equal(moodParts({ ...base, last: null }), null);
+  assert.equal(newcomers(cat, base).come, 502.5, 'на полпути от 80 до 100 % — полпроцента в день');
+  assert.equal(newcomers(cat, { ...base, mood: 1000000, persons: 119900 }).come, 100, 'не больше свободных мест');
+  for (const [key, over] of [['mood', { mood: 800000 }], ['house', { housing: 100 }], ['food', { stocks: { bread: 900000 } }]]) {
+    const c = newcomers(cat, { ...base, ...over });
+    assert.equal(c[key], false); assert.equal(c.come, 0);
+  }
+});
+
 
 test('купец: полный кошелёк — цена почти целиком, большую партию не купит', () => {
   const one = merchantPays(cat, eco(), 'timber', 1);
