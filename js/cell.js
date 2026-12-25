@@ -25,7 +25,7 @@ import { mountEncPopup } from './encpopup.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
-import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, layoutOnField, PAWN_SLOTS } from './pawns.js';
+import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, layoutOnField, PAWN_SLOTS } from './pawns.js';
 import { routeTo, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
@@ -144,9 +144,20 @@ function drawMini(world, x, y, w) {
   }).join('');
   const floorDef = trees.length ? '<radialGradient id="tree-floor"><stop offset="0" stop-color="#26341a"/><stop offset="0.55" stop-color="#26341a" stop-opacity="0.6"/><stop offset="1" stop-color="#26341a" stop-opacity="0"/></radialGradient><radialGradient id="tree-shadow"><stop offset="0" stop-color="#1e200c" stop-opacity="0.36"/><stop offset="0.6" stop-color="#1e200c" stop-opacity="0.18"/><stop offset="1" stop-color="#1e200c" stop-opacity="0"/></radialGradient>' : '';
   $('mini').innerHTML = `<defs>${defs}${floorDef}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}${treeSvg}</g>
-    <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
+    <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g><g id="mini-pawns" clip-path="url(#mini-clip)"></g>`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
   $('mini-weather').title = w.name;
+}
+
+// Пешки точками на обеих миникартах (автор, 25.12.2026): вид — как на общей карте, выбранная с синим кольцом.
+// Обновляется отдельно от самих карт: по таймеру, пока кто-то из своих идёт, и после каждого хода.
+function drawPawnDots(world, x, y) {
+  const dots = pawnDots(), c0 = hexCenter(x, y), g = document.getElementById('mini-pawns');
+  if (g) {
+    const html = dots.filter((p) => Math.hypot(p.X - c0.X, p.Y - c0.Y) < 2.6).map((p) => `<g class="mini-pawn${p.sel ? ' sel' : ''}" transform="translate(${(p.X - c0.X).toFixed(3)} ${(c0.Y - p.Y).toFixed(3)})">${p.sel ? '<circle class="halo" r=".17"/>' : ''}<circle class="dot" r=".085"/></g>`).join('');
+    if (g.drawn !== html) { g.innerHTML = html; g.drawn = html; } // без лишних перерисовок
+  }
+  world.topo?.then(({ pawns }) => pawns(pawnDots())).catch(() => { /* миникарты нет — точек тоже */ });
 }
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
@@ -199,7 +210,8 @@ function fieldSquare(x, y) {
 // Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
 function showDomainMap(world, s, x, y) {
   world.topo ??= drawTopo(world.sfc, s, { x, y });
-  world.topo.then(({ canvas, every }) => {
+  world.topo.then(({ canvas, every, pawns }) => {
+    pawns(pawnDots());
     const box = $('domain-map');
     if (!box) return;
     box.replaceChildren(canvas);
@@ -343,6 +355,7 @@ if (cell) {
     drawMini(world, x, y, w);
     $('tab-hint').innerHTML = `<span class="wi">${w.icon}</span> ${w.temp > 0 ? '+' : ''}${w.temp} °C · <b>${code}</b>`;
     info(world, x, y, terrain, a, w);
+    drawPawnDots(world, x, y);
   };
   world.redraw = () => { // прогноз готов: блок сведений собирается заново, набранное название не теряется
     const had = document.activeElement?.id === 'found-name';
@@ -499,12 +512,13 @@ if (cell) {
       const p = minePawn(Number(b.dataset.unit)), at = whereIs(p);
       if (at?.walking) b.querySelector('.unit-where').textContent = t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) });
     }
+    if (pawnsState().mine.some((p) => p.walk)) drawPawnDots(world, x, y);
   }, 250);
   signal?.addEventListener('abort', () => clearInterval(ticking), { once: true });
   const lordHere = () => { const l = myLord(); return !!l && !l.walk && l.x === x && l.y === y; };
   let wasHere = null;
   const refreshPawns = () => {
-    drawPawns(); renderUnits();
+    drawPawns(); renderUnits(); drawPawnDots(world, x, y);
     world.pawnsLoaded = pawnsState().loaded;
     const h = world.pawnsLoaded ? lordHere() : null;
     if (h !== wasHere) { wasHere = h; render(); } // основание поселения зависит от того, стоит ли здесь лорд
@@ -605,7 +619,7 @@ if (cell) {
       command(() => movePawn(p.id, to.i));
     }, { signal });
   }
-  onSelect(() => { drawPawns(); renderUnits(); renderActs(); }, signal);
+  onSelect(() => { drawPawns(); renderUnits(); drawPawnDots(world, x, y); renderActs(); }, signal);
   watchPawns(refreshPawns, signal);
   // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
   // клетка с деревьями — фото её породы и возраста (автор, 23.12.2026); руда в домене важнее,
