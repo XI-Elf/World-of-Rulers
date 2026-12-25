@@ -96,11 +96,11 @@ function mountSearch(nav) {
 /**
  * Подсказки к значкам: название раздела сразу при наведении мыши или фокусе с клавиатуры,
  * а на сенсорном экране — по долгому нажатию (~0,45 с; переход по ссылке тогда не делается).
- * Работает для значков полосы ([data-tip]) и кнопок узкой полосы телефона (.topbar .tb-btn).
+ * Работает для значков полосы ([data-tip]), кнопок узкой полосы телефона (.topbar .tb-btn) и розы ветров в меню лорда.
  * Текст — aria-label или title элемента, поэтому он всегда на текущем языке.
  */
 function mountTips() {
-  const SEL = '.sitenav [data-tip], .topbar .tb-btn';
+  const SEL = '.sitenav [data-tip], .topbar .tb-btn, .um-go';
   const tip = document.createElement('div');
   tip.className = 'sn-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
   document.body.append(tip);

@@ -1,4 +1,4 @@
-// Миниатюра лорда справа в верхней полосе и её меню: страница лорда, управление юнитом, настройки аккаунта, «Выйти».
+// Миниатюра лорда справа в верхней полосе и её меню: страница лорда (рядом — роза ветров: к лорду на карте), управление юнитом, настройки аккаунта, «Выйти».
 // Только для вошедшего игрока. Подключает js/sitenav.js на всех страницах.
 import { account } from './account.js';
 import { miniatureOf } from './lordface.js';
@@ -6,6 +6,9 @@ import { t, onLangChange } from './i18n.js';
 import { selectPawn } from './pawns.js';
 import './unitstrings.js';
 
+// роза ветров в меню лорда: сразу к лорду на карте (/map?lord, js/app.js); рисуется кодом
+const ROSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/>'
+  + '<path d="M12 2.5l2 7.5 7.5 2-7.5 2-2 7.5-2-7.5-7.5-2 7.5-2z" fill="currentColor"/><path d="M12 2.5l2 7.5h-4z" fill="#c9543f"/></svg>';
 const CACHE = 'wor.lord'; // лорд прошлой страницы: миниатюра видна сразу, без мигания
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const read = () => { try { const c = JSON.parse(sessionStorage.getItem(CACHE)); return c?.user === account.user?.id ? c.lord : null; } catch { return null; } };
@@ -31,7 +34,7 @@ export function mountUserMenu(nav) {
     const b = { box, btn: box.firstChild, pop: box.lastChild };
     b.btn.addEventListener('click', () => { b.pop.hidden = !b.pop.hidden; b.btn.setAttribute('aria-expanded', String(!b.pop.hidden)); });
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !b.pop.hidden) { close(b); b.btn.focus(); } });
-    b.pop.addEventListener('click', (e) => { const out = e.target.closest('[data-out]'); if (out) { out.disabled = true; leave(); } });
+    b.pop.addEventListener('click', (e) => { if (e.target.closest('.um-go')) close(b); const out = e.target.closest('[data-out]'); if (out) { out.disabled = true; leave(); } });
     return b;
   };
   const draw = () => {
@@ -39,7 +42,8 @@ export function mountUserMenu(nav) {
       btn.innerHTML = miniatureOf(lord ?? {});
       btn.setAttribute('aria-label', lord ? t('um.open', { name: lord.name }) : t('um.title'));
       btn.title = lord?.name ?? t('um.title');
-      pop.innerHTML = `${lord ? `<a class="um-lord" href="/lord"><b>${esc(lord.name)}</b><span>${esc(t('unit.house', { house: lord.house }))}</span></a>
+      pop.innerHTML = `${lord ? `<div class="um-head"><a class="um-lord" href="/lord"><b>${esc(lord.name)}</b><span>${esc(t('unit.house', { house: lord.house }))}</span></a>
+        <a class="um-go" data-players href="/map?lord" data-tip aria-label="${esc(t('um.toLord'))}">${ROSE}</a></div>
         <a href="/lord/unit">${t('unit.manage')}</a>` : ''}
         <a href="/account">${t('acct.h')}</a><button type="button" data-out>${t('um.out')}</button>`;
     }

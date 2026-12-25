@@ -15,7 +15,7 @@ import { account } from './account.js';
 import { navigate } from './router.js';
 import { mySettlements, viewOf } from './mydomains.js';
 import './settlestrings.js';
-import { watchPawns, pawnsState, minePawn, whereIs, selectedPawn, selectPawn, onSelect, stopPawn, mapOffset, pendingMove, setPendingMove } from './pawns.js';
+import { watchPawns, pawnsState, minePawn, whereIs, selectedPawn, selectPawn, onSelect, stopPawn, mapOffset, pendingMove, setPendingMove, myLord } from './pawns.js';
 import { routeTo, landCode, duration, arrival } from './march.js';
 import { readRoad } from '../supabase/functions/_shared/march.js';
 import { pawnError } from './pawnstrings.js';
@@ -159,13 +159,32 @@ const goTo = (at) => {
   view.setSelected({ x: at.x, y: at.y });
   view.flyTo(c.X, c.Y, AT_SCALE, true);
 };
+// роза ветров в меню лорда (js/usermenu.js): /map?lord — сразу к своему лорду; ещё не на карте — к своему домену
+const wantsLord = (search) => new URLSearchParams(search).has('lord');
+let lordWait = false;
+function goLord() {
+  autoHome = false;
+  if (wantsLord(location.search)) history.replaceState(null, '', '/map');
+  const st = pawnsState();
+  if (!st.loaded) { lordWait = true; return; } // пешки ещё грузятся: полетим, когда придут (watchPawns ниже)
+  lordWait = false;
+  const p = myLord(), w = p ? whereIs(p) : null;
+  if (!w) { autoHome = true; goHome(true); return; }
+  const c = hexCenter(w.x, w.y), o = mapOffset(w.walking ? 0 : p.slot);
+  view.flyTo(c.X + o.dx, c.Y + o.dy, Math.max(view.cam.s, 60), true);
+}
+watchPawns(() => { if (lordWait) goLord(); });
 const at = shown ? atOf(location.search) : null;
-if (at) goTo(at);
-else if (matchMedia('(max-width:760px)').matches) {
-  // телефон: материк вытянут вширь, поэтому крупнее — по высоте экрана, с центра материка
-  const h = $('map').clientHeight || innerHeight;
-  view.flyTo(props.width_yin / 2, props.height_yin / 2, h / props.height_yin, true);
-} else view.fit(true);
+const startView = () => {
+  if (matchMedia('(max-width:760px)').matches) {
+    // телефон: материк вытянут вширь, поэтому крупнее — по высоте экрана, с центра материка
+    const h = $('map').clientHeight || innerHeight;
+    view.flyTo(props.width_yin / 2, props.height_yin / 2, h / props.height_yin, true);
+  } else view.fit(true);
+};
+if (shown && wantsLord(location.search)) { goLord(); if (lordWait) startView(); } // пока пешки грузятся — обычный вид
+else if (at) goTo(at);
+else startView();
 
 // новый ландшафт (WebGL): строится в фоне, до готовности — прежняя карта
 startTerrain(view, world).then((t) => {
@@ -197,7 +216,8 @@ return {
     document.title = t('title.map');
     if (url.pathname !== '/map') history.replaceState(null, '', '/map' + url.search);
     const a = atOf(url.search);
-    if (a) { autoHome = false; goTo(a); }
+    if (wantsLord(url.search)) goLord();
+    else if (a) { autoHome = false; goTo(a); }
     syncPlan(); renderBar();
     loadSettlements(); // за время в других разделах могли основать поселения
   },
