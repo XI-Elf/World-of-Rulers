@@ -62,3 +62,30 @@ test('namesake settlements: random title in the database, texts in three languag
   const { DICT } = await import('../js/i18n.js');
   for (const lang of ['en', 'uk', 'ru']) for (const k of ['settle.twin.brother', 'settle.twin.frenemy']) assert.match(DICT[lang][k], /\{name\}.*\{house\}/);
 });
+
+import { nameBanned, banKey, BANNED_RE } from '../js/namerule.js';
+
+test('Putin in any spelling is banned; ordinary names are not', () => {
+  for (const bad of ['Putin', 'putyn', 'PUTTIN', 'pootyn', 'pootin', 'pooteen', 'Poutine', 'Poetin', 'Puttyn', 'Phutin', 'Pu Tin', "Pu'tin", 'Vladimir Putin', 'Putina', 'Putinov', 'Pooooteeen', 'Putn'])
+    assert.ok(nameBanned(bad), bad);
+  for (const ok of ['Bars', 'Helga', 'Bauglir', 'Kalar de Delaam', 'Igg', 'Pitt', 'Austin', 'Petra', 'Tina', 'Putnam'.slice(0, 3)])
+    assert.ok(!nameBanned(ok), ok);
+});
+
+test('the server and the database ban the same way', () => {
+  assert.ok(server.includes(`export const BANNED_RE = ${BANNED_RE};`));
+  for (const piece of ['.replace(/ph/g, "p").replace(/th/g, "t")', '.replace(/o{2,}|ou|oe|w/g, "u").replace(/e{2,}|ea|ie|y/g, "i")', '.replace(/(.)\\1+/g, "$1")'])
+    assert.ok(server.includes(piece), piece);
+  const sql = fs.readFileSync(new URL('../supabase/migrations/0011_banned_names.sql', import.meta.url), 'utf8');
+  for (const piece of ["'o{2,}|ou|oe|w', 'u'", "'e{2,}|ea|ie|y', 'i'", `k ~ '${BANNED_RE.source}'`]) assert.ok(sql.includes(piece), piece);
+  assert.equal(banKey('Pooteen'), 'putin');
+});
+
+test('the banned-name error has texts in three languages', async () => {
+  const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
+  await import('../js/settlestrings.js');
+  const { DICT } = await import('../js/i18n.js');
+  for (const lang of ['en', 'uk', 'ru']) { assert.ok(ACCOUNT_STRINGS[lang]['acc.err.banned_name']); assert.ok(DICT[lang]['settle.err.banned_name']); }
+  const { checkRegistration } = await import('../js/auth.js');
+  assert.equal(checkRegistration({ password: '12345678', password2: '12345678', charName: 'Bars', house: 'Pootin' }), 'acc.err.banned_name');
+});

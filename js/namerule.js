@@ -10,3 +10,15 @@ export const cleanName = (v) => String(v ?? '').normalize('NFKC').replace(/[\u20
 
 /** true, если имя подходит под правило. */
 export const latinNameOk = (s) => s.length >= NAME_MIN && s.length <= NAME_MAX && LATIN_NAME_RE.test(s);
+
+// Запрещённые имена (правило автора игры, 25.12.2026): Putin в любом написании — Putyn, Puttin, Pootin, Pooteen,
+// Poutine, Poetin и т. п., также внутри имени. Написание сводится к ключу: только буквы, похожие сочетания
+// заменены (oo/ou/oe → u, ee/ea/ie/y → i, ph → p, th → t), повторы букв схлопнуты. Та же проверка — в
+// supabase/functions/_shared/http.ts и в базе (private.name_banned, миграция 0011): менять вместе.
+export const banKey = (s) => String(s ?? '').toLowerCase().replace(/[^a-z]/g, '')
+  .replace(/ph/g, 'p').replace(/th/g, 't')
+  .replace(/o{2,}|ou|oe|w/g, 'u').replace(/e{2,}|ea|ie|y/g, 'i')
+  .replace(/(.)\1+/g, '$1');
+export const BANNED_RE = /p[uo]t[ie]?n/;
+/** true, если имя запрещено. */
+export const nameBanned = (s) => BANNED_RE.test(banKey(s));

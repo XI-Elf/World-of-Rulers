@@ -6,7 +6,7 @@
 // Answers carry an error code (`code`); the site shows the text in the player's language.
 // GET answers which parts are configured (true/false only, never values).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { cleanName, clientIp, EMAIL_RE, jsonFor, latinNameOk, LOOK_RE, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL, cors } from "../_shared/http.ts";
+import { cleanName, clientIp, EMAIL_RE, jsonFor, latinNameOk, LOOK_RE, nameBanned, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL, cors } from "../_shared/http.ts";
 
 const TURNSTILE_SECRET = Deno.env.get("TURNSTILE_SECRET_KEY") ?? "";
 const READY = !!(SUPABASE_URL && SERVICE_ROLE_KEY);
@@ -32,7 +32,7 @@ async function turnstileOk(token: string, ip: string) {
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 6, ready: READY, captcha: !!TURNSTILE_SECRET });
+  if (req.method === "GET") return json({ version: 7, ready: READY, captcha: !!TURNSTILE_SECRET });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "closed" }, 503);
   const origin = req.headers.get("origin");
@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
   const name = cleanName(body.name);
   // The player name is optional (the registration form has none since 22.12.2026); when sent, it must be valid.
   if (name && !latinNameOk(name)) return json({ code: "bad_name" }, 400);
+  if (name && nameBanned(name)) return json({ code: "banned_name" }, 400);
   if (email.length > 254 || !EMAIL_RE.test(email)) return json({ code: "bad_email" }, 400);
   if (password.length < 8 || password.length > 72) return json({ code: "bad_password" }, 400);
   const ch = body.character && typeof body.character === "object" ? body.character as Record<string, unknown> : null;
@@ -57,6 +58,7 @@ Deno.serve(async (req) => {
   if (character) {
     if (!latinNameOk(character.name)) return json({ code: "bad_char_name" }, 400);
     if (!latinNameOk(character.house)) return json({ code: "bad_house" }, 400);
+    if (nameBanned(character.name) || nameBanned(character.house)) return json({ code: "banned_name" }, 400);
     if (character.sex !== "m" && character.sex !== "f") return json({ code: "bad_sex" }, 400);
     // looks are rolled in the browser (rolls are unlimited, so there is nothing to cheat)
     if (!LOOK_RE.test(character.look)) return json({ code: "bad_look" }, 400);
