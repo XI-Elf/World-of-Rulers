@@ -18,19 +18,19 @@ grant execute on function pg_temp.code(text), pg_temp.id(text), pg_temp.pawn(tex
 do $$
 declare c record; r record;
 begin
-  for r in select * from (values (0::float8, 10, 10), (23.9, 10, 10), (24, 11, 10), (48, 11, 11), (24 * 6, 10, 10), (24 * 9, 11, 11), (24 * 10, 12, 11), (24 * 13, 12, 11), (1e9, 12, 11)) as t(sec, x, y) loop
+  for r in select * from (values (0::float8, 10, 10), (2.9, 10, 10), (3, 11, 10), (6, 11, 11), (3 * 6, 10, 10), (3 * 9, 11, 11), (3 * 10, 12, 11), (3 * 13, 12, 11), (1e9, 12, 11)) as t(sec, x, y) loop
     c := private.march_stop(10, 10, 'abcdefbagm', r.sec);
     assert (c.x, c.y) = (r.x, r.y), format('%s: %s', r.sec, c);
   end loop;
-  c := private.march_stop(10, 10, 'ama', 24 * 5); assert (c.x, c.y) = (11, 10), 'in the river';
-  c := private.march_stop(10, 10, 'ama', 24 * 6); assert (c.x, c.y) = (13, 10), 'on the other bank';
+  c := private.march_stop(10, 10, 'ama', 3 * 5); assert (c.x, c.y) = (11, 10), 'in the river';
+  c := private.march_stop(10, 10, 'ama', 3 * 6); assert (c.x, c.y) = (13, 10), 'on the other bank';
   c := private.march_stop(10, 10, '', 100); assert (c.x, c.y) = (10, 10);
-  c := private.march_stop(0, 0, repeat('a', 9000), 24 * 8000); assert c.x = 8000, 'no limit of length';
+  c := private.march_stop(0, 0, repeat('a', 9000), 3 * 8000); assert c.x = 8000, 'no limit of length';
 end $$;
 
 set local role service_role;
 do $$
-declare u1 text := '''00000000-0000-0000-0000-000000000021'''; m text := 'select public.pawn_march(%s, %s, %s, 200, ''%s'', %s, 200, 48)';
+declare u1 text := '''00000000-0000-0000-0000-000000000021'''; m text := 'select public.pawn_march(%s, %s, %s, 200, ''%s'', %s, 200, 6)';
 begin
   assert pg_temp.code(format(m, u1, pg_temp.id('Ada'), 100, 'aa', 102)) = 'pawn: no_place';
   assert pg_temp.code(format('select public.pawn_appear(%s, %s, 100, 200)', u1, pg_temp.id('Bor'))) = 'pawn: not_yours';
@@ -52,7 +52,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000022', true);
 do $$ declare m jsonb := public.pawns_map(100, 200, 5); begin
   assert jsonb_array_length(m->'pawns') = 1 and m->'pawns'->0->>'name' = 'Ari' and not (m->'pawns'->0->>'mine')::boolean, 'a walking pawn is not on the map: ' || m::text;
-  assert (m->>'next')::numeric = 48, m::text;
+  assert (m->>'next')::numeric = 6, m::text;
   assert m::text not like '%00000000-0000%', 'account ids are not shown';
   assert jsonb_array_length(public.my_pawns()) = 1 and public.my_pawns()->0->>'x' is null, 'not on the map yet';
   assert not exists (select 1 from public.world_actions_since(0) a where a.kind = 'pawn.move' and a.payload ? 'x'), 'the log does not say where a pawn goes';
@@ -64,7 +64,7 @@ do $$ declare m jsonb; r jsonb; seq0 bigint; begin
   assert m->'walk'->>'path' = 'aa' and (m->'walk'->>'x')::int = 100 and (m->>'x')::int = 102, m::text;
   assert public.lord_me()->'walk'->>'path' = 'aa', 'the same on the page of the lord';
   assert pg_temp.code(format('select public.pawn_move(%s, 102, 200, 3)', pg_temp.id('Ada'))) = 'pawn: walking';
-  perform pg_temp.pass('Ada', 30);
+  perform pg_temp.pass('Ada', 4);
   r := public.pawn_stop(pg_temp.id('Ada'));
   assert (r->>'x')::int = 101 and public.my_pawns()->0->'walk' = 'null'::jsonb, 'a cancelled walk leaves the pawn on the way: ' || r::text;
   assert (select count(*) from public.world_actions_since(0) a where a.kind = 'pawn.move') = 4, 'every order is in the shared log';
@@ -85,11 +85,11 @@ reset role;
 -- arrival: nothing runs, the pawn is simply there; then a settlement can be founded
 set local role service_role;
 do $$ declare u1 uuid := '00000000-0000-0000-0000-000000000021'; begin
-  perform public.pawn_march(u1, pg_temp.id('Ada'), 101, 200, 'a', 102, 200, 24);
-  perform pg_temp.pass('Ada', 24);
+  perform public.pawn_march(u1, pg_temp.id('Ada'), 101, 200, 'a', 102, 200, 3);
+  perform pg_temp.pass('Ada', 3);
   assert public.settlement_site(u1, 102, 200) = '[]'::jsonb;
   perform public.settlement_found(u1, 102, 200, 'Home', '[[200,101,103,0]]');
-  perform public.pawn_march(u1, pg_temp.id('Ada'), 102, 200, 'd', 101, 200, 24);
+  perform public.pawn_march(u1, pg_temp.id('Ada'), 102, 200, 'd', 101, 200, 3);
 end $$;
 reset role;
 

@@ -25,15 +25,18 @@ test('шаги совпадают с соседями на карте', () => {
   for (const y of [10, 11, -3]) ['E', 'NE', 'NW', 'W', 'SW', 'SE'].forEach((k, d) => { const n = neighbor(5, y, k); assert.deepEqual(stepTo(5, y, d), [n.x, n.y], `${k} ${y}`); });
 });
 
-test('где пешка в пути (та же дорога, что в supabase/tests/pawns_test.sql)', () => {
+test('скорость — правило автора: 3 секунды между соседними клетками', () => assert.equal(STEP_SEC, 3));
+
+test('где пешка в пути (та же дорога, что в supabase/tests/pawns_test.sql); шаг — 3 с (автор, 25.12.2026)', () => {
   const road = readRoad({ x: 10, y: 10, path: 'abcdefbagm' }), at = (sec) => { const m = roadAt(road, sec); return [m.x, m.y]; };
-  assert.deepEqual([0, 23.9, 24, 48, 24 * 6, 24 * 9, 24 * 10, 24 * 13, 1e9].map(at),
+  const S = STEP_SEC;
+  assert.deepEqual([0, S - 0.1, S, 2 * S, S * 6, S * 9, S * 10, S * 13, 1e9].map(at),
     [[10, 10], [10, 10], [11, 10], [11, 11], [10, 10], [11, 11], [12, 11], [12, 11], [13, 11]]);
-  assert.equal(road.sec, 24 * 14);
-  const m = roadAt(readRoad({ x: 0, y: 0, path: 'aag' }), 36);
+  assert.equal(road.sec, S * 14);
+  const m = roadAt(readRoad({ x: 0, y: 0, path: 'aag' }), 1.5 * S);
   assert.deepEqual([m.done, m.part], [1, 0.5]);
-  const p = whereIs({ x: 3, y: 0, walk: { x: 0, y: 0, path: 'aag', sec: 36 } }, performance.now());
-  assert.ok(p.walking && Math.abs(p.left - 60) < 1); assert.deepEqual([p.to, p.next], [{ x: 3, y: 0 }, [2, 0]]);
+  const p = whereIs({ x: 3, y: 0, walk: { x: 0, y: 0, path: 'aag', sec: 1.5 * S } }, performance.now());
+  assert.ok(p.walking && Math.abs(p.left - 2.5 * S) < 1); assert.deepEqual([p.to, p.next], [{ x: 3, y: 0 }, [2, 0]]);
   assert.deepEqual(whereIs({ x: 3, y: 4, walk: null }), { x: 3, y: 4, walking: false });
   assert.equal(whereIs({ x: null }), null);
 });
