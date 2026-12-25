@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAWN_SLOTS, slotNear, mapOffset, MAP_PAWN_R, layoutOnField } from '../js/pawns.js';
+import { PAWN_SLOTS, slotNear, mapOffset, MAP_PAWN_R, layoutOnField, pawnDots } from '../js/pawns.js';
+import { hexCenter } from '../js/coords.js';
 import { fieldSlots, SLOT_R } from '../js/fieldslots.js';
 import { PAWN_STRINGS } from '../js/pawnstrings.js';
 import { SETTLE_STRINGS } from '../js/settlestrings.js';
@@ -53,4 +54,23 @@ test('клиент: ход пешки и ошибки сервера', async () 
   assert.deepEqual(await acc.pawns.map(), { seq: 7, pawns: [] });
   await assert.rejects(acc.pawns.move(3, 10, 20, 4), (e) => e.code === 'pawn_not_yours');
   assert.deepEqual(calls.at(-1)[1], { p_character: 3, p_x: 10, p_y: 20, p_slot: 4 });
+});
+
+test('миникарты: точки стоящих — на своих местах, своя идущая — на дороге, выбранная поверх', () => {
+  const dots = pawnDots({
+    at: performance.now(),
+    pawns: [{ id: 1, x: 10, y: 20, slot: 0, mine: true }, { id: 2, x: 10, y: 20, slot: 1, mine: false }],
+    // три клетки на восток, 3 с на клетку; прошло 4,5 с — полторы клетки
+    mine: [{ id: 1, x: 10, y: 20, slot: 0, walk: null }, { id: 3, x: 13, y: 20, slot: 0, walk: { x: 10, y: 20, path: 'aaa', sec: 4.5 } }, { id: 4, x: null, y: null, walk: null }],
+  }, 1);
+  assert.deepEqual(dots.map((d) => d.id), [2, 3, 1], 'каждая один раз, не вышедшей на карту нет, выбранная последней');
+  assert.deepEqual(dots.map((d) => d.sel), [false, false, true]);
+  const c = hexCenter(10, 20), by = (id) => dots.find((d) => d.id === id);
+  assert.deepEqual([by(1).X, by(1).Y], [c.X, c.Y]);
+  assert.ok(by(2).X > c.X, 'место 1 — к востоку от центра');
+  assert.ok(Math.abs(by(3).X - c.X - 1.5) < 0.01 && Math.abs(by(3).Y - c.Y) < 1e-9);
+});
+
+test('чужая пешка не считается выбранной', () => {
+  assert.equal(pawnDots({ at: 0, mine: [], pawns: [{ id: 9, x: 1, y: 1, slot: 0, mine: false }] }, 9)[0].sel, false);
 });
