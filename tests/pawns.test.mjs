@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAWN_SLOTS, slotNear, mapOffset, MAP_PAWN_R, layoutOnField, pawnDots } from '../js/pawns.js';
-import { hexCenter } from '../js/coords.js';
+import { PAWN_SLOTS, slotNear, sideOf, mapOffset, MAP_PAWN_R, layoutOnField, pawnDots } from '../js/pawns.js';
+import { hexCenter, neighbors } from '../js/coords.js';
 import { fieldSlots, SLOT_R } from '../js/fieldslots.js';
 import { PAWN_STRINGS } from '../js/pawnstrings.js';
 import { SETTLE_STRINGS } from '../js/settlestrings.js';
@@ -9,10 +9,12 @@ import { createAccount } from '../js/account.js';
 
 const HEX_R = 1 / Math.sqrt(3);
 
-test('7 мест пешки — центр и кольцо внутреннего гекса поля', () => {
-  const inner = fieldSlots().filter((s) => s.ring <= 1).map((s) => s.id).sort((a, b) => a - b);
-  assert.deepEqual(PAWN_SLOTS.map((s) => s.field).sort((a, b) => a - b), inner);
-  assert.equal(PAWN_SLOTS[0].x, 0); assert.equal(PAWN_SLOTS[0].y, 0);
+test('19 мест пешки: центр, внутреннее и внешнее кольцо гекса; номера 0–6 прежние', () => {
+  assert.deepEqual(PAWN_SLOTS.map((s) => s.field).sort((a, b) => a - b), fieldSlots().map((s) => s.id));
+  assert.deepEqual(PAWN_SLOTS.map((s) => s.ring), [0, ...Array(6).fill(1), ...Array(12).fill(2)]);
+  const h = Math.sqrt(3) / 2, near = (i, x, y) => assert.ok(Math.hypot(PAWN_SLOTS[i].x - x, PAWN_SLOTS[i].y - y) < 1e-6, `место ${i}`);
+  [[0, 0], [1, 0], [0.5, h], [-0.5, h], [-1, 0], [-0.5, -h], [0.5, -h]].forEach(([x, y], i) => near(i, x, y));
+  near(7, 2, 0); near(8, 1.5, h); near(13, -2, 0); near(18, 1.5, -h);
 });
 
 test('пешка — 1/7 малого (внутреннего) гекса по площади, на поле и на карте', () => {
@@ -22,10 +24,17 @@ test('пешка — 1/7 малого (внутреннего) гекса по �
   for (const s of PAWN_SLOTS) { const o = mapOffset(s.i); assert.ok(Math.hypot(o.dx, o.dy) + MAP_PAWN_R * 0.87 <= HEX_R + 1e-9, 'пешка внутри клетки'); }
 });
 
-test('перетаскивание: ближайшее место внутреннего гекса, вне его — никакого', () => {
+test('перетаскивание: место под точкой, за внешней гранью — соседний гекс в ту сторону', () => {
   for (const s of PAWN_SLOTS) assert.equal(slotNear(s.x + 0.1, s.y - 0.1), s.i);
-  assert.equal(slotNear(2, 0), null, 'внешнее кольцо поля');
-  assert.equal(slotNear(0, 1.7), null);
+  assert.equal(slotNear(2.45, 0), 7);
+  assert.equal(slotNear(2.55, 0), null, 'за гранью');
+  assert.equal(slotNear(0, 2.4), null);
+  // сторона на поле (y вниз) совпадает с направлением на соседа (север вверх)
+  for (const y0 of [10, 11]) for (const d of neighbors(20, y0)) {
+    const c = hexCenter(20, y0), n = hexCenter(d.x, d.y);
+    assert.equal(sideOf((n.X - c.X) * 2.6, -(n.Y - c.Y) * 2.6), d.key);
+  }
+  assert.equal(sideOf(-2.6, -0.2), 'W'); assert.equal(sideOf(2.5, -0.3), 'E');
 });
 
 test('несколько пешек на одном месте видны все', () => {

@@ -113,6 +113,11 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .field-svg .edge { fill:none; stroke-linecap:round; stroke-linejoin:round; }
 .field-svg .edge.outer { stroke:rgba(20,18,14,.8); stroke-width:.04; }
 .field-svg .edge.inner { stroke:rgba(245,240,220,.8); stroke-width:.05; }
+/* пешку тащат за грань: куда она уйдёт */
+.field-svg #side-hint { pointer-events:none; }
+.field-svg .side-arrow path { fill:#3d8bff; stroke:#fff; stroke-width:.04; stroke-linejoin:round; }
+.field-svg .side-code { fill:#fff; font:600 .24px Georgia, 'Times New Roman', serif; text-anchor:middle; dominant-baseline:middle; paint-order:stroke; stroke:rgba(12,10,8,.9); stroke-width:.07px; }
+.field-svg .bad .side-arrow path { fill:#c0392b; }
 .field-svg .slot.drop { fill:rgba(74,163,255,.28); stroke:#4aa3ff; stroke-width:.04; }
 /* пешки — персонажи на поле (js/pawns.js): своя выбирается касанием, выбранная подсвечена синим */
 .field-svg .pawn .pawn-hit { fill:transparent; }

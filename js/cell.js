@@ -25,8 +25,8 @@ import { mountEncPopup } from './encpopup.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
-import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, layoutOnField, PAWN_SLOTS } from './pawns.js';
-import { routeTo, duration, arrival } from './march.js';
+import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, sideOf, layoutOnField, PAWN_SLOTS } from './pawns.js';
+import { routeTo, landCode, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 
@@ -186,7 +186,7 @@ function drawField(terrain, x, y, bank, photo = null, square = false) {
     </g>
     <path class="edge outer" d="${line(outlineOf(slots))}"/>
     <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/>
-    <g id="pawn-layer"></g></svg>`;
+    <g id="side-hint"></g><g id="pawn-layer"></g></svg>`;
   $('field').querySelector('.field-bg i').style.backgroundImage = `url("${art}")`;
 }
 
@@ -365,7 +365,7 @@ if (cell) {
   render();
   // ---------- пешки: персонажи на поле клетки (js/pawns.js) ----------
   // Пешка — миниатюра лорда размером в одно место поля (1/7 внутреннего гекса). Свою можно выбрать касанием
-  // (подсветка синим) и перетащить на другое место внутри клетки; чужие видны, но не выбираются.
+  // (подсветка синим) и перетащить на другое место внутри клетки или за грань — на соседнюю; чужие видны, но не выбираются.
   // Действия на клетке доступны, только если выбранная пешка стоит здесь.
   const f3 = (v) => v.toFixed(3);
   const hexPts = (k = 1) => Array.from({ length: 6 }, (_, i) => { const an = -Math.PI / 2 + (i * Math.PI) / 3; return `${f3(Math.cos(an) * SLOT_R * k)},${f3(Math.sin(an) * SLOT_R * k)}`; }).join(' ');
@@ -374,10 +374,11 @@ if (cell) {
     || `<polygon points="${hexPts(0.96)}" fill="#4d4a40" stroke="#c9a55c" stroke-width=".04"/><text class="pawn-letter" y=".12">${esc((p.name || '?')[0])}</text>`;
   const isWater = () => terrain === 'outside' || !!a?.water;
   let busy = false, actMsg = '';
+  let drag = null; // своя пешка в руке: пока её тащат, слой не перерисовывается, иначе она выпадет
   const selectedMine = () => { const id = selectedPawn(); return id ? minePawn(id) : null; };
   function drawPawns() {
     const layer = document.getElementById('pawn-layer');
-    if (!layer) return;
+    if (!layer || drag) return;
     const sel = selectedPawn();
     // выбранная — последней, поверх соседних
     layer.innerHTML = layoutOnField(pawnsAt(x, y)).sort((u, v) => (u.pawn.id === sel) - (v.pawn.id === sel)).map(({ pawn: p, x: px, y: py }) => {
@@ -558,9 +559,9 @@ if (cell) {
     actMsg = '';
     selectPawn(selectedPawn() === id ? null : id);
   });
-  // поле: касание своей пешки — выбрать/снять выбор, перетаскивание — на другое место этой клетки
+  // поле: касание своей пешки — выбрать/снять выбор, перетаскивание — на другое место этой клетки,
+  // а за внешнюю грань гекса — на соседний гекс в ту сторону (автор, 25.12.2026), по обычным правилам движения
   {
-    let drag = null;
     const svgPoint = (e) => {
       const svg = document.querySelector('.field-svg'), m = svg?.getScreenCTM();
       if (!m) return null;
@@ -573,10 +574,34 @@ if (cell) {
       const pt = svgPoint(e);
       if (!pt) return;
       e.preventDefault();
-      try { g.setPointerCapture(e.pointerId); } catch { /* указатель уже ушёл */ }
+      try { $('field').setPointerCapture(e.pointerId); } catch { /* указатель уже ушёл */ }
       const id = Number(g.dataset.pawn), tr = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform'));
       drag = { id, g, pointer: e.pointerId, start: pt, from: { x: +tr[1], y: +tr[2] }, moved: false };
     });
+    // Подсказка у грани: стрелка и адрес соседнего гекса, куда уйдёт пешка; красная — туда не встать (вода).
+    let side = null;
+    function showSide(key) {
+      if (key === side) return;
+      side = key;
+      const box = document.getElementById('side-hint');
+      if (!box) return;
+      if (!key) { box.innerHTML = ''; return; }
+      const to = neighbor(x, y, key), c = hexCenter(x, y), n = hexCenter(to.x, to.y), ux = n.X - c.X, uy = c.Y - n.Y; // к соседу, y вниз
+      box.innerHTML = `<g class="side-arrow" transform="translate(${f3(ux * 1.75)} ${f3(uy * 1.75)}) rotate(${f3((Math.atan2(uy, ux) * 180) / Math.PI)})"><path d="M-.3 -.13H.05V-.32L.5 0 .05 .32V.13H-.3Z"/></g>
+        <text class="side-code" x="${f3(ux * 0.68)}" y="${f3(uy * 1.05)}">${formatCode(to.x, to.y)}</text>`;
+      landCode(to).then((bad) => { if (side === key && bad === 'water') box.classList.add('bad'); });
+      box.classList.remove('bad');
+    }
+    /** Пешку вытащили за грань: переход на соседний гекс; его страница открывается сразу, как после ▶. */
+    async function leave(id, key) {
+      const to = neighbor(x, y, key);
+      const ok = await command(async () => {
+        const way = await routeTo({ x, y }, to);
+        if (way.code) throw Object.assign(new Error(way.code), { code: `pawn_${way.code}` });
+        await marchPawn(id, to, way, false);
+      });
+      if (ok && !signal?.aborted) open(fieldPath(to.x, to.y));
+    }
     $('field').addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.pointer) return;
       const pt = svgPoint(e);
@@ -586,20 +611,31 @@ if (cell) {
       if (!drag.moved) { drag.moved = true; drag.g.classList.add('dragging'); drag.g.parentNode.appendChild(drag.g); }
       drag.g.setAttribute('transform', `translate(${f3(drag.from.x + dx)} ${f3(drag.from.y + dy)})`);
       const slot = slotNear(drag.from.x + dx, drag.from.y + dy);
+      showSide(slot == null ? sideOf(drag.from.x + dx, drag.from.y + dy) : null);
       document.querySelectorAll('.field-svg .slot').forEach((el) => el.classList.toggle('drop', slot != null && Number(el.dataset.slot) === PAWN_SLOTS[slot].field));
     });
     const end = (e) => {
       if (!drag || e.pointerId !== drag.pointer) return;
       const d = drag; drag = null;
+      showSide(null);
       document.querySelectorAll('.field-svg .slot.drop').forEach((el) => el.classList.remove('drop'));
       if (!d.moved) { // касание
         if (e.type === 'pointerup') { actMsg = ''; selectPawn(selectedPawn() === d.id ? null : d.id); }
         return;
       }
-      const pt = svgPoint(e), slot = pt && e.type === 'pointerup' ? slotNear(d.from.x + pt.x - d.start.x, d.from.y + pt.y - d.start.y) : null;
+      const pt = e.type === 'pointerup' ? svgPoint(e) : null;
       const p = pawnsState().mine.find((q) => q.id === d.id);
-      if (slot == null || !p || slot === p.slot) { drawPawns(); return; } // мимо внутреннего гекса или то же место — обратно
+      if (!pt || !p) { drawPawns(); return; }
+      const px = d.from.x + pt.x - d.start.x, py = d.from.y + pt.y - d.start.y, slot = slotNear(px, py);
+      if (slot === p.slot) { drawPawns(); return; } // то же место — обратно
       selectPawn(d.id);
+      if (slot == null) { // пока сервер отвечает, пешка ждёт у грани; отказ вернёт её на место (refreshPawns)
+        leave(d.id, sideOf(px, py));
+        drawPawns();
+        const g = document.querySelector(`#pawn-layer [data-pawn="${d.id}"]`);
+        g?.setAttribute('transform', `translate(${f3(px)} ${f3(py)})`); g?.classList.add('dragging');
+        return;
+      }
       command(() => movePawn(d.id, slot));
     };
     $('field').addEventListener('pointerup', end);
@@ -608,7 +644,7 @@ if (cell) {
     // и пешка возвращается на место — touch-action у элементов внутри SVG браузеры соблюдают не везде.
     $('field').addEventListener('touchstart', (e) => { if (e.target.closest('.pawn.mine')) e.preventDefault(); }, { passive: false, signal });
     $('field').addEventListener('dragstart', (e) => e.preventDefault(), { signal }); // картинку портрета мышью не утащить
-    // Касание свободного места внутреннего гекса — выбранная своя пешка, стоящая здесь, переходит туда
+    // Касание свободного места гекса — выбранная своя пешка, стоящая здесь, переходит туда
     // (второй способ рядом с перетаскиванием: выбрать пешку, затем место).
     $('field').addEventListener('click', (e) => {
       if (busy || e.target.closest('.pawn')) return;
