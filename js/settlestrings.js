@@ -3,6 +3,7 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'settle.err.banned_name': 'This name is not allowed.',
     'settle.twin.brother': 'Brother city: {name}, house {house}', 'settle.twin.frenemy': 'Frenemy city: {name}, house {house}',
     'settle.firstName': 'Your first domain will be named {name}, after your house.',
     'settle.away': 'To found a settlement here, move your lord {name} to this cell.', 'settle.err.away': 'Your lord must stand on this cell to found a settlement here.',
@@ -22,6 +23,7 @@ const STRINGS = {
     'settle.err.bad_name': 'Name: 2 to 40 Latin letters (A–Z); only spaces and apostrophes between them.',
   },
   uk: {
+    'settle.err.banned_name': 'Таке ім’я чи назву заборонено.',
     'settle.twin.brother': 'Місто-брат: {name}, дім {house}', 'settle.twin.frenemy': 'Заклятий друг: {name}, дім {house}',
     'settle.firstName': 'Ваш перший домен називатиметься {name}, за назвою вашого дому.',
     'settle.away': 'Щоб заснувати тут поселення, перемістіть сюди лорда: {name}.', 'settle.err.away': 'Щоб заснувати тут поселення, ваш лорд має стояти на цій клітинці.',
@@ -41,6 +43,7 @@ const STRINGS = {
     'settle.err.bad_name': 'Назва: від 2 до 40 латинських літер (A–Z); між ними лише пробіли й апострофи.',
   },
   ru: {
+    'settle.err.banned_name': 'Такое имя или название запрещено.',
     'settle.twin.brother': 'Город-брат: {name}, дом {house}', 'settle.twin.frenemy': 'Заклятый друг: {name}, дом {house}',
     'settle.firstName': 'Ваш первый домен будет называться {name}, по имени вашего дома.',
     'settle.away': 'Чтобы основать здесь поселение, переместите сюда лорда: {name}.', 'settle.err.away': 'Чтобы основать здесь поселение, ваш лорд должен стоять на этой клетке.',

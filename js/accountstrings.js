@@ -3,6 +3,7 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'acc.err.banned_name': 'This name is not allowed.',
     'acc.err.house_taken': 'This house name is already taken by another player.',
     'acc.rename.h': 'Rename in Latin letters',
     'acc.rename.p': 'Names in the game are now written in Latin letters only (A–Z, spaces and apostrophes). Give new names to:',
@@ -37,6 +38,7 @@ const STRINGS = {
     'acc.reset.sent': 'If such an account exists, a link to change the password has been sent to that email.',
   },
   uk: {
+    'acc.err.banned_name': 'Таке ім’я чи назву заборонено.',
     'acc.err.house_taken': 'Цю назву дому вже має інший гравець.',
     'acc.rename.h': 'Перейменуйте латиницею',
     'acc.rename.p': 'Імена в грі тепер пишуться лише латиницею (A–Z, пробіли й апострофи). Дайте нові імена:',
@@ -71,6 +73,7 @@ const STRINGS = {
     'acc.reset.sent': 'Якщо такий акаунт є, на цю пошту надіслано посилання для зміни пароля.',
   },
   ru: {
+    'acc.err.banned_name': 'Такое имя или название запрещено.',
     'acc.err.house_taken': 'Это название дома уже занято другим игроком.',
     'acc.rename.h': 'Переименуйте латиницей',
     'acc.rename.p': 'Имена в игре теперь пишутся только латиницей (A–Z, пробелы и апострофы). Дайте новые имена:',

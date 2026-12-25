@@ -2,7 +2,7 @@
 // Работают через сервер аккаунтов (js/account.js → Supabase «world-of-rulers»).
 // Ответ каждой функции: { ok: true, ... } или { ok: false, error: 'код', message: 'ключ строки' }.
 // Тексты ошибок — js/accountstrings.js (EN, UK, RU).
-import { cleanName, latinNameOk } from './namerule.js';
+import { cleanName, latinNameOk, nameBanned } from './namerule.js';
 import { account, AccountError } from './account.js';
 import { ACCOUNT_STRINGS } from './accountstrings.js';
 
@@ -36,6 +36,7 @@ export async function forgot({ email }) {
 export function checkRegistration({ password, password2, charName, house }) {
   if (charName !== undefined && !latinNameOk(cleanName(charName))) return 'acc.err.bad_char_name';
   if (house !== undefined && !latinNameOk(cleanName(house))) return 'acc.err.bad_house';
+  if ((charName !== undefined && nameBanned(charName)) || (house !== undefined && nameBanned(house))) return 'acc.err.banned_name';
   if (String(password).length < 8) return 'start.err.passShort';
   if (password !== password2) return 'start.err.passMatch';
   return null;

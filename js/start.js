@@ -6,7 +6,7 @@ import { SCREENS, screenFromPath, dayParts, nextPath } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
 import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
 import { rollLook, FACES, OUTFITS } from './lordlook.js';
-import { cleanName, latinNameOk } from './namerule.js';
+import { cleanName, latinNameOk, nameBanned } from './namerule.js';
 import { account } from './account.js';
 import { lordPortrait, lordMiniature } from './lordart.js';
 import { esc, fmt } from './common.js';
@@ -73,12 +73,12 @@ async function showMe() {
 let renameList = []; // [{ kind: 'name' | 'house' | 'settlement', id?, old }]
 async function loadRename() {
   const list = [];
-  if (meLord && !latinNameOk(meLord.name)) list.push({ kind: 'name', old: meLord.name });
-  if (meLord && !latinNameOk(meLord.house)) list.push({ kind: 'house', old: meLord.house });
+  if (meLord && (!latinNameOk(meLord.name) || nameBanned(meLord.name))) list.push({ kind: 'name', old: meLord.name });
+  if (meLord && (!latinNameOk(meLord.house) || nameBanned(meLord.house))) list.push({ kind: 'house', old: meLord.house });
   if (meLord) {
     try {
       const m = await account.settlements.map();
-      for (const st of m?.settlements ?? []) if (st.mine && !latinNameOk(st.name)) list.push({ kind: 'settlement', id: st.id, old: st.name });
+      for (const st of m?.settlements ?? []) if (st.mine && (!latinNameOk(st.name) || nameBanned(st.name))) list.push({ kind: 'settlement', id: st.id, old: st.name });
     } catch { /* без списка поселений форма покажет только лорда */ }
   }
   renameList = list;
@@ -107,6 +107,8 @@ $('rename').addEventListener('submit', async (e) => {
     form.elements[`r${bad}`].focus();
     return message(form, renameList[bad].kind === 'house' ? 'acc.err.bad_house' : renameList[bad].kind === 'name' ? 'acc.err.bad_char_name' : 'acc.err.bad_name');
   }
+  const banned = vals.findIndex((v) => nameBanned(v));
+  if (banned >= 0) { form.elements[`r${banned}`].focus(); return message(form, 'acc.err.banned_name'); }
   const btn = form.querySelector('button[type="submit"]');
   form.dataset.busy = '1'; btn.disabled = true;
   try {

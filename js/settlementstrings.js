@@ -4,6 +4,7 @@ import { DICT } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'stl.err.banned_name': 'This name is not allowed.',
     'stl.nav.aria': 'Settlement sections', 'stl.nav.overview': 'Overview', 'stl.nav.residents': 'Residents', 'stl.nav.buildings': 'Buildings',
     'stl.nav.resources': 'Resources', 'stl.nav.finances': 'Finances',
     'stl.loading': 'Loading the settlement…', 'stl.notFound': 'There is no such settlement.', 'stl.arms': 'No coat of arms yet',
@@ -33,6 +34,7 @@ const STRINGS = {
     'stl.origin.мраморный карьер': 'Marble quarry', 'stl.origin.оловянная россыпь': 'Tin placer', 'stl.origin.ударный кратер': 'Impact crater',
   },
   uk: {
+    'stl.err.banned_name': 'Таке ім’я чи назву заборонено.',
     'stl.nav.aria': 'Розділи поселення', 'stl.nav.overview': 'Огляд', 'stl.nav.residents': 'Мешканці', 'stl.nav.buildings': 'Споруди',
     'stl.nav.resources': 'Ресурси', 'stl.nav.finances': 'Фінанси',
     'stl.loading': 'Завантажуємо поселення…', 'stl.notFound': 'Такого поселення немає.', 'stl.arms': 'Герба ще немає',
@@ -62,6 +64,7 @@ const STRINGS = {
     'stl.origin.мраморный карьер': 'Мармуровий кар’єр', 'stl.origin.оловянная россыпь': 'Олов’яний розсип', 'stl.origin.ударный кратер': 'Ударний кратер',
   },
   ru: {
+    'stl.err.banned_name': 'Такое имя или название запрещено.',
     'stl.nav.aria': 'Разделы поселения', 'stl.nav.overview': 'Обзор', 'stl.nav.residents': 'Жители', 'stl.nav.buildings': 'Постройки',
     'stl.nav.resources': 'Ресурсы', 'stl.nav.finances': 'Финансы',
     'stl.loading': 'Загружаем поселение…', 'stl.notFound': 'Такого поселения нет.', 'stl.arms': 'Герба пока нет',
