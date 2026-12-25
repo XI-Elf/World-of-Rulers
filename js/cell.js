@@ -341,8 +341,8 @@ if (cell) {
       return `<g class="pawn${p.mine ? ' mine' : ''}${on ? ' sel' : ''}" data-pawn="${p.id}" transform="translate(${f3(px)} ${f3(py)})"><title>${who}</title>`
         + (on ? `<polygon class="pawn-halo" points="${hexPts(1.08)}"/>` : '')
         + pawnArt(p) + (on ? `<polygon class="pawn-ring" points="${hexPts(1.0)}"/>` : '')
-        // подпись имени внизу пешки, как на карточках персонажей в образце автора (Lands of Lords)
-        + `<text class="pawn-name" y="${f3(SLOT_R * 0.62)}">${esc(p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name)}</text>`
+        // подпись имени внизу пешки, внутри её гекса (не на рамке), как на карточках персонажей в образце автора (Lands of Lords)
+        + `<text class="pawn-name" y="${f3(SLOT_R * 0.5)}">${esc(p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name)}</text>`
         + `<polygon class="pawn-hit" points="${hexPts(1)}"/></g>`;
     }).join('');
   }
