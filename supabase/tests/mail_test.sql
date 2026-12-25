@@ -51,6 +51,17 @@ select pg_temp.check((public.mail_box('out')->0->>'subject') = 'Hello', 'subject
 select pg_temp.check((select count(*) = 1 from public.mail_find('oak')), 'find by house');
 select pg_temp.check((select count(*) = 0 from public.mail_find('reed')), 'not yourself');
 select pg_temp.check((select count(*) = 0 from public.mail_find('%')), 'like wildcards escaped');
+-- by house surname (0019): the exact house first and marked exact, then the rest
+reset role;
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000000e', 'e@test');
+select public.character_create('00000000-0000-0000-0000-00000000000e', 'Oakes', 'Oakley', 'm', '233');
+set local role authenticated;
+select pg_temp.as_user('a');
+select pg_temp.check((select array_agg(house order by ord) from (select house, row_number() over () ord from public.mail_find('oak')) x) = array['Oak', 'Oakley'], 'exact house first');
+select pg_temp.check((select exact from public.mail_find(' OAK ') where house = 'Oak'), 'exact house recognized');
+select pg_temp.check((select not exact from public.mail_find('oak') where house = 'Oakley'), 'longer house not exact');
+select pg_temp.check((select exact from public.mail_find('bor  oak') where house = 'Oak'), 'name and house recognized');
+select pg_temp.check((select count(*) = 1 from public.mail_find('oakley') where exact), 'one exact for Oakley');
 
 -- Bor reads it; Cid cannot
 select pg_temp.as_user('c');

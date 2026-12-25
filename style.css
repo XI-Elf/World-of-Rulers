@@ -487,3 +487,7 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .ld-pick button[aria-pressed="true"] { border-color:#c9a55c; }
 .ld-pick button:hover:not([aria-pressed="true"]) { border-color:#a8873f; }
 .ld-portraits p:empty { display:none; }
+.ml-found button[aria-selected="true"] { background:rgba(201,165,92,.22); }
+.ml-found button[data-exact] b { color:#f3d58e; }
+.ml-opt { min-width:0; overflow-wrap:anywhere; }
+.ml-guess { display:block; margin-top:4px; font-size:14px; } .ml-guess:empty { display:none; }

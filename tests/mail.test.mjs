@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccount } from '../js/account.js';
-import { letterText, mailView } from '../js/mailpage.js';
+import { letterText, mailView, guessOf } from '../js/mailpage.js';
 import { MAIL_STRINGS, mailError } from '../js/mailstrings.js';
 import { specialLook, decodeLook, LOOK_RE } from '../js/lordlook.js';
 import { lordMiniature, lordPortrait } from '../js/lordart.js';
@@ -48,4 +48,11 @@ test('особые портреты: код x.., картинки assets/portrai
   assert.match(lordMiniature('x02', 'f'), /assets\/portraits\/x02-mini\.webp/);
   assert.match(lordMiniature('x02', 'm'), /clip-path/);
   assert.equal(lordMiniature('x99', 'm'), '');
+});
+
+test('почта: адресат по фамилии дома — только единственное точное совпадение', () => {
+  assert.equal(guessOf([{ id: 1, exact: true }, { id: 2, exact: false }]).id, 1);
+  assert.equal(guessOf([{ id: 1, exact: true }, { id: 2, exact: true }]), null);
+  assert.equal(guessOf([{ id: 2, exact: false }]), null);
+  assert.equal(guessOf([]), null);
 });
