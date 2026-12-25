@@ -230,6 +230,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async move(id, x, y, slot) { return rpc('pawn_move', { p_character: id, p_x: x, p_y: y, p_slot: slot }, { auth: true }); },
       /** Отменить переход: пешка встаёт на последнюю пройденную клетку суши. */
       async stop(id) { return rpc('pawn_stop', { p_character: id }, { auth: true }); },
+      /** Журнал клетки, новое сверху: [{ at, kind: 'arrive' | 'found', lord, name, settlement, title }]; null — на ней нет своего персонажа (миграция 0014). */
+      async log(x, y) { return rpc('cell_log', { p_x: x, p_y: y }, { auth: true }); },
       /** Первое появление на карте в клетке [x, y] (один раз). */
       async appear(id, cell) { await march({ pawn: id, appear: cell }); },
       /** Идти из клетки from по направлениям dirs (цифры 0–5). */
