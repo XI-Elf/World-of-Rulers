@@ -1,0 +1,115 @@
+/* Страница поселения (settlement.html, js/settlement.js): тёмный фон и шрифты энциклопедии, раскладка — в три колонки
+   на компьютере (лорд | разделы | сводка и миникарта домена), на телефоне одна колонка. */
+.stl { max-width:1180px; margin:0 auto; padding:14px 12px 32px; }
+.stl a { color:#8fb6e8; }
+.stl .dim { color:#a59e8f; font-size:inherit; }
+.stl .small { font-size:13px; }
+.stl .neg { color:#ff9c88; min-height:1.2em; margin:4px 0 0; }
+.stl-grid { display:grid; grid-template-columns:200px minmax(0, 1fr) 260px; gap:16px; align-items:start; }
+.stl-main { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.stl-note { margin:0; color:#a59e8f; text-align:center; padding:16px; }
+.stl-empty { margin:0; padding:18px 14px; text-align:center; color:#cfc8b8; border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.18); border-radius:10px; }
+.stl-card { padding:14px 16px; border-radius:10px; background:#2b2620; border:1px solid #4a4136; }
+.stl-crumbs { margin:0; color:#cfc8b8; font-size:14px; }
+.stl h1, .stl h2, .stl h3 { color:#f3eee2; font-family:Georgia, 'Times New Roman', serif; font-weight:600; letter-spacing:0; }
+.stl h3 { font-size:14px; margin:0; color:#cfc8b8; font-family:system-ui, sans-serif; }
+.stl-motto { margin:2px 0 0; font-style:italic; color:#d8cfbb; font-family:Georgia, 'Times New Roman', serif; }
+
+/* герб: пока у поселений гербов нет — пустой щит с пунктиром */
+.stl-shield { flex:none; width:44px; height:53px; }
+.stl-shield path { fill:rgba(255,255,255,.05); stroke:#a59e8f; stroke-width:3; stroke-dasharray:7 5; }
+.stl-shield.big { display:block; width:96px; height:115px; margin:0 auto; }
+.stl-arms { margin:2px 0 6px; text-align:center; font-size:13px; }
+
+/* обзор */
+.stl-overview { text-align:center; }
+.stl-overview h1 { margin:4px 0 0; font-size:28px; }
+.stl-founded { margin:4px 0 10px; color:#cfc8b8; font-size:14px; }
+.stl-facts { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; margin:0; text-align:left; }
+.stl-facts dt { color:#f3eee2; font-weight:600; }
+.stl-facts dd { margin:0; font-variant-numeric:tabular-nums; }
+.stl-links { margin:-4px 0 0; font-size:15px; }
+
+/* разделы: вкладки со значками */
+.stl-nav { display:flex; gap:6px; overflow-x:auto; }
+.stl-nav a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:76px; padding:7px 6px; border-radius:8px; text-decoration:none;
+  color:#e8e2d4 !important; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); font-size:13px; }
+.stl-nav a .ico { font-size:20px; line-height:1; }
+.stl-nav a[aria-current="page"] { background:#6b332a linear-gradient(#7c3c31, #57281f); border-color:#8a5a4a; }
+.stl-head { display:flex; align-items:center; gap:12px; }
+.stl-head h1 { margin:0; font-size:24px; }
+
+/* ряды «члены / жители / постройки» */
+.stl-row { display:flex; gap:12px; align-items:center; padding:10px 12px; border-radius:10px; background:#3a3a3e linear-gradient(#3f4047, #33343a); border:1px solid #55565e; }
+.stl-row h3 { width:84px; flex:none; text-align:center; }
+.stl-tiles { display:flex; gap:10px; overflow-x:auto; min-width:0; }
+.stl-tile { display:flex; flex-direction:column; align-items:center; width:84px; flex:none; text-align:center; text-decoration:none; color:#e8e2d4 !important; font-size:12px; line-height:1.2; }
+.stl-tile b { margin-top:4px; color:#f3eee2; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+.stl-tile small { color:#b9b2a3; }
+.stl-face { display:block; width:64px; height:72px; overflow:hidden; border-radius:6px; border:1px solid rgba(255,255,255,.2); background:#1d1c19; }
+.stl-face svg, .stl-portrait svg { display:block; width:100%; height:100%; }
+.stl-noface { display:block; width:100%; height:100%; background:radial-gradient(circle at 50% 36%, #6a665a 0 22%, transparent 23%), radial-gradient(ellipse at 50% 100%, #6a665a 0 45%, transparent 46%); opacity:.6; }
+.stl-swatch { display:block; width:64px; height:64px; border-radius:6px; border:1px solid rgba(255,255,255,.2); background:#a39a8a; }
+.stl-swatch.square { background:repeating-radial-gradient(circle at 50% 55%, #8d8270 0 4px, #6f6655 4px 6px); }
+
+/* постройки: счётчики, вкладки, список */
+.stl-counts { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+.stl-count { display:flex; flex-direction:column; align-items:center; padding:8px 4px; border-radius:8px; background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.12); text-align:center; }
+.stl-count .ico { font-size:22px; line-height:1.1; }
+.stl-count b { color:#f3eee2; font-size:18px; font-variant-numeric:tabular-nums; }
+.stl-count small { color:#b9b2a3; font-size:12px; line-height:1.2; }
+.stl-tabs { display:flex; gap:4px; border-bottom:1px solid #4a4136; }
+.stl-tabs [role="tab"] { padding:8px 14px; border:1px solid #4a4136; border-bottom:0; border-radius:8px 8px 0 0; text-decoration:none; color:#b9b2a3 !important; background:rgba(0,0,0,.18); font-size:14px; }
+.stl-tabs [aria-selected="true"] { color:#f3eee2 !important; background:#2b2620; font-weight:600; margin-bottom:-1px; padding-bottom:9px; }
+.stl-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.stl-item { display:flex; gap:12px; align-items:flex-start; padding:8px; border-radius:10px; background:#2b2620; border:1px solid #4a4136; }
+.stl-item > div { min-width:0; }
+.stl-item b { color:#f3eee2; font:600 16px/1.25 Georgia, 'Times New Roman', serif; }
+.stl-item b a { color:#f3eee2; text-decoration:none; }
+.stl-item b a:hover { text-decoration:underline; }
+.stl-item small { color:#b9b2a3; }
+.stl-item p { margin:2px 0 0; color:#cfc8b8; font-size:14px; }
+.stl-thumb { flex:none; width:52px; height:52px; border-radius:6px; object-fit:cover; border:1px solid rgba(255,255,255,.15); }
+.stl-thumb.contain { object-fit:contain; background:rgba(255,255,255,.05); }
+.stl-cells { margin-top:4px; font-size:13px; }
+.stl-cells summary { cursor:pointer; color:#a59e8f; }
+.stl-cells p { margin:4px 0 0; line-height:1.7; word-spacing:4px; font-variant-numeric:tabular-nums; }
+.stl-fin h3 { margin-bottom:4px; }
+.stl-fin p { margin:0; }
+
+/* правка названия и девиза */
+.stl-form { display:flex; flex-direction:column; gap:6px; max-width:460px; width:100%; margin:0 auto; }
+.stl-form h2 { margin:0 0 6px; font-size:20px; text-align:center; }
+.stl-form label { color:#cfc8b8; margin:4px 0 0; }
+.stl-form input { text-transform:none; padding:8px 10px; background:#1f1b17; color:#f3eee2; border:1px solid #5a4f42; font-size:16px; }
+.stl-form .btn { margin-top:6px; padding:10px; border:0; border-radius:8px; background:#6b332a linear-gradient(#7c3c31, #57281f); color:#f3eee2; font-size:15px; }
+.stl-form .btn:disabled { opacity:.6; }
+
+/* левая колонка: лорд */
+.stl-lord { display:flex; flex-direction:column; gap:4px; width:auto; padding:0; background:none; border:0; overflow:visible; }
+.stl-portrait { display:block; aspect-ratio:430 / 566; border:4px solid #8a7550; border-radius:4px; background:#1d1c19; box-shadow:0 2px 10px rgba(0,0,0,.5); overflow:hidden; }
+.stl-lord b { color:#f3eee2; font:600 18px/1.2 Georgia, 'Times New Roman', serif; margin-top:6px; }
+.stl-lord small { color:#cfc8b8; }
+
+/* правая колонка: сводка и миникарта домена */
+.stl-side { display:flex; flex-direction:column; gap:10px; width:auto; padding:0; background:none; border:0; overflow:visible; }
+.stl-side-head { display:flex; gap:10px; align-items:center; }
+.stl-side-head b { display:block; color:#f3eee2; font:600 17px/1.2 Georgia, 'Times New Roman', serif; }
+.stl-side-head small { color:#b9b2a3; font-size:12px; }
+.stl-sum { display:grid; grid-template-columns:1fr auto; margin:0; border-top:1px solid #4a4136; }
+.stl-sum dt, .stl-sum dd { padding:5px 2px; border-bottom:1px solid #4a4136; margin:0; }
+.stl-sum dt a { color:#e8e2d4; text-decoration:none; }
+.stl-sum dd b { color:#e0b84a; font-variant-numeric:tabular-nums; }
+.stl-domain { margin:0; }
+.stl-domain canvas { display:block; width:100%; height:auto; border-radius:6px; border:1px solid #4a4136; }
+.stl-domain figcaption { margin-top:4px; color:#cfc8b8; font-style:italic; font-family:Georgia, 'Times New Roman', serif; font-size:14px; }
+
+@media (max-width:980px) { .stl-grid { grid-template-columns:minmax(0, 1fr) 240px; } .stl-lord { display:none; } }
+@media (max-width:760px) {
+  .stl { padding:10px 10px 28px; }
+  .stl-grid { grid-template-columns:minmax(0, 1fr); }
+  .stl-nav a { min-width:62px; font-size:12px; padding:6px 4px; }
+  .stl-row h3 { width:64px; font-size:13px; }
+  .stl-counts { grid-template-columns:repeat(2, 1fr); }
+  .stl-overview h1 { font-size:24px; }
+}

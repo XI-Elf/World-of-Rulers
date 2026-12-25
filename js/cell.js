@@ -201,7 +201,7 @@ const when = (d, withTime) => new Date(d).toLocaleString(locale(), withTime ? { 
 
 function settlementSection(world, s, x, y) {
   const here = x === s.x && y === s.y;
-  return `<section class="settlement"><h2>${esc(s.name)} <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
+  return `<section class="settlement"><h2><a href="/settlement/${s.id}">${esc(s.name)}</a> <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
     <p>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</p>
     <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div>
     <figcaption>${esc(t('settle.map', { name: s.name }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
