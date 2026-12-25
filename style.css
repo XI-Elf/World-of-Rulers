@@ -415,3 +415,15 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
   .fs-box { left:8px; right:8px; bottom:8px; width:auto; }
   .fs-pill { left:8px; bottom:8px; }
 }
+
+/* постройки: список во вкладке «Строительство» и рисунки (js/cellbuild.js, js/buildingart.js) */
+.bld-list { list-style:none; margin:8px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:10px; }
+.bld-list li { display:flex; gap:10px; padding:10px; border:1px solid rgba(255,255,255,.14); border-radius:6px; background:rgba(0,0,0,.18); }
+.bld-list li > div { flex:1; min-width:0; }
+.bld-list b, .act-panel > p > b { color:#f3eee2; }
+.bld-list p { margin:2px 0 0; color:#cfc8b8; font-size:13px; }
+.bld-list p.dim { color:#a59e8f; }
+.bld-ico { flex:none; width:64px; height:48px; }
+.act-panel .btn:disabled { opacity:.5; cursor:default; }
+.act-panel a { color:#e0c98a; }
+.building { pointer-events:none; }

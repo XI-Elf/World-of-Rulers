@@ -41,7 +41,8 @@ export const TREE = {
     { key: 'travel', items: ['move', 'voyage', 'intrusion', 'access', 'passage'].map((k) => ({ key: k, title: `act.${k}`, text: `act.${k}.text`, img: null, thumb: null, swatch: k === 'intrusion' ? '#7d3f3a' : '#3f5f86' })) },
   ] },
   buildings: { intro: 'enc.buildings.intro', subs: [
-    { key: 'public', items: [{ key: 'square', title: 'bld.square', text: 'bld.square.text', img: null, thumb: null, swatch: '#a39a8a' }] },
+    { key: 'public', items: [{ key: 'square', title: 'bld.square', text: 'bld.square.text', img: null, thumb: null, swatch: '#a39a8a' },
+      { key: 'market', title: 'bld.market', text: 'bld.market.text', img: null, thumb: null, swatch: '#b5402f' }] },
   ] },
   geology: { intro: 'enc.geology.intro', subs: [
     { key: 'plains', items: ['plain', 'meadow', 'steppe', 'sand'].map(terrain) },
@@ -96,6 +97,7 @@ const STRINGS = {
     'act.passage': 'Right of passage', 'act.passage.text': 'Troops in a domain let their allies through at once, while strangers have to wait on arrival before they move on or attack. While nobody guards a domain, everyone passes freely. Not in the game yet: troops and fortifications are needed first.',
     'enc.geology.intro': 'The type of land decides what can be built, grown and mined on each cell. Here are all the kinds of land on the continent: plains, mountains, water and shores.',
     'enc.buildings.intro': 'Buildings stand on the cells of a domain. The first of them, the square, appears together with the settlement.', 'enc.sub.public': 'Public buildings',
+    'bld.market': 'Market square', 'bld.market.text': 'The square in the centre of a settlement, rebuilt for trade. While there is none, no orders can be placed on the market of the settlement; carts and the travelling merchant do without it. The lord rebuilds the square in person, standing on it.',
     'bld.square': 'Square', 'bld.square.text': 'An open paved place in the centre of a settlement, where people gather. The square appears on the chosen cell when the settlement is founded, and the domain grows around it.',
     'enc.resources.intro': 'Resources are what people take from the land: stone, ore and more.',
     'enc.sub.plains': 'Plains and steppes', 'enc.sub.mountains': 'Mountains and rocks', 'enc.sub.water': 'Water', 'enc.sub.shores': 'Shores and wetlands', 'enc.sub.ores': 'Ores', 'enc.sub.trees': 'Trees',
@@ -110,6 +112,7 @@ const STRINGS = {
     'act.passage': 'Право проходу', 'act.passage.text': 'Військо в домені одразу пропускає союзників, а чужі мають чекати після прибуття, перш ніж іти далі чи нападати. Поки домен ніхто не охороняє, усі проходять вільно. У грі цього ще немає: спершу потрібні війська й укріплення.',
     'enc.geology.intro': 'Тип місцевості визначає, що можна будувати, вирощувати й добувати на кожній клітинці. Тут зібрано всі види місцевості материка: рівнини, гори, воду й береги.',
     'enc.buildings.intro': 'Споруди стоять на клітинках домену. Перша з них, площа, з’являється разом із поселенням.', 'enc.sub.public': 'Громадські споруди',
+    'bld.market': 'Ринкова площа', 'bld.market.text': 'Площа в центрі поселення, перебудована для торгівлі. Поки її немає, на ринку поселення не приймають заявок; вози й мандрівний купець обходяться без неї. Лорд перебудовує площу особисто, стоячи на ній.',
     'bld.square': 'Площа', 'bld.square.text': 'Відкрите мощене місце в центрі поселення, де збираються люди. Площа з’являється на обраній клітинці під час заснування поселення, і домен росте навколо неї.',
     'enc.resources.intro': 'Ресурси — це те, що люди беруть від землі: камінь, руду та інше.',
     'enc.sub.plains': 'Рівнини й степи', 'enc.sub.mountains': 'Гори й скелі', 'enc.sub.water': 'Вода', 'enc.sub.shores': 'Береги й болота', 'enc.sub.ores': 'Руди', 'enc.sub.trees': 'Дерева',
@@ -124,6 +127,7 @@ const STRINGS = {
     'act.passage': 'Право прохода', 'act.passage.text': 'Войско в домене сразу пропускает союзников, а чужие должны ждать после прибытия, прежде чем идти дальше или нападать. Пока домен никто не охраняет, все проходят свободно. В игре этого ещё нет: сначала нужны войска и укрепления.',
     'enc.geology.intro': 'Тип местности определяет, что можно строить, выращивать и добывать на каждой клетке. Здесь собраны все виды местности материка: равнины, горы, вода и берега.',
     'enc.buildings.intro': 'Постройки стоят на клетках домена. Первая из них, площадь, появляется вместе с поселением.', 'enc.sub.public': 'Общественные постройки',
+    'bld.market': 'Рыночная площадь', 'bld.market.text': 'Площадь в центре поселения, перестроенная для торговли. Пока её нет, на рынке поселения не принимают заявок; повозки и странствующий купец обходятся без неё. Лорд перестраивает площадь лично, стоя на ней.',
     'bld.square': 'Площадь', 'bld.square.text': 'Открытое мощёное место в центре поселения, где собираются люди. Площадь появляется на выбранной клетке при основании поселения, и домен растёт вокруг неё.',
     'enc.resources.intro': 'Ресурсы — это то, что люди берут у земли: камень, руду и другое.',
     'enc.sub.plains': 'Равнины и степи', 'enc.sub.mountains': 'Горы и скалы', 'enc.sub.water': 'Вода', 'enc.sub.shores': 'Берега и болота', 'enc.sub.ores': 'Руды', 'enc.sub.trees': 'Деревья',

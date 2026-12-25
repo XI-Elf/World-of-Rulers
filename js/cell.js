@@ -15,7 +15,7 @@ import { account } from './account.js';
 import { accountError } from './accountstrings.js';
 import { groundCode } from './ground.js';
 import { RESOURCE_NAMES } from './surface.js';
-import { drawTopo } from './topomap.js';
+import { drawTopo, withPlaces } from './topomap.js';
 import { ownerOf, influenceOf, whyNot, INFLUENCE_ON } from './settlements.js';
 import { forecast, FORECAST_KINDS } from './forecast.js';
 import { settleText, hasSettleError } from './settlestrings.js';
@@ -29,6 +29,9 @@ import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, selectedPawn, selec
 import { routeTo, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
+import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
+import { buildPanel, placeSection } from './cellbuild.js';
+import { buildingArt } from './buildingart.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -151,7 +154,7 @@ function drawMini(world, x, y, w) {
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null, square = false) {
+function drawField(terrain, x, y, bank, photo = null, square = false, place = null) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
@@ -169,7 +172,7 @@ function drawField(terrain, x, y, bank, photo = null, square = false) {
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
-      ${square ? fieldSquare(x, y) : ''}
+      ${square ? fieldSquare(x, y) : ''}${place ? buildingArt(place.type, { building: place.site != null, title: esc(t(`eco.b.${place.type}`)) }) : ''}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
     </g>
@@ -199,11 +202,11 @@ function fieldSquare(x, y) {
 // Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
 function showDomainMap(world, s, x, y) {
   world.topo ??= drawTopo(world.sfc, s, { x, y });
-  world.topo.then(({ canvas, every }) => {
+  world.topo.then((map) => {
     const box = $('domain-map');
     if (!box) return;
-    box.replaceChildren(canvas);
-    $('domain-every').textContent = t('settle.contours', { n: fmt(every, every % 1 ? 1 : 0) });
+    box.replaceChildren(withPlaces(map, world.hex.eco?.places ?? []));
+    $('domain-every').textContent = t('settle.contours', { n: fmt(map.every, map.every % 1 ? 1 : 0) });
   }).catch(() => $('domain-map')?.parentElement.remove()); // без высот — без миникарты
 }
 
@@ -273,9 +276,10 @@ function info(world, x, y, terrain, a, w) {
   const parts = [];
   // всё, что построено на клетке (постройки, поселение), идёт в списке выше поверхности (автор, 24.12.2026)
   const dom = ownerOf(world.settlements, x, y);
-  // постройка на клетке: пока только площадь в центре поселения
-  if (dom && x === dom.x && y === dom.y) parts.push(`<section><h2>${t('bld.square')}</h2>
+  // постройка на гексе: площадь в центре поселения или то, что построил лорд (миграция 0016)
+  if (dom && x === dom.x && y === dom.y && !(world.hex.eco?.open && hasMarket(world.hex.eco))) parts.push(`<section><h2>${t('bld.square')}</h2>
     <p class="desc">${firstSentence(t('bld.square.text'))} <a class="more" href="${encUrl('square')}">[…]</a></p></section>`);
+  if (dom && world.hex.eco?.open) parts.push(placeSection(world.hex.cat, world.hex.eco, x, y));
   if (dom) parts.push(settlementSection(world, dom, x, y));
   if (terrain === 'outside') {
     parts.push(`<section><h2>${t('outside.h')}</h2><p>${t('outside.p', { x: fmt(grid.maxX), y: fmt(grid.maxY) })}</p></section>`);
@@ -335,6 +339,7 @@ if (cell) {
     loadWorld(),
     loadTrees(), // слой лесов (js/trees.js); без него клетка показывается без деревьев
   ]);
+  world.hex = { state: 'load', cat: null, eco: null }; // постройки домена, если гекс в нём
   world.settlements = []; world.me = null; world.total = null; world.offline = false;
   let { terrain, a } = terrainAt(world, x, y);
   const w = weather(x, y, new Date(), a, terrain === 'outside' ? 'sea' : terrain);
@@ -429,10 +434,12 @@ if (cell) {
     e.preventDefault(); e.stopPropagation();
     setActTab(ACT_TABS[(to + n) % n], true);
   });
-  // всё, кроме «Различных действий»: на клетке, где стоит выбранный, — что здесь можно; пока это только основание поселения
+  // всё, кроме «Различных действий»: на гексе, где стоит выбранный, — что здесь можно: основать поселение, а в своём домене — строить
+  let razeAsk = false; // «Снести» нажато один раз
   function tabPanel(p, at, standsHere) {
-    const name = esc(p.name);
+    const name = esc(p.name), dom = ownerOf(world.settlements, x, y);
     const text = !at ? t('acts.off', { name }) : at.walking ? t('acts.walks', { name }) : !standsHere ? t('acts.away', { name })
+      : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy })
       : actTab === 'build' && $('found') ? `${t('acts.found')}<br><button type="button" class="btn pawn-go" id="to-found">${t('acts.found.btn')}</button>` : t(`acts.${actTab}.none`);
     return `<h2 class="act-h">${t(`acts.${actTab}`)}</h2>${text}`;
   }
@@ -519,6 +526,28 @@ if (cell) {
     if (!signal?.aborted) refreshPawns();
     return ok;
   };
+  // ---------- постройки на гексе (js/cellbuild.js) ----------
+  async function readHex() {
+    if (!ownerOf(world.settlements, x, y)) return;
+    try {
+      const [cat, eco] = await Promise.all([world.hex.cat ?? account.economy.catalog(), loadHex(account.economy, x, y)]);
+      world.hex = { state: 'ready', cat, eco };
+    } catch { world.hex = { ...world.hex, state: 'offline' }; }
+    if (signal?.aborted) return;
+    world.redraw(); field();
+  }
+  async function construct(kind, { type, n }) {
+    const dom = ownerOf(world.settlements, x, y);
+    if (kind === 'retry') { world.hex = { ...world.hex, state: 'load' }; renderActs(); readHex(); return; }
+    if (kind === 'raze' && !razeAsk) { razeAsk = true; renderActs(); document.querySelector('[data-bld="raze"]')?.focus(); return; }
+    busy = true; actMsg = ''; razeAsk = false; renderActs();
+    try { await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
+    if (signal?.aborted) return;
+    await readHex(); // и после отказа: показать, как на самом деле
+    busy = false;
+    if (signal?.aborted) return;
+    logKey = null; readLog(); renderActs();
+  }
   async function go() {
     const p = selectedMine(), way = road;
     if (!p || busy || !way?.dirs || !document.getElementById('move-go')) return;
@@ -529,6 +558,8 @@ if (cell) {
     if (busy) return;
     const pick = e.target.closest('[data-pick]');
     if (pick) { actMsg = ''; selectPawn(Number(pick.dataset.pick)); return; }
+    const bld = e.target.closest('[data-bld]');
+    if (bld) { construct(bld.dataset.bld, bld.dataset); return; }
     if (e.target.closest('#to-found')) { setTab('info'); $('found').scrollIntoView({ behavior: 'smooth', block: 'center' }); ($('found-name') ?? $('found').querySelector('button')).focus({ preventScroll: true }); return; }
     if (stop) { const id = Number(stop.dataset.stop); command(() => stopPawn(id)); } else if (e.target.closest('#move-go')) go();
     else if (e.target.closest('#pawn-here') && p) command(() => appearPawn(p.id, { x, y })).then((ok) => { if (ok) setPendingMove(null); });
@@ -613,7 +644,7 @@ if (cell) {
   const field = () => {
     const square = world.settlements.some((s) => s.x === x && s.y === y);
     const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !square ? fieldTreeUrl(a.tree.species, a.tree.stage) : null;
-    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, square);
+    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, square, placeAt(world.hex.cat, world.hex.eco, x, y));
     drawPawns();
   };
   field();
@@ -622,6 +653,7 @@ if (cell) {
     ({ terrain, a } = terrainAt(world, x, y));
     render(); renderActs();
     if (a?.revealed) field(); // в домене руда открыта, в центре — площадь
+    readHex();
   }).catch(() => { world.offline = true; render(); });
   // основание поселения: сервер бросает форму домена, после успеха страница открывается заново
   $('info').addEventListener('input', (e) => { if (e.target.id === 'found-name') world.draft = e.target.value; });

@@ -7,7 +7,7 @@ import { account } from './account.js';
 import { accountError } from './accountstrings.js';
 import { fieldPath, formatCode } from './coords.js';
 import { lordPortrait } from './lordart.js';
-import { drawTopo } from './topomap.js';
+import { drawTopo, withPlaces } from './topomap.js';
 import { loadTrees, TREES, STAGES, tr as trl, stageUrl } from './trees.js';
 import { domainObjects, sqYinOf, qingOf } from './domainobjects.js';
 import { RESOURCE_NAMES } from './surface.js';
@@ -71,7 +71,7 @@ function header() {
 }
 const row = (label, items) => `<section class="stl-row"><h3>${label}</h3><div class="stl-tiles">${items || '<p class="stl-note">—</p>'}</div></section>`;
 const lordTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'residents')}">${portrait('stl-face')}<b>${esc(s.lord)}</b><small>${t('stl.head')}</small></a>`;
-const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buildings')}"><span class="stl-swatch square" aria-hidden="true"></span><b>${t('bld.square')}</b><small>1</small></a>`;
+const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buildings')}"><span class="stl-swatch square" aria-hidden="true"></span><b>${eco.square()}</b><small>1</small></a>`;
 
 function overview() {
   return `<article class="stl-card stl-overview">
@@ -122,7 +122,7 @@ function buildings() {
   else if (!land) {
     const url = encUrl('square');
     body = `${eco.ready ? eco.says() : ''}<ul class="stl-list"><li class="stl-item"><span class="stl-thumb stl-swatch square" aria-hidden="true"></span><div>
-      <b>${url ? `<a href="${url}">${t('bld.square')}</a>` : t('bld.square')}</b><p>${t('stl.centre')}: ${cellLink(s.x, s.y)}</p></div></li>${eco.works()}</ul>${eco.sites()}`;
+      <b>${url ? `<a href="${url}">${eco.square()}</a>` : eco.square()}</b><p>${t('stl.centre')}: ${cellLink(s.x, s.y)}</p></div></li>${eco.works()}</ul>${eco.sites()}`;
   } else if (!o) body = `<p class="stl-note">${t('stl.land.counting')}</p>`;
   else if (!o.trees.length && !o.deposits.length) body = `<p class="stl-empty">${t('stl.land.none')}</p>`;
   else body = `<ul class="stl-list">${o.deposits.map(depositRow).join('')}${o.trees.map(treeRow).join('')}</ul>`;
@@ -181,7 +181,7 @@ const world = () => (worldP ??= Promise.all([loadWorld(), loadTrees()]).then(([w
 function showTopo() {
   const c = store();
   c.topo ??= world().then((w) => drawTopo(w.sfc, s, { x: s.x, y: s.y }, 480));
-  c.topo.then(({ canvas }) => { const box = $('stl-topo'); if (box && s) box.replaceChildren(canvas); })
+  c.topo.then((map) => { const box = $('stl-topo'); if (box && s) box.replaceChildren(withPlaces(map, eco?.eco?.places ?? [])); })
     .catch(() => $('stl-topo')?.closest('figure')?.remove()); // без высот — без миникарты
 }
 function countObjects() {

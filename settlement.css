@@ -134,6 +134,7 @@
 .eco-card input:not([type="radio"]), .eco-card select { width:auto; min-width:0; max-width:100%; padding:7px 9px; border:1px solid #5a4f42; border-radius:4px; background:#1f1b17; color:#f3eee2; font:inherit; font-size:16px; text-transform:none; }
 .eco-row input { width:92px !important; }
 .eco-ico { display:grid; place-items:center; font-size:26px; background:rgba(255,255,255,.05); }
+.eco-ico .bld-ico { width:48px; height:36px; }
 .eco-good { align-items:center; }
 .eco-good > div { flex:1; }
 .eco-n { font-variant-numeric:tabular-nums; }

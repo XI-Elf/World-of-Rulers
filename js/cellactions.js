@@ -4,6 +4,7 @@
 import { DICT, t, locale } from './i18n.js';
 import { esc } from './common.js';
 import { encUrl } from './enctree.js';
+import './economystrings.js'; // названия построек
 
 /** Вкладки по порядку; misc — движение и всё, что не вошло в другие. */
 export const ACT_TABS = ['misc', 'build', 'produce', 'train', 'titles', 'speech'];
@@ -29,7 +30,7 @@ const STRINGS = {
     'acts.found': 'A settlement can be founded on this hex.', 'acts.found.btn': 'Go to founding',
     'acts.build.none': 'There is nothing to build on this hex yet.', 'acts.produce.none': 'Production has not appeared in the game yet.', 'acts.train.none': 'Training has not appeared in the game yet.',
     'acts.titles.none': 'Titles and organizations have not appeared in the game yet.', 'acts.speech.none': 'Public speeches have not appeared in the game yet.',
-    'log.h': 'Log of the hex', 'log.arrive': 'Arrival of {name}.', 'log.found': '{name} founded the settlement {title}.',
+    'log.h': 'Log of the hex', 'log.arrive': 'Arrival of {name}.', 'log.found': '{name} founded the settlement {title}.', 'log.build': 'Construction begun: {building}. Lord: {name}.', 'log.raze': 'Pulled down: {building}. Lord: {name}.',
     'log.away': 'The log of this hex can be read while your character stands on it.', 'log.none': 'Nothing has happened here yet.', 'log.load': 'Loading the log…', 'log.offline': 'The log could not be loaded.',
     'log.help': 'About arrival', 'time.yesterday': 'Yesterday',
   },
@@ -39,7 +40,7 @@ const STRINGS = {
     'acts.found': 'На цьому гексі можна заснувати поселення.', 'acts.found.btn': 'До заснування',
     'acts.build.none': 'На цьому гексі поки нічого будувати.', 'acts.produce.none': 'Виробництва в грі ще немає.', 'acts.train.none': 'Навчання в грі ще немає.',
     'acts.titles.none': 'Титулів та організацій у грі ще немає.', 'acts.speech.none': 'Публічних виступів у грі ще немає.',
-    'log.h': 'Журнал гекса', 'log.arrive': 'Прибуття: {name}.', 'log.found': 'Засновано поселення {title}. Засновник: {name}.',
+    'log.h': 'Журнал гекса', 'log.arrive': 'Прибуття: {name}.', 'log.found': 'Засновано поселення {title}. Засновник: {name}.', 'log.build': 'Почато будівництво: {building}. Лорд: {name}.', 'log.raze': 'Знесено: {building}. Лорд: {name}.',
     'log.away': 'Журнал цього гекса можна читати, поки на ньому стоїть ваш персонаж.', 'log.none': 'Тут ще нічого не сталося.', 'log.load': 'Завантажуємо журнал…', 'log.offline': 'Не вдалося завантажити журнал.',
     'log.help': 'Про прибуття', 'time.yesterday': 'Учора',
   },
@@ -49,7 +50,7 @@ const STRINGS = {
     'acts.found': 'На этом гексе можно основать поселение.', 'acts.found.btn': 'К основанию',
     'acts.build.none': 'На этом гексе пока нечего строить.', 'acts.produce.none': 'Производства в игре ещё нет.', 'acts.train.none': 'Обучения в игре ещё нет.',
     'acts.titles.none': 'Титулов и организаций в игре ещё нет.', 'acts.speech.none': 'Публичных выступлений в игре ещё нет.',
-    'log.h': 'Журнал гекса', 'log.arrive': 'Прибытие: {name}.', 'log.found': 'Основано поселение {title}. Основатель: {name}.',
+    'log.h': 'Журнал гекса', 'log.arrive': 'Прибытие: {name}.', 'log.found': 'Основано поселение {title}. Основатель: {name}.', 'log.build': 'Начата стройка: {building}. Лорд: {name}.', 'log.raze': 'Снесено: {building}. Лорд: {name}.',
     'log.away': 'Журнал этого гекса можно читать, пока на нём стоит ваш персонаж.', 'log.none': 'Здесь ещё ничего не произошло.', 'log.load': 'Загружаем журнал…', 'log.offline': 'Не удалось загрузить журнал.',
     'log.help': 'О прибытии', 'time.yesterday': 'Вчера',
   },
@@ -68,15 +69,16 @@ export function logTime(at, now = new Date()) {
   return `${date} ${d.toLocaleTimeString('en-GB')}`;
 }
 
+const LOG_KINDS = ['arrive', 'found', 'build', 'raze'];
 /** Журнал: state — 'away' | 'load' | 'offline' | список событий cell_log (новые сверху). */
 export function logHtml(state, now = new Date()) {
   const note = (key) => `<p class="log-note">${t(key)}</p>`;
   const head = `<h2>${t('log.h')}</h2>`;
   if (!Array.isArray(state)) return head + note(`log.${state}`);
   if (!state.length) return head + note('log.none');
-  return `${head}<ol>${state.filter((e) => e.kind === 'arrive' || e.kind === 'found').map((e) => {
+  return `${head}<ol>${state.filter((e) => LOG_KINDS.includes(e.kind)).map((e) => {
     const name = `<a href="/lord/${Number(e.lord)}">${esc(e.name)}</a>`, title = `<a href="/settlement/${Number(e.settlement)}">${esc(e.title ?? '')}</a>`;
     const help = e.kind === 'arrive' ? `<a class="move-help more" href="${encUrl('move')}" title="${t('log.help')}" aria-label="${t('log.help')}">?</a>` : '';
-    return `<li><div><time datetime="${esc(e.at)}">${logTime(e.at, now)}</time><br>${t(`log.${e.kind}`, { name, title })}</div>${help}</li>`;
+    return `<li><div><time datetime="${esc(e.at)}">${logTime(e.at, now)}</time><br>${t(`log.${e.kind}`, { name, title, building: e.building ? esc(t(`eco.b.${e.building}`).toLowerCase()) : '' })}</div>${help}</li>`;
   }).join('')}</ol>`;
 }

@@ -6,6 +6,7 @@ import { decodeElevation } from './terrain/hexstore.js';
 import { treeAt } from './trees.js';
 import { Surface } from './surface.js';
 import { boundsOf, contour, pathOf, lordHue } from './settlements.js';
+import { DOT } from './buildingart.js';
 
 export const TOPO = {
   plain: '#e9ebc6', meadow: '#d3e4ae', steppe: '#f2e5b4', marsh: '#c9dfd3', sand: '#f8edc6', clay: '#eccdb4', drybed: '#ecd9b4',
@@ -56,7 +57,22 @@ export function clipFeatures(features, box) {
   return out;
 }
 
-/** Рисует карту домена s; cell — клетка страницы. Возвращает { canvas, top } (top — наивысшая точка домена). */
+/** Постройки домена поверх готовой карты: places — [x, y, тип, стройка]; рисует на копии, чтобы снесённое исчезало. */
+export function withPlaces({ canvas, at, unit }, places) {
+  const out = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }), ctx = out.getContext('2d');
+  ctx.drawImage(canvas, 0, 0);
+  ctx.lineWidth = 1.4 * unit;
+  for (const [x, y, type, site] of places) {
+    if (!DOT[type]) continue; // площадь уже отмечена знаком центра
+    const [px, py] = at(x, y);
+    const r = 3.5 * unit; // квадраты: белые точки на миникартах — персонажи; стройка — пустая рамка цвета постройки
+    ctx.strokeStyle = site == null ? '#111' : DOT[type]; ctx.fillStyle = site == null ? DOT[type] : '#111';
+    ctx.beginPath(); ctx.rect(px - r, py - r, 2 * r, 2 * r); ctx.fill(); ctx.stroke();
+  }
+  return out;
+}
+
+/** Рисует карту домена s; cell — клетка страницы. Возвращает { canvas, every, top, at, unit } (top — наивысшая точка домена). */
 export async function drawTopo(sfc, s, cell, width = 480) {
   const elev = await loadElevation();
   const [bx0, by0, bx1, by1] = boundsOf(s.runs), pad = 5;
@@ -147,5 +163,5 @@ export async function drawTopo(sfc, s, cell, width = 480) {
   ctx.fillStyle = `hsl(${hue},75%,42%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * unit;
   ctx.beginPath(); ctx.rect(ox - q, oy - q, 2 * q, 2 * q); ctx.fill(); ctx.stroke();
   if (cell.x !== s.x || cell.y !== s.y) { const [mx, my] = at(hexCenter(cell.x, cell.y)); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.beginPath(); ctx.arc(mx, my, 5 * unit, 0, 7); ctx.fill(); ctx.stroke(); }
-  return { canvas, every, top };
+  return { canvas, every, top, at: (x, y) => at(hexCenter(x, y)), unit };
 }
