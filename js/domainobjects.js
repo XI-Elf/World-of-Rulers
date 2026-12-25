@@ -8,10 +8,10 @@ import { treeAt } from './trees.js';
 import { boundsOf } from './settlements.js';
 import { clipFeatures } from './topomap.js';
 
-/** Земля домена в акрах и квадратных милях. Клетка — √3/2 кв. иня, инь — 100/3 м. */
-export const HEX_M2 = (Math.sqrt(3) / 2) * (100 / 3) ** 2;
-export const ACRE_M2 = 4046.8564224, SQ_MILE_M2 = 2589988.110336;
-export const areaOf = (land) => ({ acres: (land * HEX_M2) / ACRE_M2, sqmi: (land * HEX_M2) / SQ_MILE_M2 });
+/** Земля домена в квадратных инях (автор, 25.12.2026): клетка — √3/2 кв. иня; в цинах — 1 цин = 60 кв. иней. */
+export const HEX_AREA_YIN2 = Math.sqrt(3) / 2;
+export const sqYinOf = (land) => land * HEX_AREA_YIN2;
+export const qingOf = (land) => sqYinOf(land) / 60;
 
 // Кольцо многоугольника, обрезанное прямоугольником (Сазерленд — Ходжмен). Для точек внутри прямоугольника
 // чётность пересечений та же, что у целого кольца, а вершин в разы меньше: у материка их десятки тысяч.

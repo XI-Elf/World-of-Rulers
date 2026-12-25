@@ -7,7 +7,7 @@ import { hexCenter, neighbors } from '../js/coords.js';
 import { shoreKind } from '../js/shore.js';
 import { clipFeatures } from '../js/topomap.js';
 import { decodeTrees, setTreeLayer, treeAt } from '../js/trees.js';
-import { domainObjects, areaOf } from '../js/domainobjects.js';
+import { domainObjects, sqYinOf, qingOf } from '../js/domainobjects.js';
 import { parseSettlementPath, settlementPath } from '../js/settlement.js';
 import { STRINGS } from '../js/settlementstrings.js';
 import { nextPath } from '../js/startstrings.js';
@@ -29,10 +29,9 @@ test('адреса страницы поселения', () => {
   assert.equal(nextPath('?next=/settlement/3/x'), '/map');
 });
 
-test('площадь: 1077 клеток — 0,4 кв. мили, 256 акров', () => {
-  const a = areaOf(1077);
-  assert.ok(Math.abs(a.sqmi - 0.4) < 0.001, a.sqmi);
-  assert.equal(Math.round(a.acres), 256);
+test('площадь — в квадратных инях и цинах: 1077 клеток — 933 кв. иня, около 15,5 цина', () => {
+  assert.equal(Math.round(sqYinOf(1077)), 933);
+  assert.ok(Math.abs(qingOf(1077) - 15.545) < 0.001);
 });
 
 // Прямоугольный «домен» вокруг места: каждая клетка сверяется с поверхностью без обрезки колец (как на миникарте).

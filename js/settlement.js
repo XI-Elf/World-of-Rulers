@@ -10,7 +10,7 @@ import { fieldPath, formatCode } from './coords.js';
 import { lordPortrait } from './lordart.js';
 import { drawTopo } from './topomap.js';
 import { loadTrees, TREES, STAGES, tr as trl, stageUrl } from './trees.js';
-import { domainObjects, areaOf } from './domainobjects.js';
+import { domainObjects, sqYinOf, qingOf } from './domainobjects.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { encUrl } from './enctree.js';
 import { oreThumbUrl } from './fieldart.js';
@@ -74,14 +74,13 @@ const lordTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'reside
 const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buildings')}"><span class="stl-swatch square" aria-hidden="true"></span><b>${t('bld.square')}</b><small>1</small></a>`;
 
 function overview() {
-  const area = areaOf(s.land), acres = Math.round(area.acres);
   return `<article class="stl-card stl-overview">
     ${shield(true)}<p class="stl-arms dim">${t('stl.arms')}</p>
     <h1>${esc(levelName())} ${esc(s.name)}</h1>
     ${s.motto ? `<p class="stl-motto">«${esc(s.motto)}»</p>` : ''}
     <p class="stl-founded">${t('stl.founded', { date: when(s.founded_at) })}</p>
     <dl class="stl-facts">
-      <dt>${t('stl.area')}</dt><dd>${t('stl.areaValue', { acres: fmt(acres), acresWord: plural(acres, 'pl.acre'), sqmi: fmt(area.sqmi, 1) })}</dd>
+      <dt>${t('stl.area')}</dt><dd>${(() => { const y2 = Math.round(sqYinOf(s.land)); return t('stl.area.value', { n: fmt(y2), yin: plural(y2, 'pl.sqyin'), qing: fmt(qingOf(s.land), 2) }); })()}</dd>
       <dt>${t('stl.population')}</dt><dd class="dim">${t('stl.notCounted')}</dd>
       <dt>${t('stl.people')}</dt><dd>${esc(s.lord)}, ${esc(s.house)}: ${t('stl.head').toLowerCase()}</dd>
     </dl></article>
