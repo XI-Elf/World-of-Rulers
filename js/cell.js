@@ -27,6 +27,7 @@ import { lordMiniature } from './lordart.js';
 import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, layoutOnField, PAWN_SLOTS } from './pawns.js';
 import { routeTo, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
+import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -34,7 +35,7 @@ import { pawnError } from './pawnstrings.js';
 export default async function mount({ signal } = {}) {
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
-mountEncPopup($('info')); // «[…]» у описаний — окно со статьёй энциклопедии, а не переход
+mountEncPopup($('info')); mountEncPopup($('cell-log')); // «[…]» у описаний — окно со статьёй энциклопедии, а не переход
 
 const open = (path) => navigate(path); // другая клетка: без перезагрузки (js/router.js)
 const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#977f76', basalt: '#3d3c3d', limestone: '#dbc2a2', sandstone: '#c27647', marble: '#e7e7ea', clay: '#b6552f', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
@@ -375,6 +376,48 @@ if (cell) {
     roadKey = key; road = null;
     if (key) routeTo(p, { x, y }).then((r) => { if (roadKey !== key || signal?.aborted) return; road = r; if (r.code === 'offline') roadKey = ''; renderActs(); });
   }
+  // вкладки действий: выбранная помнится в пределах вкладки браузера, как и выбранная пешка
+  const ACT_KEY = 'wor-act-tab';
+  let actTab = 'misc';
+  try { const k = sessionStorage.getItem(ACT_KEY); if (ACT_TABS.includes(k)) actTab = k; } catch { /* без хранилища */ }
+  const drawTabs = () => { document.querySelector('.act-tabs').innerHTML = tabsHtml(actTab); $('act-panel').setAttribute('aria-labelledby', `act-tab-${actTab}`); };
+  function setActTab(k, focus = false) {
+    actTab = k;
+    try { sessionStorage.setItem(ACT_KEY, k); } catch { /* без хранилища */ }
+    drawTabs(); renderActs();
+    if (focus) $(`act-tab-${k}`).focus();
+  }
+  drawTabs();
+  document.querySelector('.act-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) setActTab(b.dataset.act, true); });
+  document.querySelector('.act-tabs').addEventListener('keydown', (e) => { // стрелки листают вкладки, а не соседние клетки
+    const n = ACT_TABS.length, i = ACT_TABS.indexOf(actTab), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+    if (to == null) return;
+    e.preventDefault(); e.stopPropagation();
+    setActTab(ACT_TABS[(to + n) % n], true);
+  });
+  // всё, кроме «Различных действий»: на клетке, где стоит выбранный, — что здесь можно; пока это только основание поселения
+  function tabPanel(p, at, standsHere) {
+    const name = esc(p.name);
+    const text = !at ? t('acts.off', { name }) : at.walking ? t('acts.walks', { name }) : !standsHere ? t('acts.away', { name })
+      : actTab === 'build' && $('found') ? `${t('acts.found')}<br><button type="button" class="btn pawn-go" id="to-found">${t('acts.found.btn')}</button>` : t(`acts.${actTab}.none`);
+    return `<h2 class="act-h">${t(`acts.${actTab}`)}</h2>${text}`;
+  }
+  // журнал клетки: сервер отдаёт его, только пока здесь стоит свой персонаж; читается заново, когда меняется, кто стоит
+  let logKey = null, logState = 'load';
+  const drawLog = () => { $('cell-log').innerHTML = logHtml(logState); };
+  function readLog() {
+    const st = pawnsState();
+    if (!st.loaded) { logState = st.error ? 'offline' : 'load'; drawLog(); return; }
+    const here = pawnsAt(x, y), key = here.some((p) => p.mine) ? here.map((p) => p.id).join() : '';
+    if (key === logKey) return;
+    if (!key || !logKey) { logState = key ? 'load' : 'away'; drawLog(); }
+    logKey = key;
+    if (key) account.pawns.log(x, y).then((l) => l ?? 'away', () => 'offline').then((l) => {
+      if (logKey !== key || signal?.aborted) return;
+      if (l === 'offline') logKey = null; // следующее обновление пешек попробует снова
+      logState = l; drawLog();
+    });
+  }
   // нижняя панель действий: что можно делать выбранной пешкой здесь
   function renderActs() {
     const panel = document.querySelector('.act-panel'), going = document.getElementById('marches');
@@ -386,10 +429,6 @@ if (cell) {
     going.innerHTML = pawnsState().mine.filter((q) => q.walk && (q === p || (q.x === x && q.y === y))).map((q) => moveCard(q, whereIs(q).left,
       `<button type="button" class="btn move-stop" data-stop="${q.id}" title="${esc(t('pawn.move.stop.t', { name: q.name }))}"${busy ? ' disabled' : ''}>${t('pawn.move.stop')}</button>`,
       q.x === x && q.y === y ? '' : t('pawn.move.to', { code: link(q) }))).join('');
-    const canMove = !!at && !at.walking && !standsHere, tabs = document.querySelector('.act-tabs');
-    tabs.setAttribute('aria-disabled', String(!standsHere && !canMove));
-    tabs.firstElementChild.classList.toggle('on', canMove);
-    tabs.firstElementChild.textContent = canMove ? '⚙' : '';
     panel.classList.remove('has-move');
     const err = actMsg ? `<p class="neg" role="alert">${esc(actMsg)}</p>` : '';
     if (!p) { // на телефоне список персонажей скрыт за вкладкой, поэтому выбрать можно и здесь
@@ -397,6 +436,7 @@ if (cell) {
       panel.innerHTML = t('act.none') + (pick && `<div class="act-picks">${pick}</div>`) + err;
       return;
     }
+    if (actTab !== 'misc') { panel.innerHTML = tabPanel(p, at, standsHere) + err; return; }
     const name = esc(p.name);
     let html;
     if (standsHere) html = `${t('pawn.act.here', { name })} ${t('pawn.act.drag')}`;
@@ -427,10 +467,11 @@ if (cell) {
   const lordHere = () => { const l = myLord(); return !!l && !l.walk && l.x === x && l.y === y; };
   let wasHere = null;
   const refreshPawns = () => {
-    drawPawns(); renderUnits(); renderActs();
+    drawPawns(); renderUnits();
     world.pawnsLoaded = pawnsState().loaded;
     const h = world.pawnsLoaded ? lordHere() : null;
     if (h !== wasHere) { wasHere = h; render(); } // основание поселения зависит от того, стоит ли здесь лорд
+    renderActs(); readLog(); // после render: вкладка «Строительство» смотрит, есть ли форма основания
   };
   /** Приказ пешке: order — обещание сервера; ошибка показывается в панели. true — принят. */
   const command = async (order) => {
@@ -451,6 +492,7 @@ if (cell) {
     if (busy) return;
     const pick = e.target.closest('[data-pick]');
     if (pick) { actMsg = ''; selectPawn(Number(pick.dataset.pick)); return; }
+    if (e.target.closest('#to-found')) { setTab('info'); $('found').scrollIntoView({ behavior: 'smooth', block: 'center' }); ($('found-name') ?? $('found').querySelector('button')).focus({ preventScroll: true }); return; }
     if (stop) { const id = Number(stop.dataset.stop); command(() => stopPawn(id)); } else if (e.target.closest('#move-go')) go();
     else if (e.target.closest('#pawn-here') && p) command(() => appearPawn(p.id, { x, y })).then((ok) => { if (ok) setPendingMove(null); });
   });
@@ -527,7 +569,7 @@ if (cell) {
   people.then(([map, me]) => {
     Object.assign(world, { settlements: map.settlements, total: map.total, me });
     ({ terrain, a } = terrainAt(world, x, y));
-    render();
+    render(); renderActs();
     if (a?.revealed) field(); // в домене руда открыта, в центре — площадь
   }).catch(() => { world.offline = true; render(); });
   // основание поселения: сервер бросает форму домена, после успеха страница открывается заново
@@ -553,7 +595,7 @@ if (cell) {
     document.querySelector('.field-svg')?.setAttribute('aria-label', t('field.aria'));
     $('copy').textContent = t('copy');
     $('dist-out').innerHTML = '';
-    drawPawns(); renderUnits(); renderActs();
+    drawPawns(); renderUnits(); drawTabs(); renderActs(); drawLog();
   }, signal);
 
   // телефон: вкладки под полем переключают, какой блок показан (на широком экране видны все)

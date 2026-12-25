@@ -49,10 +49,9 @@
     <div class="field" id="field"><div class="field-msg" data-i18n="loading.cell">Loading cell…</div></div>
     <section class="actions">
       <div id="marches" aria-live="polite"></div>
-      <div class="act-tabs" role="tablist" data-i18n-aria-label="act.aria" aria-label="Actions" aria-disabled="true">
-        <span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span><span class="act-slot"></span>
-      </div>
-      <div class="act-panel" data-i18n="act.none">Select units to perform actions.</div>
+      <div class="act-tabs" role="tablist" data-i18n-aria-label="act.aria" aria-label="Actions"></div>
+      <div class="act-panel" id="act-panel" role="tabpanel" data-i18n="act.none">Select units to perform actions.</div>
+      <section class="cell-log" id="cell-log"></section>
     </section>
     <nav class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="info" aria-selected="true" data-i18n="tab.info">Details</button>
