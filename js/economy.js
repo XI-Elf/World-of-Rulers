@@ -21,8 +21,6 @@ export function parseWhole(text, min, max) {
   const v = Number(s);
   return v >= min && v <= max ? v : null;
 }
-/** Сколько настоящих часов в игровом дне. */
-export const dayHours = (cat) => 24 / cat.days_per_day;
 
 const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
 

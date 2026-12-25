@@ -4,10 +4,10 @@ import { $, esc, fmt } from './common.js';
 import { t } from './i18n.js';
 import { account } from './account.js';
 import { accountError } from './accountstrings.js';
-import { routeTo } from './march.js';
+import { routeTo, arrival } from './march.js';
 import './pawnstrings.js'; // подписи времени
 import { logTime } from './cellactions.js';
-import { coins, amount, parsePrice, parseWhole, dayHours, foodDays, freeLand, buildBlock, shortages, merchantPays, command, loadEconomy, economyError } from './economy.js';
+import { coins, amount, parsePrice, parseWhole, foodDays, freeLand, buildBlock, shortages, merchantPays, command, loadEconomy, economyError } from './economy.js';
 
 const good = (code) => t(`eco.r.${code}`), bld = (code) => t(`eco.b.${code}`);
 const pct = (ppm) => Math.round(ppm / 1e4);
@@ -60,7 +60,7 @@ export function economyPage({ s, root, render, signal }) {
   const card = (title, body) => `<section class="stl-card eco-card">${title ? `<h2>${title}</h2>` : ''}${body}</section>`;
   const facts = (rows) => `<dl class="eco-facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
   const foreign = () => `<p class="stl-empty">${t('eco.foreign')}</p>`;
-  const dayLine = () => `<p class="eco-day">${t('eco.day', { n: eco.day + 1, h: coins(dayHours(cat) * 1e6) })}</p>`;
+  const dayLine = () => `<p class="eco-day">${t('eco.day', { n: eco.day + 1, at: arrival(Math.max(eco.next, 0)) })}</p>`;
   const setter = (action, label, value, max, sign, noteText) => `<form class="eco-row" data-form="${action}" autocomplete="off">${field(`eco-${action}`, label, `<span class="eco-with">${num(`eco-${action}`, 'n', draft[action]?.n ?? value, max)}${sign}</span>`)}<button class="eco-btn">${t('eco.save')}</button></form>${noteText ? `<p class="dim small">${noteText}</p>` : ''}`;
 
   function residents() {

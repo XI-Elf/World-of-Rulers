@@ -19,14 +19,14 @@ create schema if not exists economy;
 revoke all on schema economy from public, anon, authenticated;
 
 -- ---------- time ----------
--- One game day is one real hour (days_per_day = 24). To change the pace: select economy.set_pace(n).
+-- The author, 25.12.2026: one to one, a game day is a real day (it begins at midnight UTC). To change the pace: select economy.set_pace(n).
 create table economy.world (
   one boolean primary key default true check (one),
   day0 bigint not null,
   at0 timestamptz not null,
   days_per_day int not null check (days_per_day between 1 and 1440)
 );
-insert into economy.world(day0, at0, days_per_day) values (0, date_trunc('hour', now()), 24);
+insert into economy.world(day0, at0, days_per_day) values (0, date_trunc('day', now(), 'UTC'), 1);
 
 create function economy.day_at(p_at timestamptz) returns bigint language sql stable set search_path = '' as $$
   select w.day0 + floor(extract(epoch from p_at - w.at0) * w.days_per_day / 86400)::bigint from economy.world w;
@@ -64,17 +64,17 @@ create table economy.building_types (
   upkeep bigint not null          -- coins a day
 );
 insert into economy.building_types(code, sort, land, cells, workers, housing, in1, in1_qty, in2, in2_qty, out, out_qty, timber, stone, labour, upkeep) values
-  ('fishery',     1, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,  30000, 30000),
-  ('hunter',      2, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,  20000, 30000),
-  ('pasture',     3, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,  20000, 30000),
-  ('field',       4, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,  30000, 30000),
-  ('mill',        5, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000, 100000, 30000),
-  ('bakery',      6, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  80000, 30000),
-  ('woodcutter',  7, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,  20000, 30000),
-  ('quarry',      8, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,  40000, 30000),
-  ('mine',        9, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  60000, 30000),
-  ('forge',      10, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  80000, 30000),
-  ('house',      11, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  60000,  10000);
+  ('fishery',     1, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
+  ('hunter',      2, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),
+  ('pasture',     3, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,   4000, 30000),
+  ('field',       4, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,   6000, 30000),
+  ('mill',        5, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000,  20000, 30000),
+  ('bakery',      6, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  16000, 30000),
+  ('woodcutter',  7, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,   4000, 30000),
+  ('quarry',      8, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,   8000, 30000),
+  ('mine',        9, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  12000, 30000),
+  ('forge',      10, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
+  ('house',      11, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
 
 -- ---------- state ----------
 create table economy.towns (
@@ -297,9 +297,9 @@ begin
         v_grow := case when t.mood < 650000 then -(650000 - t.mood) * 12 / 100 when t.mood <= 1000000 then (t.mood - 650000) * 12 / 350
           else 12000 + (t.mood - 1000000) * 8 / 1000 end - greatest(0, 700000 - t.fed) * 2;
         v_new := round(t.persons::numeric * v_grow / 365000000)::bigint;
-        -- newcomers: a good life, free housing and food for ten days bring up to 0.2 % a day
+        -- newcomers: a good life, free housing and food for ten days bring up to 1 % a day
         if t.mood > 800000 and v_house > t.persons and q[3] + q[4] + q[5] >= 10 * v_need then
-          v_new := v_new + least(v_house - t.persons, round(t.persons::numeric * least(t.mood - 800000, 200000) / 100000000)::bigint);
+          v_new := v_new + least(v_house - t.persons, round(t.persons::numeric * least(t.mood - 800000, 200000) / 20000000)::bigint);
         end if;
         t.persons := greatest(least(t.persons, 10000), t.persons + v_new); -- the last ten stay
       end if;

@@ -1,12 +1,14 @@
 -- Checks for 0015_economy.sql (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
+do $$ begin assert economy.day_at(date_trunc('day', now(), 'UTC') + interval '47 hours') - economy.day_at(now()) = 1, 'a game day is a day'; end $$;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000041', 'e1@test'), ('00000000-0000-0000-0000-000000000042', 'e2@test');
 insert into public.characters(user_id, name, house, sex, look) values
   ('00000000-0000-0000-0000-000000000041', 'Ada', 'Reed', 'f', '2aa'), ('00000000-0000-0000-0000-000000000042', 'Bor', 'Oak', 'm', '2cc');
 insert into public.settlements(character_id, founder_id, name, x, y, land, runs)
   select c.id, c.id, v.name, v.x, 100, 1077, '[]' from (values ('Ada', 'Grainstead', 100), ('Bor', 'Woodstead', 150), ('Ada', 'Second', 200), ('Ada', 'Twin', 300), ('Ada', 'Twinb', 400), ('Bor', 'Rock', 500)) v(lord, name, x)
     join public.characters c on c.name = v.lord order by v.x;
+select economy.set_pace(24); -- the checks below play an hour a day
 create function pg_temp.id(p text) returns bigint language sql as $$ select id from public.settlements where name = p $$;
 create function pg_temp.login(p int) returns void language sql as $$ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000004' || p, true) $$;
 -- so many game days go by: everything written with a time moves into the past
@@ -109,7 +111,7 @@ begin
   a := pg_temp.qty('Grainstead', 'timber');
   j := pg_temp.act('Grainstead', 'build', '{"type":"mill"}');
   assert pg_temp.qty('Grainstead', 'timber') = a - 60, 'materials leave the stock';
-  perform pg_temp.pass(5);
+  perform pg_temp.pass(1);
   j := pg_temp.act('Grainstead', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id'));
   assert pg_temp.qty('Grainstead', 'timber') = a - 60 + 48, 'after a fifth of the work four fifths come back: ' || pg_temp.qty('Grainstead', 'timber');
   assert pg_temp.err('Grainstead', 'build', '{"type":"woodcutter"}') = 'no_land' and pg_temp.err('Grainstead', 'cancel_build', '{"n":1}') = 'gone';

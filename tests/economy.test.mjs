@@ -7,7 +7,7 @@ import { STRINGS } from '../js/economystrings.js';
 import { createAccount, AccountError } from '../js/account.js';
 
 const cat = {
-  purse: 60e6, days_per_day: 24,
+  purse: 60e6,
   resources: [{ code: 'wheat', price: 250000 }, { code: 'flour', price: 350000 }, { code: 'bread', price: 400000, food: true }, { code: 'timber', price: 600000 }, { code: 'stone', price: 800000 }],
   buildings: [{ code: 'field', land: 'arable', cells: 40, workers: 3, in: {}, timber: 10000, stone: 0 }, { code: 'mill', land: null, cells: 0, workers: 2, in: { wheat: 100000 }, timber: 60000, stone: 40000 }],
 };
