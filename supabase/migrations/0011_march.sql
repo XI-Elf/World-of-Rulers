@@ -3,7 +3,7 @@
 -- player sees the road); a cancelled walk leaves it on the way. Within a cell a pawn still changes places at once.
 -- Nothing runs in the background: x, y, slot of a walking pawn are already those of its goal, and it is there from
 -- `arrives_at` on. The edge function `march` finds the times and checks the terrain (supabase/functions/_shared/march.js:
--- 24 seconds a cell, rough ground twice, water four times as long).
+-- 3 seconds a cell (author, 25.12.2026), rough ground twice, water four times as long).
 -- Errors for the browser are raised as 'pawn: <code>' (texts: js/pawnstrings.js).
 -- Also the page of a lord, the player's own lord with the settlements, and the lord's number in the rating.
 
@@ -50,7 +50,7 @@ $$;
 -- Where a walk stops after p_sec seconds: the last cell on land that was reached (nobody stands on water).
 create or replace function private.march_stop(p_x int, p_y int, p_path text, p_sec double precision, out x int, out y int)
 language plpgsql immutable set search_path = '' as $$
-declare v_left double precision := greatest(p_sec, 0) / 24; v_x int := p_x; v_y int := p_y; v_code int; v_cost int; v_dir int; v_odd int;
+declare v_left double precision := greatest(p_sec, 0) / 3; v_x int := p_x; v_y int := p_y; v_code int; v_cost int; v_dir int; v_odd int;
 begin
   x := p_x; y := p_y;
   foreach v_code in array coalesce((select array_agg(ascii(c) - 97 order by n) from regexp_split_to_table(p_path, '') with ordinality as t(c, n) where c <> ''), '{}') loop
