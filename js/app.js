@@ -15,7 +15,7 @@ import { account } from './account.js';
 import { navigate } from './router.js';
 import { mySettlements, viewOf } from './mydomains.js';
 import './settlestrings.js';
-import { watchPawns, pawnsState, minePawn, whereIs, selectedPawn, selectPawn, onSelect, stopPawn, mapOffset, pendingMove, setPendingMove } from './pawns.js';
+import { watchPawns, pawnsState, minePawn, whereIs, selectedPawn, selectPawn, onSelect, stopPawn, marchPawn, appearPawn, mapOffset, pendingMove, setPendingMove } from './pawns.js';
 import { routeTo, landCode, duration, arrival } from './march.js';
 import { readRoad } from '../supabase/functions/_shared/march.js';
 import { pawnError } from './pawnstrings.js';
@@ -77,8 +77,8 @@ view.onHover = (f) => {
   let code = ''; try { code = formatCode(f.x, f.y); } catch { /* вне формата */ }
   $('hover').textContent = code ? t('hover', { code, x: fmt(f.x), y: fmt(f.y), kind: KIND[grid.kind(f.x, f.y)] }) : '';
 };
-// пешки (js/pawns.js): касание своей пешки выбирает её (синяя подсветка); пока пешка выбрана, касание
-// клетки открывает её страницу с панелью «Движение» (образец автора), а на карте остаётся дорога огоньками.
+// пешки (js/pawns.js): касание своей пешки выбирает её (синяя подсветка); пока пешка выбрана, касание клетки
+// намечает цель: на карте дорога огоньками, на панели снизу — «Отправить» и «Открыть клетку» с панелью «Движение».
 let plan = null, pawnBusy = false, pawnNote = ''; // plan: { x, y, road } — road ещё ищется: null
 const selMine = () => { const id = selectedPawn(); return id ? minePawn(id) : null; };
 const codeOf = (x, y) => { try { return formatCode(x, y); } catch { return ''; } };
@@ -102,7 +102,8 @@ function renderBar() {
   bar.hidden = !p;
   if (!p) return;
   const at = whereIs(p), btn = (act, key, cls = '') => `<button type="button" class="${cls}" data-pb="${act}"${pawnBusy ? ' disabled' : ''}>${t(key)}</button>`;
-  const buttons = plan ? btn('open', 'pawn.map.open', 'pb-go') + btn('cancel', 'pawn.map.cancel')
+  const ready = plan && plan.road && !plan.road.code && (p.x == null || plan.road.dirs);
+  const buttons = plan ? (ready ? btn('go', pawnBusy ? 'pawn.busy' : 'pawn.map.go', 'pb-go') : '') + btn('open', 'pawn.map.open', ready ? '' : 'pb-go') + btn('cancel', 'pawn.map.cancel')
     : (at ? btn('show', 'pawn.map.show') : '') + (at?.walking ? btn('stop', 'pawn.move.stop') : '')
       + `<button type="button" data-pb="unselect" aria-label="${t('pawn.map.unselect')}" title="${t('pawn.map.unselect')}">×</button>`;
   bar.innerHTML = `<span class="pb-mini">${lordMiniature(p.look, p.sex) || ''}</span><span class="pb-text">${pawnText(p, at)}</span><span class="pb-btns">${buttons}</span>`;
@@ -113,6 +114,14 @@ bar.addEventListener('click', async (e) => {
   const act = b.dataset.pb;
   if (act === 'unselect') { selectPawn(null); return; }
   if (act === 'open') { try { open(fieldPath(plan.x, plan.y)); } catch { /* вне формата */ } return; }
+  if (act === 'go') { // отправить прямо с карты: карта остаётся на месте, вслед за пешкой не переходит (автор, 25.12.2026)
+    const to = { x: plan.x, y: plan.y }, road = plan.road;
+    pawnNote = ''; pawnBusy = true; renderBar();
+    try { if (p.x == null) await appearPawn(p.id, to); else await marchPawn(p.id, to, road); setPendingMove(null); plan = null; }
+    catch (err) { pawnNote = pawnError(err.code); plan = null; }
+    pawnBusy = false; renderBar();
+    return;
+  }
   if (act === 'show') { const at = whereIs(p), c = hexCenter(at.x, at.y), o = mapOffset(at.walking ? 0 : p.slot); view.flyTo(c.X + o.dx, c.Y + o.dy, Math.max(view.cam.s, 60)); return; }
   pawnNote = '';
   if (act === 'cancel') setPendingMove(null);
@@ -144,7 +153,9 @@ view.onPick = (f, pt) => {
   const hit = pt ? view.pawnAt(pt[0], pt[1]) : null;
   if (hit) { selectPawn(selectedPawn() === hit ? null : hit); return; }
   const p = selMine();
-  if (p && !p.walk) { setPendingMove(f); planTo(p, f); }
+  // с выбранной пешкой касание только намечает цель: карта остаётся на месте (автор, 25.12.2026), отправить —
+  // кнопкой на панели снизу или со страницы клетки
+  if (p && !p.walk) { setPendingMove(f); planTo(p, f); return; }
   try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ }
 };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
