@@ -2,8 +2,8 @@
 // без подписей (карта, форум, энциклопедия, рейтинг, гербовник; название — в подсказке
 // при наведении мыши или долгом нажатии пальцем, mountTips), поиск (лупа), дата и время. На телефоне она
 // скрыта стилями (sitenav.css) — там остаётся прежняя узкая полоса кнопок.
-// Подключается отдельным <script type="module"> перед скриптом страницы, чтобы кнопка
-// языка на слове «World» уже была на месте, когда страница вызывает initPage().
+// Подключается отдельным <script type="module"> перед скриптом страницы (название «World of Rulers» — ссылка на начальную страницу,
+// выбора языка на нём больше нет).
 import { visibleTabs, activeTab, signedInNow } from './navstrings.js';
 
 // Гость не видит ссылок, ведущих туда, куда ему нельзя (карта, клетки): элементы с data-players скрыты (sitenav.css).
@@ -35,7 +35,7 @@ function build() {
   nav.className = 'sitenav';
   const here = activeTab(location.pathname);
   nav.innerHTML = `
-    <span class="sn-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="${t('lang.title')}">World</button> <a href="/">of Rulers</a></span>
+    <span class="sn-brand brand"><a href="/">World of Rulers</a></span>
     <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
       ${tabsHtml(here)}
     </nav>
