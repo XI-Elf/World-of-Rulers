@@ -94,7 +94,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (ok) return j;
     const msg = String(j?.message || '');
     if (status === 401 || msg.includes('not signed in')) throw new AccountError('signed_out', status);
-    const forum = /^(?:forum|rename): (\w+)$/.exec(msg);
+    const forum = /^(?:forum|rename|edit): (\w+)$/.exec(msg);
     if (forum) throw new AccountError(forum[1], status);
     const pawn = /^pawn: (\w+)$/.exec(msg);
     if (pawn) throw new AccountError(`pawn_${pawn[1]}`, status);
@@ -208,6 +208,10 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async me() { return rpc('settlement_me', {}, { auth: true }); },
       /** Новое название своего поселения, если старое не подходит под правило имён; миграция 0007. */
       async rename(id, name) { await rpc('settlement_rename', { p_id: id, p_name: name }, { auth: true }); },
+      /** Поселение для его страницы (миграция 0011) или null. */
+      async get(id) { return rpc('settlement_get', { p_id: id }, { auth: true }); },
+      /** Название и девиз своего поселения; ошибки — коды edit: gone, bad_name, bad_motto. */
+      async edit(id, name, motto = '') { await rpc('settlement_edit', { p_id: id, p_name: name, p_motto: motto }, { auth: true }); },
       /** Основать поселение; возвращает его номер. */
       async found(x, y, name) {
         const t = await token();
@@ -231,7 +235,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       /** Идти из клетки from по направлениям dirs (цифры 0–5). */
       async march(id, from, dirs) { await march({ pawn: id, from, dirs }); },
     },
-    /** Страницы лорда (миграция 0011). */
+    /** Страницы лорда (миграция 0012). */
     lord: {
       /** Лорд игрока: { id, name, house, sex, look, created_at, x, y, walk, settlements } или null. */
       async me() { return rpc('lord_me', {}, { auth: true }); },
