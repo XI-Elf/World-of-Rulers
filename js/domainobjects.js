@@ -37,6 +37,9 @@ function clipRing(ring, [x0, y0, x1, y1]) {
 const clipPolys = (features, box) => features.map((f) => (f.geometry.type !== 'MultiPolygon' ? f : { ...f, geometry: { type: 'MultiPolygon',
   coordinates: f.geometry.coordinates.map((p) => p.map((r) => clipRing(r, box))).filter((p) => p[0].length >= 4).map((p) => p.filter((r) => r.length >= 4)) } }));
 
+/** Поверхность только внутри прямоугольника box (инь): для разовых подсчётов по тысячам клеток во много раз быстрее целой. */
+export const localSurface = (sfc, box) => new Surface({ ...sfc, features: clipPolys(clipFeatures(sfc.features, box), box) });
+
 /**
  * Объекты домена s ({ runs }) по поверхности sfc (GeoJSON). Ответ:
  * { trees: [{ species, stage, trees, cells: [{ x, y, count }] }], deposits: [{ origin, rock, resources, richness, cells: [{ x, y }] }],
@@ -44,7 +47,7 @@ const clipPolys = (features, box) => features.map((f) => (f.geometry.type !== 'M
  */
 export function domainObjects(sfc, s) {
   const [x0, y0, x1, y1] = boundsOf(s.runs), pad = 3, box = [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
-  const surf = new Surface({ ...sfc, features: clipPolys(clipFeatures(sfc.features, box), box) });
+  const surf = localSurface(sfc, box);
   const memo = new Map(); // соседи у клеток общие: каждая клетка считается один раз
   const at = (x, y) => {
     const k = `${x},${y}`;

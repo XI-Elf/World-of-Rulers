@@ -17,6 +17,7 @@ import { groundCode } from './ground.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { drawTopo } from './topomap.js';
 import { ownerOf, influenceOf, whyNot, INFLUENCE_ON } from './settlements.js';
+import { forecast, FORECAST_KINDS } from './forecast.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
 import { navigate } from './router.js';
@@ -231,6 +232,27 @@ function settlementSection(world, s, x, y) {
     ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
 }
 
+// Прогноз домена (js/forecast.js): считается один раз, когда известны соседи; показывается и до прихода лорда — место выбирают заранее.
+function forecastBlock(world, x, y) {
+  if (world.forecast === undefined) {
+    world.forecast = 'wait';
+    setTimeout(() => { // страница сначала показывается, потом считает
+      if (signal?.aborted) return;
+      try { world.forecast = forecast(world.sfc, { w: world.grid.maxX + 1, h: world.grid.maxY + 1 }, world.settlements, { x, y }); } catch (e) { console.error(e); world.forecast = 'failed'; }
+      world.redraw?.();
+    }, 30);
+  }
+  const f = world.forecast;
+  if (f === 'failed' || !f) return '';
+  if (f === 'wait') return `<p class="dim">${t('forecast.wait')}</p>`;
+  const range = ([a, b]) => (a === b ? fmt(a) : `${fmt(a)}–${fmt(b)}`);
+  return `<div class="box forecast"><b>${t('forecast.h')}</b>
+    <p>${t('forecast.land', { n: fmt(f.land), cells: plural(f.land, 'pl.hex'), area: fmt(f.land * HEX_AREA_QING, 2) })}</p>
+    <dl>${FORECAST_KINDS.filter((k) => f.kinds[k][1]).map((k) => `<dt>${t(`forecast.${k}`)}</dt><dd>${range(f.kinds[k])}</dd>`).join('')}</dl>
+    <p>${t('forecast.near')}: ${f.near.length ? f.near.map((n) => `<a href="/settlement/${n.id}">${esc(n.name)}</a> (${t('forecast.near.d', { d: fmt(Math.floor(n.d)) })})`).join(', ') : t('forecast.near.none')}.</p>
+    <p class="dim">${t('forecast.note')}</p></div>`;
+}
+
 // Основание: форма, если клетка подходит, иначе причина. Окончательно решает сервер.
 function foundSection(world, x, y, a) {
   if (world.offline) return `<section><p class="dim">${t('settle.offline')}</p></section>`;
@@ -239,15 +261,18 @@ function foundSection(world, x, y, a) {
   if (no?.code === 'water') return ''; // на воде об основании речи нет
   const head = `<section class="found"><h2>${t('settle.h')}</h2>`;
   const have = me.lord && me.count ? `<p class="dim">${t('settle.have', { n: me.count, limit: me.limit })}</p>` : '';
+  const seen = !no || no.code === 'wait' ? forecastBlock(world, x, y) : '';
+  // земли мало даже для наименьшего домена: сервер откажет, форма не нужна
+  if (world.forecast === null) return `${head}<p class="desc">${settleText('no_room')}</p>${have}</section>`;
   // действия на клетке — только там, где стоит пешка (автор, 24.12.2026): лорд должен стоять здесь
   const lord = world.pawnsLoaded ? myLord() : null;
-  if (!no && lord && (lord.walk || lord.x !== x || lord.y !== y)) return `${head}<p class="desc">${t('settle.away', { name: esc(lord.name) })}</p>${have}</section>`;
+  if (!no && lord && (lord.walk || lord.x !== x || lord.y !== y)) return `${head}<p class="desc">${t('settle.away', { name: esc(lord.name) })}</p>${have}${seen}</section>`;
   if (no) {
     const text = no.code === 'near' ? t('settle.near', { name: esc(no.name), d: fmt(Math.floor(no.d * 10) / 10, 1) })
       : settleText(no.code) + (no.code === 'wait' ? ` ${t('settle.next', { time: when(no.at, true) })}` : '');
-    return `${head}<p class="desc">${text}</p>${have}</section>`;
+    return `${head}<p class="desc">${text}</p>${have}${seen}</section>`;
   }
-  return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}
+  return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}${seen}
     <form id="found" autocomplete="off">${me.first_name
     ? `<p class="first-name">${t('settle.firstName', { name: `<b>${esc(me.first_name)}</b>` })}</p>` // первый домен: «дом + stead», не вводится
     : `<label for="found-name">${t('settle.name')}</label>
@@ -331,6 +356,11 @@ if (cell) {
     $('tab-hint').innerHTML = `<span class="wi">${w.icon}</span> ${w.temp > 0 ? '+' : ''}${w.temp} °C · <b>${code}</b>`;
     info(world, x, y, terrain, a, w);
     drawPawnDots(world, x, y);
+  };
+  world.redraw = () => { // прогноз готов: блок сведений собирается заново, набранное название не теряется
+    const had = document.activeElement?.id === 'found-name';
+    info(world, x, y, terrain, a, w); renderActs();
+    if (had) $('found-name')?.focus();
   };
   render();
   // ---------- пешки: персонажи на поле клетки (js/pawns.js) ----------
