@@ -373,8 +373,8 @@ if (cell) {
       return `<g class="pawn${p.mine ? ' mine' : ''}${on ? ' sel' : ''}" data-pawn="${p.id}" transform="translate(${f3(px)} ${f3(py)})"><title>${who}</title>`
         + (on ? `<polygon class="pawn-halo" points="${hexPts(1.08)}"/>` : '')
         + pawnArt(p) + (on ? `<polygon class="pawn-ring" points="${hexPts(1.0)}"/>` : '')
-        // подпись имени внизу пешки, как на карточках персонажей в образце автора (Lands of Lords)
-        + `<text class="pawn-name" y="${f3(SLOT_R * 0.62)}">${esc(p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name)}</text>`
+        // подпись имени внизу пешки, внутри её гекса (не на рамке), как на карточках персонажей в образце автора (Lands of Lords)
+        + `<text class="pawn-name" y="${f3(SLOT_R * 0.5)}">${esc(p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name)}</text>`
         + `<polygon class="pawn-hit" points="${hexPts(1)}"/></g>`;
     }).join('');
   }
@@ -400,7 +400,9 @@ if (cell) {
       <span class="move-face" title="${esc(p.name)}">${lordMiniature(p.look, p.sex) || ''}</span></div>
     <svg class="move-arrow" viewBox="0 0 100 80" aria-hidden="true"><path d="M4 78C14 44 34 26 62 22L58 6 96 26 72 56 67 40C42 42 22 54 4 78Z"/></svg>
     ${button}
-    <div class="move-foot"><span title="${t('pawn.move.time')}" data-left>${duration(sec)}</span><span title="${t('pawn.move.arrival')}">${arrival(sec)}</span></div></div>`;
+    <div class="move-foot"><i class="move-fill" style="width:${f3(100 * walked(p))}%"></i><span title="${t('pawn.move.time')}" data-left>${duration(sec)}</span><span title="${t('pawn.move.arrival')}" data-at>${arrival(sec)}</span></div></div>`;
+  // доля пройденного пути идущей пешкой, 0–1: заполняет полосу внизу панели «Движение»
+  const walked = (p) => { const at = whereIs(p); return at?.walking && at.road.sec > 0 ? Math.min(1, Math.max(0, 1 - at.left / at.road.sec)) : 0; };
   let road = null, roadKey = ''; // дорога выбранной пешки сюда: null — ещё ищется
   function findRoad(p) {
     const key = p && p.x != null && !p.walk && !(p.x === x && p.y === y) && !isWater() ? `${p.id}:${p.x},${p.y}` : '';
@@ -487,14 +489,17 @@ if (cell) {
   const ticking = setInterval(() => {
     if (document.visibilityState === 'hidden') return;
     for (const card of document.querySelectorAll('.move-card')) {
-      const p = minePawn(Number(card.dataset.move)), at = whereIs(p), foot = card.querySelector('.move-foot');
-      if (at?.walking) foot.firstElementChild.textContent = duration(at.left); else if (road?.sec) foot.lastElementChild.textContent = arrival(road.sec);
+      const p = minePawn(Number(card.dataset.move)), at = whereIs(p);
+      if (at?.walking) {
+        card.querySelector('[data-left]').textContent = duration(at.left);
+        card.querySelector('.move-fill').style.width = `${f3(100 * walked(p))}%`;
+      } else if (road?.sec) card.querySelector('[data-at]').textContent = arrival(road.sec);
     }
     for (const b of document.querySelectorAll('.units .unit')) {
       const p = minePawn(Number(b.dataset.unit)), at = whereIs(p);
       if (at?.walking) b.querySelector('.unit-where').textContent = t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) });
     }
-  }, 1000);
+  }, 250);
   signal?.addEventListener('abort', () => clearInterval(ticking), { once: true });
   const lordHere = () => { const l = myLord(); return !!l && !l.walk && l.x === x && l.y === y; };
   let wasHere = null;
@@ -585,6 +590,20 @@ if (cell) {
     };
     $('field').addEventListener('pointerup', end);
     $('field').addEventListener('pointercancel', end);
+    // Телефон: без этого палец на своей пешке прокручивает страницу, браузер отменяет перетаскивание (pointercancel),
+    // и пешка возвращается на место — touch-action у элементов внутри SVG браузеры соблюдают не везде.
+    $('field').addEventListener('touchstart', (e) => { if (e.target.closest('.pawn.mine')) e.preventDefault(); }, { passive: false, signal });
+    $('field').addEventListener('dragstart', (e) => e.preventDefault(), { signal }); // картинку портрета мышью не утащить
+    // Касание свободного места внутреннего гекса — выбранная своя пешка, стоящая здесь, переходит туда
+    // (второй способ рядом с перетаскиванием: выбрать пешку, затем место).
+    $('field').addEventListener('click', (e) => {
+      if (busy || e.target.closest('.pawn')) return;
+      const el = e.target.closest('.slot'), p = selectedMine();
+      if (!el || !p || p.walk || p.x !== x || p.y !== y) return;
+      const to = PAWN_SLOTS.find((s) => s.field === Number(el.dataset.slot));
+      if (!to || to.i === p.slot) return;
+      command(() => movePawn(p.id, to.i));
+    }, { signal });
   }
   onSelect(() => { drawPawns(); renderUnits(); renderActs(); }, signal);
   watchPawns(refreshPawns, signal);

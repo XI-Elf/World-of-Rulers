@@ -34,10 +34,13 @@ export const lordPortrait = (code, sex, { label = '' } = {}) => draw(code, sex, 
  */
 export const lordMiniature = (code, sex, { label = '' } = {}) => draw(code, sex, label, true);
 
+let copies = 0;
 function draw(code, sex, label, mini) {
   const look = decodeLook(code);
   if (!look || (sex !== 'm' && sex !== 'f')) return '';
-  const id = `lord-${mini ? 'h' : 'p'}${sex}${code}`;
+  // своё имя у каждой копии: одна миниатюра стоит на странице несколько раз (поле, список, панель хода), и ссылка
+  // на обрезку по гексу из скрытой копии (вкладка на телефоне) не обрезает видимую — портрет вылезал за гекс
+  const id = `lord-${mini ? 'h' : 'p'}${sex}${code}-${++copies}`;
   const layer = (kind, n, extra = '') => `<image href="/assets/lords/${sex}-${kind}-${n}.webp" width="${W}" height="${kind === 'face' ? 512 : BOTTOM[sex]}"${extra}/>`;
   const { s, x, y } = FIT[sex];
   const fit = ` transform="matrix(${s} 0 0 ${s} ${n1(x * (1 - s))} ${n1(y * (1 - s))})"`;
