@@ -16,7 +16,7 @@ export const screenFromPath = (pathname) => {
  */
 export function nextPath(search) {
   const n = new URLSearchParams(search).get('next') ?? '';
-  return /^\/map(\/[0-9A-Za-z]{1,20})?(\?at=[0-9A-Za-z]{1,20})?$/.test(n) || /^\/(lord|lord\/unit|account)$/.test(n) || /^\/forum(\/(world|game|new\/(world|game)|t\/\d{1,15}))?(\?p=\d{1,5})?$/.test(n) || /^\/settlement\/\d{1,15}(\/(residents|buildings(\/(land|new))?|resources(\/(short|market))?|finances|edit))?$/.test(n) ? n : '/map';
+  return /^\/map(\/[0-9A-Za-z]{1,20})?(\?at=[0-9A-Za-z]{1,20})?$/.test(n) || /^\/(lord|lord\/unit|account|mail)$/.test(n) || /^\/forum(\/(world|game|new\/(world|game)|t\/\d{1,15}))?(\?p=\d{1,5})?$/.test(n) || /^\/settlement\/\d{1,15}(\/(residents|buildings(\/(land|new))?|resources(\/(short|market))?|finances|edit))?$/.test(n) ? n : '/map';
 }
 
 export const STRINGS = {
