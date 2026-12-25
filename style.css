@@ -138,8 +138,6 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .move-go { display:flex; align-items:center; justify-content:center; width:46px; height:46px; padding:0 0 0 3px; border:0; border-radius:7px; background:#3d8bff; color:#fff; font-size:20px; cursor:pointer; }
 .move-go:hover { background:#5a9dff; } .move-go:disabled, .move-stop:disabled { opacity:.6; cursor:default; }
 .move-foot { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; gap:10px; padding:5px 16px; background:rgba(255,255,255,.09); color:#9cc4ff; font-size:15px; font-variant-numeric:tabular-nums; }
-.move-foot > span { position:relative; z-index:1; }
-.move-fill { position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg, rgba(61,139,255,.55), rgba(61,139,255,.85)); transition:width .25s linear; pointer-events:none; }
 @media (max-width:760px) { .move-card kbd { display:none; } }
 .act-picks { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 .act-pick { display:flex; align-items:center; gap:8px; padding:4px 12px 4px 6px; border:1px solid rgba(255,255,255,.2); border-radius:6px; background:rgba(0,0,0,.18); color:#f3eee2; font-size:14px; cursor:pointer; }
