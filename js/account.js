@@ -199,7 +199,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async me() { return rpc('settlement_me', {}, { auth: true }); },
       /** Новое название своего поселения, если старое не подходит под правило имён; миграция 0007. */
       async rename(id, name) { await rpc('settlement_rename', { p_id: id, p_name: name }, { auth: true }); },
-      /** Поселение для его страницы (миграция 0009) или null. */
+      /** Поселение для его страницы (миграция 0011) или null. */
       async get(id) { return rpc('settlement_get', { p_id: id }, { auth: true }); },
       /** Название и девиз своего поселения; ошибки — коды edit: gone, bad_name, bad_motto. */
       async edit(id, name, motto = '') { await rpc('settlement_edit', { p_id: id, p_name: name, p_motto: motto }, { auth: true }); },

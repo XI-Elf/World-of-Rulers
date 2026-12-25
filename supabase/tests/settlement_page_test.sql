@@ -1,4 +1,4 @@
--- Checks for 0009_settlement_page.sql (test database with the auth stub, see README «Аккаунты»).
+-- Checks for 0011_settlement_page.sql (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000021', 'p1@test'), ('00000000-0000-0000-0000-000000000022', 'p2@test');
