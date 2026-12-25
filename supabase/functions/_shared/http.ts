@@ -20,10 +20,10 @@ export const jsonFor = (req: Request) => (body: unknown, status = 200) =>
 export const clientIp = (req: Request) =>
   (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim();
 
-/** Reads a JSON object body of at most 4 KB; null when it is too big or broken. */
-export async function readBody(req: Request): Promise<Record<string, unknown> | "too_big" | null> {
+/** Reads a JSON object body of at most `max` characters (4 KB); null when it is broken. */
+export async function readBody(req: Request, max = 4096): Promise<Record<string, unknown> | "too_big" | null> {
   const raw = await req.text();
-  if (raw.length > 4096) return "too_big";
+  if (raw.length > max) return "too_big";
   try { const v = JSON.parse(raw || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; }
 }
 

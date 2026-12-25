@@ -1,0 +1,71 @@
+// Миниатюра лорда справа в верхней полосе и её меню: страница лорда, управление юнитом, настройки аккаунта, «Выйти».
+// Только для вошедшего игрока. Подключает js/sitenav.js на всех страницах.
+import { account } from './account.js';
+import { miniatureOf } from './lordface.js';
+import { t, onLangChange } from './i18n.js';
+import { selectPawn } from './pawns.js';
+import './unitstrings.js';
+
+const CACHE = 'wor.lord'; // лорд прошлой страницы: миниатюра видна сразу, без мигания
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const read = () => { try { const c = JSON.parse(sessionStorage.getItem(CACHE)); return c?.user === account.user?.id ? c.lord : null; } catch { return null; } };
+const write = (lord) => { try { if (lord) sessionStorage.setItem(CACHE, JSON.stringify({ user: account.user?.id, lord })); else sessionStorage.removeItem(CACHE); } catch { /* без хранилища */ } };
+
+/** «Выйти»: забыть лорда и выбор, закончить сессию, начальная страница. */
+export async function leave() {
+  document.body.dataset.leaving = '';
+  write(null); selectPawn(null);
+  await account.signOut();
+  location.assign('/');
+}
+
+/** Миниатюра и меню в полосе вкладок nav и в узкой полосе телефона (.topbar), которая у каждого раздела своя. */
+export function mountUserMenu(nav) {
+  let lord = read(), boxes = [];
+  const close = (b) => { b.pop.hidden = true; b.btn.setAttribute('aria-expanded', 'false'); };
+  const make = (bar) => {
+    const box = document.createElement('div');
+    box.className = 'um';
+    box.innerHTML = '<button type="button" class="um-btn" aria-haspopup="true" aria-expanded="false"></button><div class="um-pop" hidden></div>';
+    bar.append(box);
+    const b = { box, btn: box.firstChild, pop: box.lastChild };
+    b.btn.addEventListener('click', () => { b.pop.hidden = !b.pop.hidden; b.btn.setAttribute('aria-expanded', String(!b.pop.hidden)); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !b.pop.hidden) { close(b); b.btn.focus(); } });
+    b.pop.addEventListener('click', (e) => { const out = e.target.closest('[data-out]'); if (out) { out.disabled = true; leave(); } });
+    return b;
+  };
+  const draw = () => {
+    for (const { btn, pop } of boxes) {
+      btn.innerHTML = miniatureOf(lord ?? {});
+      btn.setAttribute('aria-label', lord ? t('um.open', { name: lord.name }) : t('um.title'));
+      btn.title = lord?.name ?? t('um.title');
+      pop.innerHTML = `${lord ? `<a class="um-lord" href="/lord"><b>${esc(lord.name)}</b><span>${esc(t('unit.house', { house: lord.house }))}</span></a>
+        <a href="/lord/unit">${t('unit.manage')}</a>` : ''}
+        <a href="/account">${t('acct.h')}</a><button type="button" data-out>${t('um.out')}</button>`;
+    }
+  };
+  let asked = null; // для какого игрока лорд уже запрошен
+  function place() { // после загрузки, входа, выхода и каждого перехода между разделами
+    const bars = account.session ? [nav, ...document.querySelectorAll('.topbar')] : [];
+    for (const b of boxes) if (!bars.includes(b.box.parentElement)) b.box.remove();
+    boxes = boxes.filter((b) => b.box.isConnected);
+    for (const b of boxes) close(b);
+    for (const bar of bars) if (!boxes.some((b) => b.box.parentElement === bar)) boxes.push(make(bar));
+    if (account.session && asked !== account.user?.id) ask();
+    draw();
+  }
+  function ask() {
+    asked = account.user?.id; lord = read();
+    account.myCharacters().then((list) => {
+      const c = list[0];
+      lord = c ? { name: c.name, house: c.house, sex: c.sex, look: c.look } : null;
+      write(lord); draw();
+    }).catch(() => { asked = null; /* сервер недоступен: остаётся прежняя миниатюра или силуэт, спросим при переходе */ });
+  }
+  place();
+  document.addEventListener('click', (e) => { for (const b of boxes) if (!b.box.contains(e.target)) close(b); });
+  addEventListener('wor:navigate', place);
+  addEventListener('wor:lord', ask); // лорда переименовали
+  account.onChange((s) => { if (!s) asked = null; place(); });
+  onLangChange(draw);
+}
