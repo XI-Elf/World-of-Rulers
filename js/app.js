@@ -20,6 +20,7 @@ import { routeTo, landCode, duration, arrival } from './march.js';
 import { readRoad } from '../supabase/functions/_shared/march.js';
 import { pawnError } from './pawnstrings.js';
 import { lordMiniature } from './lordart.js';
+import { mountFirstSteps } from './firststeps.js';
 
 // Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
 /** hidden — собрать карту в фоне, не показывая; возвращает { show(url), hide() } для js/router.js. */
@@ -55,9 +56,14 @@ const goHome = (instant = false) => {
 };
 homeBtn.addEventListener('click', () => goHome());
 for (const ev of ['pointerdown', 'wheel']) $('map').addEventListener(ev, () => { autoHome = false; }, { once: true, passive: true });
+// начало игры: письмо и подсказки «Первые шаги» (js/firststeps.js)
+const firstSteps = mountFirstSteps($('map').parentElement, () => account.myCharacters().then((l) => l[0] ?? null));
+let mineLoaded = false;
+const stepsUpdate = () => { if (mineLoaded) firstSteps(mine, account.user?.id ?? null, shown); };
 const loadSettlements = () => account.settlements.map().then((m) => {
   view.setSettlements(m.settlements);
   mine = mySettlements(m.settlements);
+  mineLoaded = true; stepsUpdate();
   homeBtn.hidden = !mine.length;
   if (homeIdx >= mine.length) homeIdx = -1;
   if (autoHome && mine.length) { autoHome = false; goHome(); }
@@ -195,6 +201,6 @@ return {
     syncPlan(); renderBar();
     loadSettlements(); // за время в других разделах могли основать поселения
   },
-  hide() { shown = false; view.onHover(null); renderBar(); },
+  hide() { shown = false; view.onHover(null); renderBar(); stepsUpdate(); },
 };
 }
