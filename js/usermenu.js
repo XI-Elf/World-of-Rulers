@@ -1,10 +1,11 @@
-// Миниатюра лорда справа в верхней полосе и её меню: страница лорда (рядом — роза ветров: к лорду на карте), управление юнитом, настройки аккаунта, «Выйти».
+// Миниатюра лорда справа (на ней — число непрочитанных писем) в верхней полосе и её меню: страница лорда (рядом — роза ветров: к лорду на карте), управление юнитом, настройки аккаунта, «Выйти».
 // Только для вошедшего игрока. Подключает js/sitenav.js на всех страницах.
 import { account } from './account.js';
 import { miniatureOf } from './lordface.js';
 import { t, onLangChange } from './i18n.js';
 import { selectPawn } from './pawns.js';
 import './unitstrings.js';
+import './mailstrings.js';
 
 // роза ветров в меню лорда: сразу к лорду на карте (/map?lord, js/app.js); рисуется кодом
 const ROSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/>'
@@ -24,7 +25,7 @@ export async function leave() {
 
 /** Миниатюра и меню в полосе вкладок nav и в узкой полосе телефона (.topbar), которая у каждого раздела своя. */
 export function mountUserMenu(nav) {
-  let lord = read(), boxes = [];
+  let lord = read(), boxes = [], unread = 0, portraits = 0;
   const close = (b) => { b.pop.hidden = true; b.btn.setAttribute('aria-expanded', 'false'); };
   const make = (bar) => {
     const box = document.createElement('div');
@@ -39,12 +40,14 @@ export function mountUserMenu(nav) {
   };
   const draw = () => {
     for (const { btn, pop } of boxes) {
-      btn.innerHTML = miniatureOf(lord ?? {});
-      btn.setAttribute('aria-label', lord ? t('um.open', { name: lord.name }) : t('um.title'));
+      btn.innerHTML = miniatureOf(lord ?? {}) + (unread ? `<span class="um-dot">${unread > 99 ? '99+' : unread}</span>` : '');
+      btn.setAttribute('aria-label', (lord ? t('um.open', { name: lord.name }) : t('um.title')) + (unread ? `. ${t('mail.unread', { n: unread })}` : ''));
       btn.title = lord?.name ?? t('um.title');
       pop.innerHTML = `${lord ? `<div class="um-head"><a class="um-lord" href="/lord"><b>${esc(lord.name)}</b><span>${esc(t('unit.house', { house: lord.house }))}</span></a>
         <a class="um-go" data-players href="/map?lord" data-tip aria-label="${esc(t('um.toLord'))}">${ROSE}</a></div>
-        <a href="/lord/unit">${t('unit.manage')}</a>` : ''}
+        <a href="/lord/unit">${t('unit.manage')}</a>
+        <a href="/mail">${unread ? t('mail.menu.n', { n: unread }) : t('mail.menu')}</a>
+        ${portraits > 1 ? `<a href="/lord#portraits">${t('portrait.change')}</a>` : ''}` : ''}
         <a href="/account">${t('acct.h')}</a><button type="button" data-out>${t('um.out')}</button>`;
     }
   };
@@ -65,10 +68,19 @@ export function mountUserMenu(nav) {
       lord = c ? { name: c.name, house: c.house, sex: c.sex, look: c.look } : null;
       write(lord); draw();
     }).catch(() => { asked = null; /* сервер недоступен: остаётся прежняя миниатюра или силуэт, спросим при переходе */ });
+    account.portraits.list().then((l) => { portraits = l.length; draw(); }, () => {});
+    mail();
   }
+  /** Число непрочитанных писем: при входе, переходах, прочтении письма и раз в минуту. */
+  function mail() {
+    if (!account.session) { unread = 0; return; }
+    account.mail.unread().then((n) => { if (n !== unread) { unread = n; draw(); } }, () => {});
+  }
+  setInterval(() => { if (document.visibilityState !== 'hidden') mail(); }, 60_000);
+  addEventListener('wor:mail', mail);
   place();
   document.addEventListener('click', (e) => { for (const b of boxes) if (!b.box.contains(e.target)) close(b); });
-  addEventListener('wor:navigate', place);
+  addEventListener('wor:navigate', () => { place(); mail(); });
   addEventListener('wor:lord', ask); // лорда переименовали
   account.onChange((s) => { if (!s) asked = null; place(); });
   onLangChange(draw);

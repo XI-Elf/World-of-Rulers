@@ -12,6 +12,7 @@ import { portraitOf } from './lordface.js';
 import { SLOTS, SKILLS, UNIT_TABS, unitTab } from './unitstrings.js';
 import './encsections.js'; // подпись «Карта» для кнопки «←» на телефоне
 import './settlestrings.js';
+import './mailstrings.js';
 import { t, locale, plural, initPage, onLangChange } from './i18n.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
@@ -26,7 +27,7 @@ const manage = path === '/lord/unit';
 const other = /^\/lord\/(\d{1,15})$/.exec(path)?.[1]; // номер в адресе; свой лорд по номеру — та же своя страница
 if (other) document.body.dataset.open = ''; // конец сессии не уводит гостя (js/presence.js)
 const BASE_HAPPINESS = 50;
-let lord = null, got = 0, status = 'unit.loading', world = null;
+let lord = null, got = 0, status = 'unit.loading', world = null, portraits = [], pNote = '';
 
 const date = (d) => new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const link = (c, text = formatCode(c.x, c.y)) => `<a href="${fieldPath(c.x, c.y)}">${esc(text)}</a>`;
@@ -42,9 +43,17 @@ function infoPage(at) {
     ...held.filter((s) => s.founder).map((s) => [s.founded_at, t(`unit.log.found.${lord.sex}`, { name: esc(lord.name), place: link(s, s.name) })])].reverse();
   return `<div class="ld-info"><div class="ld-frame">${portraitOf(lord, t('unit.find1', { name: lord.name }))}</div>
     <section class="ld-card ld-main">${head()}<p>${t(`unit.born.${lord.sex}`, { date: date(lord.created_at) })}</p>${own ? `<p id="place">${place(at)}</p>
-      <nav class="ld-links">${find(at)}<a href="/lord/unit">${t('unit.manage')}</a></nav>` : ''}</section></div>
+      <nav class="ld-links">${find(at)}<a href="/lord/unit">${t('unit.manage')}</a></nav>` : account.session ? `<nav class="ld-links"><a href="/mail#new=${lord.id}">${t('mail.write.to')}</a></nav>` : ''}</section></div>
+    ${own && portraits.length > 1 ? portraitsHtml() : ''}
     ${lord.settlements ? `<section class="ld-card"><h2>${t('unit.lands')}</h2>${lands ? `<ul class="ld-list">${lands}</ul>` : `<p class="dim">${t(own ? 'unit.noLands' : 'unit.noLands.other')}</p>`}</section>` : ''}
     <section class="ld-card"><h2>${t('unit.log')}</h2>${log.map(([d, s]) => `<p><time class="dim" datetime="${esc(d)}">${date(d)}</time><br>${s}</p>`).join('')}</section>`;
+}
+
+/** Выбор портрета (если у лорда их несколько, миграция 0018): нажатие показывает этот портрет везде. */
+function portraitsHtml() {
+  return `<section class="ld-card ld-portraits" id="portraits"><h2>${t('portrait.change')}</h2><div class="ld-pick">${portraits.map((p) => `<button type="button" data-look="${esc(p.look)}"
+    ${p.current ? 'aria-pressed="true"' : 'aria-pressed="false"'} title="${esc(p.current ? t('portrait.current') : t('portrait.pick'))}">${portraitOf({ look: p.look, sex: lord.sex })}${p.current ? `<span>${t('portrait.current')}</span>` : ''}</button>`).join('')}</div>
+    <p role="status" class="neg">${esc(pNote)}</p></section>`;
 }
 
 /** Погода на клетке лорда или null, пока карта не загружена или лорда нет на карте. */
@@ -92,8 +101,22 @@ function render() {
   root.innerHTML = manage ? unitPage(at) : infoPage(at);
 }
 
-root.addEventListener('click', (e) => { if (e.target.closest('[data-find]')) selectPawn(lord.id); }); // дальше открывается карта у лорда
-addEventListener('hashchange', render, { signal });
+root.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-find]')) selectPawn(lord.id); // дальше открывается карта у лорда
+  const pick = e.target.closest('[data-look]');
+  if (pick && pick.getAttribute('aria-pressed') !== 'true') {
+    for (const b of root.querySelectorAll('[data-look]')) b.disabled = true;
+    pNote = '';
+    try {
+      await account.portraits.set(pick.dataset.look);
+      lord = { ...lord, look: pick.dataset.look };
+      portraits = portraits.map((p) => ({ ...p, current: p.look === pick.dataset.look }));
+      dispatchEvent(new Event('wor:lord')); // миниатюра в верхней полосе
+    } catch { pNote = t('portrait.err'); }
+    render();
+  }
+});
+addEventListener('hashchange', () => { render(); if (location.hash === '#portraits') document.getElementById('portraits')?.scrollIntoView({ block: 'start' }); }, { signal });
 onLangChange(render, signal);
 render();
 /** Лорд этой страницы: свой — с местом на карте, чужой — как его видят все. */
@@ -102,8 +125,13 @@ async function load() {
   if (other && l?.mine) l = { ...(await account.lord.me()), mine: true };
   got = performance.now();
   lord = l;
+  if (!other || l?.mine) portraits = await account.portraits.list().catch(() => []);
 }
-const refresh = () => load().then(() => { status = other ? 'unit.gone' : 'unit.none'; }, () => { status = 'unit.error'; }).then(() => { if (!signal?.aborted) render(); });
+const refresh = () => load().then(() => { status = other ? 'unit.gone' : 'unit.none'; }, () => { status = 'unit.error'; }).then(() => {
+  if (signal?.aborted) return;
+  render();
+  if (location.hash === '#portraits') document.getElementById('portraits')?.scrollIntoView({ block: 'start' });
+});
 refresh();
 if (manage) loadWorld().then((w) => { world = w; }, () => { world = false; }).then(() => { if (!signal?.aborted) render(); });
 const timer = setInterval(() => { // лорд идёт: обновить место, а на новой клетке — и погоду

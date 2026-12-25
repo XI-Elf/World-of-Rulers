@@ -15,6 +15,7 @@
     { "source": "/lord/unit", "destination": "/lord.html" },
     { "source": "/lord/:id", "destination": "/lord.html" },
     { "source": "/account", "destination": "/account.html" },
+    { "source": "/mail", "destination": "/mail.html" },
     { "source": "/register", "destination": "/index.html" },
     { "source": "/forgot", "destination": "/index.html" }
   ]

@@ -3,7 +3,7 @@
 // все в одних координатах. Лицо с телом уменьшено вокруг основания шеи (FIT): в рисунках шея шире выреза ворота,
 // и без этого одежда лежала поверх шеи, как наклейка. Одежда чуть приглушена (фильтр tone), чтобы свет и цвет были
 // ближе к лицу.
-import { decodeLook } from './lordlook.js';
+import { decodeLook, specialLook } from './lordlook.js';
 import { SLOT_R } from './fieldslots.js';
 
 const W = 384;
@@ -36,6 +36,7 @@ export const lordMiniature = (code, sex, { label = '' } = {}) => draw(code, sex,
 
 let copies = 0;
 function draw(code, sex, label, mini) {
+  if (specialLook(code)) return drawSpecial(code, label, mini);
   const look = decodeLook(code);
   if (!look || (sex !== 'm' && sex !== 'f')) return '';
   // своё имя у каждой копии: одна миниатюра стоит на странице несколько раз (поле, список, панель хода), и ссылка
@@ -60,4 +61,20 @@ function draw(code, sex, label, mini) {
   }
   const h = BOTTOM[sex] - TOP[sex], w = h * RATIO, box = [CX - w / 2, TOP[sex], w, h];
   return `${open(box)}<defs>${glow}${tone}</defs><rect x="${n1(box[0])}" y="${box[1]}" width="${n1(w)}" height="${h}" fill="url(#${id}-bg)"/>${figure}</svg>`;
+}
+
+const PW = 720, PH = 960; // портрет особого лорда, assets/portraits/<код>.webp
+/** Особый портрет (готовая картинка, js/lordlook.js SPECIALS): та же рамка портрета, тот же гекс миниатюры. */
+function drawSpecial(code, label, mini) {
+  const id = `lord-${mini ? 'h' : 'p'}${code}-${++copies}`;
+  const open = (box) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.map(n1).join(' ')}" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>`;
+  if (mini) {
+    const { cx, cy, r } = specialLook(code).mini, half = r / (2 * SLOT_R);
+    const hex = (k) => [[0, -r], [half, -r / 2], [half, r / 2], [0, r], [-half, r / 2], [-half, -r / 2]].map(([dx, dy]) => `${n1(cx + dx * k)},${n1(cy + dy * k)}`).join(' ');
+    return `${open([cx - half, cy - r, 2 * half, 2 * r])}<defs><clipPath id="${id}-hex"><polygon points="${hex(1)}"/></clipPath></defs>`
+      + `<g clip-path="url(#${id}-hex)"><rect width="320" height="320" fill="#4d4a40"/><image href="/assets/portraits/${code}-mini.webp" width="320" height="320"/></g>`
+      + `<polygon points="${hex(0.965)}" fill="none" stroke="#2a2114" stroke-width="${n1(r * 0.07)}"/><polygon points="${hex(0.965)}" fill="none" stroke="#c9a55c" stroke-width="${n1(r * 0.038)}"/></svg>`;
+  }
+  const h = PW / RATIO, box = [0, (PH - h) / 2, PW, h];
+  return `${open(box)}<rect width="${PW}" height="${PH}" fill="#4d4a40"/><image href="/assets/portraits/${code}.webp" width="${PW}" height="${PH}"/></svg>`;
 }
