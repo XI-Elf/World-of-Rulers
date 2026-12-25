@@ -111,6 +111,8 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 /* пешки — персонажи на поле (js/pawns.js): своя выбирается касанием, выбранная подсвечена синим */
 .field-svg .pawn .pawn-hit { fill:transparent; }
 .field-svg .pawn.mine { cursor:grab; touch-action:none; }
+.field-svg { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.field-svg .pawn svg { pointer-events:none; } /* касание и мышь ловит гекс .pawn-hit поверх портрета */
 .field-svg .pawn.mine.dragging { cursor:grabbing; opacity:.85; }
 .field-svg .pawn-halo { fill:rgba(74,163,255,.35); stroke:rgba(74,163,255,.55); stroke-width:.14; stroke-linejoin:round; }
 .field-svg .pawn-ring { fill:none; stroke:#3d8bff; stroke-width:.07; stroke-linejoin:round; }

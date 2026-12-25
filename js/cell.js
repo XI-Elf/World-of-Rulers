@@ -558,6 +558,20 @@ if (cell) {
     };
     $('field').addEventListener('pointerup', end);
     $('field').addEventListener('pointercancel', end);
+    // Телефон: без этого палец на своей пешке прокручивает страницу, браузер отменяет перетаскивание (pointercancel),
+    // и пешка возвращается на место — touch-action у элементов внутри SVG браузеры соблюдают не везде.
+    $('field').addEventListener('touchstart', (e) => { if (e.target.closest('.pawn.mine')) e.preventDefault(); }, { passive: false, signal });
+    $('field').addEventListener('dragstart', (e) => e.preventDefault(), { signal }); // картинку портрета мышью не утащить
+    // Касание свободного места внутреннего гекса — выбранная своя пешка, стоящая здесь, переходит туда
+    // (второй способ рядом с перетаскиванием: выбрать пешку, затем место).
+    $('field').addEventListener('click', (e) => {
+      if (busy || e.target.closest('.pawn')) return;
+      const el = e.target.closest('.slot'), p = selectedMine();
+      if (!el || !p || p.walk || p.x !== x || p.y !== y) return;
+      const to = PAWN_SLOTS.find((s) => s.field === Number(el.dataset.slot));
+      if (!to || to.i === p.slot) return;
+      command(() => movePawn(p.id, to.i));
+    }, { signal });
   }
   onSelect(() => { drawPawns(); renderUnits(); renderActs(); }, signal);
   watchPawns(refreshPawns, signal);
