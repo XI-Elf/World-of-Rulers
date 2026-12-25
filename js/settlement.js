@@ -15,7 +15,7 @@ import { RESOURCE_NAMES } from './surface.js';
 import { encUrl } from './enctree.js';
 import { oreThumbUrl } from './fieldart.js';
 import { ORE_PICTURES } from './hidden.js';
-import { LATIN_NAME_RE, cleanName } from './namerule.js';
+import { LATIN_NAME_RE, nameBanned, cleanName } from './namerule.js';
 import './settlestrings.js'; // settle.level.*, settle.map
 import './settlementstrings.js';
 
@@ -225,6 +225,7 @@ root.addEventListener('submit', async (e) => {
   const name = cleanName($('stl-name').value), motto = $('stl-motto').value.replace(/\s+/g, ' ').trim();
   err.textContent = '';
   if (name !== s.name && !(name.length >= 2 && name.length <= NAME_MAX && LATIN_NAME_RE.test(name))) { err.textContent = t('stl.err.bad_name'); return; }
+  if (name !== s.name && nameBanned(name)) { err.textContent = t('stl.err.banned_name'); return; }
   if (motto.length > MOTTO_MAX) { err.textContent = t('stl.err.bad_motto'); return; }
   btn.disabled = true; btn.textContent = t('stl.edit.saving');
   try {
@@ -236,7 +237,7 @@ root.addEventListener('submit', async (e) => {
     render();
   } catch (ex) {
     btn.disabled = false; btn.textContent = t('stl.edit.save');
-    err.textContent = ['bad_name', 'bad_motto', 'gone'].includes(ex.code) ? t(`stl.err.${ex.code}`) : accountError(ex.code);
+    err.textContent = ['bad_name', 'banned_name', 'bad_motto', 'gone'].includes(ex.code) ? t(`stl.err.${ex.code}`) : accountError(ex.code);
   }
 });
 

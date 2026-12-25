@@ -39,7 +39,7 @@ export const LATIN_NAME_RE = /^[A-Za-z](?:[A-Za-z]|[ '](?=[A-Za-z]))*$/;
 export const latinNameOk = (s: string) => s.length >= 2 && s.length <= 40 && LATIN_NAME_RE.test(s);
 
 // Banned names (game author's rule, 25.12.2026): Putin in any spelling, also inside a name. Same as banKey and
-// BANNED_RE of js/namerule.js and private.name_banned of migration 0011 (change together).
+// BANNED_RE of js/namerule.js and private.name_banned of migration 0012 (change together).
 export const banKey = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "")
   .replace(/ph/g, "p").replace(/th/g, "t")
   .replace(/o{2,}|ou|oe|w/g, "u").replace(/e{2,}|ea|ie|y/g, "i")

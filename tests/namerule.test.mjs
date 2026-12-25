@@ -76,7 +76,7 @@ test('the server and the database ban the same way', () => {
   assert.ok(server.includes(`export const BANNED_RE = ${BANNED_RE};`));
   for (const piece of ['.replace(/ph/g, "p").replace(/th/g, "t")', '.replace(/o{2,}|ou|oe|w/g, "u").replace(/e{2,}|ea|ie|y/g, "i")', '.replace(/(.)\\1+/g, "$1")'])
     assert.ok(server.includes(piece), piece);
-  const sql = fs.readFileSync(new URL('../supabase/migrations/0011_banned_names.sql', import.meta.url), 'utf8');
+  const sql = fs.readFileSync(new URL('../supabase/migrations/0012_banned_names.sql', import.meta.url), 'utf8');
   for (const piece of ["'o{2,}|ou|oe|w', 'u'", "'e{2,}|ea|ie|y', 'i'", `k ~ '${BANNED_RE.source}'`]) assert.ok(sql.includes(piece), piece);
   assert.equal(banKey('Pooteen'), 'putin');
 });

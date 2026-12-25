@@ -14,7 +14,7 @@ export const latinNameOk = (s) => s.length >= NAME_MIN && s.length <= NAME_MAX &
 // Запрещённые имена (правило автора игры, 25.12.2026): Putin в любом написании — Putyn, Puttin, Pootin, Pooteen,
 // Poutine, Poetin и т. п., также внутри имени. Написание сводится к ключу: только буквы, похожие сочетания
 // заменены (oo/ou/oe → u, ee/ea/ie/y → i, ph → p, th → t), повторы букв схлопнуты. Та же проверка — в
-// supabase/functions/_shared/http.ts и в базе (private.name_banned, миграция 0011): менять вместе.
+// supabase/functions/_shared/http.ts и в базе (private.name_banned, миграция 0012): менять вместе.
 export const banKey = (s) => String(s ?? '').toLowerCase().replace(/[^a-z]/g, '')
   .replace(/ph/g, 'p').replace(/th/g, 't')
   .replace(/o{2,}|ou|oe|w/g, 'u').replace(/e{2,}|ea|ie|y/g, 'i')

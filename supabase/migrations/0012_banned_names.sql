@@ -58,3 +58,21 @@ begin
   if not private.name_ok(p_name) then perform private.rename_fail('bad_name'); end if;
   update public.settlements set name = p_name where id = p_id;
 end $$;
+
+-- The settlement page (0011_settlement_page) lets the owner rename a settlement: banned names are refused there too.
+create or replace function public.settlement_edit(p_id bigint, p_name text, p_motto text default '')
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_name text; v_new text := btrim(coalesce(p_name, '')); v_motto text := btrim(coalesce(p_motto, ''));
+begin
+  if auth.uid() is null then raise exception 'not signed in' using errcode = '42501'; end if;
+  select s.name into v_name from public.settlements s join public.characters c on c.id = s.character_id
+   where s.id = p_id and c.user_id = auth.uid() for update of s;
+  if not found then perform private.edit_fail('gone'); end if;
+  if not private.rate_hit('edit:' || auth.uid()::text, 60, 10) then raise exception 'too many' using errcode = '22023'; end if;
+  if v_new <> v_name and not (char_length(v_new) between 2 and 45 and v_new ~ '^[A-Za-z](?:[A-Za-z]|[ ''](?=[A-Za-z]))*$') then
+    perform private.edit_fail('bad_name');
+  end if;
+  if v_new <> v_name and private.name_banned(v_new) then perform private.edit_fail('banned_name'); end if;
+  if char_length(v_motto) > 80 or v_motto ~ '[[:cntrl:]]' then perform private.edit_fail('bad_motto'); end if;
+  update public.settlements set name = v_new, motto = v_motto where id = p_id;
+end $$;
