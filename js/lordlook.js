@@ -15,6 +15,19 @@ const RADIX = 36;
  */
 export const LOOK_RE = /^2[0-9a-z][0-9a-z]$/;
 
+/**
+ * Особые портреты: 'x' + два знака, готовые картинки assets/portraits/<код>.webp (портрет) и <код>-mini.webp (лицо для
+ * миниатюры). Игрок не выбирает их при регистрации (signup проверяет LOOK_RE) — получает письмом от игры (миграция 0018).
+ * mini — середина гекса и его радиус в пикселях картинки -mini (320×320).
+ */
+export const SPECIAL_RE = /^x[0-9a-z]{2}$/;
+export const SPECIALS = {
+  x01: { mini: { cx: 160, cy: 160, r: 142 } }, // снежный барс на троне, король
+  x02: { mini: { cx: 160, cy: 160, r: 142 } }, // снежный барс на троне, королева
+};
+/** Код особого портрета → его описание; null, если код не особый или такой картинки нет. */
+export const specialLook = (code) => (SPECIAL_RE.test(String(code)) && Object.hasOwn(SPECIALS, code) ? SPECIALS[code] : null);
+
 const even = (n, rnd) => Math.min(n - 1, Math.floor(rnd() * n));
 
 /** Бросок: новая внешность лорда этого пола, не такая, как prev (код прошлого броска). rnd — как Math.random. */

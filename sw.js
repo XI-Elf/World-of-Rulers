@@ -11,7 +11,7 @@ const VERSION = 'dev';
 const CACHE = `wor-${VERSION}`;
 
 // Адрес → файл страницы (как rewrites в vercel.json и docOf в js/routes.js; тест сверяет их).
-const DOC_FILE = { index: '/index.html', map: '/map.html', cell: '/cell.html', encyclopedia: '/encyclopedia.html', forum: '/forum.html', section: '/section.html', lord: '/lord.html', anylord: '/lord.html', account: '/account.html', settlement: '/settlement.html' };
+const DOC_FILE = { index: '/index.html', map: '/map.html', cell: '/cell.html', encyclopedia: '/encyclopedia.html', forum: '/forum.html', section: '/section.html', lord: '/lord.html', anylord: '/lord.html', account: '/account.html', settlement: '/settlement.html', mail: '/mail.html' };
 function docOf(pathname) {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (p === '/' || p === '/register' || p === '/forgot' || p === '/index.html') return 'index';
@@ -24,6 +24,7 @@ function docOf(pathname) {
   if (p.startsWith('/lord/')) return 'anylord';
   if (p === '/account' || p === '/account.html') return 'account';
   if (p.startsWith('/settlement/') || p === '/settlement.html') return 'settlement';
+  if (p === '/mail' || p === '/mail.html') return 'mail';
   return null;
 }
 

@@ -98,6 +98,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (forum) throw new AccountError(forum[1], status);
     const pawn = /^pawn: (\w+)$/.exec(msg);
     if (pawn) throw new AccountError(`pawn_${pawn[1]}`, status);
+    const mail = /^mail: (\w+)$/.exec(msg);
+    if (mail) throw new AccountError(`mail_${mail[1]}`, status);
     const eco = /^economy: (\w+)$/.exec(msg);
     if (eco) throw new AccountError(`eco_${eco[1]}`, status);
     if (msg.includes('too many')) throw new AccountError('rate', status);
@@ -269,6 +271,25 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async me() { return rpc('lord_me', {}, { auth: true }); },
       /** Любой лорд по номеру (открыто всем) или null; settlements — только вошедшему игроку. */
       async page(id) { return rpc('lord_page', { p_id: id }, { auth: 'maybe' }); },
+    },
+    /** Почта между персонажами и портреты лорда (миграция 0018); ошибки — mail_<код>, тексты в mailstrings.js. */
+    mail: {
+      /** Папка 'in' (входящие) или 'out' (отправленные), новые сверху, по 30. */
+      async box(box = 'in', page = 1) { return (await rpc('mail_box', { p_box: box, p_page: page }, { auth: true })) ?? []; },
+      async unread() { return Number(await rpc('mail_unread', {}, { auth: true })) || 0; },
+      /** Письмо с текстом (входящее при этом становится прочитанным) или null. */
+      async get(id) { return rpc('mail_get', { p_id: id }, { auth: true }); },
+      async send(to, subject, body) { return Number(await rpc('mail_send', { p_to: to, p_subject: subject, p_body: body }, { auth: true })); },
+      async remove(id) { await rpc('mail_remove', { p_id: id }, { auth: true }); },
+      /** Принять (true) или отклонить предложение письма; возвращает письмо после ответа. */
+      async answer(id, accept) { return rpc('mail_answer', { p_id: id, p_accept: !!accept }, { auth: true }); },
+      /** Лорды для поля «Кому»: до 8, по имени или дому. */
+      async find(q) { return (await rpc('mail_find', { p_q: q }, { auth: true })) ?? []; },
+    },
+    portraits: {
+      /** Портреты своего лорда [{ look, current }]; пусто — выбирать не из чего. */
+      async list() { return (await rpc('portrait_list', {}, { auth: true })) ?? []; },
+      async set(look) { await rpc('portrait_set', { p_look: look }, { auth: true }); },
     },
     async deleteAccount() { await rpc('delete_my_account', {}, { auth: true }); save(null); },
   };

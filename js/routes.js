@@ -13,10 +13,11 @@ export const DOC_FILE = {
   anylord: '/lord.html', // любой лорд по номеру: открыта и гостям
   account: '/account.html',
   settlement: '/settlement.html',
+  mail: '/mail.html', // почта между персонажами
 };
 
 /** Только для вошедших игроков (как js/gate.js). */
-export const GATED = new Set(['map', 'cell', 'settlement', 'lord', 'account']);
+export const GATED = new Set(['map', 'cell', 'settlement', 'lord', 'account', 'mail']);
 
 /** Страницы, которые сами ведут свои адреса внутри раздела (history + popstate). */
 export const SELF_ROUTED = new Set(['index', 'forum', 'encyclopedia', 'settlement']);
@@ -37,5 +38,6 @@ export function docOf(pathname) {
   if (p.startsWith('/lord/')) return 'anylord';
   if (p === '/account' || p === '/account.html') return 'account';
   if (p.startsWith('/settlement/') || p === '/settlement.html') return 'settlement';
+  if (p === '/mail' || p === '/mail.html') return 'mail';
   return null;
 }
