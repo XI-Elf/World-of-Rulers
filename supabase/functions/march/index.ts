@@ -1,7 +1,7 @@
 // Edge Function "march" (World of Rulers): a pawn of the signed-in player appears on the map or walks to another cell.
 // The browser sends { pawn, appear: [x, y] } or { pawn, from: [x, y], dirs: "0123…" } (directions of the steps).
 // The terrain comes from data/ground.bin.gz of the main branch and is checked here cell by cell; the database keeps
-// the road and the time of arrival (migration 0012_march.sql), nothing has to run while the pawn walks.
+// the road and the time of arrival (migration 0013_march.sql), nothing has to run while the pawn walks.
 // Deploy without the gateway's JWT check (as settle): the player's token is verified below.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { cors, jsonFor, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL } from "../_shared/http.ts";

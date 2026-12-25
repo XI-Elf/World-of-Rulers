@@ -235,7 +235,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       /** Идти из клетки from по направлениям dirs (цифры 0–5). */
       async march(id, from, dirs) { await march({ pawn: id, from, dirs }); },
     },
-    /** Страницы лорда (миграция 0012). */
+    /** Страницы лорда (миграция 0013). */
     lord: {
       /** Лорд игрока: { id, name, house, sex, look, created_at, x, y, walk, settlements } или null. */
       async me() { return rpc('lord_me', {}, { auth: true }); },

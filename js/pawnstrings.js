@@ -1,4 +1,4 @@
-// Тексты пешек (персонажи на карте) на трёх языках (EN, UK, RU). pawn.err.* — коды сервера (0009_pawns.sql, 0012_march.sql, функция march) и поиска дороги.
+// Тексты пешек (персонажи на карте) на трёх языках (EN, UK, RU). pawn.err.* — коды сервера (0009_pawns.sql, 0013_march.sql, функция march) и поиска дороги.
 import { DICT, t } from './i18n.js';
 import { accountError } from './accountstrings.js';
 
