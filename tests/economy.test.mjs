@@ -68,11 +68,12 @@ test('запросы и ошибки сервера', async () => {
 });
 
 test('тексты: три языка, все ошибки, постройки и товары сервера названы', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/0015_economy.sql', import.meta.url), 'utf8'), keys = Object.keys(STRINGS.en).sort();
+  const sql = ['0015_economy', '0016_places'].map((n) => readFileSync(new URL(`../supabase/migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n'), keys = Object.keys(STRINGS.en).sort();
   for (const l of ['uk', 'ru']) assert.deepEqual(Object.keys(STRINGS[l]).sort(), keys, l);
   for (const m of sql.matchAll(/economy\.fail\('(\w+)'\)/g)) assert.ok(STRINGS.en[`eco.err.${m[1]}`], m[1]);
   const part = (a, b) => sql.slice(sql.indexOf(a), sql.indexOf(b, sql.indexOf(a)));
   for (const m of part('insert into economy.resources(', ';').matchAll(/\(\d+, '(\w+)'/g)) assert.ok(STRINGS.en[`eco.r.${m[1]}`], m[1]);
+  assert.ok(STRINGS.en['eco.b.market']);
   for (const m of part('insert into economy.building_types(', ';').matchAll(/\('(\w+)',\s+\d+, (?:'(\w+)')?/g)) { assert.ok(STRINGS.en[`eco.b.${m[1]}`], m[1]); if (m[2]) assert.ok(STRINGS.en[`eco.land.${m[2]}`], m[2]); }
   assert.equal(economyError('offline'), null);
   assert.equal(economyError('eco_whatever'), STRINGS.en['eco.err.other']);

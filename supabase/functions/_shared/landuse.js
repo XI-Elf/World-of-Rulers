@@ -28,3 +28,9 @@ export function countLand(landuse, runs) {
   }
   return n;
 }
+
+/** Клетки домена с угодьями для economy_ground: отрезки [y, x0, цифры LAND подряд], 7 — вода. */
+export const WATER = 7;
+export function landCells(landuse, runs) {
+  return runs.map(([y, a, b, water]) => [y, a, Array.from({ length: b - a + 1 }, (_, i) => (water ? WATER : landuse.at(a + i, y))).join('')]);
+}

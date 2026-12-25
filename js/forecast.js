@@ -5,12 +5,12 @@ import { hexCenter, neighbors, straightDistance } from './coords.js';
 import { groundCode } from './ground.js';
 import { shoreKind } from './shore.js';
 import { treeAt } from './trees.js';
+import { ARABLE } from './landuse.js';
 import { localSurface } from './domainobjects.js';
 import { rollDomain, START_REACH, COAST_REACH } from '../supabase/functions/_shared/domainshape.js';
 
 export const ROLLS = 16;
-/** Поверхности под пашню; остальная суша без деревьев — «прочая»: горы, болота, пески. */
-const ARABLE = new Set(['plain', 'meadow', 'steppe']);
+/** Суша без деревьев и не под пашню — «прочая»: горы, болота, пески. */
 export const FORECAST_KINDS = ['arable', 'forest', 'other', 'water'];
 
 /**

@@ -1,4 +1,4 @@
--- Checks for 0015_economy.sql (test database with the auth stub, see README «Аккаунты»).
+-- Checks for 0015_economy.sql, with the hexes of 0016_places.sql (their own checks: places_test.sql) (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin assert economy.day_at(date_trunc('day', now(), 'UTC') + interval '47 hours') - economy.day_at(now()) = 1, 'a game day is a day'; end $$;
@@ -22,7 +22,21 @@ begin
   update economy.trades set at = at - d;
 end $$;
 create function pg_temp.act(p text, p_action text, p_args jsonb, p_command uuid default gen_random_uuid()) returns jsonb language plpgsql as $$
-begin delete from private.rate_limits; return public.economy_do(pg_temp.id(p), p_action, p_args, p_command); end $$;
+declare g economy.plots;
+begin
+  delete from private.rate_limits;
+  if p_action = 'build' and p_args ? 'type' and exists (select 1 from economy.building_types where code = p_args->>'type') then -- the lord goes to the nearest hex that suits
+    select (economy.spot(pg_temp.id(p), b)).* into g from economy.building_types b where b.code = p_args->>'type';
+    insert into public.pawns(character_id, x, y) select character_id, g.x, g.y from public.settlements where id = pg_temp.id(p)
+      on conflict (character_id) do update set x = excluded.x, y = excluded.y;
+    p_args := p_args || jsonb_build_object('x', g.x, 'y', g.y);
+  end if;
+  return public.economy_do(pg_temp.id(p), p_action, p_args, p_command);
+end $$;
+-- a square of 33 × 33 hexes round the centre: a row of forest, a row of water, fields
+create function pg_temp.ground(p text) returns void language sql as $$
+  select public.economy_ground(s.id, (select jsonb_agg(jsonb_build_array(s.y - 16 + i, s.x - 16, repeat(case i when 0 then '2' when 32 then '7' else '1' end, 33))) from generate_series(0, 32) i))
+    from public.settlements s where s.name = p $$;
 create function pg_temp.err(p text, p_action text, p_args jsonb) returns text language plpgsql as $$
 begin perform pg_temp.act(p, p_action, p_args); return 'none'; exception when others then return replace(sqlerrm, 'economy: ', ''); end $$;
 create function pg_temp.qty(p text, p_good text) returns numeric language sql as $$ select s.qty / 1000.0 from economy.stocks s join economy.resources r on r.id = s.resource where s.settlement_id = pg_temp.id(p) and r.code = p_good $$;
@@ -53,6 +67,7 @@ begin
   perform public.economy_open(pg_temp.id('Second'), farm); perform public.economy_open(pg_temp.id('Twin'), farm); perform public.economy_open(pg_temp.id('Twinb'), farm);
   perform public.economy_open(pg_temp.id('Rock'), '{"arable":0,"forest":67,"rough":183,"water":201,"stone":0,"iron":0}');
   perform public.economy_open(pg_temp.id('Twin'), wood);
+  perform pg_temp.ground('Grainstead'); perform pg_temp.ground('Twin'); perform pg_temp.ground('Twinb');
   assert pg_temp.cash('Twin') = 1500 and (select land from economy.towns where settlement_id = pg_temp.id('Twin')) = farm, 'opened once';
   perform pg_temp.sound('opening');
 
@@ -117,6 +132,9 @@ begin
   assert pg_temp.err('Grainstead', 'build', '{"type":"woodcutter"}') = 'no_land' and pg_temp.err('Grainstead', 'cancel_build', '{"n":1}') = 'gone';
   assert (pg_temp.act('Grainstead', 'crew', '{"type":"mill","n":50}')->'works'->'mill') = '[1, 2]', 'no more workers than places';
   perform pg_temp.sound('construction');
+
+  assert pg_temp.err('Grainstead', 'order', jsonb_build_object('to', pg_temp.id('Grainstead'), 'resource', 'wheat', 'side', 'sell', 'price', 300000, 'n', 10)) = 'no_market';
+  insert into economy.works(settlement_id, type, count) values (pg_temp.id('Grainstead'), 'market', 1), (pg_temp.id('Woodstead'), 'market', 1);
 
   -- the market: price, then time; the price of the earlier order; fee, freight and a cart on the way
   assert pg_temp.err('Grainstead', 'order', jsonb_build_object('to', pg_temp.id('Woodstead'), 'resource', 'wheat', 'side', 'sell', 'price', 300000, 'n', 10)) = 'no_road';

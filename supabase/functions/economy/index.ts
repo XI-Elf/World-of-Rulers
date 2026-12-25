@@ -1,12 +1,13 @@
 // Edge Function "economy" (World of Rulers): what the economy of settlements needs from the map.
-// { open: id } counts the land of the domain (data/landuse.bin.gz) and opens the economy of the settlement, once.
+// { open: id } counts the land of the domain (data/landuse.bin.gz) and opens the economy of the settlement, once; then sends
+// the land of every hex (0016_places.sql), also once: buildings stand on hexes.
 // { road: [a, b], dirs: "0123…" } checks a road between two settlements found by the browser (directions of the steps, as
-// for a pawn) and keeps its cost: freight and the time of carts. The rules and the rest are in migration 0015_economy.sql.
+// for a pawn) and keeps its cost: freight and the time of carts. The rules and the rest are in migrations 0015_economy.sql and 0016_places.sql.
 // Deploy without the gateway's JWT check (as settle and march): the player's token is verified below.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { cors, jsonFor, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL } from "../_shared/http.ts";
 import { makeGround } from "../_shared/domainshape.js";
-import { countLand, makeLanduse } from "../_shared/landuse.js";
+import { countLand, landCells, makeLanduse } from "../_shared/landuse.js";
 import { checkRoute } from "../_shared/march.js";
 
 const DATA = Deno.env.get("GROUND_URL") ?? "https://raw.githubusercontent.com/XI-Elf/World-of-Rulers/main/data";
@@ -33,7 +34,7 @@ const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numbe
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 1, ready: READY });
+  if (req.method === "GET") return json({ version: 2, ready: READY });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "server" }, 503);
   const origin = req.headers.get("origin");
@@ -55,7 +56,9 @@ Deno.serve(async (req) => {
   let saved;
   try {
     if (ids.length === 1) {
-      saved = await admin.rpc("economy_open", { p_settlement: ids[0], p_land: countLand(await loadLand(), rows[0].runs) });
+      const land = await loadLand();
+      saved = await admin.rpc("economy_open", { p_settlement: ids[0], p_land: countLand(land, rows[0].runs) });
+      if (!saved.error) saved = await admin.rpc("economy_ground", { p_settlement: ids[0], p_cells: landCells(land, rows[0].runs) });
     } else {
       const [a, b] = ids.map((id) => rows.find((r) => r.id === id)!);
       const road = checkRoute(await loadGround(), a.x, a.y, body.dirs as string);

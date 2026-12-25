@@ -251,6 +251,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       /** Хозяйство поселения ({ open: false } — ещё не открыто); чужое — только жители, жильё и постройки. */
       async get(id) { return rpc('economy_settlement', { p_id: id }, { auth: true }); },
       /** Правила: товары, постройки, числа. */
+      /** То же для гекса и что на нём можно построить (миграция 0016); null — гекс ничей. */
+      async hex(x, y) { return rpc('economy_hex', { p_x: x, p_y: y }, { auth: true }); },
       async catalog() { return rpc('economy_catalog', {}, { auth: true }); },
       /** Рынок поселения: { goods, near, own }. */
       async market(id) { return rpc('market_view', { p_id: id }, { auth: true }); },

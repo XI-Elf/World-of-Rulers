@@ -1,5 +1,5 @@
 // Хозяйство поселения (клиент): подписи чисел, прогнозы для страницы, запросы с повтором. Модуль без DOM.
-// Правила и числа — на сервере (supabase/migrations/0015_economy.sql), браузер получает их из economy_catalog.
+// Правила и числа — на сервере (supabase/migrations/0015_economy.sql, 0016_places.sql), браузер получает их из economy_catalog.
 import { t, locale } from './i18n.js';
 import './economystrings.js';
 
@@ -47,6 +47,25 @@ export function buildBlock(cat, eco, b) {
   return null;
 }
 
+/** То же для гекса, ответ economy_hex: null — гекс ничей. */
+export async function loadHex(api, x, y) {
+  const eco = await api.hex(x, y);
+  if (!eco || (eco.open && eco.ground !== false)) return eco;
+  await api.open(eco.id);
+  return api.hex(x, y);
+}
+
+/** Что стоит на гексе: { type, site, done } или null. site — номер стройки, done — её доля 0–1 (известна только лорду поселения). */
+export function placeAt(cat, eco, x, y) {
+  const p = eco?.places?.find((q) => q[0] === x && q[1] === y);
+  if (!p) return null;
+  const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]), type = typeOf(cat, p[2]);
+  return { type: p[2], site: p[3], done: site && type ? site.done / type.labour : null };
+}
+
+/** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */
+export const hasMarket = (eco) => !!eco.works.market;
+
 /** Чего не хватает: еды меньше чем на 10 дней или сырья постройкам меньше чем на 3 дня. [{ code, days }] */
 export function shortages(cat, eco) {
   const out = [], days = foodDays(cat, eco);
@@ -77,10 +96,10 @@ export async function command(api, id, action, args = {}, key = crypto.randomUUI
   }
 }
 
-/** Хозяйство поселения; ещё не открытое — открывает (земля домена считается на сервере один раз). */
+/** Хозяйство поселения; ещё не открытое или без гексов — открывает (земля домена считается на сервере один раз). */
 export async function loadEconomy(api, id) {
   const eco = await api.get(id);
-  if (eco.open) return eco;
+  if (eco.open && eco.ground !== false) return eco;
   await api.open(id);
   return api.get(id);
 }
