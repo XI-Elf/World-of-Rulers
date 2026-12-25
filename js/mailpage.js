@@ -27,6 +27,8 @@ export function mailView(hash) {
 }
 /** Лорд, которого игра узнала по введённому тексту: единственное точное совпадение по дому или «имя дом». */
 export const guessOf = (list) => { const ex = list.filter((c) => c.exact); return ex.length === 1 ? ex[0] : null; };
+// «Письмо отправлено» / «удалено» — на уровне модуля: переход по адресу может заново смонтировать страницу
+let flash = '', flashUntil = 0;
 /** Текст письма в HTML: переносы строк, без разметки. */
 const paras = (s) => esc(s).replace(/\r?\n/g, '<br>');
 
@@ -34,7 +36,7 @@ export default async function mount({ signal } = {}) {
 
 initPage();
 const root = document.getElementById('page');
-let flash = '', flashUntil = 0, view = mailView(location.hash), list = null, letter = null, status = 'mail.loading', note = '', compose = { to: null, subject: '', body: '' };
+let view = mailView(location.hash), list = null, letter = null, status = 'mail.loading', note = '', compose = { to: null, subject: '', body: '' };
 
 const when = (d) => new Date(d).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const who = (m) => (m.from_game && m.box === 'in' ? `<span class="ml-face ml-game">W</span><b>${t('mail.game')}</b>`
@@ -168,7 +170,13 @@ root.addEventListener('keydown', (e) => {
 // нажатие на подсказку не должно сначала снимать фокус с поля (иначе список пропадёт до клика)
 root.addEventListener('mousedown', (e) => { if (e.target.closest('[data-pick]')) e.preventDefault(); });
 root.addEventListener('focusout', (e) => { // ушли из поля: узнанный адресат становится карточкой, как в почтовых программах
-  if (e.target.name === 'to' && !compose.to && asked === e.target.value.trim() && guessOf(found)) setTimeout(() => { if (!compose.to && guessOf(found)) { const g = guessOf(found); compose.to = g; found = []; active = -1; render(); } }, 0);
+  if (e.target.name !== 'to' || compose.to || asked !== e.target.value.trim() || !guessOf(found)) return;
+  const next = e.relatedTarget?.getAttribute?.('name'); // куда перешёл игрок: туда же вернуть фокус после перерисовки
+  setTimeout(() => {
+    if (compose.to || !guessOf(found)) return;
+    compose.to = guessOf(found); found = []; active = -1; render();
+    if (next) root.querySelector(`[name="${next}"]`)?.focus();
+  }, 0);
 });
 root.addEventListener('click', async (e) => {
   const pick = e.target.closest('[data-pick]');
