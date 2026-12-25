@@ -31,6 +31,26 @@ export function foodDays(cat, eco) {
   return need > 0 ? have / need : Infinity;
 }
 
+/**
+ * Из чего складывается благополучие: те же доли, что в economy.sync (миграция 0015), по итогам последнего дня.
+ * { food, house, wage, order, goal } в процентах; goal — к чему идёт благополучие, за день проходя 1/30 разницы. null — первый день ещё не прошёл.
+ */
+export function moodParts(eco) {
+  const l = eco.last, people = l ? eco.persons - l.people : 0; // людей было в тот день, тысячные
+  if (people <= 0) return null;
+  const food = 50 * Math.min(1.25, l.eaten / people), house = 20 * Math.min(1, (eco.housing * 1000) / people);
+  const wage = 15 * Math.min(1, (l.wages - l.tax) / (people * 400)), order = 15; // порядок пока всегда полный
+  return { food, house, wage, order, goal: food + house + wage + order };
+}
+
+/** Условия прихода поселенцев (economy.sync) и сколько их ждать за день, тысячные человека: 0, пока не выполнены все три. */
+export function newcomers(cat, eco) {
+  const free = eco.housing * 1000 - eco.persons, days = foodDays(cat, eco);
+  const mood = eco.mood > 800000, house = free > 0, food = days >= 10;
+  const come = mood && house && food ? Math.min(free, (eco.persons * Math.min(eco.mood - 800000, 200000)) / 2e7) : 0;
+  return { mood, house, food, free: Math.max(free, 0), days, come };
+}
+
 /** Свободные клетки угодья: занятое — готовые постройки и стройки. */
 export function freeLand(cat, eco, land) {
   let used = 0;

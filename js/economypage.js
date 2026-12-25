@@ -10,7 +10,7 @@ import { logTime } from './cellactions.js';
 import { fieldPath, formatCode } from './coords.js';
 import { buildingIcon } from './buildingart.js';
 import { buildingGives, buildingCosts } from './cellbuild.js';
-import { hasMarket, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, merchantPays, command, loadEconomy, economyError } from './economy.js';
+import { hasMarket, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError } from './economy.js';
 
 const good = (code) => t(`eco.r.${code}`), bld = (code) => t(`eco.b.${code}`);
 const pct = (ppm) => Math.round(ppm / 1e4);
@@ -73,7 +73,25 @@ export function economyPage({ s, root, render, signal }) {
     rows.push([t('eco.food'), t('eco.food.v', { n: days(foodDays(cat, eco)) })]);
     if (l) rows.push([t('eco.labour'), t('eco.labour.v', { busy: amount(l.busy), all: amount(l.labour) })], [t('eco.fed'), `${l.need ? Math.round((100 * l.eaten) / l.need) : 100} %`],
       [t('eco.growth'), `${l.people > 0 ? '+' : ''}${coins(l.people * 1000)}`]);
-    return says() + card('', facts(rows) + `<p class="dim small">${t('eco.mood.why')}</p>`) + card(t('eco.ration'), setter('ration', t('eco.ration'), eco.ration_bp / 100, 125, ' %', t('eco.ration.note'))) + dayLine();
+    return says() + card('', facts(rows)) + moodCard() + comeCard() + card(t('eco.ration'), setter('ration', t('eco.ration'), eco.ration_bp / 100, 125, ' %', t('eco.ration.note'))) + dayLine();
+  }
+
+  const tenth = (n) => coins(n * 1e6, 1); // «57,5»
+  /** Из чего складывается благополучие и куда оно идёт. */
+  function moodCard() {
+    const m = moodParts(eco);
+    if (!m) return card(t('eco.why'), `<p class="dim small">${t('eco.why.wait')}</p>`);
+    const part = (key, max) => [t(`eco.why.${key}`), t('eco.why.of', { n: tenth(m[key]), max })];
+    const way = Math.abs(m.goal * 1e4 - eco.mood) < 5000 ? 'same' : m.goal * 1e4 > eco.mood ? 'up' : 'down';
+    return card(t('eco.why'), facts([part('food', 50), part('house', 20), part('wage', 15), part('order', 15)])
+      + `<p>${t(`eco.why.${way}`, { now: tenth(eco.mood / 1e4), goal: tenth(m.goal) })}</p><p class="dim small">${t('eco.why.note')}</p>`);
+  }
+  /** Придут ли поселенцы: три условия с отметками. */
+  function comeCard() {
+    const c = newcomers(cat, eco);
+    const row = (ok, text, now) => `<li><span><span class="${ok ? 'pos' : 'neg'}" role="img" aria-label="${t(ok ? 'eco.come.yes' : 'eco.come.no')}">${ok ? '✓' : '✗'}</span> ${text}</span><b>${now}</b></li>`;
+    return card(t('eco.come'), `<ul class="eco-lines">${row(c.mood, t('eco.come.mood'), `${tenth(eco.mood / 1e4)} %`)}${row(c.house, t('eco.come.house'), t('eco.come.free', { n: amount(c.free) }))}${row(c.food, t('eco.come.food'), t('eco.food.v', { n: days(c.days) }))}</ul>`
+      + `<p>${c.come ? t('eco.come.rate', { n: coins(c.come * 1000) }) : t('eco.come.none')}</p>`);
   }
 
   const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${{ field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠',
