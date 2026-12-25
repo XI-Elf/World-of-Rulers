@@ -130,7 +130,7 @@ function drawFound() {
     + `<span class="ml-face">${miniatureOf(c)}</span><span class="ml-opt"><b>${esc(c.name)}</b> <span class="dim">${esc(t('unit.house', { house: c.house }))}</span></span></button>`).join('') : '';
   input.setAttribute('aria-expanded', String(open));
   if (open && active >= 0) input.setAttribute('aria-activedescendant', `ml-opt-${active}`); else input.removeAttribute('aria-activedescendant');
-  const g = guessOf(found), exact = found.filter((c) => c.exact);
+  const g = found[active] ?? guessOf(found), exact = found.filter((c) => c.exact); // подсвеченный стрелками или узнанный
   hint.textContent = !input.value.trim() || asked !== input.value.trim() ? ''
     : g ? t('mail.guess', { name: g.name, house: g.house })
       : exact.length > 1 ? t('mail.many', { house: exact[0].house })
