@@ -8,6 +8,7 @@ import { buildPanel, placeSection, buildingCosts } from '../js/cellbuild.js';
 import { buildingArt, buildingIcon, DRAWN, DOT } from '../js/buildingart.js';
 import { logHtml } from '../js/cellactions.js';
 import { landCells, countLand, makeLanduse, LAND } from '../supabase/functions/_shared/landuse.js';
+import { migration } from './sqlfile.mjs';
 
 const cat = { buildings: [
   { code: 'mill', land: null, cells: 0, workers: 2, housing: 0, in: { wheat: 100000 }, out: 'flour', out_qty: 80000, timber: 60000, stone: 40000, labour: 20000 },
@@ -62,7 +63,7 @@ test('угодья по гексам сходятся со счётом доме
 });
 
 test('у каждой постройки сервера, кроме рыночной площади, есть рисунок, знак на карте и запись в журнале', () => {
-  const sql = ['0015_economy', '0016_places'].map((n) => readFileSync(new URL(`../supabase/migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+  const sql = ['0015_economy', '0016_places'].map(migration).join('\n');
   const codes = [...sql.matchAll(/insert into economy\.building_types\([^)]*\) values([^;]+);/g)].flatMap((m) => [...m[1].matchAll(/\('(\w+)',\s+\d+,/g)].map((v) => v[1]));
   assert.equal(codes.length, 12);
   assert.deepEqual([...DRAWN].sort(), codes.filter((c) => c !== 'market').sort(), 'рыночная площадь не рисуется');

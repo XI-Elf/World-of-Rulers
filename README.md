@@ -217,4 +217,11 @@ npm test
 - **Права:** таблицы с RLS; запись — только через функции базы; служебные функции (`signup_rate`, `player_create`, `character_create`, `login_email`, `login_rate`) доступны только серверу (service role).
 - Клиент — `js/account.js` (без библиотек, только fetch; `createAccount`, `syncActions`), тексты ошибок EN/UK/RU — `js/accountstrings.js`. Миграции — `supabase/migrations/`, проверки SQL — `supabase/tests/accounts_test.sql` (на тестовой базе с заглушкой схемы auth).
 
+### Миграции базы
+
+- Имя файла в `supabase/migrations/` — `<версия>_<имя>.sql`, где версия и имя те же, что в журнале живой базы (`supabase_migrations.schema_migrations`). По алфавиту файлы идут в том порядке, в котором их применили. Номера `0001…0020` остались частью имени старых миграций (в тексте и комментариях их называют по-прежнему: `0013_march.sql`), новым номер не нужен.
+- Новая миграция — `ГГГГММДДЧЧММСС_имя.sql`, время UTC. Так две ветки не займут один номер; повтор и неверное имя ловит `tests/migrations.test.mjs`.
+- Применяли через `apply_migration` — журнал ставит своё время: переименуйте файл в версию из журнала до слияния. Применяли руками в SQL Editor — в журнал ничего не попадает: в ту же транзакцию добавьте `insert into supabase_migrations.schema_migrations(version, name, statements) values ('<версия>', '<имя>', array[$migration$<текст файла>$migration$]);`.
+- Сверка — `select version || '_' || name || '.sql' from supabase_migrations.schema_migrations order by 1`: список должен совпасть с папкой.
+
 - Узкая полоса телефона на всех страницах: 🗺 карта, 💬 форум, 📖 энциклопедия (на клетке ещё «←» к карте), справа миниатюра лорда. В меню лорда рядом с именем — роза ветров: `/map?lord` сразу ведёт карту к своему лорду (ещё не на карте — к своему домену), см. `js/usermenu.js`, `js/app.js`.
