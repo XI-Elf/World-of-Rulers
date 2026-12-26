@@ -19,6 +19,8 @@
     if (name === 'settlement_get') body = S;
     else if (name === 'settlement_edit') { var a = JSON.parse(o.body); S.name = a.p_name; S.motto = a.p_motto; body = null; }
     else if (name === 'player_touch') body = [{}];
+    else if (name === 'my_pawns') body = [];
+    else if (name === 'pawns_map') body = { seq: 1, pawns: [{ id: 3, x: 2533, y: 710, slot: 0 }, { id: 4, x: 2522, y: 721, slot: 0 }] };
     else if (name === 'economy_catalog') body = { buildings: [], goods: [] };
     else if (name === 'economy_settlement') body = { open: true, ground: true, mine: true, persons: 120, housing: 150, mood: 6000, ration_bp: 10000, day: 3, next: 3600, carts: [], spots: {},
       places: [[2528, 716, 'house', null], [2526, 714, 'house', null], [2530, 712, 'field', null], [2531, 713, 'field', null], [2536, 699, 'fishery', null], [2520, 705, 'woodcutter', 1]] };
