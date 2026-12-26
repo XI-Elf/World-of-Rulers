@@ -1,9 +1,10 @@
 // Постройки на гексах (клиент): что стоит на гексе, вкладка «Строительство», рисунки. Правила сервера — supabase/tests/places_test.sql.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DICT } from '../js/i18n.js';
+import { readFileSync } from 'node:fs';
+import { DICT, setLang } from '../js/i18n.js';
 import { loadEconomy, loadHex, placeAt, hasMarket } from '../js/economy.js';
-import { buildPanel, placeSection } from '../js/cellbuild.js';
+import { buildPanel, placeSection, buildingCosts } from '../js/cellbuild.js';
 import { buildingArt, buildingIcon, DRAWN, DOT } from '../js/buildingart.js';
 import { logHtml } from '../js/cellactions.js';
 import { landCells, countLand, makeLanduse, LAND } from '../supabase/functions/_shared/landuse.js';
@@ -73,4 +74,18 @@ test('у каждой постройки сервера, кроме рыночн
   }
   const html = logHtml([{ at: '2026-12-25T10:00:00Z', kind: 'build', lord: 7, name: 'Ada', settlement: 3, title: 'Reed', building: 'mill' }]);
   assert.ok(html.includes(DICT.en['eco.b.mill'].toLowerCase()) && html.includes('/lord/7'), html);
+});
+
+test('цена постройки: дни работы склоняются', () => {
+  const days = (labour) => /(\d+) (\S+) (?:of work|работы)/.exec(buildingCosts(cat, eco(), { ...cat.buildings[1], labour }))?.[2];
+  setLang('ru');
+  try { assert.deepEqual([1, 4, 6, 12, 21].map((n) => days(n * 1000)), ['день', 'дня', 'дней', 'дней', 'день']); } finally { setLang('en'); }
+  assert.deepEqual([1, 4].map((n) => days(n * 1000)), ['day', 'days']);
+});
+
+test('названия поселений и лордов на страницах — только через nm(): в списках рынка, заголовке вкладки, меню', () => {
+  const src = (f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(src('economypage.js'), /\[[on]\.id, [on]\.name\]/);
+  assert.doesNotMatch(src('settlement.js'), /document\.title = [^\n]*\$\{s\.name\}/);
+  assert.doesNotMatch(src('usermenu.js'), /btn\.title = lord\?\.name/);
 });

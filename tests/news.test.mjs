@@ -55,3 +55,13 @@ test('отметка прочитанного: без повторов, толь
 test('текст записи: нет перевода — английский', () => {
   assert.equal(entryText({ en: { title: 'A' } }, 'uk').title, 'A');
 });
+
+test('страницы не переводит переводчик браузера: у игры свои три языка', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../', import.meta.url);
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.html'))) {
+    const s = readFileSync(new URL(f, dir), 'utf8');
+    assert.match(s, /<html [^>]*translate="no"/, f);
+    assert.match(s, /<meta name="google" content="notranslate">/, f);
+  }
+});

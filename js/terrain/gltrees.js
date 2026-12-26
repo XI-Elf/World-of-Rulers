@@ -6,17 +6,27 @@
 //  * Обычно группы рисуются поштучно (instancing): подстилка, тени, сами деревья с севера на юг.
 //  * Когда вид охватывает сотни тысяч клеток, вместо них кладётся «снимок крон» — картинка всего материка,
 //    один раз нарисованная теми же самыми деревьями (1 пиксель на инь); дальше её уменьшают мип-уровни.
+//  * Между ними, когда групп в кадре больше DIRECT_MAX, — «снимок леса»: те же группы в том же размере, но
+//    нарисованные один раз в картинку с запасом по краям. Кадр при сдвиге карты кладёт её одним прямоугольником,
+//    а не миллионом вершин заново.
+// Оба снимка рисуются частями, по кадру на часть (work): карта в это время отвечает на касания. Пока снимок леса
+// не готов, на экране прежний, сдвинутый и растянутый, а где его нет — снимок крон.
 //
 // Раньше издали был отдельный слой-пятно, а группы рисовал 2D-холст: тысячи drawImage за раз останавливали
 // страницу на полсекунды и дольше.
 import { ROW_H } from '../coords.js';
-import { TREE_KEYS, STAGE_H, GROUP_ASPECT, GROUP_SIZE, GROUP_BASE, groupUrl, rnd } from '../trees.js';
+import { TREE_KEYS, STAGE_H, GROUP_ASPECT, GROUP_SIZE, GROUP_BASE, rnd } from '../trees.js';
+import { COLS, ROWS } from './pixels.js';
+import { buildPrograms } from './glterrain.js';
 
-const COLS = 4, ROWS = 7;            // атлас: 1–4 дерева × 7 стадий
 const FILE_CELL = [340, 280];        // ячейка атласа в файле, px
 const MAX_INSTANCES = 450000;        // больше — снимок крон
 const DENSITY = 0.5, MARGIN = 0.05;  // ожидаемая доля клеток с деревьями; запас вокруг вида
 const BUCKETS = 4;
+const DIRECT_MAX = 6000;             // групп в кадре: до этого — поштучно каждый кадр, больше — снимок леса
+const SHOT_MARGIN = 0.2;             // запас снимка леса с каждой стороны, доля экрана
+const CHUNK = { moving: 40000, still: 120000 }; // прямоугольников за кадр при рисовании снимков
+const BAND = 64;                     // рядов клеток в части снимка крон
 
 /** Деревья карты списком по рядам: x (13 бит), y (12), порода (2), стадия − 1 (3), число − 1 (2). */
 export class TreeIndex {
@@ -24,18 +34,22 @@ export class TreeIndex {
     const { w, h, sp, sc } = layer, cells = store.cells;
     const known = layer.species.map((k) => TREE_KEYS.indexOf(k));
     if (w > 8192 || h > 4096 || TREE_KEYS.length > 4) throw new Error('TreeIndex: не хватает битов');
-    // 0 в поле типа — нет суши; любой из старших битов — вода, побережье или берег
-    const ok = (i) => sp[i] && known[sp[i] - 1] >= 0 && (cells[i] & 15) && !(cells[i] >> 4);
+    let most = 0;
+    for (let i = 0; i < sp.length; i++) if (sp[i]) most++;
+    const list = new Uint32Array(most);
+    this.h = h; this.start = new Uint32Array(h + 1);
     let n = 0;
-    for (let i = 0; i < sp.length; i++) if (ok(i)) n++;
-    this.h = h; this.start = new Uint32Array(h + 1); this.list = new Uint32Array(n);
-    n = 0;
     for (let y = 0; y < h; y++) {
       for (let x = 0, i = y * w; x < w; x++, i++) {
-        if (ok(i)) this.list[n++] = (x | (y << 13) | (known[sp[i] - 1] << 25) | ((sc[i] & 31) << 27)) >>> 0;
+        const s = sp[i];
+        if (!s) continue;
+        const c = cells[i], k = known[s - 1];
+        // 0 в поле типа — нет суши; любой из старших битов — вода, побережье или берег
+        if (k >= 0 && (c & 15) && !(c >> 4)) list[n++] = x | (y << 13) | (k << 25) | ((sc[i] & 31) << 27);
       }
       this.start[y + 1] = n;
     }
+    this.list = list.subarray(0, n);
   }
 
   /** Деревья прямоугольника клеток с севера на юг (внутри ряда — по сдвигу), чтобы южные заслоняли северные. */
@@ -118,129 +132,230 @@ const FS_MAP = `#version 300 es
 precision highp float; uniform sampler2D uMap; in vec2 vUv; out vec4 o;
 void main() { o = texture(uMap, vUv); }`;
 
-function program(gl, vs, fs) {
-  const p = gl.createProgram();
-  for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const s = gl.createShader(t);
-    gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Шейдер деревьев: ' + gl.getShaderInfoLog(s));
-    gl.attachShader(p, s);
-  }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Программа деревьев: ' + gl.getProgramInfoLog(p));
-  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
-  return { p, u };
+/** Размер ячейки атласа в видеопамяти: small — мало памяти, картинки вдвое мельче. */
+export const atlasCell = (small) => FILE_CELL.map((v) => (small ? v / 2 : v));
+
+/** Доля клеток вида, под которые уже есть снимок: видимый прямоугольник внутри снимка с запасом pad (доля вида). */
+export function covers(shot, cam, W, H, pad = 0) {
+  const hw = (W / 2 / cam.s) * (1 + pad), hh = (H / 2 / cam.s) * (1 + pad);
+  return Math.abs(cam.x - shot.cam.x) + hw <= shot.hw + 1e-6 && Math.abs(cam.y - shot.cam.y) + hh <= shot.hh + 1e-6;
+}
+/** Нужен ли новый снимок леса: вид вышел (или вот-вот выйдет) за прежний, либо масштаб уже не тот. */
+export function shotStale(shot, cam, W, H, dpr, moving) {
+  if (!shot || shot.dpr !== dpr) return true;
+  const k = cam.s / shot.cam.s;
+  if (moving ? k < 0.6 || k > 1.7 : Math.abs(k - 1) > 1e-6) return true;
+  return !covers(shot, cam, W, H, moving ? SHOT_MARGIN * 0.6 : 0);
 }
 
-const loadImage = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(src)); i.src = src; });
-export const loadTreeImages = () => Promise.all(TREE_KEYS.map((k) => loadImage(groupUrl(k))));
+const texture = (gl, unit, w, h, mips) => {
+  const t = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, gl.RGBA8, w, h);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  return t;
+};
 
 export class GLTrees {
-  /** images — атласы групп в порядке TREE_KEYS. small — слабое устройство: картинки вдвое мельче. */
-  constructor(gl, layer, store, images, small = false) {
+  /** small — мало памяти: картинки вдвое мельче. Картинки пород — putAtlas, потом compile() и work() до готовности. */
+  constructor(gl, layer, store, { cell, coarse = false }) {
     this.gl = gl; this.layer = layer; this.store = store;
-    this.prog = program(gl, VS, FS); this.mapProg = program(gl, VS_MAP, FS_MAP);
-    this.cell = FILE_CELL.map((v) => (small ? v / 2 : v)); // ячейка в видеопамяти
-    // крупнее (px холста на инь) картинка расплывается — такой план рисует 2D-холст из файла
-    this.maxScale = (this.cell[1] * 1.1) / GROUP_SIZE;
+    this.cell = cell; // ячейка в видеопамяти
+    // крупнее (px холста на инь) картинка расплывается — такой план рисует 2D-холст из файла; картинка
+    // полного размера та же, что в файле, поэтому для неё предела нет
+    this.maxScale = cell[1] >= FILE_CELL[1] ? Infinity : (cell[1] * 1.1) / GROUP_SIZE;
     this.size = [layer.w + 0.5, layer.h * ROW_H];
     const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.mapRes = small || maxTex < this.size[0] ? 0.5 : 1; // пикселей на инь
-    this.vao = gl.createVertexArray(); this.buf = gl.createBuffer(); this.empty = gl.createVertexArray();
-    gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, 0); gl.vertexAttribDivisor(0, 1);
+    this.mapRes = coarse || maxTex < this.size[0] ? 0.5 : 1; // пикселей на инь
+    this.vao = gl.createVertexArray(); this.empty = gl.createVertexArray();
+    this.live = gl.createBuffer(); this.stock = gl.createBuffer(); // группы кадра и группы снимка, который рисуется
+    gl.bindVertexArray(this.vao);
+    gl.enableVertexAttribArray(0); gl.vertexAttribDivisor(0, 1);
     gl.bindVertexArray(null);
-    this.#atlas(images);
+    this.fbo = gl.createFramebuffer();
     this.changed();
   }
 
-  /** Клетки изменились: список деревьев и снимок крон — заново. */
-  changed() { this.index = new TreeIndex(this.layer, this.store); this.region = null; this.mapReady = false; }
+  async compile() { [this.prog, this.mapProg] = await buildPrograms(this.gl, [[VS, FS], [VS_MAP, FS_MAP]]); }
 
-  #atlas(images) {
-    const gl = this.gl, [CELL_W, CELL_H] = this.cell, cv = document.createElement('canvas');
-    cv.width = CELL_W; cv.height = CELL_H * ROWS * COLS; // ячейки столбиком — слои массива подряд
-    const cx = cv.getContext('2d', { willReadFrequently: true });
-    cx.imageSmoothingQuality = 'high';
-    this.atlas = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(CELL_W)) + 1, gl.RGBA8, CELL_W, CELL_H, images.length * ROWS * COLS);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
-    for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) gl.pixelStorei(k, 0);
-    images.forEach((img, s) => {
-      const w = img.naturalWidth / COLS, h = img.naturalHeight / ROWS;
-      cx.clearRect(0, 0, cv.width, cv.height);
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) cx.drawImage(img, c * w, r * h, w, h, 0, (r * COLS + c) * CELL_H, CELL_W, CELL_H);
-      const d = cx.getImageData(0, 0, cv.width, cv.height).data;
-      for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a < 255) { d[i] = d[i] * a / 255; d[i + 1] = d[i + 1] * a / 255; d[i + 2] = d[i + 2] * a / 255; } }
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, s * ROWS * COLS, CELL_W, CELL_H, ROWS * COLS, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(d.buffer));
-    });
-    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  /** Картинка всего материка есть: деревья можно показывать на любом масштабе. */
+  get ready() { return !!this.map; }
+  /** Есть недорисованный снимок. */
+  get busy() { return !!(this.mapJob || this.job); }
+
+  /** Клетки изменились: список деревьев и снимки — заново (до готовности видны прежние). */
+  changed() {
+    this.index = new TreeIndex(this.layer, this.store);
+    this.region = null; this.job = null; this.shotOld = true;
+    this.mapJob = { y: this.index.h - 1, tex: this.mapJob?.tex || null };
   }
 
-  #draw(list, x, y, sx, sy) {
+  /** Атлас породы s: готовые пиксели (js/terrain/pixels.js); count — сколько всего пород. */
+  putAtlas(s, px, count) {
+    const gl = this.gl, [w, h] = this.cell, n = ROWS * COLS;
+    gl.activeTexture(gl.TEXTURE8);
+    if (!this.atlas) {
+      this.atlas = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(w)) + 1, gl.RGBA8, w, h, count * n);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
+    }
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
+    for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) gl.pixelStorei(k, 0);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, s * n, w, h, n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  }
+  finishAtlas() { const gl = this.gl; gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+
+  /** Группы буфера buf — в текущий холст: x, y — камера, sx, sy — инь → координаты отсечения. */
+  #begin(buf, x, y, sx, sy) {
     const gl = this.gl, { p, u } = this.prog;
     // большие координаты вычитаются целыми числами: на крупном плане группы не дрожат
     const oy = Math.round(y / ROW_H / 2) * 2, ox = Math.round(x);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(p);
     gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
     gl.uniform1i(u.uAtlas, 8);
     gl.uniform2i(u.uOrigin, ox, oy); gl.uniform2f(u.uCam, x - ox, y - oy * ROW_H); gl.uniform2f(u.uScale, sx, sy);
-    gl.bindVertexArray(this.vao);
-    if (list !== this.uploaded) { gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, list, gl.DYNAMIC_DRAW); this.uploaded = list; }
-    for (let pass = 0; pass < 3; pass++) { gl.uniform1i(u.uPass, pass); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, list.length); }
+    gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  }
+  /** Проход pass (0 подстилка, 1 тени, 2 деревья) для групп from … from + n. */
+  #pass(pass, from, n) {
+    const gl = this.gl;
+    gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, from * 4);
+    gl.uniform1i(this.prog.u.uPass, pass);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+  }
+  #target(tex, w, h) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, w, h);
+  }
+  #clear() { const gl = this.gl; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+
+  /** Часть недорисованного снимка — не на экран. true — всё готово. */
+  work(moving) {
+    const gl = this.gl;
+    let left = CHUNK[moving ? 'moving' : 'still'];
+    while (left > 0 && this.busy) left -= this.job ? this.#shotPart(left) : this.#mapPart();
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return !this.busy;
   }
 
-  /** Снимок крон: весь материк теми же деревьями, полосами с севера на юг. */
-  #buildMap() {
-    const gl = this.gl, [W, H] = this.size, w = Math.ceil(W * this.mapRes), h = Math.ceil(H * this.mapRes);
-    if (!this.map) {
-      this.map = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.map);
-      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h);
-      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-      this.fbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.map, 0);
+  /** Снимок крон: весь материк теми же деревьями, полосами с севера на юг. Возвращает число прямоугольников. */
+  #mapPart() {
+    const gl = this.gl, j = this.mapJob, [W, H] = this.size, w = Math.ceil(W * this.mapRes), h = Math.ceil(H * this.mapRes);
+    const first = j.y === this.index.h - 1;
+    j.tex ||= texture(gl, 9, w, h, true);
+    this.#target(j.tex, w, h);
+    if (first) this.#clear();
+    const list = this.index.gather(0, j.y - BAND + 1, 8191, j.y);
+    if (list.length) {
+      this.#begin(this.stock, W / 2, H / 2, 2 / W, 2 / H);
+      gl.bufferData(gl.ARRAY_BUFFER, list, gl.STREAM_DRAW);
+      for (let k = 0; k < 3; k++) this.#pass(k, 0, list.length);
     }
-    const view = gl.getParameter(gl.VIEWPORT);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.viewport(0, 0, w, h);
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const band = 128;
-    for (let y1 = this.index.h - 1; y1 >= 0; y1 -= band) this.#draw(this.index.gather(0, y1 - band + 1, 8191, y1), W / 2, H / 2, 2 / W, 2 / H);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(...view);
-    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.map); gl.generateMipmap(gl.TEXTURE_2D);
-    this.mapReady = true;
+    j.y -= BAND;
+    if (j.y < 0) {
+      gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, j.tex); gl.generateMipmap(gl.TEXTURE_2D);
+      if (this.map) gl.deleteTexture(this.map);
+      this.map = j.tex; this.mapJob = null;
+    }
+    return list.length * 3 + 1;
+  }
+
+  /** Начать снимок леса для вида cam: тот же масштаб, запас по краям — целое число пикселей. */
+  #startShot(cam, W, H, dpr) {
+    const mx = Math.ceil(W * dpr * SHOT_MARGIN), my = Math.ceil(H * dpr * SHOT_MARGIN), w = Math.round(W * dpr) + 2 * mx, h = Math.round(H * dpr) + 2 * my;
+    const px = cam.s * dpr, hw = w / 2 / px, hh = h / 2 / px, y0 = cam.y - hh, y1 = cam.y + hh, gl = this.gl;
+    const list = this.index.gather(Math.floor(cam.x - hw - 2), Math.floor((y0 - 2.5) / ROW_H), Math.ceil(cam.x + hw + 2), Math.ceil((y1 + 1) / ROW_H));
+    const spare = this.spare && this.spare.w === w && this.spare.h === h ? this.spare.tex : null;
+    if (this.spare && !spare) gl.deleteTexture(this.spare.tex);
+    this.spare = null;
+    this.job = { tex: spare || texture(gl, 9, w, h, false), w, h, cam: { ...cam }, hw, hh, dpr, n: list.length, at: 0 };
+    gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.stock); gl.bufferData(gl.ARRAY_BUFFER, list, gl.STREAM_DRAW);
+  }
+  #dropJob() { if (this.job) { this.spare = this.job; this.job = null; } }
+
+  #shotPart(max) {
+    const j = this.job;
+    this.#target(j.tex, j.w, j.h);
+    if (!j.at) this.#clear();
+    let done = 0;
+    if (j.n) this.#begin(this.stock, j.cam.x, j.cam.y, 1 / j.hw, 1 / j.hh);
+    while (done < max && j.at < 3 * j.n) { // сначала вся подстилка, потом все тени, потом все деревья — как при рисовании сразу
+      const pass = Math.floor(j.at / j.n), from = j.at - pass * j.n, n = Math.min(max - done, j.n - from);
+      this.#pass(pass, from, n);
+      j.at += n; done += n;
+    }
+    if (j.at >= 3 * j.n) { if (this.shot) this.spare = this.shot; this.shot = j; this.shotOld = false; this.job = null; }
+    return done + 1;
   }
 
   /** Масштаб (css px на инь), мельче которого вместо групп рисуется снимок крон. */
   mapScale(W, H, dpr) { return Math.max(1.2 / dpr, Math.sqrt((W * H * (1 + 2 * MARGIN) ** 2 * DENSITY) / (ROW_H * MAX_INSTANCES))); }
 
-  /** Деревья поверх уже нарисованной земли. cam, W, H — как у GLTerrain.render; dpr — пикселей холста на css px. */
-  render(cam, W, H, dpr) {
+  /** Картинка tex прямоугольником мира (x0, y0, w, h — инь от камеры cam). */
+  #picture(tex, x0, y0, w, h, sx, sy) {
+    const gl = this.gl, { p, u } = this.mapProg;
+    gl.useProgram(p);
+    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(u.uMap, 9); gl.uniform2f(u.uSize, w, h); gl.uniform2f(u.uCam, -x0, -y0); gl.uniform2f(u.uScale, sx, sy);
+    gl.bindVertexArray(this.empty);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  /**
+   * Деревья поверх уже нарисованной земли. cam, W, H — как у GLTerrain.render; dpr — пикселей холста на css px;
+   * moving — карта движется.
+   */
+  render(cam, W, H, dpr, moving = false) {
     const gl = this.gl, sx = (2 * cam.s) / W, sy = (2 * cam.s) / H;
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (cam.s < this.mapScale(W, H, dpr)) {
-      if (!this.mapReady) this.#buildMap();
-      const { p, u } = this.mapProg;
-      gl.useProgram(p);
-      gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.map);
-      gl.uniform1i(u.uMap, 9); gl.uniform2f(u.uSize, ...this.size); gl.uniform2f(u.uCam, cam.x, cam.y); gl.uniform2f(u.uScale, sx, sy);
-      gl.bindVertexArray(this.empty);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const crowns = () => this.#picture(this.map, -cam.x, -cam.y, ...this.size, sx, sy);
+    const blend = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); };
+    const full = Math.min(window.devicePixelRatio || 1, 2); // снимок леса — всегда полной чёткости, рисуется он один раз
+    blend();
+    if (cam.s < this.mapScale(W, H, full)) {
+      this.#dropJob();
+      crowns();
+    } else if ((W * H * DENSITY) / (cam.s * cam.s * ROW_H) > DIRECT_MAX) {
+      // уже начатый снимок дорисовываем, если он ещё пригодится
+      if (this.job && (Math.abs(Math.log(cam.s / this.job.cam.s)) > 0.5 || !covers(this.job, cam, 1, 1) || (!moving && shotStale(this.job, cam, W, H, full, false)))) this.#dropJob();
+      if (!this.job && (this.shotOld || shotStale(this.shot, cam, W, H, full, moving))) this.#startShot(cam, W, H, full);
+      if (this.job) {
+        const view = gl.getParameter(gl.VIEWPORT);
+        this.work(moving);
+        gl.viewport(...view); blend();
+      }
+      const t = this.shot, cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
+      if (!t) crowns();
+      else {
+        // сдвиг — на целое число точек экрана, пока масштаб тот же: картинка не мылится
+        let dx = t.cam.x - cam.x, dy = t.cam.y - cam.y;
+        if (cam.s === t.cam.s) { const px = cam.s * full; dx = Math.round(dx * px) / px; dy = Math.round(dy * px) / px; }
+        if (!covers(t, cam, W, H)) { // там, где снимка леса ещё нет, — снимок крон
+          const at = (v, half, n) => Math.max(0, Math.min(n, Math.round(((v / half) * 0.5 + 0.5) * n)));
+          const hw = W / 2 / cam.s, hh = H / 2 / cam.s, x0 = at(dx - t.hw, hw, cw), x1 = at(dx + t.hw, hw, cw), y0 = at(dy - t.hh, hh, ch), y1 = at(dy + t.hh, hh, ch);
+          gl.enable(gl.SCISSOR_TEST);
+          for (const [x, y, w, h] of [[0, 0, cw, y0], [0, y1, cw, ch - y1], [0, y0, x0, y1 - y0], [x1, y0, cw - x1, y1 - y0]]) if (w > 0 && h > 0) { gl.scissor(x, y, w, h); crowns(); }
+          gl.disable(gl.SCISSOR_TEST);
+        }
+        this.#picture(t.tex, dx - t.hw, dy - t.hh, 2 * t.hw, 2 * t.hh, sx, sy);
+      }
     } else {
+      this.#dropJob();
       // видимые клетки с запасом на высоту и ширину группы; список живёт, пока вид из него не вышел
       const hw = W / 2 / cam.s, hh = H / 2 / cam.s, r = this.region;
       const x0 = cam.x - hw - 2, x1 = cam.x + hw + 2, y0 = cam.y - hh - 2.5, y1 = cam.y + hh + 1;
       if (!r || x0 < r.x0 || x1 > r.x1 || y0 < r.y0 || y1 > r.y1 || (r.x1 - r.x0) > 2.5 * (x1 - x0)) {
         const mx = (x1 - x0) * MARGIN, my = (y1 - y0) * MARGIN;
         const q = this.region = { x0: x0 - mx, x1: x1 + mx, y0: y0 - my, y1: y1 + my };
-        q.list = this.index.gather(Math.floor(q.x0) - 1, Math.floor(q.y0 / ROW_H), Math.ceil(q.x1), Math.ceil(q.y1 / ROW_H));
+        const list = this.index.gather(Math.floor(q.x0) - 1, Math.floor(q.y0 / ROW_H), Math.ceil(q.x1), Math.ceil(q.y1 / ROW_H));
+        q.n = list.length;
+        gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.live); gl.bufferData(gl.ARRAY_BUFFER, list, gl.DYNAMIC_DRAW);
       }
-      if (this.region.list.length) this.#draw(this.region.list, cam.x, cam.y, sx, sy);
+      if (this.region.n) { this.#begin(this.live, cam.x, cam.y, sx, sy); for (let k = 0; k < 3; k++) this.#pass(k, 0, this.region.n); }
     }
     gl.disable(gl.BLEND);
   }

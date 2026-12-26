@@ -102,3 +102,11 @@ test('until names are fixed, the game is closed on the server and on the site', 
   const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
   for (const lang of ['en', 'uk', 'ru']) for (const k of ['acc.err.required', 'acc.rename.why']) assert.ok(ACCOUNT_STRINGS[lang][k], lang + k);
 });
+
+test('форма переименования: после частичного отказа список перечитывается, после успеха поля и кнопка убраны', () => {
+  const src = fs.readFileSync(new URL('../js/start.js', import.meta.url), 'utf8');
+  const caught = /\} catch \(err\) \{([\s\S]*?)return;/.exec(src.slice(src.indexOf('account.settlements.rename(')))[1];
+  assert.match(caught, /await loadRename\(\)/, 'сохранённое имя сервер второй раз не примет (rename: not_needed)');
+  assert.match(src, /data-key="\$\{r\.kind\}\$\{r\.id \?\? ''\}"/, 'введённое хранится по предмету, а не по номеру поля');
+  assert.match(src, /setRenamed\(!renameList\.length\)/);
+});

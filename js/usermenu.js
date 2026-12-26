@@ -48,7 +48,7 @@ export function mountUserMenu(nav) {
     for (const { btn, pop } of boxes) {
       btn.innerHTML = miniatureOf(lord ?? {}) + (unread ? `<span class="um-dot">${unread > 99 ? '99+' : unread}</span>` : '');
       btn.setAttribute('aria-label', (lord ? t('um.open', { name: nm(lord.name) }) : t('um.title')) + (unread ? `. ${t('mail.unread', { n: unread })}` : ''));
-      btn.title = lord?.name ?? t('um.title');
+      btn.title = lord ? nm(lord.name) : t('um.title');
       pop.innerHTML = `${lord ? `<div class="um-head"><a class="um-lord" href="/lord"><b>${esc(nm(lord.name))}</b><span>${esc(t('unit.house', { house: nm(lord.house) }))}</span></a>
         <a class="um-go" data-players href="/map?lord" data-tip aria-label="${esc(t('um.toLord'))}">${ROSE}</a></div>
         <a href="/lord/unit">${t('unit.manage')}</a>
