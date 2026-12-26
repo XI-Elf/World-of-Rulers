@@ -28,6 +28,7 @@
     return Promise.resolve(new Response(body == null ? null : JSON.stringify(body), { status: body == null ? 204 : 200, headers: { 'Content-Type': 'application/json' } }));
   };
   var q = new URLSearchParams(location.search), v = q.get('view');
+  if (q.get('lang')) localStorage.setItem('wor-lang', q.get('lang'));
   if (q.get('id') === '5') S = S5; // проверочный домен вокруг горы с медью (не из базы)
   history.replaceState(null, '', '/settlement/' + S.id + (v ? '/' + v : ''));
 })();
