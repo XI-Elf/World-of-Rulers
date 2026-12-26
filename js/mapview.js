@@ -30,7 +30,7 @@ function treeShadow() {
 import { RESOURCE_NAMES } from './surface.js';
 import { visibleDeposits, oreOf } from './hidden.js';
 import { mapOffset, MAP_PAWN_R, PAWN_SLOTS } from './pawns.js';
-import { nm } from './translit.js';
+import { nm, nmPlace } from './translit.js';
 const PAWN_ORDER = PAWN_SLOTS.map((s) => s.i);
 
 const SEA = '#2f6585';
@@ -962,8 +962,8 @@ export class MapView {
         const [sx, sy] = this.toScreen(d.at.X, d.at.Y), r = s < 4 ? 4 : 6;
         ctx.fillStyle = `hsl(${d.hue},75%,42%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.rect(sx - r, sy - r, 2 * r, 2 * r); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = 'rgba(10,10,10,.85)'; ctx.lineWidth = 3.5; ctx.strokeText(nm(d.name), sx, sy + r + 4);
-        ctx.fillStyle = '#fff'; ctx.fillText(nm(d.name), sx, sy + r + 4);
+        ctx.strokeStyle = 'rgba(10,10,10,.85)'; ctx.lineWidth = 3.5; ctx.strokeText(nmPlace(d.name), sx, sy + r + 4);
+        ctx.fillStyle = '#fff'; ctx.fillText(nmPlace(d.name), sx, sy + r + 4);
       }
     }
     ctx.restore();

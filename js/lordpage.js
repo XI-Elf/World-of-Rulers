@@ -14,7 +14,7 @@ import './encsections.js'; // подпись «Карта» для кнопки 
 import './settlestrings.js';
 import './mailstrings.js';
 import { t, locale, plural, initPage, onLangChange } from './i18n.js';
-import { nm } from './translit.js';
+import { nm, nmPlace } from './translit.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки, таймер и язык.
@@ -39,9 +39,9 @@ const head = () => `<h1 class="ld-name">${esc(nm(lord.name))}</h1><p class="ld-h
 
 function infoPage(at) {
   const own = !other || lord.mine, held = lord.settlements ?? [];
-  const lands = held.map((s) => `<li>${link(s, nm(s.name))} <span class="dim">${t(`settle.level.${s.level}`).toLowerCase()}, ${fmt(s.land)} ${plural(s.land, 'pl.cell')}</span></li>`).join('');
+  const lands = held.map((s) => `<li>${link(s, nmPlace(s.name))} <span class="dim">${t(`settle.level.${s.level}`).toLowerCase()}, ${fmt(s.land)} ${plural(s.land, 'pl.cell')}</span></li>`).join('');
   const log = [[lord.created_at, t(`unit.log.born.${lord.sex}`, { name: esc(nm(lord.name)) })],
-    ...held.filter((s) => s.founder).map((s) => [s.founded_at, t(`unit.log.found.${lord.sex}`, { name: esc(nm(lord.name)), place: link(s, nm(s.name)) })])].reverse();
+    ...held.filter((s) => s.founder).map((s) => [s.founded_at, t(`unit.log.found.${lord.sex}`, { name: esc(nm(lord.name)), place: link(s, nmPlace(s.name)) })])].reverse();
   return `<div class="ld-info"><div class="ld-frame">${portraitOf(lord, t('unit.find1', { name: nm(lord.name) }))}</div>
     <section class="ld-card ld-main">${head()}<p>${t(`unit.born.${lord.sex}`, { date: date(lord.created_at) })}</p>${own ? `<p id="place">${place(at)}</p>
       <nav class="ld-links">${find(at)}<a href="/lord/unit">${t('unit.manage')}</a></nav>` : account.session ? `<nav class="ld-links"><a href="/mail#new=${lord.id}">${t('mail.write.to')}</a></nav>` : ''}</section></div>

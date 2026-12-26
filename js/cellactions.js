@@ -8,7 +8,7 @@ import './economystrings.js'; // названия построек
 
 /** Вкладки по порядку; misc — движение и всё, что не вошло в другие. */
 export const ACT_TABS = ['misc', 'build', 'produce', 'train', 'titles', 'speech'];
-import { nm } from './translit.js';
+import { nm, nmPlace } from './translit.js';
 
 const gear = (() => { // шестерня: восемь зубцов
   const p = [];
@@ -78,7 +78,7 @@ export function logHtml(state, now = new Date()) {
   if (!Array.isArray(state)) return head + note(`log.${state}`);
   if (!state.length) return head + note('log.none');
   return `${head}<ol>${state.filter((e) => LOG_KINDS.includes(e.kind)).map((e) => {
-    const name = `<a href="/lord/${Number(e.lord)}">${esc(nm(e.name))}</a>`, title = `<a href="/settlement/${Number(e.settlement)}">${esc(nm(e.title ?? ''))}</a>`;
+    const name = `<a href="/lord/${Number(e.lord)}">${esc(nm(e.name))}</a>`, title = `<a href="/settlement/${Number(e.settlement)}">${esc(nmPlace(e.title ?? ''))}</a>`;
     const help = e.kind === 'arrive' ? `<a class="move-help more" href="${encUrl('move')}" title="${t('log.help')}" aria-label="${t('log.help')}">?</a>` : '';
     return `<li><div><time datetime="${esc(e.at)}">${logTime(e.at, now)}</time><br>${t(`log.${e.kind}`, { name, title, building: e.building ? esc(t(`eco.b.${e.building}`).toLowerCase()) : '' })}</div>${help}</li>`;
   }).join('')}</ol>`;

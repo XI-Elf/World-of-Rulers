@@ -32,7 +32,7 @@ import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
 import { buildPanel, placeSection } from './cellbuild.js';
 import { buildingArt } from './buildingart.js';
-import { nm } from './translit.js';
+import { nm, nmPlace } from './translit.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -225,11 +225,11 @@ const when = (d, withTime) => new Date(d).toLocaleString(locale(), withTime ? { 
 
 function settlementSection(world, s, x, y) {
   const here = x === s.x && y === s.y;
-  return `<section class="settlement"><h2><a href="/settlement/${s.id}">${esc(nm(s.name))}</a> <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
+  return `<section class="settlement"><h2><a href="/settlement/${s.id}">${esc(nmPlace(s.name))}</a> <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
     <p>${t('settle.lord', { name: esc(nm(s.lord)), house: esc(nm(s.house)) })}</p>
-    ${(s.twins ?? []).map((tw) => `<p class="twin twin-${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}">${t(`settle.twin.${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}`, { name: `<a href="${fieldPath(tw.x, tw.y)}">${esc(nm(tw.name))}</a>`, house: esc(nm(tw.house)) })}</p>`).join('')}
-    <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: nm(s.name) }))}"></div>
-    <figcaption>${esc(t('settle.map', { name: nm(s.name) }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
+    ${(s.twins ?? []).map((tw) => `<p class="twin twin-${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}">${t(`settle.twin.${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}`, { name: `<a href="${fieldPath(tw.x, tw.y)}">${esc(nmPlace(tw.name))}</a>`, house: esc(nm(tw.house)) })}</p>`).join('')}
+    <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: nmPlace(s.name) }))}"></div>
+    <figcaption>${esc(t('settle.map', { name: nmPlace(s.name) }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
     <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${INFLUENCE_ON ? `${t('settle.influence', { r: influenceOf(s) })}<br>` : ''}${t('settle.founded', { date: when(s.founded_at) })}</div>
     ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
 }
@@ -251,7 +251,7 @@ function forecastBlock(world, x, y) {
   return `<div class="box forecast"><b>${t('forecast.h')}</b>
     <p>${t('forecast.land', { n: fmt(f.land), cells: plural(f.land, 'pl.hex'), area: fmt(f.land * HEX_AREA_QING, 2) })}</p>
     <dl>${FORECAST_KINDS.filter((k) => f.kinds[k][1]).map((k) => `<dt>${t(`forecast.${k}`)}</dt><dd>${range(f.kinds[k])}</dd>`).join('')}</dl>
-    <p>${t('forecast.near')}: ${f.near.length ? f.near.map((n) => `<a href="/settlement/${n.id}">${esc(nm(n.name))}</a> (${t('forecast.near.d', { d: fmt(Math.floor(n.d)) })})`).join(', ') : t('forecast.near.none')}.</p>
+    <p>${t('forecast.near')}: ${f.near.length ? f.near.map((n) => `<a href="/settlement/${n.id}">${esc(nmPlace(n.name))}</a> (${t('forecast.near.d', { d: fmt(Math.floor(n.d)) })})`).join(', ') : t('forecast.near.none')}.</p>
     <p class="dim">${t('forecast.note')}</p></div>`;
 }
 
@@ -270,13 +270,13 @@ function foundSection(world, x, y, a) {
   const lord = world.pawnsLoaded ? myLord() : null;
   if (!no && lord && (lord.walk || lord.x !== x || lord.y !== y)) return `${head}<p class="desc">${t('settle.away', { name: esc(nm(lord.name)) })}</p>${have}${seen}</section>`;
   if (no) {
-    const text = no.code === 'near' ? t('settle.near', { name: esc(nm(no.name)), d: fmt(Math.floor(no.d * 10) / 10, 1) })
+    const text = no.code === 'near' ? t('settle.near', { name: esc(nmPlace(no.name)), d: fmt(Math.floor(no.d * 10) / 10, 1) })
       : settleText(no.code) + (no.code === 'wait' ? ` ${t('settle.next', { time: when(no.at, true) })}` : '');
     return `${head}<p class="desc">${text}</p>${have}${seen}</section>`;
   }
   return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}${seen}
     <form id="found" autocomplete="off">${me.first_name
-    ? `<p class="first-name">${t('settle.firstName', { name: `<b>${esc(nm(me.first_name))}</b>` })}</p>` // первый домен: «дом + stead», не вводится
+    ? `<p class="first-name">${t('settle.firstName', { name: `<b>${esc(nmPlace(me.first_name))}</b>` })}</p>` // первый домен: «дом + stead», не вводится
     : `<label for="found-name">${t('settle.name')}</label>
     <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">`}
     <button class="btn">${t('settle.btn')}</button><p class="neg" id="found-err" role="alert"></p></form></section>`;

@@ -4,7 +4,7 @@
 // Что игрок уже видел, хранится в браузере (localStorage) отдельно для каждой учётной записи.
 // Логика выбора — без DOM (тесты в node); показ — mountFirstSteps.
 import { DICT, t, onLangChange } from './i18n.js';
-import { nm } from './translit.js';
+import { nm, nmPlace } from './translit.js';
 
 const STRINGS = {
   en: {
@@ -117,7 +117,7 @@ export function mountFirstSteps(root, getLord) {
     }
     pill.hidden = true;
     const key = p.hints[p.step], last = p.step >= p.hints.length - 1;
-    const text = t(key, { name: `<b>${esc(nm(mine[0]?.name ?? ''))}</b>` });
+    const text = t(key, { name: `<b>${esc(nmPlace(mine[0]?.name ?? ''))}</b>` });
     box.innerHTML = `<div class="fs-head"><b>${t('fs.h')}</b><span>${p.step + 1} / ${p.hints.length}</span></div><p>${text}</p>
       <div class="fs-row">${p.stage === 'before'
         ? `${last ? '' : `<button type="button" class="fs-btn" data-fs="next">${t('fs.next')}</button>`}<button type="button" class="fs-btn fs-ghost" data-fs="hide">${t('fs.hide')}</button>`
