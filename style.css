@@ -491,3 +491,11 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .ml-found button[data-exact] b { color:#f3d58e; }
 .ml-opt { min-width:0; overflow-wrap:anywhere; }
 .ml-guess { display:block; margin-top:4px; font-size:14px; } .ml-guess:empty { display:none; }
+/* общая карта: герб домена под камерой (js/app.js), как в Lands of Lords — полупрозрачный квадрат слева сверху */
+.map-arms { position:absolute; left:12px; top:12px; z-index:6; display:flex; align-items:center; justify-content:center; width:84px; height:84px; border-radius:8px;
+  background:hsla(var(--arms-hue, 30), 45%, 42%, .45); box-shadow:0 1px 6px rgba(0,0,0,.3); -webkit-tap-highlight-color:transparent; }
+.map-arms[hidden] { display:none; }
+.map-arms svg { width:70px; height:70px; }
+.map-arms .ma-hex { fill:rgba(255,255,255,.12); stroke:rgba(255,255,255,.85); stroke-width:1; stroke-dasharray:2 1.6; }
+.map-arms:hover { background:hsla(var(--arms-hue, 30), 45%, 42%, .6); }
+@media (max-width:760px) { .map-arms { left:8px; top:8px; width:72px; height:72px; } .map-arms svg { width:60px; height:60px; } }

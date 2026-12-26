@@ -371,14 +371,57 @@ void main() {
   outColor = vec4(srgb + dn / 255.0, 1.0);
 }`;
 
-function compile(gl, type, src) {
-  const s = gl.createShader(type);
-  gl.shaderSource(s, src); gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Шейдер: ' + gl.getShaderInfoLog(s));
-  return s;
+// Рисунок руд (js/mapview.js): прозрачная картинка прямоугольником мира между землёй и деревьями.
+const VS_OVER = `#version 300 es
+uniform vec4 uRect; out vec2 vUv; // углы в координатах отсечения: запад, юг, восток, север
+void main() { vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)); vUv = vec2(q.x, 1.0 - q.y); gl_Position = vec4(mix(uRect.xy, uRect.zw, q), 0.0, 1.0); }`;
+const FS_OVER = `#version 300 es
+precision highp float; uniform sampler2D uImg; in vec2 vUv; out vec4 o;
+void main() { o = texture(uImg, vUv); }`;
+
+/** Запускает сборку программы и не ждёт её: большой шейдер телефон собирает до секунды. */
+function startProgram(gl, vs, fs) {
+  const p = gl.createProgram(), shaders = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s);
+    return s;
+  });
+  gl.linkProgram(p);
+  return { p, shaders };
+}
+/** Итог сборки: адреса параметров; ошибка — с текстом от драйвера. */
+function finishProgram(gl, { p, shaders }) {
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Программа: ' + [gl.getProgramInfoLog(p), ...shaders.map((s) => gl.getShaderInfoLog(s))].filter(Boolean).join('; '));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); u[name] = gl.getUniformLocation(p, name); }
+  return { p, u };
+}
+/** Ждёт сборки программ, не останавливая страницу (KHR_parallel_shader_compile; без него — сразу спрашиваем итог). */
+export async function buildPrograms(gl, sources) {
+  const started = sources.map(([vs, fs]) => startProgram(gl, vs, fs));
+  const ext = gl.getExtension('KHR_parallel_shader_compile');
+  if (ext) while (!gl.isContextLost() && !started.every(({ p }) => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR))) await new Promise((ok) => setTimeout(ok, 16));
+  return started.map((s) => finishProgram(gl, s));
 }
 
-const srgbToLin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/**
+ * Чёткость картинки под скорость устройства. push(мс кадра) — во время движения карты; quality — доля точек экрана
+ * по каждой оси (0,5…1) в движении, still — в покое: там кадр один, и он может быть медленнее, но не дольше
+ * STILL_MS, чтобы не задержать ответ на следующее касание.
+ */
+const STILL_MS = 120;
+export class Pace {
+  quality = 1; still = 1; #t = []; #limit = Infinity;
+  push(ms) {
+    if (this.#t.push(ms) < 10) return false;
+    const med = this.#t.sort((a, b) => a - b)[5], q = this.quality; // медиана: одиночная заминка не в счёт
+    this.#t = [];
+    if (med > 24 && q > 0.5) { this.#limit = q; this.quality = Math.max(0.5, q * Math.max(0.6, Math.sqrt(17 / med))); }
+    else if (med < 18 && q < 1 && Math.min(1, q + 0.1) < this.#limit) this.quality = Math.min(1, q + 0.1); // выше того, что уже не тянуло, не поднимаемся
+    this.still = Math.min(1, Math.max(q, q * Math.sqrt(STILL_MS / med)));
+    return this.quality !== q;
+  }
+}
 
 /** Генерирует бесшовную текстуру шума 256×256 из seed мира (4 независимых канала). */
 export function makeNoise(seed, N = 256, G = 32) {
@@ -407,23 +450,19 @@ export class GLTerrain {
     this.canvas = canvas; this.gl = gl;
     this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     if (this.maxTex < Math.max(NX2, NY1)) throw new Error(`Мало MAX_TEXTURE_SIZE: ${this.maxTex}`);
-    const p = gl.createProgram();
-    gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, VS));
-    gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, FS));
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Программа: ' + gl.getProgramInfoLog(p));
-    this.prog = p;
-    this.u = {};
-    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); this.u[name] = gl.getUniformLocation(p, name); }
     this.vao = gl.createVertexArray();
     this.tex = {};
-    this.quality = 1;
-    this.frameTimes = [];
+    this.pace = new Pace();
     this.grade = structuredClone(GRADE);
     this.params = { ...PARAMS };
     this.lost = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.onLost?.(); });
+  }
+
+  /** Собирает программы; пока они собираются, страница работает. */
+  async compile() {
+    const [main, over] = await buildPrograms(this.gl, [[VS, FS], [VS_OVER, FS_OVER]]);
+    this.prog = main.p; this.u = main.u; this.over = over;
   }
 
   #make(unit, target, setup) {
@@ -533,45 +572,72 @@ export class GLTerrain {
     }
   }
 
-  /** Рисованные текстуры поверхности → массив текстур sRGB с мипмапами; средние цвета слоёв. */
-  setTextures(images, size) {
-    const gl = this.gl, [tw, th] = size;
-    this.tile = size;
-    const cv = document.createElement('canvas');
-    cv.width = tw; cv.height = th;
-    const cx = cv.getContext('2d', { willReadFrequently: true });
-    // одинаковые картинки (породы без своих рисунков) — один слой
-    const uniq = [];
-    this.layerOf = TEX_LAYERS.map((k) => { let l = uniq.indexOf(images[k]); if (l < 0) { l = uniq.length; uniq.push(images[k]); } return l; });
-    const levels = Math.floor(Math.log2(Math.max(tw, th))) + 1;
+  /** Место под рисунки поверхности: массив текстур sRGB size, слоёв count; layerOf — материал → слой. */
+  startTextures(layerOf, count, size) {
+    const gl = this.gl, [tw, th] = this.tile = size;
+    this.layerOf = layerOf;
+    this.layerMeans = [];
     this.tex.tex = this.#make(7, gl.TEXTURE_2D_ARRAY, (g) => {
       this.#params(g, g.TEXTURE_2D_ARRAY, g.LINEAR, g.REPEAT, true);
       const an = g.getExtension('EXT_texture_filter_anisotropic'); // анизотропия, если есть
       if (an) g.texParameterf(g.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, g.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-      g.texStorage3D(g.TEXTURE_2D_ARRAY, levels, g.SRGB8_ALPHA8, tw, th, uniq.length);
+      g.texStorage3D(g.TEXTURE_2D_ARRAY, Math.floor(Math.log2(Math.max(tw, th))) + 1, g.SRGB8_ALPHA8, tw, th, count);
     });
+  }
+
+  /** Рисунок слоя l: готовые пиксели и средний цвет (js/terrain/pixels.js). */
+  putTexture(l, px, mean) {
+    const gl = this.gl, [tw, th] = this.tile;
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex.tex.t);
     this.#unpack();
-    const layerMean = uniq.map((img, l) => {
-      cx.clearRect(0, 0, tw, th);
-      cx.drawImage(img, 0, 0, tw, th); // 1026×1533 → ближайший удобный размер, узор остаётся бесшовным
-      const px = cx.getImageData(0, 0, tw, th);
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, l, tw, th, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.data);
-      const m = [0, 0, 0], d = px.data;
-      for (let i = 0; i < d.length; i += 16) for (let c = 0; c < 3; c++) m[c] += srgbToLin(d[i + c] / 255);
-      const n = d.length / 16;
-      return m.map((v) => v / n);
-    });
-    this.means = this.layerOf.map((l) => layerMean[l]);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, l, tw, th, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    this.layerMeans[l] = mean;
+  }
+
+  /** Все рисунки на месте: уменьшенные копии и средние цвета материалов. */
+  finishTextures() {
+    const gl = this.gl;
+    this.means = this.layerOf.map((l) => this.layerMeans[l]);
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex.tex.t);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     this.ready = true;
   }
 
+  /**
+   * Рисунок руд между землёй и деревьями: canvas — снимок размером w×h css-пикселей для камеры cam; null — руд нет.
+   */
+  setOres(canvas, cam = null, w = 0, h = 0) {
+    this.ores = canvas && { cam: { ...cam }, w, h };
+    if (!canvas || this.lost) return;
+    const gl = this.gl;
+    this.oreTex ||= gl.createTexture();
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.oreTex);
+    this.#params(gl, gl.TEXTURE_2D, gl.LINEAR, gl.CLAMP_TO_EDGE);
+    this.#unpack();
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  }
+
+  #drawOres(cam, W, H) {
+    const gl = this.gl, { cam: c, w, h } = this.ores, { p, u } = this.over, hw = w / 2 / c.s, hh = h / 2 / c.s, kx = (2 * cam.s) / W, ky = (2 * cam.s) / H;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(p);
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.oreTex);
+    gl.uniform1i(u.uImg, 10);
+    gl.uniform4f(u.uRect, (c.x - hw - cam.x) * kx, (c.y - hh - cam.y) * ky, (c.x + hw - cam.x) * kx, (c.y + hh - cam.y) * ky);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
+  }
+
   /** Кадр. cam — камера MapView (x, y в инях, s — css px на инь), W×H — размер вида в css px,
-   *  withTrees — рисовать деревья (js/terrain/gltrees.js); на самом крупном плане их рисует 2D-холст. */
-  render(cam, W, H, withTrees = true) {
+   *  withTrees — рисовать деревья (js/terrain/gltrees.js; на слабых устройствах самый крупный план рисует 2D-холст),
+   *  moving — карта движется: чёткость под скорость устройства, в покое — полная. */
+  render(cam, W, H, withTrees = true, moving = false) {
     if (!this.ready || this.lost) return;
     const gl = this.gl, P = this.params;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.quality;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * (moving ? this.pace.quality : this.pace.still);
     const cw = Math.max(1, Math.round(W * dpr)), ch = Math.max(1, Math.round(H * dpr));
     if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
     const rdpr = cw / W;
@@ -619,19 +685,15 @@ export class GLTerrain {
     gl.uniform1f(u.uFade, sm(P.fadeFrom, P.fadeTo, cam.s * rdpr));
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (withTrees && this.trees) this.trees.render(cam, W, H, rdpr);
+    if (this.ores) this.#drawOres(cam, W, H);
+    if (withTrees && this.trees) this.trees.render(cam, W, H, rdpr, moving);
   }
 
-  /** Подстройка разрешения под скорость устройства (во время движения карты). */
-  adapt(frameMs) {
-    const f = this.frameTimes;
-    f.push(frameMs);
-    if (f.length < 24) return false;
-    const avg = f.reduce((a, b) => a + b, 0) / f.length;
-    f.length = 0;
-    const q = this.quality;
-    if (avg > 26 && q > 0.5) this.quality = Math.max(0.5, q - 0.15);
-    else if (avg < 13 && q < 1) this.quality = Math.min(1, q + 0.1);
-    return this.quality !== q;
-  }
+  /** Подстройка чёткости под скорость устройства (во время движения карты). */
+  adapt(frameMs) { return this.pace.push(frameMs); }
+
+  /** Деревья ещё дорисовывают свой снимок (js/terrain/gltrees.js). */
+  get busy() { return !!this.trees?.busy && !this.lost; }
+  /** Часть этой работы без перерисовки экрана; true — снимок готов, пора показать кадр. */
+  work() { return this.trees.work(false); }
 }

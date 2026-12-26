@@ -101,6 +101,7 @@ test('registration asks for no player name; sign-in asks for email', async () =>
 test('карта и клетки только для вошедших: гостя отправляет на вход, адрес возврата — только карта', () => {
   assert.equal(nextPath('?next=%2Fmap%2F02900E01000N'), '/map/02900E01000N');
   assert.equal(nextPath('?next=' + encodeURIComponent('/map?at=02900E01000N')), '/map?at=02900E01000N');
+  for (const ok of ['/map?speed', '/map?speed=', '/map?debug']) assert.equal(nextPath('?next=' + encodeURIComponent(ok)), ok); // замер скорости (js/speedtest.js)
   for (const bad of ['', '?next=', '?next=https://evil.test', '?next=//evil.test/map', '?next=/map/../x', '?next=/map/%0a', '?next=javascript:1']) assert.equal(nextPath(bad), '/map', bad);
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   for (const f of ['map.html', 'cell.html']) assert.ok(read(f).indexOf('/js/gate.js') > 0 && read(f).indexOf('/js/gate.js') < read(f).indexOf('type="module"'), f);
