@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
 
   function answer({ error }: { error: { message: string } | null }) {
     if (!error) return json({ ok: true });
-    const code = /^pawn: (\w+)$/.exec(error.message)?.[1];
+    const code = /^(?:pawn|rename): (\w+)$/.exec(error.message)?.[1];
     if (!code) { console.error("march", error); return json({ code: "server" }, 500); }
     return json({ code }, STATUS[code] ?? 400);
   }

@@ -181,6 +181,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     /** «Я в игре»: отмечает игрока в сети, возвращает его имя и дату регистрации. */
     async touch() { const rows = await rpc('player_touch', {}, { auth: true }); return rows?.[0] ?? null; },
     /** Персонажи вошедшего игрока. */
+    /** Можно ли играть: все имена лорда, дома и поселений подходят под правила (миграция 0020). */
+    async namesFine() { return (await rpc('my_names_fine', {}, { auth: true })) !== false; },
     async myCharacters() { return (await rpc('my_characters', {}, { auth: true })) ?? []; },
     /** Новое имя и/или дом лорда, если старые не подходят под правило имён (null — оставить); миграция 0007. */
     async renameLord({ name = null, house = null }) { await rpc('lord_rename', { p_name: name, p_house: house }, { auth: true }); },

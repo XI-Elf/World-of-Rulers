@@ -89,3 +89,15 @@ test('the banned-name error has texts in three languages', async () => {
   const { checkRegistration } = await import('../js/auth.js');
   assert.equal(checkRegistration({ password: '12345678', password2: '12345678', charName: 'Bars', house: 'Pootin' }), 'acc.err.banned_name');
 });
+
+test('until names are fixed, the game is closed on the server and on the site', async () => {
+  const sql = fs.readFileSync(new URL('../supabase/migrations/0020_names_gate.sql', import.meta.url), 'utf8');
+  for (const table of ['public.world_actions', 'public.forum_topics', 'public.forum_posts', 'public.settlements', 'public.mail', 'economy.commands'])
+    assert.match(sql, new RegExp(`create trigger names_gate[^;]* on ${table.replace('.', '\\.')}`), table);
+  assert.match(sql, /raise exception 'rename: required'/);
+  const menu = fs.readFileSync(new URL('../js/usermenu.js', import.meta.url), 'utf8');
+  assert.match(menu, /namesFine\(\)/);
+  for (const f of ['settle', 'march']) assert.match(fs.readFileSync(new URL(`../supabase/functions/${f}/index.ts`, import.meta.url), 'utf8'), /\|rename\): \(\\w\+\)/, f);
+  const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
+  for (const lang of ['en', 'uk', 'ru']) for (const k of ['acc.err.required', 'acc.rename.why']) assert.ok(ACCOUNT_STRINGS[lang][k], lang + k);
+});
