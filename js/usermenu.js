@@ -4,12 +4,16 @@ import { account } from './account.js';
 import { miniatureOf } from './lordface.js';
 import { t, onLangChange } from './i18n.js';
 import { selectPawn } from './pawns.js';
+import { navigate } from './router.js';
 import './unitstrings.js';
 import './mailstrings.js';
 
 // роза ветров в меню лорда: сразу к лорду на карте (/map?lord, js/app.js); рисуется кодом
 const ROSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/>'
   + '<path d="M12 2.5l2 7.5 7.5 2-7.5 2-2 7.5-2-7.5-7.5-2 7.5-2z" fill="currentColor"/><path d="M12 2.5l2 7.5h-4z" fill="#c9543f"/></svg>';
+const NAMES = 'wor.namesok'; // этот игрок уже исправил имена: не спрашивать на каждой странице
+// без исправленных имён открыты главная (вход, регистрация, форма переименования) и страницы для чтения
+const OPEN = /^\/(?:$|register|forgot|encyclopedia|section|forum|rating|armorial)/;
 const CACHE = 'wor.lord'; // лорд прошлой страницы: миниатюра видна сразу, без мигания
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const read = () => { try { const c = JSON.parse(sessionStorage.getItem(CACHE)); return c?.user === account.user?.id ? c.lord : null; } catch { return null; } };
@@ -60,6 +64,18 @@ export function mountUserMenu(nav) {
     for (const bar of bars) if (!boxes.some((b) => b.box.parentElement === bar)) boxes.push(make(bar));
     if (account.session && asked !== account.user?.id) ask();
     draw();
+    guard();
+  }
+  /** Пока имена лорда, дома или поселений не исправлены, игра закрыта: с игровых страниц — на главную, к форме
+   *  «Переименуйте латиницей». Сервер всё равно не примет игровых действий (миграция 0020); здесь только путь. */
+  function guard() {
+    if (!account.session || OPEN.test(location.pathname)) return;
+    const user = account.user?.id;
+    try { if (sessionStorage.getItem(NAMES) === user) return; } catch { /* без хранилища — спросим */ }
+    account.namesFine().then((ok) => {
+      if (ok) { try { sessionStorage.setItem(NAMES, user); } catch { /* без хранилища */ } return; }
+      if (!OPEN.test(location.pathname)) navigate('/');
+    }, () => { /* сервер недоступен: решит сервер при действии */ });
   }
   function ask() {
     asked = account.user?.id; lord = read();

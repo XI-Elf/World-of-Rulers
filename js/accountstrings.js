@@ -3,6 +3,8 @@ import { DICT, t } from './i18n.js';
 
 const STRINGS = {
   en: {
+    'acc.rename.why': 'Why: players from different countries meet in the game, so names are stored in one script for everyone, in Latin letters. Pages will show them in the site\'s language. Until the names are fixed, the game is closed.',
+    'acc.err.required': 'First rename your lord, house and settlements in Latin letters on the main page.',
     'acc.err.banned_name': 'This name is not allowed.',
     'acc.err.house_taken': 'This house name is already taken by another player.',
     'acc.rename.h': 'Rename in Latin letters',
@@ -38,6 +40,8 @@ const STRINGS = {
     'acc.reset.sent': 'If such an account exists, a link to change the password has been sent to that email.',
   },
   uk: {
+    'acc.rename.why': 'Навіщо це: у грі зустрічаються гравці з різних країн, тому імена зберігаються одним письмом для всіх, латиницею. На сторінках їх показуватимуть мовою сайту. Поки імена не виправлено, вхід у гру закрито.',
+    'acc.err.required': 'Спочатку перейменуйте лорда, дім і поселення латиницею на головній сторінці.',
     'acc.err.banned_name': 'Таке ім’я чи назву заборонено.',
     'acc.err.house_taken': 'Цю назву дому вже має інший гравець.',
     'acc.rename.h': 'Перейменуйте латиницею',
@@ -73,6 +77,8 @@ const STRINGS = {
     'acc.reset.sent': 'Якщо такий акаунт є, на цю пошту надіслано посилання для зміни пароля.',
   },
   ru: {
+    'acc.rename.why': 'Зачем это: в игре встречаются игроки из разных стран, поэтому имена хранятся одним письмом для всех, латиницей. На страницах их будут показывать на языке сайта. Пока имена не исправлены, вход в игру закрыт.',
+    'acc.err.required': 'Сначала переименуйте лорда, дом и поселения латиницей на главной странице.',
     'acc.err.banned_name': 'Такое имя или название запрещено.',
     'acc.err.house_taken': 'Это название дома уже занято другим игроком.',
     'acc.rename.h': 'Переименуйте латиницей',

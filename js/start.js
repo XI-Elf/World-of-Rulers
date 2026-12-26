@@ -6,7 +6,7 @@ import { SCREENS, screenFromPath, dayParts, nextPath } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
 import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
 import { rollLook, FACES, OUTFITS } from './lordlook.js';
-import { cleanName, latinNameOk, nameBanned } from './namerule.js';
+import { cleanName, latinNameOk, nameBanned, LATIN_NAME_RE } from './namerule.js';
 import { account } from './account.js';
 import { lordPortrait, lordMiniature } from './lordart.js';
 import { esc, fmt } from './common.js';
@@ -70,6 +70,8 @@ async function showMe() {
 }
 
 // ---------- переименование: имена, сделанные до правила «только латиница» (24.12.2026) ----------
+// название поселения: до 45 букв (первый домен — дом + stead), правило как у сервера (миграция 0020)
+const settlementNameOk = (n) => n.length >= 2 && n.length <= 45 && LATIN_NAME_RE.test(n) && !nameBanned(n);
 let renameList = []; // [{ kind: 'name' | 'house' | 'settlement', id?, old }]
 async function loadRename() {
   const list = [];
@@ -78,7 +80,7 @@ async function loadRename() {
   if (meLord) {
     try {
       const m = await account.settlements.map();
-      for (const st of m?.settlements ?? []) if (st.mine && (!latinNameOk(st.name) || nameBanned(st.name))) list.push({ kind: 'settlement', id: st.id, old: st.name });
+      for (const st of m?.settlements ?? []) if (st.mine && !settlementNameOk(st.name)) list.push({ kind: 'settlement', id: st.id, old: st.name });
     } catch { /* без списка поселений форма покажет только лорда */ }
   }
   renameList = list;
@@ -92,6 +94,8 @@ function renameLabel(r) {
 function renderRename() {
   const form = $('rename');
   form.hidden = !renameList.length;
+  // пока имена не исправлены, игра закрыта: кнопки «Войти в игру» нет (сервер тоже не примет игровых действий)
+  $('screen-me').querySelector('a.st-primary').style.display = renameList.length ? 'none' : '';
   const keep = Object.fromEntries([...form.querySelectorAll('input')].map((i) => [i.name, i.value]));
   $('rename-fields').innerHTML = renameList.map((r, i) =>
     `<label><span>${esc(renameLabel(r))}</span><input name="r${i}" required maxlength="40" value="${esc(keep[`r${i}`] ?? '')}"></label>`).join('');

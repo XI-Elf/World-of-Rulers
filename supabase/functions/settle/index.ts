@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
   return json({ code: "busy" }, 409);
 
   function fail(error: { message: string }) {
-    const code = /^settle: (\w+)$/.exec(error.message)?.[1];
+    const code = /^(?:settle|rename): (\w+)$/.exec(error.message)?.[1];
     if (!code) { console.error("settle", error); return json({ code: "server" }, 500); }
     return json({ code }, STATUS[code] ?? 400);
   }
