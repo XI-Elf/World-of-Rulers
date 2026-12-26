@@ -91,6 +91,8 @@
 npm test
 ```
 
+Проверка с настоящим сервером, без подмены и без данных живых игроков: `supabase/postgres`, `supabase/gotrue` и `postgrest/postgrest` в Docker, все миграции по порядку, пять функций из `supabase/functions` в Deno (`SUPABASE_URL` — локальный адрес, `GROUND_URL` — `/data` с него же), сайт с того же адреса `http://localhost:8080` (он разрешён в `_shared/http.ts`), в `js/serverconfig.js` — этот адрес и пустой ключ капчи. Игровые дни проматывает `update economy.world set at0 = at0 - interval '1 day'`. Телефон — Playwright, `devices['Pixel 7']`, касания через `Input.dispatchTouchEvent`. Так проверены 26.12.2026 прогноз, основание, журнал гекса, пешка на внешних местах и за гранью, постройки, смена дней, рынок и повозки, уведомление об обновлении, переименование.
+
 ## Энциклопедия
 
 `/encyclopedia` (`encyclopedia.html`, `js/encyclopedia.js`): список разделов → раздел (вступление и подразделы) → подраздел (список: картинка, название, первое предложение описания) → страница предмета (большая картинка и полный текст), например `/encyclopedia/geology/mountains/granite`. Дерево — `js/enctree.js`: «Геология» — 17 типов местности с их описаниями из `js/i18n.js`, «Ресурсы» — руды из `js/encarticles.js`; остальные разделы пока пусты. Картинки — фотографии поля из `field-photos/`, миниатюры 192×192 в `field-photos/thumb/` (`python3 tools/enc_thumbs.py`); где фотографии нет — цветной квадрат.

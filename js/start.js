@@ -96,11 +96,16 @@ function renameLabel(r) {
 function renderRename() {
   const form = $('rename');
   form.hidden = !renameList.length;
+  setRenamed(false);
   // пока имена не исправлены, игра закрыта: кнопки «Войти в игру» нет (сервер тоже не примет игровых действий)
   $('screen-me').querySelector('a.st-primary').style.display = renameList.length ? 'none' : '';
-  const keep = Object.fromEntries([...form.querySelectorAll('input')].map((i) => [i.name, i.value]));
+  const keep = Object.fromEntries([...form.querySelectorAll('input')].map((i) => [i.dataset.key, i.value])); // введённое — по тому, что переименовывают: список мог стать короче
   $('rename-fields').innerHTML = renameList.map((r, i) =>
-    `<label><span>${esc(renameLabel(r))}</span><input name="r${i}" required maxlength="40" value="${esc(keep[`r${i}`] ?? '')}"></label>`).join('');
+    `<label><span>${esc(renameLabel(r))}</span><input name="r${i}" data-key="${r.kind}${r.id ?? ''}" required maxlength="40" value="${esc(keep[`${r.kind}${r.id ?? ''}`] ?? '')}"></label>`).join('');
+}
+/** Всё переименовано: от формы остаётся только «Имена сохранены», ниже — «Войти в игру». */
+function setRenamed(done) {
+  for (const el of $('rename').querySelectorAll('fieldset, button[type="submit"]')) el.hidden = done;
 }
 $('rename').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -123,6 +128,9 @@ $('rename').addEventListener('submit', async (e) => {
     if (lord.name || lord.house) { await account.renameLord(lord); dispatchEvent(new Event('wor:lord')); } // меню в шапке (js/usermenu.js)
     for (const [i, r] of renameList.entries()) if (r.kind === 'settlement') await account.settlements.rename(r.id, vals[i]);
   } catch (err) {
+    // часть имён могла сохраниться до отказа: повторно сервер их не примет, поэтому в форме остаются только остальные
+    const now = await myLord().catch(() => null);
+    if (now) { meLord = now; renderMyLord(); await loadRename(); }
     const key = `acc.err.${err.code}`;
     message(form, key in ACCOUNT_STRINGS.en ? key : 'acc.err.server');
     return;
@@ -135,7 +143,7 @@ $('rename').addEventListener('submit', async (e) => {
   await loadRename();
   message($('rename'), 'acc.rename.done', 'info');
   $('rename').hidden = false; // показать «Имена сохранены», пока игрок не ушёл с экрана
-  if (!renameList.length) $('rename-fields').innerHTML = '';
+  setRenamed(!renameList.length);
 });
 let meLord = null;
 function renderMyLord() {
