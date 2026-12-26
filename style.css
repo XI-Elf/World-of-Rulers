@@ -491,8 +491,3 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .ml-found button[data-exact] b { color:#f3d58e; }
 .ml-opt { min-width:0; overflow-wrap:anywhere; }
 .ml-guess { display:block; margin-top:4px; font-size:14px; } .ml-guess:empty { display:none; }
-/* подписи знаков под картой домена (js/topolegend.js) */
-.topo-legend { list-style:none; margin:4px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:3px 12px; text-align:left; font-size:12px; line-height:1.25; color:#d8d1c2; width:100%; }
-.topo-legend li { display:flex; align-items:center; gap:6px; }
-.topo-legend .lg-ico { flex:none; width:20px; height:14px; }
-.domain-map .topo-legend { font-style:normal; }

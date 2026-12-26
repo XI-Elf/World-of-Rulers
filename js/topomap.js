@@ -6,7 +6,6 @@ import { decodeElevation } from './terrain/hexstore.js';
 import { treeAt } from './trees.js';
 import { Surface } from './surface.js';
 import { boundsOf, contour, pathOf, lordHue } from './settlements.js';
-import { DOT } from './buildingart.js';
 
 export const TOPO = {
   plain: '#e9ebc6', meadow: '#d3e4ae', steppe: '#f2e5b4', marsh: '#c9dfd3', sand: '#f8edc6', clay: '#eccdb4', drybed: '#ecd9b4',
@@ -58,12 +57,10 @@ export function clipFeatures(features, box) {
 }
 
 /**
- * Рисует карту домена s; cell — клетка страницы. Возвращает { canvas, every, top, pawns, places }: every — шаг горизонталей,
- * top — наивысшая точка домена, pawns(dots) — поставить точки пешек (js/pawns.js pawnDots) поверх готовой карты,
- * places(list) — постройки домена, [x, y, тип, стройка], квадратами под пешками.
- * legend(fn) — fn(знаки, что сейчас на карте) сразу и после каждой смены пешек и построек: подписи под картой (js/topolegend.js).
+ * Топографическая карта домена s: рельеф, горизонтали, вода, лес и граница домена, без значков и подписей
+ * (автор, 26.12.2026: «просто топографическая карта домена»). Возвращает { canvas, every }: every — шаг горизонталей.
  */
-export async function drawTopo(sfc, s, cell, width = 480) {
+export async function drawTopo(sfc, s, width = 480) {
   const elev = await loadElevation();
   const [bx0, by0, bx1, by1] = boundsOf(s.runs), pad = 5;
   const box = [bx0 - pad, by0 - pad, bx1 + pad, by1 + pad], W = box[2] - box[0], H = box[3] - box[1];
@@ -88,11 +85,10 @@ export async function drawTopo(sfc, s, cell, width = 480) {
   ctx.fillStyle = WOOD;
   const y0 = Math.floor(box[1] / ROW_H), y1 = Math.ceil(box[3] / ROW_H);
   ctx.beginPath();
-  let forest = false;
   for (let y = y0; y <= y1; y++) for (let x = Math.floor(box[0]) - 1; x <= box[2] + 1; x++) {
     if (!treeAt(x, y, 'plain')) continue; // сначала дешёвая проверка слоя лесов
     const c = hexCenter(x, y), a = surf.at(c.X, c.Y), t = treeAt(x, y, a.surface, a.water);
-    if (t) { forest = true; ctx.moveTo(c.X + 0.62, c.Y); ctx.arc(c.X, c.Y, 0.3 + 0.08 * t.count, 0, 7); }
+    if (t) { ctx.moveTo(c.X + 0.62, c.Y); ctx.arc(c.X, c.Y, 0.3 + 0.08 * t.count, 0, 7); }
   }
   ctx.globalAlpha = 0.75; ctx.fill(); ctx.globalAlpha = 1;
 
@@ -111,7 +107,6 @@ export async function drawTopo(sfc, s, cell, width = 480) {
   ctx.drawImage(shade, box[0] - step / 2, box[1] - step / 2, nx * step, ny * step);
   const every = intervalFor(hi - lo);
   ctx.strokeStyle = LINE;
-  const contours = Math.max(0, Math.ceil(hi / every) - Math.max(1, Math.ceil(lo / every)));
   for (let n = Math.max(1, Math.ceil(lo / every)); n * every < hi; n++) {
     ctx.beginPath();
     for (const [ax, ay, cx, cy] of isoline(h, nx, ny, n * every)) { ctx.moveTo(box[0] + ax * step, box[1] + ay * step); ctx.lineTo(box[0] + cx * step, box[1] + cy * step); }
@@ -139,54 +134,5 @@ export async function drawTopo(sfc, s, cell, width = 480) {
   ctx.strokeStyle = '#111'; ctx.stroke(dom);
   ctx.setLineDash([6 * unit * px, 6 * unit * px]); ctx.strokeStyle = '#fff'; ctx.stroke(dom); ctx.setLineDash([]);
 
-  // наивысшая точка суши домена
-  let top = null;
-  for (const [y, a, b, w] of s.runs) if (!w) for (let x = a; x <= b; x++) { const c = hexCenter(x, y), v = elev.at(c.X, c.Y); if (!top || v > top.h) top = { x, y, h: v, ...c }; }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const at = ({ X, Y }) => [(X - box[0]) * k, (box[3] - Y) * k];
-  const o = hexCenter(s.x, s.y), [ox, oy] = at(o), q = 6 * unit;
-  const topShown = !!(top && top.h >= 0.5 && Math.hypot(top.X - o.X, top.Y - o.Y) > 3);
-  if (topShown) {
-    const [tx, ty] = at(top), label = String(Math.round(top.h * 10) / 10);
-    ctx.fillStyle = '#4b2f19'; ctx.beginPath(); ctx.moveTo(tx, ty - 5 * unit); ctx.lineTo(tx + 5 * unit, ty + 4 * unit); ctx.lineTo(tx - 5 * unit, ty + 4 * unit); ctx.fill();
-    ctx.font = `600 ${15 * unit}px system-ui, sans-serif`; ctx.textAlign = tx > canvas.width * 0.75 ? 'right' : 'left'; ctx.textBaseline = 'middle';
-    const lx = tx + (ctx.textAlign === 'right' ? -9 : 9) * unit;
-    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4 * unit; ctx.strokeText(label, lx, ty); ctx.fillText(label, lx, ty);
-  }
-  ctx.fillStyle = `hsl(${hue},75%,42%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * unit;
-  ctx.beginPath(); ctx.rect(ox - q, oy - q, 2 * q, 2 * q); ctx.fill(); ctx.stroke();
-  if (cell.x !== s.x || cell.y !== s.y) { const [mx, my] = at(hexCenter(cell.x, cell.y)); // клетка страницы — кольцо, а не точка: точками показаны пешки
-    ctx.beginPath(); ctx.arc(mx, my, 9 * unit, 0, 7);
-    ctx.strokeStyle = '#111'; ctx.lineWidth = 5 * unit; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * unit; ctx.stroke(); }
-  let base = null, drawn = '[[],[]]', pts = [], marks = [], types = [], onLegend = null; // карта без знаков: считать её заново ради них не нужно
-  const water = feats.some((f) => f.properties.layer === 'water' && !f.properties.dry) || !landF;
-  // знаки, что сейчас на карте: для подписей под ней (js/topolegend.js)
-  const shown = () => ({ hue, water, forest, contours: contours > 0 ? every : 0, top: topShown, cell: cell.x !== s.x || cell.y !== s.y,
-    pawn: pts.length > 0, picked: pts.some((p) => p.sel), types: [...new Set(types.filter(([, site]) => !site).map(([t]) => t))], site: types.some(([, site]) => site) });
-  const draw = () => {
-    const key = JSON.stringify([pts, marks]);
-    if (key === drawn) return;
-    drawn = key;
-    onLegend?.(shown());
-    if (!base) { base = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }); base.getContext('2d').drawImage(canvas, 0, 0); }
-    ctx.drawImage(base, 0, 0);
-    for (const [px, py, color, site] of marks) { // стройка — пустая рамка цвета постройки
-      const r = 3.5 * unit;
-      ctx.beginPath(); ctx.rect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = site ? '#111' : color; ctx.fill(); ctx.strokeStyle = site ? color : '#111'; ctx.lineWidth = 1.4 * unit; ctx.stroke();
-    }
-    for (const { sel, at: [px, py] } of pts) {
-      if (sel) { ctx.beginPath(); ctx.arc(px, py, 10 * unit, 0, 7); ctx.fillStyle = 'rgba(61,139,255,.35)'; ctx.fill(); ctx.strokeStyle = '#3d8bff'; ctx.lineWidth = 3 * unit; ctx.stroke(); }
-      ctx.beginPath(); ctx.arc(px, py, 4.5 * unit, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(20,20,20,.8)'; ctx.lineWidth = 1.5 * unit; ctx.stroke();
-    }
-  };
-  const pawns = (dots) => { pts = dots.filter(({ X, Y }) => X > box[0] && X < box[2] && Y > box[1] && Y < box[3]).map((p) => ({ sel: p.sel, at: at(p).map(Math.round) })); draw(); };
-  // площадь в центре уже отмечена знаком поселения, у неё цвета нет
-  const places = (list) => {
-    const known = list.filter(([, , type]) => DOT[type]);
-    marks = known.map(([x, y, type, site]) => [...at(hexCenter(x, y)).map(Math.round), DOT[type], site != null]);
-    types = known.map(([, , type, site]) => [type, site != null]);
-    draw();
-  };
-  const legend = (fn) => { onLegend = fn; fn?.(shown()); };
-  return { canvas, every, top, pawns, places, legend };
+  return { canvas, every };
 }
