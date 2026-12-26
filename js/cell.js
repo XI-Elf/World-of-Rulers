@@ -32,6 +32,7 @@ import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
 import { buildPanel, placeSection } from './cellbuild.js';
 import { buildingArt } from './buildingart.js';
+import { nm } from './translit.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -226,11 +227,11 @@ const when = (d, withTime) => new Date(d).toLocaleString(locale(), withTime ? { 
 
 function settlementSection(world, s, x, y) {
   const here = x === s.x && y === s.y;
-  return `<section class="settlement"><h2><a href="/settlement/${s.id}">${esc(s.name)}</a> <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
-    <p>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</p>
-    ${(s.twins ?? []).map((tw) => `<p class="twin twin-${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}">${t(`settle.twin.${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}`, { name: `<a href="${fieldPath(tw.x, tw.y)}">${esc(tw.name)}</a>`, house: esc(tw.house) })}</p>`).join('')}
-    <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div>
-    <figcaption>${esc(t('settle.map', { name: s.name }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
+  return `<section class="settlement"><h2><a href="/settlement/${s.id}">${esc(nm(s.name))}</a> <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
+    <p>${t('settle.lord', { name: esc(nm(s.lord)), house: esc(nm(s.house)) })}</p>
+    ${(s.twins ?? []).map((tw) => `<p class="twin twin-${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}">${t(`settle.twin.${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}`, { name: `<a href="${fieldPath(tw.x, tw.y)}">${esc(nm(tw.name))}</a>`, house: esc(nm(tw.house)) })}</p>`).join('')}
+    <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: nm(s.name) }))}"></div>
+    <figcaption>${esc(t('settle.map', { name: nm(s.name) }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
     <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${INFLUENCE_ON ? `${t('settle.influence', { r: influenceOf(s) })}<br>` : ''}${t('settle.founded', { date: when(s.founded_at) })}</div>
     ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
 }
@@ -252,7 +253,7 @@ function forecastBlock(world, x, y) {
   return `<div class="box forecast"><b>${t('forecast.h')}</b>
     <p>${t('forecast.land', { n: fmt(f.land), cells: plural(f.land, 'pl.hex'), area: fmt(f.land * HEX_AREA_QING, 2) })}</p>
     <dl>${FORECAST_KINDS.filter((k) => f.kinds[k][1]).map((k) => `<dt>${t(`forecast.${k}`)}</dt><dd>${range(f.kinds[k])}</dd>`).join('')}</dl>
-    <p>${t('forecast.near')}: ${f.near.length ? f.near.map((n) => `<a href="/settlement/${n.id}">${esc(n.name)}</a> (${t('forecast.near.d', { d: fmt(Math.floor(n.d)) })})`).join(', ') : t('forecast.near.none')}.</p>
+    <p>${t('forecast.near')}: ${f.near.length ? f.near.map((n) => `<a href="/settlement/${n.id}">${esc(nm(n.name))}</a> (${t('forecast.near.d', { d: fmt(Math.floor(n.d)) })})`).join(', ') : t('forecast.near.none')}.</p>
     <p class="dim">${t('forecast.note')}</p></div>`;
 }
 
@@ -269,15 +270,15 @@ function foundSection(world, x, y, a) {
   if (world.forecast === null) return `${head}<p class="desc">${settleText('no_room')}</p>${have}</section>`;
   // действия на клетке — только там, где стоит пешка (автор, 24.12.2026): лорд должен стоять здесь
   const lord = world.pawnsLoaded ? myLord() : null;
-  if (!no && lord && (lord.walk || lord.x !== x || lord.y !== y)) return `${head}<p class="desc">${t('settle.away', { name: esc(lord.name) })}</p>${have}${seen}</section>`;
+  if (!no && lord && (lord.walk || lord.x !== x || lord.y !== y)) return `${head}<p class="desc">${t('settle.away', { name: esc(nm(lord.name)) })}</p>${have}${seen}</section>`;
   if (no) {
-    const text = no.code === 'near' ? t('settle.near', { name: esc(no.name), d: fmt(Math.floor(no.d * 10) / 10, 1) })
+    const text = no.code === 'near' ? t('settle.near', { name: esc(nm(no.name)), d: fmt(Math.floor(no.d * 10) / 10, 1) })
       : settleText(no.code) + (no.code === 'wait' ? ` ${t('settle.next', { time: when(no.at, true) })}` : '');
     return `${head}<p class="desc">${text}</p>${have}${seen}</section>`;
   }
   return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}${seen}
     <form id="found" autocomplete="off">${me.first_name
-    ? `<p class="first-name">${t('settle.firstName', { name: `<b>${esc(me.first_name)}</b>` })}</p>` // первый домен: «дом + stead», не вводится
+    ? `<p class="first-name">${t('settle.firstName', { name: `<b>${esc(nm(me.first_name))}</b>` })}</p>` // первый домен: «дом + stead», не вводится
     : `<label for="found-name">${t('settle.name')}</label>
     <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">`}
     <button class="btn">${t('settle.btn')}</button><p class="neg" id="found-err" role="alert"></p></form></section>`;
@@ -374,9 +375,9 @@ if (cell) {
   // Действия на клетке доступны, только если выбранная пешка стоит здесь.
   const f3 = (v) => v.toFixed(3);
   const hexPts = (k = 1) => Array.from({ length: 6 }, (_, i) => { const an = -Math.PI / 2 + (i * Math.PI) / 3; return `${f3(Math.cos(an) * SLOT_R * k)},${f3(Math.sin(an) * SLOT_R * k)}`; }).join(' ');
-  const pawnArt = (p) => lordMiniature(p.look, p.sex, { label: t('pawn.aria', { name: p.name, house: p.house }) })
+  const pawnArt = (p) => lordMiniature(p.look, p.sex, { label: t('pawn.aria', { name: nm(p.name), house: nm(p.house) }) })
     .replace('<svg ', `<svg x="-0.5" y="${f3(-SLOT_R)}" width="1" height="${f3(2 * SLOT_R)}" `)
-    || `<polygon points="${hexPts(0.96)}" fill="#4d4a40" stroke="#c9a55c" stroke-width=".04"/><text class="pawn-letter" y=".12">${esc((p.name || '?')[0])}</text>`;
+    || `<polygon points="${hexPts(0.96)}" fill="#4d4a40" stroke="#c9a55c" stroke-width=".04"/><text class="pawn-letter" y=".12">${esc((nm(p.name) || '?')[0])}</text>`;
   const isWater = () => terrain === 'outside' || !!a?.water;
   let busy = false, actMsg = '';
   let drag = null; // своя пешка в руке: пока её тащат, слой не перерисовывается, иначе она выпадет
@@ -388,12 +389,12 @@ if (cell) {
     // выбранная — последней, поверх соседних
     layer.innerHTML = layoutOnField(pawnsAt(x, y)).sort((u, v) => (u.pawn.id === sel) - (v.pawn.id === sel)).map(({ pawn: p, x: px, y: py }) => {
       const on = p.mine && p.id === sel;
-      const who = t('pawn.aria', { name: esc(p.name), house: esc(p.house) }) + (p.mine ? ` (${t('pawn.yours')})` : '');
+      const who = t('pawn.aria', { name: esc(nm(p.name)), house: esc(nm(p.house)) }) + (p.mine ? ` (${t('pawn.yours')})` : '');
       return `<g class="pawn${p.mine ? ' mine' : ''}${on ? ' sel' : ''}" data-pawn="${p.id}" transform="translate(${f3(px)} ${f3(py)})"><title>${who}</title>`
         + (on ? `<polygon class="pawn-halo" points="${hexPts(1.08)}"/>` : '')
         + pawnArt(p) + (on ? `<polygon class="pawn-ring" points="${hexPts(1.0)}"/>` : '')
         // подпись имени внизу пешки, внутри её гекса (не на рамке), как на карточках персонажей в образце автора (Lands of Lords)
-        + `<text class="pawn-name" y="${f3(SLOT_R * 0.5)}">${esc(p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name)}</text>`
+        + `<text class="pawn-name" y="${f3(SLOT_R * 0.5)}">${esc(nm(p.name).length > 12 ? nm(p.name).slice(0, 11) + '…' : nm(p.name))}</text>`
         + `<polygon class="pawn-hit" points="${hexPts(1)}"/></g>`;
     }).join('');
   }
@@ -406,8 +407,8 @@ if (cell) {
       const at = whereIs(p);
       const where = !at ? t('pawn.off') : at.walking ? t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) }) : p.x === x && p.y === y ? t('pawn.here') : t('pawn.at', { code: formatCode(p.x, p.y) });
       const mini = lordMiniature(p.look, p.sex) || '';
-      return `<button type="button" class="unit${p.id === sel ? ' sel' : ''}" data-unit="${p.id}" aria-pressed="${p.id === sel}" title="${esc(t(p.id === sel ? 'pawn.unpick' : 'pawn.pick', { name: p.name }))}">
-        <span class="unit-mini">${mini}</span><span class="unit-txt"><b>${esc(p.name)}</b><span class="dim unit-where">${esc(where)}</span></span></button>`;
+      return `<button type="button" class="unit${p.id === sel ? ' sel' : ''}" data-unit="${p.id}" aria-pressed="${p.id === sel}" title="${esc(t(p.id === sel ? 'pawn.unpick' : 'pawn.pick', { name: nm(p.name) }))}">
+        <span class="unit-mini">${mini}</span><span class="unit-txt"><b>${esc(nm(p.name))}</b><span class="dim unit-where">${esc(where)}</span></span></button>`;
     }).join('');
     box.innerHTML = `<h2>${t('pawn.chars.h')}</h2>${rows || `<p class="dim">${t(st.error && !st.loaded ? 'pawn.chars.offline' : st.loaded ? 'pawn.chars.none' : 'pawn.chars.load')}</p>`}`;
   }
@@ -416,7 +417,7 @@ if (cell) {
   const link = (c) => `<a href="${fieldPath(c.x, c.y)}">${formatCode(c.x, c.y)}</a>`;
   const moveCard = (p, sec, button, to = '') => `<div class="move-card" data-move="${p.id}">
     <div class="move-top"><b><a href="${encUrl('move')}">${t('pawn.move.h')}</a> <a class="move-help" href="${encUrl('move')}" title="${t('pawn.move.help')}" aria-label="${t('pawn.move.help')}">?</a>${to ? ` <span class="dim">${to}</span>` : ''}</b>
-      <span class="move-face" title="${esc(p.name)}">${lordMiniature(p.look, p.sex) || ''}</span></div>
+      <span class="move-face" title="${esc(nm(p.name))}">${lordMiniature(p.look, p.sex) || ''}</span></div>
     <svg class="move-arrow" viewBox="0 0 100 80" aria-hidden="true"><path d="M4 78C14 44 34 26 62 22L58 6 96 26 72 56 67 40C42 42 22 54 4 78Z"/></svg>
     ${button}
     <div class="move-foot"><i class="move-fill" style="width:${f3(100 * walked(p))}%"></i><span title="${t('pawn.move.time')}" data-left>${duration(sec)}</span><span title="${t('pawn.move.arrival')}" data-at>${arrival(sec)}</span></div></div>`;
@@ -451,7 +452,7 @@ if (cell) {
   // всё, кроме «Различных действий»: на гексе, где стоит выбранный, — что здесь можно: основать поселение, а в своём домене — строить
   let razeAsk = false; // «Снести» нажато один раз
   function tabPanel(p, at, standsHere) {
-    const name = esc(p.name), dom = ownerOf(world.settlements, x, y);
+    const name = esc(nm(p.name)), dom = ownerOf(world.settlements, x, y);
     const text = !at ? t('acts.off', { name }) : at.walking ? t('acts.walks', { name }) : !standsHere ? t('acts.away', { name })
       : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy })
       : actTab === 'build' && $('found') ? `${t('acts.found')}<br><button type="button" class="btn pawn-go" id="to-found">${t('acts.found.btn')}</button>` : t(`acts.${actTab}.none`);
@@ -482,17 +483,17 @@ if (cell) {
     findRoad(p);
     // идущие сюда — и выбранный, куда бы ни шёл, — над вкладками действий
     going.innerHTML = pawnsState().mine.filter((q) => q.walk && (q === p || (q.x === x && q.y === y))).map((q) => moveCard(q, whereIs(q).left,
-      `<button type="button" class="btn move-stop" data-stop="${q.id}" title="${esc(t('pawn.move.stop.t', { name: q.name }))}"${busy ? ' disabled' : ''}>${t('pawn.move.stop')}</button>`,
+      `<button type="button" class="btn move-stop" data-stop="${q.id}" title="${esc(t('pawn.move.stop.t', { name: nm(q.name) }))}"${busy ? ' disabled' : ''}>${t('pawn.move.stop')}</button>`,
       q.x === x && q.y === y ? '' : t('pawn.move.to', { code: link(q) }))).join('');
     panel.classList.remove('has-move');
     const err = actMsg ? `<p class="neg" role="alert">${esc(actMsg)}</p>` : '';
     if (!p) { // на телефоне список персонажей скрыт за вкладкой, поэтому выбрать можно и здесь
-      const pick = pawnsState().mine.filter((q) => !q.walk).map((q) => `<button type="button" class="act-pick" data-pick="${q.id}" title="${esc(t('pawn.pick', { name: q.name }))}">${lordMiniature(q.look, q.sex) || ''}<b>${esc(q.name)}</b></button>`).join('');
+      const pick = pawnsState().mine.filter((q) => !q.walk).map((q) => `<button type="button" class="act-pick" data-pick="${q.id}" title="${esc(t('pawn.pick', { name: nm(q.name) }))}">${lordMiniature(q.look, q.sex) || ''}<b>${esc(nm(q.name))}</b></button>`).join('');
       panel.innerHTML = t('act.none') + (pick && `<div class="act-picks">${pick}</div>`) + err;
       return;
     }
     if (actTab !== 'misc') { panel.innerHTML = tabPanel(p, at, standsHere) + err; return; }
-    const name = esc(p.name);
+    const name = esc(nm(p.name));
     let html;
     if (standsHere) html = `${t('pawn.act.here', { name })} ${t('pawn.act.drag')}`;
     else if (at?.walking) html = t('pawn.act.walks', { name, code: link(p) });

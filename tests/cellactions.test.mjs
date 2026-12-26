@@ -34,8 +34,8 @@ test('журнал: события, пустой, недоступный; име
   setLang('ru');
   const at = '2026-12-25T07:06:13Z';
   const html = logHtml([{ at, kind: 'arrive', lord: 7, name: 'Ada<b>' }, { at, kind: 'found', lord: 7, name: 'Ada', settlement: 3, title: 'Reedstead' }, { at, kind: 'later', lord: 1, name: 'X' }]);
-  assert.match(html, /Прибытие: <a href="\/lord\/7">Ada&lt;b&gt;<\/a>\./);
-  assert.match(html, /Основано поселение <a href="\/settlement\/3">Reedstead<\/a>/);
+  assert.match(html, /Прибытие: <a href="\/lord\/7">Ада&lt;б&gt;<\/a>\./); // имя на русском сайте — кириллицей (js/translit.js)
+  assert.match(html, /Основано поселение <a href="\/settlement\/3">Ридстед<\/a>/);
   assert.equal(html.match(/<li>/g).length, 2, 'неизвестный вид события пропускается');
   assert.match(logHtml([]), /ничего не произошло/);
   assert.match(logHtml('away'), /пока на нём стоит ваш персонаж/);

@@ -19,6 +19,7 @@ import { economyPage } from './economypage.js';
 import { LATIN_NAME_RE, nameBanned, cleanName } from './namerule.js';
 import './settlestrings.js'; // settle.level.*, settle.map
 import './settlementstrings.js';
+import { nm } from './translit.js';
 
 /** Разделы страницы: адрес → ключ. */
 export const VIEWS = ['overview', 'residents', 'buildings', 'buildings/land', 'buildings/new', 'resources', 'resources/short', 'resources/market', 'finances', 'edit'];
@@ -62,28 +63,28 @@ function navBar() {
   return `<nav class="stl-nav" aria-label="${esc(t('stl.nav.aria'))}">${items.map(([v, ico]) => `<a href="${settlementPath(s.id, v)}"${cur === v ? ' aria-current="page"' : ''}><span class="ico" aria-hidden="true">${ico}</span><span>${t(`stl.nav.${v}`)}</span></a>`).join('')}</nav>`;
 }
 function crumbs() {
-  const head = `<a href="${settlementPath(s.id)}">${esc(levelName())} ${esc(s.name)}</a>`;
-  if (route.view === 'overview') return `<p class="stl-crumbs">${esc(levelName())} ${esc(s.name)}</p>`;
+  const head = `<a href="${settlementPath(s.id)}">${esc(levelName())} ${esc(nm(s.name))}</a>`;
+  if (route.view === 'overview') return `<p class="stl-crumbs">${esc(levelName())} ${esc(nm(s.name))}</p>`;
   const tail = route.view === 'edit' ? t('stl.edit.h') : t(`stl.nav.${route.view.split('/')[0]}`);
   return `<p class="stl-crumbs">${head} <span aria-hidden="true">→</span> ${esc(tail)}</p>`;
 }
 function header() {
-  return `<header class="stl-head">${shield()}<div><h1>${esc(levelName())} ${esc(s.name)}</h1>${s.motto ? `<p class="stl-motto">«${esc(s.motto)}»</p>` : ''}</div></header>`;
+  return `<header class="stl-head">${shield()}<div><h1>${esc(levelName())} ${esc(nm(s.name))}</h1>${s.motto ? `<p class="stl-motto">«${esc(s.motto)}»</p>` : ''}</div></header>`;
 }
 const row = (label, items) => `<section class="stl-row"><h3>${label}</h3><div class="stl-tiles">${items || '<p class="stl-note">—</p>'}</div></section>`;
-const lordTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'residents')}">${portrait('stl-face')}<b>${esc(s.lord)}</b><small>${t('stl.head')}</small></a>`;
+const lordTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'residents')}">${portrait('stl-face')}<b>${esc(nm(s.lord))}</b><small>${t('stl.head')}</small></a>`;
 const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buildings')}"><span class="stl-swatch square" aria-hidden="true"></span><b>${eco.square()}</b><small>1</small></a>`;
 
 function overview() {
   return `<article class="stl-card stl-overview">
     ${shield(true)}<p class="stl-arms dim">${t('stl.arms')}</p>
-    <h1>${esc(levelName())} ${esc(s.name)}</h1>
+    <h1>${esc(levelName())} ${esc(nm(s.name))}</h1>
     ${s.motto ? `<p class="stl-motto">«${esc(s.motto)}»</p>` : ''}
     <p class="stl-founded">${t('stl.founded', { date: when(s.founded_at) })}</p>
     <dl class="stl-facts">
       <dt>${t('stl.area')}</dt><dd>${(() => { const y2 = Math.round(sqYinOf(s.land)); return t('stl.area.value', { n: fmt(y2), yin: plural(y2, 'pl.sqyin'), qing: fmt(qingOf(s.land), 2) }); })()}</dd>
       <dt>${t('stl.population')}</dt><dd>${eco.people() ?? '…'}</dd>
-      <dt>${t('stl.people')}</dt><dd>${esc(s.lord)}, ${esc(s.house)}: ${t('stl.head').toLowerCase()}</dd>
+      <dt>${t('stl.people')}</dt><dd>${esc(nm(s.lord))}, ${esc(nm(s.house))}: ${t('stl.head').toLowerCase()}</dd>
     </dl></article>
     <p class="stl-links"><a href="/map?at=${formatCode(s.x, s.y)}">${t('stl.find')}</a>${s.mine ? ` · <a href="${settlementPath(s.id, 'edit')}">${t('stl.edit')}</a>` : ''}</p>
     ${row(t('stl.members'), lordTile())}
@@ -149,18 +150,18 @@ function edit() {
 function side() {
   const n = (v) => `<b>${v}</b>`;
   return `<aside class="stl-side">
-    <div class="stl-side-head">${shield()}<div><b>${esc(levelName())} ${esc(s.name)}</b><small>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</small></div></div>
+    <div class="stl-side-head">${shield()}<div><b>${esc(levelName())} ${esc(nm(s.name))}</b><small>${t('settle.lord', { name: esc(nm(s.lord)), house: esc(nm(s.house)) })}</small></div></div>
     <dl class="stl-sum">
       <dt><a href="${settlementPath(s.id, 'finances')}">${t('stl.sum.finances')}</a></dt><dd>${n(eco.cash() ?? '—')}</dd>
       <dt><a href="${settlementPath(s.id, 'residents')}">${t('stl.sum.residents')}</a></dt><dd>${n(eco.people() ?? '—')}</dd>
       <dt><a href="${settlementPath(s.id, 'buildings')}">${t('stl.sum.buildings')}</a></dt><dd>${n(eco.ready ? fmt(1 + eco.count()) : '—')}</dd>
       <dt><a href="${settlementPath(s.id, 'resources')}">${t('stl.sum.resources')}</a></dt><dd>${n(eco.kinds() ?? '—')}</dd>
     </dl>
-    <figure class="stl-domain"><div id="stl-topo" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div><figcaption>${esc(t('settle.map', { name: s.name }))}</figcaption></figure>
+    <figure class="stl-domain"><div id="stl-topo" role="img" aria-label="${esc(t('settle.map', { name: nm(s.name) }))}"></div><figcaption>${esc(t('settle.map', { name: nm(s.name) }))}</figcaption></figure>
   </aside>`;
 }
 function lordCard() {
-  return `<aside class="stl-lord">${portrait('stl-portrait')}<b>${esc(s.lord)}</b><small>${t('stl.head')} ${esc(s.name)}</small></aside>`;
+  return `<aside class="stl-lord">${portrait('stl-portrait')}<b>${esc(nm(s.lord))}</b><small>${t('stl.head')} ${esc(nm(s.name))}</small></aside>`;
 }
 
 const VIEW_HTML = { overview, residents, buildings, 'buildings/land': buildings, 'buildings/new': buildings, resources, 'resources/short': resources, 'resources/market': resources, finances, edit };

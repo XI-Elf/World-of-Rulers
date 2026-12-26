@@ -14,6 +14,7 @@ import './encsections.js'; // подпись «Карта» для кнопки 
 import './settlestrings.js';
 import './mailstrings.js';
 import { t, locale, plural, initPage, onLangChange } from './i18n.js';
+import { nm } from './translit.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки, таймер и язык.
@@ -34,14 +35,14 @@ const link = (c, text = formatCode(c.x, c.y)) => `<a href="${fieldPath(c.x, c.y)
 const place = (at) => (!at ? t('unit.off') : at.walking ? t('unit.goes', { to: link(at.to), time: duration(at.left) }) : t('unit.at', { at: link(at) }));
 const mapHref = (at) => (at ? `/map?at=${formatCode(at.x, at.y)}` : '/map');
 const find = (at) => `<a href="${mapHref(at)}" data-find>${t('unit.find')}</a>`;
-const head = () => `<h1 class="ld-name">${esc(lord.name)}</h1><p class="ld-house">${esc(t('unit.house', { house: lord.house }))}</p>`;
+const head = () => `<h1 class="ld-name">${esc(nm(lord.name))}</h1><p class="ld-house">${esc(t('unit.house', { house: nm(lord.house) }))}</p>`;
 
 function infoPage(at) {
   const own = !other || lord.mine, held = lord.settlements ?? [];
-  const lands = held.map((s) => `<li>${link(s, s.name)} <span class="dim">${t(`settle.level.${s.level}`).toLowerCase()}, ${fmt(s.land)} ${plural(s.land, 'pl.cell')}</span></li>`).join('');
-  const log = [[lord.created_at, t(`unit.log.born.${lord.sex}`, { name: esc(lord.name) })],
-    ...held.filter((s) => s.founder).map((s) => [s.founded_at, t(`unit.log.found.${lord.sex}`, { name: esc(lord.name), place: link(s, s.name) })])].reverse();
-  return `<div class="ld-info"><div class="ld-frame">${portraitOf(lord, t('unit.find1', { name: lord.name }))}</div>
+  const lands = held.map((s) => `<li>${link(s, nm(s.name))} <span class="dim">${t(`settle.level.${s.level}`).toLowerCase()}, ${fmt(s.land)} ${plural(s.land, 'pl.cell')}</span></li>`).join('');
+  const log = [[lord.created_at, t(`unit.log.born.${lord.sex}`, { name: esc(nm(lord.name)) })],
+    ...held.filter((s) => s.founder).map((s) => [s.founded_at, t(`unit.log.found.${lord.sex}`, { name: esc(nm(lord.name)), place: link(s, nm(s.name)) })])].reverse();
+  return `<div class="ld-info"><div class="ld-frame">${portraitOf(lord, t('unit.find1', { name: nm(lord.name) }))}</div>
     <section class="ld-card ld-main">${head()}<p>${t(`unit.born.${lord.sex}`, { date: date(lord.created_at) })}</p>${own ? `<p id="place">${place(at)}</p>
       <nav class="ld-links">${find(at)}<a href="/lord/unit">${t('unit.manage')}</a></nav>` : account.session ? `<nav class="ld-links"><a href="/mail#new=${lord.id}">${t('mail.write.to')}</a></nav>` : ''}</section></div>
     ${own && portraits.length > 1 ? portraitsHtml() : ''}
@@ -81,11 +82,11 @@ const PANELS = {
 function unitPage(at) {
   const open = unitTab(location.hash), w = weatherAt(at);
   const happy = BASE_HAPPINESS + (w?.comfort ?? 0);
-  return `<nav class="ld-crumbs"><a href="/lord">${esc(lord.name)}</a> → ${t('unit.manage')}</nav>
+  return `<nav class="ld-crumbs"><a href="/lord">${esc(nm(lord.name))}</a> → ${t('unit.manage')}</nav>
     <div class="ld-unit"><div class="ld-side">
       <section class="ld-card ld-where"><b>${at ? link(at) : t('unit.where')}</b>${w ? `<span>${w.icon} ${temp(w)} °C</span>` : ''}<p id="place">${place(at)}</p></section>
       <section><h2>${t(lord.sex === 'f' ? 'unit.lady' : 'unit.lord')}</h2><p>${t('unit.about')}</p><p class="dim">${t('unit.speed', { s: STEP_SEC })}</p></section></div>
-    <div class="ld-center"><div class="ld-portrait">${portraitOf(lord, t('unit.find1', { name: lord.name }))}</div>
+    <div class="ld-center"><div class="ld-portrait">${portraitOf(lord, t('unit.find1', { name: nm(lord.name) }))}</div>
       ${!at || w ? `<div class="ld-mood" role="img" aria-label="${t('unit.happy.sum')}: ${happy}%" title="${t('unit.happy.sum')}: ${happy}%"><span style="width:${happy}%"></span><b>${happy}%</b></div>` : ''}
       ${head()}<nav class="ld-links">${find(at)}</nav>
       <nav class="ld-tabs" aria-label="${t('unit.tabs')}">${UNIT_TABS.map(([k, icon]) => `<a href="#${k}" title="${t(`unit.t.${k}`)}" aria-label="${t(`unit.t.${k}`)}"${k === open ? ' aria-current="true"' : ''}>${icon}</a>`).join('')}</nav>
@@ -94,7 +95,7 @@ function unitPage(at) {
 
 let shown = '';
 function render() {
-  document.title = `${lord ? lord.name : t(manage ? 'unit.manage' : 'um.title')} — World of Rulers`;
+  document.title = `${lord ? nm(lord.name) : t(manage ? 'unit.manage' : 'um.title')} — World of Rulers`;
   if (!lord) { root.innerHTML = `<p class="enc-empty">${t(status)}</p>`; return; }
   const at = whereIs(lord, got);
   shown = at ? `${at.x},${at.y},${at.walking}` : '';

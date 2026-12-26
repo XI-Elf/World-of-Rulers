@@ -7,6 +7,7 @@ import { account } from './account.js';
 import { accountError } from './accountstrings.js';
 import { lordMiniature } from './lordart.js';
 import { t, plural, LANGS, getLang, locale, initPage, onLangChange } from './i18n.js';
+import { nm } from './translit.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -40,7 +41,7 @@ let shown = '';    // адрес открытой страницы, без #
 let ticket = 0;    // ответ для уже покинутой страницы не показывается
 
 const face = (x) => (x.author && x.look && lordMiniature(x.look, x.sex)) || '<span class="fo-noface"></span>';
-const who = (x) => (x.author ? `<b>${esc(x.author)}</b> <span class="fo-house">${esc(t('forum.house', { house: x.house }))}</span>` : `<b>${t('forum.nobody')}</b>`);
+const who = (x) => (x.author ? `<b>${esc(nm(x.author))}</b> <span class="fo-house">${esc(t('forum.house', { house: nm(x.house) }))}</span>` : `<b>${t('forum.nobody')}</b>`);
 const signIn = () => `<a class="fo-btn" href="/?next=${encodeURIComponent(location.pathname + location.search)}">${t('forum.signin')}</a>`;
 
 const topicRow = (x) => `<li class="fo-row">

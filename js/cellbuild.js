@@ -4,6 +4,7 @@ import { esc, fmt } from './common.js';
 import { t } from './i18n.js';
 import { coins, buildBlock, freeLand, placeAt } from './economy.js';
 import { buildingIcon } from './buildingart.js';
+import { nm } from './translit.js';
 
 const bld = (code) => t(`eco.b.${code}`), good = (code) => t(`eco.r.${code}`), milli = (q) => coins(q * 1000, 1);
 const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
@@ -33,7 +34,7 @@ export function placeSection(cat, eco, x, y) {
  * dom — домен, lord — id выбранного персонажа, raze — игрок уже нажал «Снести» один раз, busy — ждём ответа.
  */
 export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false }) {
-  if (!dom.mine || dom.lord_id !== lord) return t('eco.hex.foreign', { name: `<a href="/settlement/${dom.id}">${esc(dom.name)}</a>` });
+  if (!dom.mine || dom.lord_id !== lord) return t('eco.hex.foreign', { name: `<a href="/settlement/${dom.id}">${esc(nm(dom.name))}</a>` });
   if (hex.state === 'load') return t('eco.loading');
   if (hex.state === 'offline' || !hex.eco?.mine || hex.eco.ground === false) return `${t('eco.offline')} <button type="button" class="btn pawn-go" data-bld="retry">${t('eco.retry')}</button>`;
   const { cat, eco } = hex, p = placeAt(cat, eco, x, y), off = busy ? ' disabled' : '';
