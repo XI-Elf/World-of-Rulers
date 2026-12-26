@@ -30,6 +30,7 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
 .st-card[hidden] { display:none; }
 .st-card h2 { margin:0 0 2px; text-align:center; color:#f3eee2; font:600 24px/1.2 Georgia, 'Times New Roman', serif; letter-spacing:0; }
 .st-form { display:flex; flex-direction:column; gap:10px; }
+.st-form [hidden] { display:none; }
 .st-form fieldset { display:flex; flex-direction:column; gap:10px; margin:0; padding:10px 12px 12px; border:1px solid rgba(255,255,255,.16); border-radius:4px; }
 .st-form legend { padding:0 6px; color:#cfc8b8; font:600 15px/1.2 Georgia, 'Times New Roman', serif; }
 .st-form label { display:flex; flex-direction:column; gap:4px; margin:0; color:#b9b2a3; font-size:13px; }

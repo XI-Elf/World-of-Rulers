@@ -1,7 +1,7 @@
 // Постройки на странице гекса: что здесь стоит и вкладка «Строительство». Разметка; данные — economy_hex и economy_catalog
 // (миграция 0016), поведение — js/cell.js. Строит и сносит только лорд поселения, стоя на гексе; решает сервер.
 import { esc, fmt } from './common.js';
-import { t } from './i18n.js';
+import { t, plural } from './i18n.js';
 import { coins, buildBlock, freeLand, placeAt } from './economy.js';
 import { buildingIcon } from './buildingart.js';
 import { nm } from './translit.js';
@@ -17,7 +17,7 @@ export const buildingGives = (b) => {
   return t('eco.makes', { n: b.workers, in: ins ? `${ins} → ` : '', out: `${good(b.out).toLowerCase()} ${milli(b.out_qty)}` });
 };
 /** Чего стоит постройка и сколько земли занимает. */
-export const buildingCosts = (cat, eco, b) => t('eco.cost', { timber: milli(b.timber), stone: milli(b.stone), labour: milli(b.labour) })
+export const buildingCosts = (cat, eco, b) => t('eco.cost', { timber: milli(b.timber), stone: milli(b.stone), labour: milli(b.labour), days: plural(b.labour / 1000, 'pl.workday') })
   + (b.land ? `; ${t('eco.takes', { n: b.cells, land: t(`eco.land.${b.land}`), free: fmt(freeLand(cat, eco, b.land)) })}` : '');
 
 const progress = (p) => (p.site == null ? '' : p.done == null ? t('eco.hex.site') : `${t('eco.hex.site')}, ${t('eco.sites.done', { n: Math.floor(100 * p.done) })}`);
