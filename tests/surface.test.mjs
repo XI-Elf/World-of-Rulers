@@ -132,3 +132,25 @@ test('глина — неоднородные пятна выходов, а не
   const holes = g.coordinates.reduce((n, p) => n + p.length - 1, 0);
   assert.ok(holes >= 5, String(holes));
 });
+
+test('быстрый поиск по полосам даёт то же, что полный перебор вершин', () => {
+  const inPolys = (polys, x, y) => {
+    let hit = false;
+    for (const poly of polys) for (const ring of poly) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  const sea = s.layers.find((l) => l.kind === 'sea'), land = s.layers.find((l) => l.layer === 'land'), relief = s.layers.filter((l) => l.layer === 'relief');
+  // точки — псевдослучайные и ровно на вершинах контура (граничный случай сравнения по y)
+  const pts = Array.from({ length: 250 }, (_, i) => [(i * 2654.435) % 5800, (i * 911.37) % 2065]);
+  const coast = land.polys.flat().reduce((a, b) => (b.length > a.length ? b : a));
+  for (let i = 0; i < 50; i++) pts.push([1500 + i * 40, coast[i * 7][1]]);
+  for (const [x, y] of pts) {
+    const a = s.at(x, y), min = Math.max(0, ...relief.filter((l) => inPolys(l.polys, x, y)).map((l) => l.min_yin));
+    if (a.water !== 'lake') assert.equal(a.water === 'sea', inPolys(sea.polys, x, y), `море ${x},${y}`);
+    if (a.elevation) assert.equal(a.elevation[0], min, `высота ${x},${y}`);
+    if (a.surface) assert.ok(inPolys(land.polys, x, y), `суша ${x},${y}`);
+  }
+});

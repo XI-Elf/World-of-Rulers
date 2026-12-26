@@ -41,7 +41,7 @@ if (shown) document.title = t('title.map'); // боковой панели св�
 
 const view = new MapView($('map'), { grid, surface: sfc, objects, relief: '/data/relief.png' });
 window.__view = view; // для замеров производительности
-loadTrees().then((l) => { if (l) view.invalidate(true); }); // слой лесов (js/trees.js)
+loadTrees().then((l) => { if (l && view.relief) view.invalidate(true); }); // слой лесов на 2D-карте (js/trees.js)
 // домены и названия поселений; после возвращения на вкладку — свежие
 // «Мои владения»: при первом открытии карты (без ?at и пока игрок сам не двигал карту) — к своему
 // домену; кнопка ⌂ ведёт к своим поселениям по очереди. Нет поселений — кнопки нет, карта как была.
@@ -200,7 +200,9 @@ else startView();
 
 // новый ландшафт (WebGL): строится в фоне, до готовности — прежняя карта
 startTerrain(view, world).then((t) => {
-  if (!t) { startTreeCells(view, world); return; } // 2D-карта: гексы для деревьев всё равно строим в фоне
+  // /map?speed — замер скорости карты на этом устройстве (js/speedtest.js)
+  if (shown && new URLSearchParams(location.search).has('speed')) import('./speedtest.js').then((m) => m.speedTest(view, t));
+  if (!t) { view.loadGround(); startTreeCells(view, world); return; } // 2D-карта: гексы для деревьев всё равно строим в фоне
   // для проверок из консоли разработчика: данные гексов, сохранение изменений
   window.__world = { store: t.store, updater: t.updater, gl: t.gl, buildMs: t.buildMs, readyMs: t.readyMs };
 });
