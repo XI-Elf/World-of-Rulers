@@ -11,6 +11,7 @@ import { cellsOf, contour, ownerOf, whyNot } from '../js/settlements.js';
 import { isoline, intervalFor, clipFeatures } from '../js/topomap.js';
 import { SETTLE_STRINGS } from '../js/settlestrings.js';
 import { createAccount } from '../js/account.js';
+import { migration } from './sqlfile.mjs';
 
 const read = (f) => readFileSync(new URL(`../data/${f}`, import.meta.url));
 const sfc = JSON.parse(read('surface.geojson'));
@@ -130,7 +131,7 @@ test('подсказка на странице клетки: почему осн
 test('тексты поселений есть на трёх языках, у каждого кода сервера есть текст', () => {
   const keys = Object.keys(SETTLE_STRINGS.en).sort();
   for (const l of ['uk', 'ru']) assert.deepEqual(Object.keys(SETTLE_STRINGS[l]).sort(), keys);
-  const sql = readFileSync(new URL('../supabase/migrations/0006_settlements.sql', import.meta.url), 'utf8');
+  const sql = migration('0006_settlements');
   for (const [, code] of sql.matchAll(/settle_fail\('(\w+)'\)/g)) if (code !== 'rate') assert.ok(`settle.err.${code}` in SETTLE_STRINGS.en, code);
 });
 

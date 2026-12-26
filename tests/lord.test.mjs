@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { FACES, OUTFITS, LOOK_RE, rollLook, decodeLook, encodeLook } from '../js/lordlook.js';
 import { lordPortrait, lordMiniature } from '../js/lordart.js';
 import { SLOT_R, fieldSlots, FIELD_W } from '../js/fieldslots.js';
+import { migration } from './sqlfile.mjs';
 
 const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 const allCodes = () => Array.from({ length: FACES * OUTFITS }, (_, i) => encodeLook({ face: i % FACES, outfit: Math.floor(i / FACES) }));
@@ -62,6 +63,6 @@ test('миниатюра — гекс в 7 раз меньше внутренн�
 });
 
 test('сервер проверяет код тем же правилом, что и сайт', () => {
-  for (const f of ['../supabase/functions/_shared/http.ts', '../supabase/migrations/0003_character_look.sql'])
-    assert.ok(readFileSync(new URL(f, import.meta.url), 'utf8').includes(LOOK_RE.source), f);
+  const server = readFileSync(new URL('../supabase/functions/_shared/http.ts', import.meta.url), 'utf8');
+  for (const [f, text] of [['http.ts', server], ['0003_character_look', migration('0003_character_look')]]) assert.ok(text.includes(LOOK_RE.source), f);
 });
