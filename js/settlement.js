@@ -8,7 +8,6 @@ import { accountError } from './accountstrings.js';
 import { fieldPath, formatCode } from './coords.js';
 import { lordPortrait } from './lordart.js';
 import { drawTopo } from './topomap.js';
-import { watchPawns, onSelect, pawnsState, pawnDots } from './pawns.js';
 import { loadTrees, TREES, STAGES, tr as trl, stageUrl } from './trees.js';
 import { domainObjects, sqYinOf, qingOf } from './domainobjects.js';
 import { RESOURCE_NAMES } from './surface.js';
@@ -182,12 +181,10 @@ let worldP = null;
 const world = () => (worldP ??= Promise.all([loadWorld(), loadTrees()]).then(([w]) => w));
 function showTopo() {
   const c = store();
-  c.topo ??= world().then((w) => drawTopo(w.sfc, s, { x: s.x, y: s.y }, 480));
-  c.topo.then(({ canvas, pawns, places }) => { places(eco?.eco?.places ?? []); pawns(pawnDots()); const box = $('stl-topo'); if (box && s) box.replaceChildren(canvas); })
+  c.topo ??= world().then((w) => drawTopo(w.sfc, s, 480));
+  c.topo.then(({ canvas }) => { const box = $('stl-topo'); if (box && s) box.replaceChildren(canvas); })
     .catch(() => $('stl-topo')?.closest('figure')?.remove()); // без высот — без миникарты
 }
-// пешки точками на миникарте домена (автор, 25.12.2026)
-const drawPawnDots = () => { store().topo?.then(({ pawns }) => pawns(pawnDots())).catch(() => { /* миникарты нет — точек тоже */ }); };
 function countObjects() {
   const c = store(), id = route.id;
   c.counting ??= world().then((w) => { c.objects = domainObjects(w.sfc, s); }).catch(() => { c.objects = { trees: [], deposits: [], treeTotal: 0, forestCells: 0, landCells: s.land }; });
@@ -243,12 +240,6 @@ root.addEventListener('submit', async (e) => {
 });
 
 onLangChange(render, signal);
-if (route) {
-  watchPawns(drawPawnDots, signal);
-  onSelect(drawPawnDots, signal);
-  const ticking = setInterval(() => { if (document.visibilityState !== 'hidden' && pawnsState().mine.some((p) => p.walk)) drawPawnDots(); }, 500);
-  signal?.addEventListener('abort', () => clearInterval(ticking), { once: true });
-}
 
 if (!route) { failed = t('stl.notFound'); render(); return; }
 render();

@@ -153,7 +153,7 @@ function drawMini(world, x, y, w) {
   $('mini-weather').title = w.name;
 }
 
-// Пешки точками на обеих миникартах (автор, 25.12.2026): вид — как на общей карте, выбранная с синим кольцом.
+// Пешки точками на миникарте клетки (автор, 25.12.2026; карта домена — без значков, 26.12.2026): вид — как на общей карте, выбранная с синим кольцом.
 // Обновляется отдельно от самих карт: по таймеру, пока кто-то из своих идёт, и после каждого хода.
 function drawPawnDots(world, x, y) {
   const dots = pawnDots(), c0 = hexCenter(x, y), g = document.getElementById('mini-pawns');
@@ -161,7 +161,6 @@ function drawPawnDots(world, x, y) {
     const html = dots.filter((p) => Math.hypot(p.X - c0.X, p.Y - c0.Y) < 2.6).map((p) => `<g class="mini-pawn${p.sel ? ' sel' : ''}" transform="translate(${(p.X - c0.X).toFixed(3)} ${(c0.Y - p.Y).toFixed(3)})">${p.sel ? '<circle class="halo" r=".17"/>' : ''}<circle class="dot" r=".085"/></g>`).join('');
     if (g.drawn !== html) { g.innerHTML = html; g.drawn = html; } // без лишних перерисовок
   }
-  world.topo?.then(({ pawns }) => pawns(pawnDots())).catch(() => { /* миникарты нет — точек тоже */ });
 }
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
@@ -212,10 +211,9 @@ function fieldSquare(x, y) {
 }
 
 // Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
-function showDomainMap(world, s, x, y) {
-  world.topo ??= drawTopo(world.sfc, s, { x, y });
-  world.topo.then(({ canvas, every, pawns, places }) => {
-    places(world.hex.eco?.places ?? []); pawns(pawnDots());
+function showDomainMap(world, s) {
+  world.topo ??= drawTopo(world.sfc, s);
+  world.topo.then(({ canvas, every }) => {
     const box = $('domain-map');
     if (!box) return;
     box.replaceChildren(canvas);
@@ -336,7 +334,7 @@ function info(world, x, y, terrain, a, w) {
     ${world.total == null ? '' : `${fmt(world.total)} ${plural(world.total, 'pl.domain')}`}</p>
     ${dom || !world.me ? '' : `<p class="dim">${t('noDomain')}</p>`}</section>`);
   $('info').innerHTML = parts.join('');
-  if (dom) showDomainMap(world, dom, x, y);
+  if (dom) showDomainMap(world, dom);
 }
 
 if (cell) {
