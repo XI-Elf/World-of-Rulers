@@ -137,16 +137,34 @@ export class MapView {
     this.pawnSel = null;    // выбранная своя пешка — синяя подсветка
     this.pawnTarget = null; // клетка, куда игрок собирается её отправить
     this.#prepare(surface, objects);
-    this.relief = new Image();
-    this.relief.onload = () => { if (!this.terrain) this.invalidate(); };
-    // текстуры подгружаются в фоне; пока их нет — сплошные цвета STYLE
-    this.tiles = {};
-    // одна перерисовка на все сразу: каждая стоит сотни миллисекунд, пока карту рисует 2D-холст
-    Promise.all(TEX_KINDS.map((k) => loadTexture(k).then((t) => { if (t) this.tiles[k] = t; }).catch(() => {}))).then(() => { if (!this.terrain) this.invalidate(); });
-    this.relief.src = relief;
+    this.tiles = {}; // рисунки поверхности; пока их нет — сплошные цвета STYLE
+    this.reliefUrl = relief;
     this.#bind();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
+  }
+
+  /**
+   * Рисунки для 2D-карты: поверхность и отмывка рельефа. Нужны, только если ландшафта WebGL не будет: пока он
+   * строится, карта — сплошными цветами. Раньше она успевала перерисоваться и с рисунками, и это
+   * останавливало телефон на секунды ради картинки, которую тут же сменял ландшафт.
+   */
+  loadGround() {
+    if (this.relief) return;
+    this.relief = new Image();
+    this.relief.onload = () => { if (!this.terrain) this.invalidate(); };
+    this.relief.src = this.reliefUrl;
+    this.#loadTiles(TEX_KINDS); // одна перерисовка на все сразу: каждая стоит сотни миллисекунд
+  }
+  /** Рисунки kinds, уже распакованные: иначе браузер распаковывал бы их посреди отрисовки. */
+  async #loadTiles(kinds) {
+    await Promise.all(kinds.map(async (k) => {
+      const t = await loadTexture(k).catch(() => null);
+      if (!t || this.tiles[k]) return;
+      await t.decode?.().catch(() => {});
+      this.tiles[k] = t;
+    }));
+    this.invalidate();
   }
 
   #prepare(fc, objects) {
@@ -403,6 +421,7 @@ export class MapView {
 
   setTerrain(terrain, heightAt = null, store = null) {
     this.terrain = terrain;
+    if (terrain) this.#loadTiles(ORE_TEXTURES); else this.loadGround(); // null — ландшафт отключился, дальше карта 2D
     this.heightAt = heightAt;
     this.treeStore = store; // гексы для деревьев (js/trees.js): поверхность, вода, побережье
     this.canvas.classList.toggle('over-terrain', !!terrain);
@@ -455,6 +474,17 @@ export class MapView {
       const moving = this.#step(now) || this.#inertia();
       this.#paint(moving || this.pointers.size > 0);
       if (moving || this.job) this.draw(); // перерисовка снимка идёт частями, по кадру на часть
+      else if (this.terrain?.busy) this.#finishTrees();
+    });
+  }
+
+  /** В покое снимок леса дорисовывается без перерисовки экрана: на нём ничего не меняется, пока снимок не готов. */
+  #finishTrees() {
+    if (this.workRaf) return;
+    this.workRaf = requestAnimationFrame(() => {
+      this.workRaf = 0;
+      if (this.raf || !this.terrain?.busy) return; // карту снова двигают: этим займётся обычный кадр
+      if (this.terrain.work()) this.draw(); else this.#finishTrees();
     });
   }
 
@@ -496,7 +526,7 @@ export class MapView {
       const now = performance.now();
       if (moving && this.lastPaint && now - this.lastPaint < 200) this.terrain.adapt(now - this.lastPaint);
       this.lastPaint = now;
-      this.terrain.render(cam, W, H, !(c && c.trees)); // деревья — WebGL, если их нет на снимке
+      this.terrain.render(cam, W, H, !(c && c.trees), moving); // деревья — WebGL, если их нет на снимке
       ctx.clearRect(0, 0, W, H);
     } else { ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H); }
     if (c) ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
@@ -534,11 +564,12 @@ export class MapView {
     const canvas = this.#canvasFor(w, h, this.spare);
     this.spare = null;
     this.job = { canvas, w, h, cam: { ...this.cam }, row: 0, rows: canvas.height, rate: 0, dirty: false, ms: 0, frames: 0, treesOnCanvas: false };
-    // видны ли руды — решается для всего снимка сразу: от этого зависит, рисуются ли деревья на холсте,
-    // и во всех полосах решение должно быть одно (иначе часть снимка с деревьями, часть без)
+    // руды — на свой холст: ландшафт WebGL кладёт его под деревья (GLTerrain.setOres), и деревья их заслоняют
     const main = this.cam;
+    let ores = false;
     this.cam = this.job.cam; this._vw = w; this._vh = h;
-    try { this.job.ores = this.#oresInView(); } finally { this.cam = main; this._vw = this._vh = undefined; }
+    try { ores = this.#oresInView(); } finally { this.cam = main; this._vw = this._vh = undefined; }
+    if (ores) this.job.oreCanvas = this.oreSpare = this.#canvasFor(w, h, this.oreSpare);
   }
 
   /** Есть ли на снимке руды (то же условие, что в #paintOres). */
@@ -565,6 +596,7 @@ export class MapView {
     if (j.row < j.rows) return false;
     if (this.cache && this.cache.canvas !== j.canvas) this.spare = this.cache.canvas; // для следующей перерисовки
     this.cache = { canvas: j.canvas, w: j.w, h: j.h, cam: j.cam, dirty: j.dirty, trees: j.treesOnCanvas };
+    this.terrain.setOres(j.oreCanvas, j.cam, j.w, j.h);
     this.job = null;
     this.stats = (this.stats || 0) + 1;
     this.lastRedraw = { ms: j.ms, frames: j.frames, trees: j.trees }; // для замеров (?debug)
@@ -573,18 +605,23 @@ export class MapView {
 
   /** Строки r0…r1 (пиксели холста) снимка задачи j: та же сцена, обрезанная полосой. */
   #paintStrip(j, r0, r1) {
-    const ctx = j.canvas.getContext('2d'), dpr = j.canvas.height / j.h;
-    const main = this.ctx, cam = this.cam;
-    this.ctx = ctx; this.cam = j.cam; this._vw = j.w; this._vh = j.h; this._strip = [r0 / dpr, r1 / dpr]; this._stripOres = j.ores;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.beginPath(); ctx.rect(0, r0, j.canvas.width, r1 - r0); ctx.clip();
+    const dpr = j.canvas.height / j.h, main = this.ctx, cam = this.cam;
+    this.cam = j.cam; this._vw = j.w; this._vh = j.h; this._strip = [r0 / dpr, r1 / dpr];
+    const strip = (canvas, paint) => {
+      const ctx = this.ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.beginPath(); ctx.rect(0, r0, canvas.width, r1 - r0); ctx.clip();
+      try { paint(ctx); } finally { ctx.restore(); }
+    };
     this.treeMs = 0;
-    try { this.#paintScene(); } finally {
+    try {
+      if (j.oreCanvas) strip(j.oreCanvas, (ctx) => { this.#toWorldAxes(ctx); this.#paintOres(ctx); });
+      strip(j.canvas, () => this.#paintScene());
+    } finally {
       j.trees = (j.trees || 0) + this.treeMs;
       if (this.treesOnCanvas) j.treesOnCanvas = true;
-      ctx.restore();
-      this.ctx = main; this.cam = cam; this._vw = this._vh = undefined; this._strip = null; this._stripOres = undefined;
+      this.ctx = main; this.cam = cam; this._vw = this._vh = undefined; this._strip = null;
     }
   }
 
@@ -611,16 +648,21 @@ export class MapView {
     return pats[key];
   }
 
+  /** Чистый холст и мировые координаты на нём: ось y — на север. */
+  #toWorldAxes(ctx) {
+    const { cam } = this, dpr = pixelRatio(), s = cam.s, W = this.W, H = this.H;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  }
+
   #paintScene() {
     const { ctx, cam } = this, dpr = pixelRatio(), s = cam.s;
     const W = this.W, H = this.H;
     this.patterns ||= new WeakMap(); // узоры привязаны к контексту холста
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.terrain) { // поверхность рисует WebGL; здесь — только слои поверх
-      ctx.clearRect(0, 0, W, H);
-      ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * (W / 2 - cam.x * s), dpr * (H / 2 + cam.y * s));
-      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      this.#paintOres(ctx); // поверх ландшафта WebGL
+      this.#toWorldAxes(ctx);
       { const t0 = performance.now(); this.#paintTrees(ctx); this.treeMs += performance.now() - t0; }
       this.#paintOverlays(s);
       this.#paintDomains(s);
@@ -634,6 +676,12 @@ export class MapView {
     }
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (!this.land) return;
+    if (!this.relief) { // ландшафт WebGL ещё строится: набросок без размытых краёв, рек и горизонталей — они и занимали сотни мс
+      ctx.fillStyle = STYLE.land; ctx.fill(this.land, 'evenodd');
+      for (const l of this.layers) { ctx.fillStyle = STYLE[l.kind]; ctx.fill(l.path, 'evenodd'); }
+      this.#paintDomains(s);
+      return;
+    }
     // мелководье вдоль берега — ширина в инях, поэтому одинакова при любом масштабе
     ctx.strokeStyle = 'rgba(120,180,200,.16)'; ctx.lineWidth = 40; ctx.stroke(this.land);
     ctx.strokeStyle = 'rgba(150,200,215,.22)'; ctx.lineWidth = 14; ctx.stroke(this.land);
@@ -655,7 +703,7 @@ export class MapView {
     { const t0 = performance.now(); this.#paintTrees(ctx); this.treeMs += performance.now() - t0; }
     // поверх текстур автора не кладём тонировку: высоту показывают отмывка и горизонтали
     // отмывка рельефа — одна гладкая растровая подложка на всю карту
-    if (this.relief.complete && this.relief.naturalWidth) {
+    if (this.relief?.complete && this.relief.naturalWidth) {
       const [x0, y0, x1, y1] = this.bbox;
       ctx.save();
       ctx.clip(this.land, 'evenodd');
@@ -750,11 +798,12 @@ export class MapView {
    *  деревьев, строка — стадия), сдвиг и зеркало из treeSprites. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
     this.treesOnCanvas = false;
-    // деревья рисует WebGL (js/terrain/gltrees.js); здесь — только когда видны руды (они на этом холсте,
-    // а деревья должны их заслонять) или когда картинки WebGL уже мелки для такого приближения
+    // деревья рисует WebGL (js/terrain/gltrees.js); здесь — только без него или когда на слабом устройстве
+    // его картинки мелки для такого приближения. Пока он готовится (пара секунд), деревьев нет: рисовать их
+    // холстом ради этого — остановить страницу
     const gl = this.terrain?.trees;
-    const ores = this._strip ? this._stripOres : this.oresSeen; // в полосе снимка — решение на весь снимок
-    if (gl && !ores && this.cam.s * pixelRatio() <= gl.maxScale) return;
+    if (!gl && !this.relief && !this.terrain?.treesFailed) return; // relief — признак 2D-карты (loadGround)
+    if (gl && this.cam.s * pixelRatio() <= gl.maxScale) return;
     // деревья видны на любом приближении (автор, 23.12.2026): издали — слой леса одной картинкой
     // (полгекса на пиксель, цвет породы, густота — прозрачностью), ближе — отдельные группы деревьев
     const far = gl ? 0 : 1 - smooth(TREE_SPRITE_SCALE * 0.75, TREE_SPRITE_SCALE, this.cam.s);

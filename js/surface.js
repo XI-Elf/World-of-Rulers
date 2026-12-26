@@ -20,16 +20,32 @@ function ringsOf(geom) {
   return [];
 }
 
-// чётно-нечётное правило по всем кольцам многоугольника
-function inPolys(polys, x, y) {
-  let inside = false;
+// Рёбра многоугольников слоя, разложенные по полосам высотой BAND иней: луч вдоль строки y пересекает только
+// рёбра своей полосы. Без этого каждая точка перебирала все вершины слоя (до 17 тысяч), и страница клетки на
+// телефоне стояла секундами.
+const BAND = 2;
+function indexEdges(polys, y0) {
+  const bands = [];
   for (const poly of polys) for (const ring of poly) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      if (yi === yj) continue; // горизонтальное ребро луч не пересекает
+      const from = Math.floor((Math.min(yi, yj) - y0) / BAND), to = Math.floor((Math.max(yi, yj) - y0) / BAND);
+      for (let k = from; k <= to; k++) (bands[k] ||= []).push(xi, yi, xj, yj);
     }
   }
-  return inside;
+  return bands;
+}
+
+// чётно-нечётное правило по всем кольцам многоугольников слоя
+function inside(l, x, y) {
+  const y0 = l.bbox[1], e = (l.edges ||= indexEdges(l.polys, y0))[Math.floor((y - y0) / BAND)];
+  let hit = false;
+  if (e) for (let i = 0; i < e.length; i += 4) {
+    const yi = e[i + 1], yj = e[i + 3];
+    if ((yi > y) !== (yj > y) && x < ((e[i + 2] - e[i]) * (y - yi)) / (yj - yi) + e[i]) hit = !hit;
+  }
+  return hit;
 }
 
 function distToLine(coords, x, y) {
@@ -70,7 +86,7 @@ export class Surface {
         }
         continue;
       }
-      if (!this.#hit(l, x, y) || !l.polys.length || !inPolys(l.polys, x, y)) continue;
+      if (!this.#hit(l, x, y) || !l.polys.length || !inside(l, x, y)) continue;
       if (l.layer === 'water' && l.kind !== 'river') water = l.kind;
       else if (l.layer === 'land') surface = surface || 'plain'; // суша без другого типа — равнина
       else if (l.layer === 'surface') surface = l.kind;

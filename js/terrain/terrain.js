@@ -4,9 +4,10 @@ import { GLTerrain, LAYERS, TEX_LAYERS } from './glterrain.js';
 import { buildTerrainData, restore } from './build.js';
 import { ChunkUpdater } from './chunks.js';
 import { heightAt } from './hexstore.js';
-import { loadTexture } from '../textures.js';
-import { GLTrees, loadTreeImages } from './gltrees.js';
-import { loadTrees } from '../trees.js';
+import { textureUrl } from '../textures.js';
+import { GLTrees, atlasCell } from './gltrees.js';
+import { loadPixels } from './pixels.js';
+import { loadTrees, TREE_KEYS, groupUrl } from '../trees.js';
 import { surfaceKey } from './baked.js';
 
 // surface — отпечаток поверхности: по нему фоновый поток берёт готовые поля (data/terrain.bin.gz)
@@ -59,6 +60,26 @@ if (DEBUG) {
   requestAnimationFrame(tick);
 }
 
+const pause = () => new Promise((ok) => setTimeout(ok, 0)); // дать странице ответить на касания между долгими шагами
+
+/** Деревья: картинки и снимок крон готовятся частями; карта получает их, когда всё готово. */
+async function startTrees(gl, store, coarse) {
+  const layer = await loadTrees();
+  if (!layer || gl.lost) return false;
+  const cell = atlasCell(navigator.deviceMemory <= 2); // при 2 ГБ памяти картинки деревьев вдвое мельче
+  await pause();
+  const trees = new GLTrees(gl.gl, layer, store, { cell, coarse: !!coarse });
+  await Promise.all([
+    loadPixels(TREE_KEYS.map((k) => ({ kind: 'atlas', url: groupUrl(k), size: cell })), (i, { px }) => trees.putAtlas(i, px, TREE_KEYS.length)),
+    trees.compile(),
+  ]);
+  trees.finishAtlas();
+  while (!gl.lost && !trees.work(true)) await new Promise((ok) => setTimeout(ok, 16));
+  if (gl.lost) return false;
+  gl.trees = trees;
+  return true;
+}
+
 /** Запускает ландшафт WebGL поверх карты. Возвращает {store, updater, ...} или null (осталась 2D). */
 export async function startTerrain(view, world) {
   if (new URLSearchParams(location.search).has('2d')) return null;
@@ -72,14 +93,20 @@ export async function startTerrain(view, world) {
   try {
     const t0 = performance.now();
     const coarse = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4);
-    const [imgs, data] = await Promise.all([
-      Promise.all(TEX_LAYERS.map(loadTexture)), buildData(world.grid.w, world.grid.h, surfaceKey(world.sfc)),
+    // на телефонах текстуры меньше (памяти нужно почти вдвое меньше); размер узора на карте тот же.
+    // Одинаковые картинки (породы без своих рисунков) — один слой; каждая уходит на видеокарту, как только готова
+    const urls = [...new Set(TEX_LAYERS.map(textureUrl))], size = coarse ? [768, 1152] : [1024, 1536];
+    gl.startTextures(TEX_LAYERS.map((k) => urls.indexOf(textureUrl(k))), urls.length, size);
+    const [data] = await Promise.all([
+      buildData(world.grid.w, world.grid.h, surfaceKey(world.sfc)),
+      loadPixels(urls.map((url) => ({ kind: 'ground', url, size })), (i, { px, mean }) => gl.putTexture(i, px, mean)),
+      gl.compile(),
     ]);
-    if (imgs.some((i) => !i)) throw new Error('не загрузились текстуры');
     const { store, fields } = restore(data, world.sfc);
+    await pause();
     gl.upload(store, fields);
-    // на телефонах текстуры меньше (памяти нужно почти вдвое меньше); размер узора на карте тот же
-    gl.setTextures(Object.fromEntries(TEX_LAYERS.map((k, i) => [k, imgs[i]])), coarse ? [768, 1152] : [1024, 1536]);
+    gl.finishTextures();
+    await pause();
     const err = gl.gl.getError();
     if (err) throw new Error(`WebGL ошибка ${err}`);
     const updater = new ChunkUpdater(fields);
@@ -99,12 +126,8 @@ export async function startTerrain(view, world) {
     gl.onLost = () => { view.setTerrain(null, null); canvas.remove(); };
     view.setTerrain(gl, (X, Y) => heightAt(store, X, Y), store);
     // деревья: до готовности — слой леса на 2D-холсте; при ошибке он и остаётся
-    Promise.all([loadTrees(), loadTreeImages()]).then(([layer, images]) => {
-      if (!layer || gl.lost) return;
-      gl.trees = new GLTrees(gl.gl, layer, store, images, !!coarse);
-      view.invalidate(true);
-    }).catch((e) => console.warn('Деревья WebGL не запустились, рисует 2D-холст:', e));
-    const system = { gl, store, fields, updater, buildMs: data.ms, baked: data.baked, readyMs: Math.round(performance.now() - t0) };
+    startTrees(gl, store, coarse).then((ok) => { if (ok) view.invalidate(true); }).catch((e) => { console.warn('Деревья WebGL не запустились, рисует 2D-холст:', e); gl.treesFailed = true; view.invalidate(true); });
+    const system = { gl, store, fields, updater, buildMs: data.ms, baked: data.baked, readyMs: Math.round(performance.now() - t0), readyAt: performance.now() };
     status(`ландшафт: данные ${data.ms} мс${data.baked ? ' (готовые поля)' : ''}${data.saved ? ' (высоты и свет с устройства)' : ''}, готов через ${system.readyMs} мс, ${Math.round(performance.now())} мс от открытия страницы`);
     return system;
   } catch (e) {
