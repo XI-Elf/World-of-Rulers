@@ -94,11 +94,31 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (ok) return j;
     const msg = String(j?.message || '');
     if (status === 401 || msg.includes('not signed in')) throw new AccountError('signed_out', status);
-    const forum = /^forum: (\w+)$/.exec(msg);
+    const forum = /^(?:forum|rename|edit): (\w+)$/.exec(msg);
     if (forum) throw new AccountError(forum[1], status);
+    const pawn = /^pawn: (\w+)$/.exec(msg);
+    if (pawn) throw new AccountError(`pawn_${pawn[1]}`, status);
+    const mail = /^mail: (\w+)$/.exec(msg);
+    if (mail) throw new AccountError(`mail_${mail[1]}`, status);
+    const eco = /^economy: (\w+)$/.exec(msg);
+    if (eco) throw new AccountError(`eco_${eco[1]}`, status);
     if (msg.includes('too many')) throw new AccountError('rate', status);
     if (msg.includes('unknown action') || msg.includes('bad payload')) throw new AccountError('bad_action', status);
     throw new AccountError('server', status);
+  }
+
+  async function march(body) {
+    const t = await token();
+    if (!t) throw new AccountError('signed_out');
+    const { ok, status, j } = await call('/functions/v1/march', { token: t, body });
+    if (!ok) throw new AccountError(j?.code ? `pawn_${j.code}` : 'server', status);
+  }
+
+  async function economyFn(body) {
+    const t = await token();
+    if (!t) throw new AccountError('signed_out');
+    const { ok, status, j } = await call('/functions/v1/economy', { token: t, body });
+    if (!ok) throw new AccountError(j?.code ? `eco_${j.code}` : 'server', status);
   }
 
   return {
@@ -162,6 +182,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     async touch() { const rows = await rpc('player_touch', {}, { auth: true }); return rows?.[0] ?? null; },
     /** Персонажи вошедшего игрока. */
     async myCharacters() { return (await rpc('my_characters', {}, { auth: true })) ?? []; },
+    /** Новое имя и/или дом лорда, если старые не подходят под правило имён (null — оставить); миграция 0007. */
+    async renameLord({ name = null, house = null }) { await rpc('lord_rename', { p_name: name, p_house: house }, { auth: true }); },
     async nameFree(name) { return !!(await rpc('player_name_free', { p_name: name })); },
     /** Сколько игроков в игре и сколько в сети (за последние 5 минут). */
     async stats() { const rows = await rpc('world_stats'); const r = rows?.[0] ?? {}; return { players: Number(r.players) || 0, online: Number(r.online) || 0 }; },
@@ -195,6 +217,12 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async map(near = null) { return rpc('settlements_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
       /** { lord, count, limit, next_at } — что может лорд игрока. */
       async me() { return rpc('settlement_me', {}, { auth: true }); },
+      /** Новое название своего поселения, если старое не подходит под правило имён; миграция 0007. */
+      async rename(id, name) { await rpc('settlement_rename', { p_id: id, p_name: name }, { auth: true }); },
+      /** Поселение для его страницы (миграция 0011) или null. */
+      async get(id) { return rpc('settlement_get', { p_id: id }, { auth: true }); },
+      /** Название и девиз своего поселения; ошибки — коды edit: gone, bad_name, bad_motto. */
+      async edit(id, name, motto = '') { await rpc('settlement_edit', { p_id: id, p_name: name, p_motto: motto }, { auth: true }); },
       /** Основать поселение; возвращает его номер. */
       async found(x, y, name) {
         const t = await token();
@@ -203,6 +231,65 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
         if (!ok) throw new AccountError(j?.code || 'server', status);
         return Number(j.id);
       },
+    },
+    pawns: {
+      /** { seq, next, pawns } — стоящие пешки (все или в квадрате ±r клеток), последний номер общего журнала, через сколько секунд кто-то придёт. */
+      async map(near = null) { return rpc('pawns_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
+      /** Свои персонажи: где стоит каждый (x, y, slot — null, если ещё не на карте) или куда идёт (walk: { x, y, path, sec } — дорога). */
+      async mine() { return (await rpc('my_pawns', {}, { auth: true })) ?? []; },
+      /** Переставить свою пешку на другое место slot 0…6 той же клетки (x, y). */
+      async move(id, x, y, slot) { return rpc('pawn_move', { p_character: id, p_x: x, p_y: y, p_slot: slot }, { auth: true }); },
+      /** Отменить переход: пешка встаёт на последнюю пройденную клетку суши. */
+      async stop(id) { return rpc('pawn_stop', { p_character: id }, { auth: true }); },
+      /** Журнал клетки, новое сверху: [{ at, kind: 'arrive' | 'found', lord, name, settlement, title }]; null — на ней нет своего персонажа (миграция 0014). */
+      async log(x, y) { return rpc('cell_log', { p_x: x, p_y: y }, { auth: true }); },
+      /** Первое появление на карте в клетке [x, y] (один раз). */
+      async appear(id, cell) { await march({ pawn: id, appear: cell }); },
+      /** Идти из клетки from по направлениям dirs (цифры 0–5). */
+      async march(id, from, dirs) { await march({ pawn: id, from, dirs }); },
+    },
+    /** Хозяйство поселений (миграция 0015, функция economy); ошибки — eco_<code>, тексты в economystrings.js. */
+    economy: {
+      /** Хозяйство поселения ({ open: false } — ещё не открыто); чужое — только жители, жильё и постройки. */
+      async get(id) { return rpc('economy_settlement', { p_id: id }, { auth: true }); },
+      /** Правила: товары, постройки, числа. */
+      /** То же для гекса и что на нём можно построить (миграция 0016); null — гекс ничей. */
+      async hex(x, y) { return rpc('economy_hex', { p_x: x, p_y: y }, { auth: true }); },
+      async catalog() { return rpc('economy_catalog', {}, { auth: true }); },
+      /** Рынок поселения: { goods, near, own }. */
+      async market(id) { return rpc('market_view', { p_id: id }, { auth: true }); },
+      /** Действие лорда; key — номер команды (uuid): повтор с тем же номером ничего не меняет. Возвращает хозяйство после действия. */
+      async act(id, action, args, key) { return rpc('economy_do', { p_id: id, p_action: action, p_args: args, p_command: key }, { auth: true }); },
+      /** Открыть хозяйство: сервер считает землю домена. */
+      async open(id) { await economyFn({ open: id }); },
+      /** Дорога между поселениями по направлениям dirs (цифры 0–5). */
+      async road(a, b, dirs) { await economyFn({ road: [a, b], dirs }); },
+    },
+    /** Страницы лорда (миграция 0013). */
+    lord: {
+      /** Лорд игрока: { id, name, house, sex, look, created_at, x, y, walk, settlements } или null. */
+      async me() { return rpc('lord_me', {}, { auth: true }); },
+      /** Любой лорд по номеру (открыто всем) или null; settlements — только вошедшему игроку. */
+      async page(id) { return rpc('lord_page', { p_id: id }, { auth: 'maybe' }); },
+    },
+    /** Почта между персонажами и портреты лорда (миграция 0018); ошибки — mail_<код>, тексты в mailstrings.js. */
+    mail: {
+      /** Папка 'in' (входящие) или 'out' (отправленные), новые сверху, по 30. */
+      async box(box = 'in', page = 1) { return (await rpc('mail_box', { p_box: box, p_page: page }, { auth: true })) ?? []; },
+      async unread() { return Number(await rpc('mail_unread', {}, { auth: true })) || 0; },
+      /** Письмо с текстом (входящее при этом становится прочитанным) или null. */
+      async get(id) { return rpc('mail_get', { p_id: id }, { auth: true }); },
+      async send(to, subject, body) { return Number(await rpc('mail_send', { p_to: to, p_subject: subject, p_body: body }, { auth: true })); },
+      async remove(id) { await rpc('mail_remove', { p_id: id }, { auth: true }); },
+      /** Принять (true) или отклонить предложение письма; возвращает письмо после ответа. */
+      async answer(id, accept) { return rpc('mail_answer', { p_id: id, p_accept: !!accept }, { auth: true }); },
+      /** Лорды для поля «Кому»: до 8, по имени или дому. */
+      async find(q) { return (await rpc('mail_find', { p_q: q }, { auth: true })) ?? []; },
+    },
+    portraits: {
+      /** Портреты своего лорда [{ look, current }]; пусто — выбирать не из чего. */
+      async list() { return (await rpc('portrait_list', {}, { auth: true })) ?? []; },
+      async set(look) { await rpc('portrait_set', { p_look: look }, { auth: true }); },
     },
     async deleteAccount() { await rpc('delete_my_account', {}, { auth: true }); save(null); },
   };

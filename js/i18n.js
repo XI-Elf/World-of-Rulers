@@ -94,6 +94,7 @@ const D = {
     'noDomain': 'The cell is not part of any domain.',
     'dist.out': 'To {link}:<br>by hexes: <b>{steps} yin</b>, straight line: <b>{line} yin</b><br><span class="hint">≈ {km1} km and {km2} km</span>',
     'pl.cell': { one: 'cell', other: 'cells' },
+    'pl.hex': { one: 'hex', other: 'hexes' },
     'pl.tree': { one: 'tree', other: 'trees' },
     'trees.climate': 'Grows from {a} to {b} °C.',
     'pl.domain': { one: 'domain', other: 'domains' },
@@ -178,6 +179,7 @@ const D = {
     'noDomain': 'Клітинка не входить до жодного домену.',
     'dist.out': 'До {link}:<br>по гексах — <b>{steps} інь</b>, по прямій — <b>{line} інь</b><br><span class="hint">≈ {km1} км і {km2} км</span>',
     'pl.cell': { one: 'клітинка', few: 'клітинки', many: 'клітинок', other: 'клітинки' },
+    'pl.hex': { one: 'гекс', few: 'гекси', many: 'гексів', other: 'гекса' },
     'pl.tree': { one: 'дерево', few: 'дерева', many: 'дерев', other: 'дерева' },
     'trees.climate': 'Росте від {a} до {b} °C.',
     'pl.domain': { one: 'домен', few: 'домени', many: 'доменів', other: 'домену' },
@@ -262,6 +264,7 @@ const D = {
     'noDomain': 'Клетка не входит ни в один домен.',
     'dist.out': 'До {link}:<br>по гексам — <b>{steps} иней</b>, по прямой — <b>{line} иней</b><br><span class="hint">≈ {km1} км и {km2} км</span>',
     'pl.cell': { one: 'клетка', few: 'клетки', many: 'клеток', other: 'клетки' },
+    'pl.hex': { one: 'гекс', few: 'гекса', many: 'гексов', other: 'гекса' },
     'pl.tree': { one: 'дерево', few: 'дерева', many: 'деревьев', other: 'дерева' },
     'trees.climate': 'Растёт от {a} до {b} °C.',
     'pl.domain': { one: 'домен', few: 'домена', many: 'доменов', other: 'домена' },
@@ -353,7 +356,7 @@ export function applyStatic(root = document) {
 }
 
 /**
- * Переключатель языка на слове «World» в названии: каждая кнопка [data-lang-switch]
+ * Переключатель языка: каждая кнопка [data-lang-switch] (в названии его больше нет, 25.12.2026 — язык выбирают на начальной странице)
  * открывает список EN / UK / RU под собой. Один обработчик на документ: кнопки, которые
  * появятся позже (переходы между разделами без перезагрузки, js/router.js), работают сами.
  */

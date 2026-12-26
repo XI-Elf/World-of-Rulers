@@ -136,11 +136,11 @@ test('guests do not see the map: no Map tab, no cell code in search', async () =
   assert.equal(search('02900E01000N', 8, true)[0].href, '/map/02900E01000N');
 });
 
-test('new error texts for mixed alphabets and the forum sign-in note exist in three languages', async () => {
+test('Latin-only name errors and the forum sign-in note exist in three languages', async () => {
   const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
   const { STRINGS } = await import('../js/startstrings.js');
   for (const lang of ['en', 'uk', 'ru']) {
-    assert.ok(ACCOUNT_STRINGS[lang]['acc.err.mixed_char_name'] && ACCOUNT_STRINGS[lang]['acc.err.mixed_house']);
+    for (const k of ['acc.err.bad_char_name', 'acc.err.bad_house']) assert.match(ACCOUNT_STRINGS[lang][k], /A–Z/);
     assert.ok(STRINGS[lang]['start.needLogin.forum'] && STRINGS[lang]['start.needLogin']);
   }
 });

@@ -1,6 +1,7 @@
 // Страница клетки: /map/XXXXX[E|W]YYYYY[N|S]. Отдельная страница в той же вкладке.
 // Слева — мини-карта (клетка и два кольца соседей), посередине — игровое поле клетки,
 // справа — поверхность, описание, качество, погода, материк и домен.
+import { cleanName, latinNameOk, nameBanned } from './namerule.js';
 import { parseCode, formatCode, fieldPath, neighbor, neighbors, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { $, esc, fmt, loadWorld } from './common.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, hash01 } from './cellinfo.js';
@@ -15,12 +16,22 @@ import { accountError } from './accountstrings.js';
 import { groundCode } from './ground.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { drawTopo } from './topomap.js';
-import { ownerOf, influenceOf, whyNot } from './settlements.js';
+import { ownerOf, influenceOf, whyNot, INFLUENCE_ON } from './settlements.js';
+import { forecast, FORECAST_KINDS } from './forecast.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
 import { navigate } from './router.js';
 import { mountEncPopup } from './encpopup.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
+import { SLOT_R } from './fieldslots.js';
+import { lordMiniature } from './lordart.js';
+import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, sideOf, layoutOnField, PAWN_SLOTS } from './pawns.js';
+import { routeTo, landCode, duration, arrival } from './march.js';
+import { pawnError } from './pawnstrings.js';
+import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
+import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
+import { buildPanel, placeSection } from './cellbuild.js';
+import { buildingArt } from './buildingart.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -28,7 +39,7 @@ import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, grou
 export default async function mount({ signal } = {}) {
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
-mountEncPopup($('info')); // «[…]» у описаний — окно со статьёй энциклопедии, а не переход
+mountEncPopup($('info')); mountEncPopup($('cell-log')); // «[…]» у описаний — окно со статьёй энциклопедии, а не переход
 
 const open = (path) => navigate(path); // другая клетка: без перезагрузки (js/router.js)
 const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#977f76', basalt: '#3d3c3d', limestone: '#dbc2a2', sandstone: '#c27647', marble: '#e7e7ea', clay: '#b6552f', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
@@ -136,14 +147,25 @@ function drawMini(world, x, y, w) {
   }).join('');
   const floorDef = trees.length ? '<radialGradient id="tree-floor"><stop offset="0" stop-color="#26341a"/><stop offset="0.55" stop-color="#26341a" stop-opacity="0.6"/><stop offset="1" stop-color="#26341a" stop-opacity="0"/></radialGradient><radialGradient id="tree-shadow"><stop offset="0" stop-color="#1e200c" stop-opacity="0.36"/><stop offset="0.6" stop-color="#1e200c" stop-opacity="0.18"/><stop offset="1" stop-color="#1e200c" stop-opacity="0"/></radialGradient>' : '';
   $('mini').innerHTML = `<defs>${defs}${floorDef}<clipPath id="mini-clip">${clip}</clipPath></defs><g clip-path="url(#mini-clip)">${hexes}${treeSvg}</g>
-    <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g>`;
+    <g class="cross"><circle r="0.42"/><line x1="-0.62" x2="-0.22"/><line x1="0.22" x2="0.62"/><line y1="-0.62" y2="-0.22"/><line y1="0.22" y2="0.62"/></g><g id="mini-pawns" clip-path="url(#mini-clip)"></g>`;
   $('mini-weather').innerHTML = `<span class="wi">${w.icon}</span><span>${w.temp > 0 ? '+' : ''}${w.temp} °C</span>`;
   $('mini-weather').title = w.name;
 }
 
+// Пешки точками на обеих миникартах (автор, 25.12.2026): вид — как на общей карте, выбранная с синим кольцом.
+// Обновляется отдельно от самих карт: по таймеру, пока кто-то из своих идёт, и после каждого хода.
+function drawPawnDots(world, x, y) {
+  const dots = pawnDots(), c0 = hexCenter(x, y), g = document.getElementById('mini-pawns');
+  if (g) {
+    const html = dots.filter((p) => Math.hypot(p.X - c0.X, p.Y - c0.Y) < 2.6).map((p) => `<g class="mini-pawn${p.sel ? ' sel' : ''}" transform="translate(${(p.X - c0.X).toFixed(3)} ${(c0.Y - p.Y).toFixed(3)})">${p.sel ? '<circle class="halo" r=".17"/>' : ''}<circle class="dot" r=".085"/></g>`).join('');
+    if (g.drawn !== html) { g.innerHTML = html; g.drawn = html; } // без лишних перерисовок
+  }
+  world.topo?.then(({ pawns }) => pawns(pawnDots())).catch(() => { /* миникарты нет — точек тоже */ });
+}
+
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null, square = false) {
+function drawField(terrain, x, y, bank, photo = null, square = false, place = null) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
@@ -156,16 +178,19 @@ function drawField(terrain, x, y, bank, photo = null, square = false) {
   const line = (segs) => segs.map(([[ax, ay], [bx, by]]) => `M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}`).join('');
   const W2 = FIELD_W / 2, H2 = FIELD_H / 2;
   const cells = slots.map((sl) => `<polygon class="slot" data-slot="${sl.id}" data-ring="${sl.ring}" points="${pts(sl)}"/>`).join('');
-  $('field').innerHTML = `<svg class="field-svg" viewBox="${-W2} ${-H2} ${FIELD_W} ${FIELD_H}" aria-label="${t('field.aria')}">
+  // за пределами гексов — размытое фото этой же клетки (автор, 25.12.2026)
+  $('field').innerHTML = `<div class="field-bg" aria-hidden="true"><i></i></div><svg class="field-svg" viewBox="${-W2} ${-H2} ${FIELD_W} ${FIELD_H}" aria-label="${t('field.aria')}">
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
-      ${square ? fieldSquare(x, y) : ''}
+      ${square ? fieldSquare(x, y) : ''}${place ? buildingArt(place.type, { building: place.site != null, title: esc(t(`eco.b.${place.type}`)) }) : ''}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
     </g>
     <path class="edge outer" d="${line(outlineOf(slots))}"/>
-    <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/></svg>`;
+    <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/>
+    <g id="side-hint"></g><g id="pawn-layer"></g></svg>`;
+  $('field').querySelector('.field-bg i').style.backgroundImage = `url("${art}")`;
 }
 
 // Площадь — постройка в центре поселения (автор, 23.12.2026): мощёный круг поверх фото почвы, камни кольцами.
@@ -188,7 +213,8 @@ function fieldSquare(x, y) {
 // Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
 function showDomainMap(world, s, x, y) {
   world.topo ??= drawTopo(world.sfc, s, { x, y });
-  world.topo.then(({ canvas, every }) => {
+  world.topo.then(({ canvas, every, pawns, places }) => {
+    places(world.hex.eco?.places ?? []); pawns(pawnDots());
     const box = $('domain-map');
     if (!box) return;
     box.replaceChildren(canvas);
@@ -200,12 +226,34 @@ const when = (d, withTime) => new Date(d).toLocaleString(locale(), withTime ? { 
 
 function settlementSection(world, s, x, y) {
   const here = x === s.x && y === s.y;
-  return `<section class="settlement"><h2>${esc(s.name)} <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
+  return `<section class="settlement"><h2><a href="/settlement/${s.id}">${esc(s.name)}</a> <small>(${t(`settle.level.${s.level}`).toLowerCase()}${s.mine ? `, ${t('settle.mine')}` : ''})</small></h2>
     <p>${t('settle.lord', { name: esc(s.lord), house: esc(s.house) })}</p>
+    ${(s.twins ?? []).map((tw) => `<p class="twin twin-${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}">${t(`settle.twin.${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}`, { name: `<a href="${fieldPath(tw.x, tw.y)}">${esc(tw.name)}</a>`, house: esc(tw.house) })}</p>`).join('')}
     <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: s.name }))}"></div>
     <figcaption>${esc(t('settle.map', { name: s.name }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
-    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${t('settle.influence', { r: influenceOf(s) })}<br>${t('settle.founded', { date: when(s.founded_at) })}</div>
+    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${INFLUENCE_ON ? `${t('settle.influence', { r: influenceOf(s) })}<br>` : ''}${t('settle.founded', { date: when(s.founded_at) })}</div>
     ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
+}
+
+// Прогноз домена (js/forecast.js): считается один раз, когда известны соседи; показывается и до прихода лорда — место выбирают заранее.
+function forecastBlock(world, x, y) {
+  if (world.forecast === undefined) {
+    world.forecast = 'wait';
+    setTimeout(() => { // страница сначала показывается, потом считает
+      if (signal?.aborted) return;
+      try { world.forecast = forecast(world.sfc, { w: world.grid.maxX + 1, h: world.grid.maxY + 1 }, world.settlements, { x, y }); } catch (e) { console.error(e); world.forecast = 'failed'; }
+      world.redraw?.();
+    }, 30);
+  }
+  const f = world.forecast;
+  if (f === 'failed' || !f) return '';
+  if (f === 'wait') return `<p class="dim">${t('forecast.wait')}</p>`;
+  const range = ([a, b]) => (a === b ? fmt(a) : `${fmt(a)}–${fmt(b)}`);
+  return `<div class="box forecast"><b>${t('forecast.h')}</b>
+    <p>${t('forecast.land', { n: fmt(f.land), cells: plural(f.land, 'pl.hex'), area: fmt(f.land * HEX_AREA_QING, 2) })}</p>
+    <dl>${FORECAST_KINDS.filter((k) => f.kinds[k][1]).map((k) => `<dt>${t(`forecast.${k}`)}</dt><dd>${range(f.kinds[k])}</dd>`).join('')}</dl>
+    <p>${t('forecast.near')}: ${f.near.length ? f.near.map((n) => `<a href="/settlement/${n.id}">${esc(n.name)}</a> (${t('forecast.near.d', { d: fmt(Math.floor(n.d)) })})`).join(', ') : t('forecast.near.none')}.</p>
+    <p class="dim">${t('forecast.note')}</p></div>`;
 }
 
 // Основание: форма, если клетка подходит, иначе причина. Окончательно решает сервер.
@@ -216,14 +264,22 @@ function foundSection(world, x, y, a) {
   if (no?.code === 'water') return ''; // на воде об основании речи нет
   const head = `<section class="found"><h2>${t('settle.h')}</h2>`;
   const have = me.lord && me.count ? `<p class="dim">${t('settle.have', { n: me.count, limit: me.limit })}</p>` : '';
+  const seen = !no || no.code === 'wait' ? forecastBlock(world, x, y) : '';
+  // земли мало даже для наименьшего домена: сервер откажет, форма не нужна
+  if (world.forecast === null) return `${head}<p class="desc">${settleText('no_room')}</p>${have}</section>`;
+  // действия на клетке — только там, где стоит пешка (автор, 24.12.2026): лорд должен стоять здесь
+  const lord = world.pawnsLoaded ? myLord() : null;
+  if (!no && lord && (lord.walk || lord.x !== x || lord.y !== y)) return `${head}<p class="desc">${t('settle.away', { name: esc(lord.name) })}</p>${have}${seen}</section>`;
   if (no) {
     const text = no.code === 'near' ? t('settle.near', { name: esc(no.name), d: fmt(Math.floor(no.d * 10) / 10, 1) })
       : settleText(no.code) + (no.code === 'wait' ? ` ${t('settle.next', { time: when(no.at, true) })}` : '');
-    return `${head}<p class="desc">${text}</p>${have}</section>`;
+    return `${head}<p class="desc">${text}</p>${have}${seen}</section>`;
   }
-  return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}
-    <form id="found" autocomplete="off"><label for="found-name">${t('settle.name')}</label>
-    <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">
+  return `${head}<p class="desc">${t('settle.p')}${me.count || me.next_at ? '' : ` ${t('settle.first')}`}</p>${have}${seen}
+    <form id="found" autocomplete="off">${me.first_name
+    ? `<p class="first-name">${t('settle.firstName', { name: `<b>${esc(me.first_name)}</b>` })}</p>` // первый домен: «дом + stead», не вводится
+    : `<label for="found-name">${t('settle.name')}</label>
+    <input id="found-name" name="name" minlength="2" maxlength="40" required value="${esc(world.draft || '')}">`}
     <button class="btn">${t('settle.btn')}</button><p class="neg" id="found-err" role="alert"></p></form></section>`;
 }
 
@@ -232,9 +288,10 @@ function info(world, x, y, terrain, a, w) {
   const parts = [];
   // всё, что построено на клетке (постройки, поселение), идёт в списке выше поверхности (автор, 24.12.2026)
   const dom = ownerOf(world.settlements, x, y);
-  // постройка на клетке: пока только площадь в центре поселения
-  if (dom && x === dom.x && y === dom.y) parts.push(`<section><h2>${t('bld.square')}</h2>
+  // постройка на гексе: площадь в центре поселения или то, что построил лорд (миграция 0016)
+  if (dom && x === dom.x && y === dom.y && !(world.hex.eco?.open && hasMarket(world.hex.eco))) parts.push(`<section><h2>${t('bld.square')}</h2>
     <p class="desc">${firstSentence(t('bld.square.text'))} <a class="more" href="${encUrl('square')}">[…]</a></p></section>`);
+  if (dom && world.hex.eco?.open) parts.push(placeSection(world.hex.cat, world.hex.eco, x, y));
   if (dom) parts.push(settlementSection(world, dom, x, y));
   if (terrain === 'outside') {
     parts.push(`<section><h2>${t('outside.h')}</h2><p>${t('outside.p', { x: fmt(grid.maxX), y: fmt(grid.maxY) })}</p></section>`);
@@ -294,6 +351,7 @@ if (cell) {
     loadWorld(),
     loadTrees(), // слой лесов (js/trees.js); без него клетка показывается без деревьев
   ]);
+  world.hex = { state: 'load', cat: null, eco: null }; // постройки домена, если гекс в нём
   world.settlements = []; world.me = null; world.total = null; world.offline = false;
   let { terrain, a } = terrainAt(world, x, y);
   const w = weather(x, y, new Date(), a, terrain === 'outside' ? 'sea' : terrain);
@@ -302,22 +360,350 @@ if (cell) {
     drawMini(world, x, y, w);
     $('tab-hint').innerHTML = `<span class="wi">${w.icon}</span> ${w.temp > 0 ? '+' : ''}${w.temp} °C · <b>${code}</b>`;
     info(world, x, y, terrain, a, w);
+    drawPawnDots(world, x, y);
+  };
+  world.redraw = () => { // прогноз готов: блок сведений собирается заново, набранное название не теряется
+    const had = document.activeElement?.id === 'found-name';
+    info(world, x, y, terrain, a, w); renderActs();
+    if (had) $('found-name')?.focus();
   };
   render();
+  // ---------- пешки: персонажи на поле клетки (js/pawns.js) ----------
+  // Пешка — миниатюра лорда размером в одно место поля (1/7 внутреннего гекса). Свою можно выбрать касанием
+  // (подсветка синим) и перетащить на другое место внутри клетки или за грань — на соседнюю; чужие видны, но не выбираются.
+  // Действия на клетке доступны, только если выбранная пешка стоит здесь.
+  const f3 = (v) => v.toFixed(3);
+  const hexPts = (k = 1) => Array.from({ length: 6 }, (_, i) => { const an = -Math.PI / 2 + (i * Math.PI) / 3; return `${f3(Math.cos(an) * SLOT_R * k)},${f3(Math.sin(an) * SLOT_R * k)}`; }).join(' ');
+  const pawnArt = (p) => lordMiniature(p.look, p.sex, { label: t('pawn.aria', { name: p.name, house: p.house }) })
+    .replace('<svg ', `<svg x="-0.5" y="${f3(-SLOT_R)}" width="1" height="${f3(2 * SLOT_R)}" `)
+    || `<polygon points="${hexPts(0.96)}" fill="#4d4a40" stroke="#c9a55c" stroke-width=".04"/><text class="pawn-letter" y=".12">${esc((p.name || '?')[0])}</text>`;
+  const isWater = () => terrain === 'outside' || !!a?.water;
+  let busy = false, actMsg = '';
+  let drag = null; // своя пешка в руке: пока её тащат, слой не перерисовывается, иначе она выпадет
+  const selectedMine = () => { const id = selectedPawn(); return id ? minePawn(id) : null; };
+  function drawPawns() {
+    const layer = document.getElementById('pawn-layer');
+    if (!layer || drag) return;
+    const sel = selectedPawn();
+    // выбранная — последней, поверх соседних
+    layer.innerHTML = layoutOnField(pawnsAt(x, y)).sort((u, v) => (u.pawn.id === sel) - (v.pawn.id === sel)).map(({ pawn: p, x: px, y: py }) => {
+      const on = p.mine && p.id === sel;
+      const who = t('pawn.aria', { name: esc(p.name), house: esc(p.house) }) + (p.mine ? ` (${t('pawn.yours')})` : '');
+      return `<g class="pawn${p.mine ? ' mine' : ''}${on ? ' sel' : ''}" data-pawn="${p.id}" transform="translate(${f3(px)} ${f3(py)})"><title>${who}</title>`
+        + (on ? `<polygon class="pawn-halo" points="${hexPts(1.08)}"/>` : '')
+        + pawnArt(p) + (on ? `<polygon class="pawn-ring" points="${hexPts(1.0)}"/>` : '')
+        // подпись имени внизу пешки, внутри её гекса (не на рамке), как на карточках персонажей в образце автора (Lands of Lords)
+        + `<text class="pawn-name" y="${f3(SLOT_R * 0.5)}">${esc(p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name)}</text>`
+        + `<polygon class="pawn-hit" points="${hexPts(1)}"/></g>`;
+    }).join('');
+  }
+  // список своих персонажей слева: где стоит каждый; касание выбирает
+  function renderUnits() {
+    const box = document.querySelector('.units');
+    if (!box) return;
+    const st = pawnsState(), sel = selectedPawn();
+    const rows = st.mine.map((p) => {
+      const at = whereIs(p);
+      const where = !at ? t('pawn.off') : at.walking ? t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) }) : p.x === x && p.y === y ? t('pawn.here') : t('pawn.at', { code: formatCode(p.x, p.y) });
+      const mini = lordMiniature(p.look, p.sex) || '';
+      return `<button type="button" class="unit${p.id === sel ? ' sel' : ''}" data-unit="${p.id}" aria-pressed="${p.id === sel}" title="${esc(t(p.id === sel ? 'pawn.unpick' : 'pawn.pick', { name: p.name }))}">
+        <span class="unit-mini">${mini}</span><span class="unit-txt"><b>${esc(p.name)}</b><span class="dim unit-where">${esc(where)}</span></span></button>`;
+    }).join('');
+    box.innerHTML = `<h2>${t('pawn.chars.h')}</h2>${rows || `<p class="dim">${t(st.error && !st.loaded ? 'pawn.chars.offline' : st.loaded ? 'pawn.chars.none' : 'pawn.chars.load')}</p>`}`;
+  }
+  // Панель «Движение» (образец автора, 24.12.2026): портрет, внизу время в пути и время прибытия, справа — кнопка:
+  // ▶ начинает переход, «Отменить» прерывает идущий.
+  const link = (c) => `<a href="${fieldPath(c.x, c.y)}">${formatCode(c.x, c.y)}</a>`;
+  const moveCard = (p, sec, button, to = '') => `<div class="move-card" data-move="${p.id}">
+    <div class="move-top"><b><a href="${encUrl('move')}">${t('pawn.move.h')}</a> <a class="move-help" href="${encUrl('move')}" title="${t('pawn.move.help')}" aria-label="${t('pawn.move.help')}">?</a>${to ? ` <span class="dim">${to}</span>` : ''}</b>
+      <span class="move-face" title="${esc(p.name)}">${lordMiniature(p.look, p.sex) || ''}</span></div>
+    <svg class="move-arrow" viewBox="0 0 100 80" aria-hidden="true"><path d="M4 78C14 44 34 26 62 22L58 6 96 26 72 56 67 40C42 42 22 54 4 78Z"/></svg>
+    ${button}
+    <div class="move-foot"><i class="move-fill" style="width:${f3(100 * walked(p))}%"></i><span title="${t('pawn.move.time')}" data-left>${duration(sec)}</span><span title="${t('pawn.move.arrival')}" data-at>${arrival(sec)}</span></div></div>`;
+  // доля пройденного пути идущей пешкой, 0–1: заполняет полосу внизу панели «Движение»
+  const walked = (p) => { const at = whereIs(p); return at?.walking && at.road.sec > 0 ? Math.min(1, Math.max(0, 1 - at.left / at.road.sec)) : 0; };
+  let road = null, roadKey = ''; // дорога выбранной пешки сюда: null — ещё ищется
+  function findRoad(p) {
+    const key = p && p.x != null && !p.walk && !(p.x === x && p.y === y) && !isWater() ? `${p.id}:${p.x},${p.y}` : '';
+    if (key === roadKey) return;
+    roadKey = key; road = null;
+    if (key) routeTo(p, { x, y }).then((r) => { if (roadKey !== key || signal?.aborted) return; road = r; if (r.code === 'offline') roadKey = ''; renderActs(); });
+  }
+  // вкладки действий: выбранная помнится в пределах вкладки браузера, как и выбранная пешка
+  const ACT_KEY = 'wor-act-tab';
+  let actTab = 'misc';
+  try { const k = sessionStorage.getItem(ACT_KEY); if (ACT_TABS.includes(k)) actTab = k; } catch { /* без хранилища */ }
+  const drawTabs = () => { document.querySelector('.act-tabs').innerHTML = tabsHtml(actTab); $('act-panel').setAttribute('aria-labelledby', `act-tab-${actTab}`); };
+  function setActTab(k, focus = false) {
+    actTab = k;
+    try { sessionStorage.setItem(ACT_KEY, k); } catch { /* без хранилища */ }
+    drawTabs(); renderActs();
+    if (focus) $(`act-tab-${k}`).focus();
+  }
+  drawTabs();
+  document.querySelector('.act-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) setActTab(b.dataset.act, true); });
+  document.querySelector('.act-tabs').addEventListener('keydown', (e) => { // стрелки листают вкладки, а не соседние клетки
+    const n = ACT_TABS.length, i = ACT_TABS.indexOf(actTab), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+    if (to == null) return;
+    e.preventDefault(); e.stopPropagation();
+    setActTab(ACT_TABS[(to + n) % n], true);
+  });
+  // всё, кроме «Различных действий»: на гексе, где стоит выбранный, — что здесь можно: основать поселение, а в своём домене — строить
+  let razeAsk = false; // «Снести» нажато один раз
+  function tabPanel(p, at, standsHere) {
+    const name = esc(p.name), dom = ownerOf(world.settlements, x, y);
+    const text = !at ? t('acts.off', { name }) : at.walking ? t('acts.walks', { name }) : !standsHere ? t('acts.away', { name })
+      : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy })
+      : actTab === 'build' && $('found') ? `${t('acts.found')}<br><button type="button" class="btn pawn-go" id="to-found">${t('acts.found.btn')}</button>` : t(`acts.${actTab}.none`);
+    return `<h2 class="act-h">${t(`acts.${actTab}`)}</h2>${text}`;
+  }
+  // журнал клетки: сервер отдаёт его, только пока здесь стоит свой персонаж; читается заново, когда меняется, кто стоит
+  let logKey = null, logState = 'load';
+  const drawLog = () => { $('cell-log').innerHTML = logHtml(logState); };
+  function readLog() {
+    const st = pawnsState();
+    if (!st.loaded) { logState = st.error ? 'offline' : 'load'; drawLog(); return; }
+    const here = pawnsAt(x, y), key = here.some((p) => p.mine) ? here.map((p) => p.id).join() : '';
+    if (key === logKey) return;
+    if (!key || !logKey) { logState = key ? 'load' : 'away'; drawLog(); }
+    logKey = key;
+    if (key) account.pawns.log(x, y).then((l) => l ?? 'away', () => 'offline').then((l) => {
+      if (logKey !== key || signal?.aborted) return;
+      if (l === 'offline') logKey = null; // следующее обновление пешек попробует снова
+      logState = l; drawLog();
+    });
+  }
+  // нижняя панель действий: что можно делать выбранной пешкой здесь
+  function renderActs() {
+    const panel = document.querySelector('.act-panel'), going = document.getElementById('marches');
+    if (!panel) return;
+    panel.removeAttribute('data-i18n');
+    const p = selectedMine(), at = whereIs(p), standsHere = !!at && !at.walking && p.x === x && p.y === y;
+    findRoad(p);
+    // идущие сюда — и выбранный, куда бы ни шёл, — над вкладками действий
+    going.innerHTML = pawnsState().mine.filter((q) => q.walk && (q === p || (q.x === x && q.y === y))).map((q) => moveCard(q, whereIs(q).left,
+      `<button type="button" class="btn move-stop" data-stop="${q.id}" title="${esc(t('pawn.move.stop.t', { name: q.name }))}"${busy ? ' disabled' : ''}>${t('pawn.move.stop')}</button>`,
+      q.x === x && q.y === y ? '' : t('pawn.move.to', { code: link(q) }))).join('');
+    panel.classList.remove('has-move');
+    const err = actMsg ? `<p class="neg" role="alert">${esc(actMsg)}</p>` : '';
+    if (!p) { // на телефоне список персонажей скрыт за вкладкой, поэтому выбрать можно и здесь
+      const pick = pawnsState().mine.filter((q) => !q.walk).map((q) => `<button type="button" class="act-pick" data-pick="${q.id}" title="${esc(t('pawn.pick', { name: q.name }))}">${lordMiniature(q.look, q.sex) || ''}<b>${esc(q.name)}</b></button>`).join('');
+      panel.innerHTML = t('act.none') + (pick && `<div class="act-picks">${pick}</div>`) + err;
+      return;
+    }
+    if (actTab !== 'misc') { panel.innerHTML = tabPanel(p, at, standsHere) + err; return; }
+    const name = esc(p.name);
+    let html;
+    if (standsHere) html = `${t('pawn.act.here', { name })} ${t('pawn.act.drag')}`;
+    else if (at?.walking) html = t('pawn.act.walks', { name, code: link(p) });
+    else if (isWater()) html = `${at ? t('pawn.act.away', { name, code: link(p) }) : ''}<br><span class="dim">${t('pawn.water')}</span>`;
+    else if (!at) html = `${t('pawn.act.off', { name })}<br><button type="button" class="btn pawn-go" id="pawn-here"${busy ? ' disabled' : ''}>${t(busy ? 'pawn.busy' : 'pawn.act.appear')}</button>`;
+    else if (!road) html = t('pawn.move.search');
+    else if (road.code) html = `${t('pawn.act.away', { name, code: link(p) })}<p class="neg">${esc(pawnError(road.code))}</p>`;
+    else {
+      panel.classList.add('has-move');
+      html = moveCard(p, road.sec, `<button type="button" class="move-go" id="move-go" title="${t('pawn.move.go')}" aria-label="${t('pawn.move.go')}"${busy ? ' disabled' : ''}>▶</button><kbd aria-hidden="true">G</kbd>`);
+    }
+    panel.innerHTML = html + err;
+  }
+  // каждую секунду: сколько осталось идущим, во сколько придёт, если выйти сейчас
+  const ticking = setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
+    for (const card of document.querySelectorAll('.move-card')) {
+      const p = minePawn(Number(card.dataset.move)), at = whereIs(p);
+      if (at?.walking) {
+        card.querySelector('[data-left]').textContent = duration(at.left);
+        card.querySelector('.move-fill').style.width = `${f3(100 * walked(p))}%`;
+      } else if (road?.sec) card.querySelector('[data-at]').textContent = arrival(road.sec);
+    }
+    for (const b of document.querySelectorAll('.units .unit')) {
+      const p = minePawn(Number(b.dataset.unit)), at = whereIs(p);
+      if (at?.walking) b.querySelector('.unit-where').textContent = t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) });
+    }
+    if (pawnsState().mine.some((p) => p.walk)) drawPawnDots(world, x, y);
+  }, 250);
+  signal?.addEventListener('abort', () => clearInterval(ticking), { once: true });
+  const lordHere = () => { const l = myLord(); return !!l && !l.walk && l.x === x && l.y === y; };
+  let wasHere = null;
+  const refreshPawns = () => {
+    drawPawns(); renderUnits(); drawPawnDots(world, x, y);
+    world.pawnsLoaded = pawnsState().loaded;
+    const h = world.pawnsLoaded ? lordHere() : null;
+    if (h !== wasHere) { wasHere = h; render(); } // основание поселения зависит от того, стоит ли здесь лорд
+    renderActs(); readLog(); // после render: вкладка «Строительство» смотрит, есть ли форма основания
+  };
+  /** Приказ пешке: order — обещание сервера; ошибка показывается в панели. true — принят. */
+  const command = async (order) => {
+    busy = true; actMsg = ''; renderActs();
+    let ok = true;
+    try { await order(); } catch (err) { ok = false; roadKey = ''; actMsg = pawnError(err.code); }
+    busy = false;
+    if (!signal?.aborted) refreshPawns();
+    return ok;
+  };
+  // ---------- постройки на гексе (js/cellbuild.js) ----------
+  async function readHex() {
+    if (!ownerOf(world.settlements, x, y)) return;
+    try {
+      const [cat, eco] = await Promise.all([world.hex.cat ?? account.economy.catalog(), loadHex(account.economy, x, y)]);
+      world.hex = { state: 'ready', cat, eco };
+    } catch { world.hex = { ...world.hex, state: 'offline' }; }
+    if (signal?.aborted) return;
+    world.redraw(); field();
+  }
+  async function construct(kind, { type, n }) {
+    const dom = ownerOf(world.settlements, x, y);
+    if (kind === 'retry') { world.hex = { ...world.hex, state: 'load' }; renderActs(); readHex(); return; }
+    if (kind === 'raze' && !razeAsk) { razeAsk = true; renderActs(); document.querySelector('[data-bld="raze"]')?.focus(); return; }
+    busy = true; actMsg = ''; razeAsk = false; renderActs();
+    try { await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
+    if (signal?.aborted) return;
+    await readHex(); // и после отказа: показать, как на самом деле
+    busy = false;
+    if (signal?.aborted) return;
+    logKey = null; readLog(); renderActs();
+  }
+  async function go() {
+    const p = selectedMine(), way = road;
+    if (!p || busy || !way?.dirs || !document.getElementById('move-go')) return;
+    if (await command(() => marchPawn(p.id, { x, y }, way))) selectPawn(null); // в пути действовать нельзя — выбор снимается
+  }
+  document.querySelector('.actions').addEventListener('click', (e) => {
+    const p = selectedMine(), stop = e.target.closest('[data-stop]');
+    if (busy) return;
+    const pick = e.target.closest('[data-pick]');
+    if (pick) { actMsg = ''; selectPawn(Number(pick.dataset.pick)); return; }
+    const bld = e.target.closest('[data-bld]');
+    if (bld) { construct(bld.dataset.bld, bld.dataset); return; }
+    if (e.target.closest('#to-found')) { setTab('info'); $('found').scrollIntoView({ behavior: 'smooth', block: 'center' }); ($('found-name') ?? $('found').querySelector('button')).focus({ preventScroll: true }); return; }
+    if (stop) { const id = Number(stop.dataset.stop); command(() => stopPawn(id)); } else if (e.target.closest('#move-go')) go();
+    else if (e.target.closest('#pawn-here') && p) command(() => appearPawn(p.id, { x, y })).then((ok) => { if (ok) setPendingMove(null); });
+  });
+  window.addEventListener('keydown', (e) => { // G — начать движение, на любой раскладке
+    if (e.code !== 'KeyG' || e.repeat || e.target.closest?.('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+    go();
+  }, { signal });
+  document.querySelector('.units').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-unit]');
+    if (!b) return;
+    const id = Number(b.dataset.unit);
+    actMsg = '';
+    selectPawn(selectedPawn() === id ? null : id);
+  });
+  // поле: касание своей пешки — выбрать/снять выбор, перетаскивание — на другое место этой клетки,
+  // а за внешнюю грань гекса — на соседний гекс в ту сторону (автор, 25.12.2026), по обычным правилам движения
+  {
+    const svgPoint = (e) => {
+      const svg = document.querySelector('.field-svg'), m = svg?.getScreenCTM();
+      if (!m) return null;
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+      return { x: pt.x, y: pt.y };
+    };
+    $('field').addEventListener('pointerdown', (e) => {
+      const g = e.target.closest('.pawn.mine');
+      if (!g || e.button > 0 || busy) return;
+      const pt = svgPoint(e);
+      if (!pt) return;
+      e.preventDefault();
+      try { $('field').setPointerCapture(e.pointerId); } catch { /* указатель уже ушёл */ }
+      const id = Number(g.dataset.pawn), tr = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform'));
+      drag = { id, g, pointer: e.pointerId, start: pt, from: { x: +tr[1], y: +tr[2] }, moved: false };
+    });
+    // Подсказка у грани: стрелка и адрес соседнего гекса, куда уйдёт пешка; красная — туда не встать (вода).
+    let side = null;
+    function showSide(key) {
+      if (key === side) return;
+      side = key;
+      const box = document.getElementById('side-hint');
+      if (!box) return;
+      if (!key) { box.innerHTML = ''; return; }
+      const to = neighbor(x, y, key), c = hexCenter(x, y), n = hexCenter(to.x, to.y), ux = n.X - c.X, uy = c.Y - n.Y; // к соседу, y вниз
+      box.innerHTML = `<g class="side-arrow" transform="translate(${f3(ux * 1.75)} ${f3(uy * 1.75)}) rotate(${f3((Math.atan2(uy, ux) * 180) / Math.PI)})"><path d="M-.3 -.13H.05V-.32L.5 0 .05 .32V.13H-.3Z"/></g>
+        <text class="side-code" x="${f3(ux * 0.68)}" y="${f3(uy * 1.05)}">${formatCode(to.x, to.y)}</text>`;
+      landCode(to).then((bad) => { if (side === key && bad === 'water') box.classList.add('bad'); });
+      box.classList.remove('bad');
+    }
+    /** Пешку вытащили за грань: переход на соседний гекс; его страница открывается сразу, как после ▶. */
+    async function leave(id, key) {
+      const to = neighbor(x, y, key);
+      const ok = await command(async () => {
+        const way = await routeTo({ x, y }, to);
+        if (way.code) throw Object.assign(new Error(way.code), { code: `pawn_${way.code}` });
+        await marchPawn(id, to, way, false);
+      });
+      if (ok && !signal?.aborted) open(fieldPath(to.x, to.y));
+    }
+    $('field').addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.pointer) return;
+      const pt = svgPoint(e);
+      if (!pt) return;
+      const dx = pt.x - drag.start.x, dy = pt.y - drag.start.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 0.12) return;
+      if (!drag.moved) { drag.moved = true; drag.g.classList.add('dragging'); drag.g.parentNode.appendChild(drag.g); }
+      drag.g.setAttribute('transform', `translate(${f3(drag.from.x + dx)} ${f3(drag.from.y + dy)})`);
+      const slot = slotNear(drag.from.x + dx, drag.from.y + dy);
+      showSide(slot == null ? sideOf(drag.from.x + dx, drag.from.y + dy) : null);
+      document.querySelectorAll('.field-svg .slot').forEach((el) => el.classList.toggle('drop', slot != null && Number(el.dataset.slot) === PAWN_SLOTS[slot].field));
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.pointer) return;
+      const d = drag; drag = null;
+      showSide(null);
+      document.querySelectorAll('.field-svg .slot.drop').forEach((el) => el.classList.remove('drop'));
+      if (!d.moved) { // касание
+        if (e.type === 'pointerup') { actMsg = ''; selectPawn(selectedPawn() === d.id ? null : d.id); }
+        return;
+      }
+      const pt = e.type === 'pointerup' ? svgPoint(e) : null;
+      const p = pawnsState().mine.find((q) => q.id === d.id);
+      if (!pt || !p) { drawPawns(); return; }
+      const px = d.from.x + pt.x - d.start.x, py = d.from.y + pt.y - d.start.y, slot = slotNear(px, py);
+      if (slot === p.slot) { drawPawns(); return; } // то же место — обратно
+      selectPawn(d.id);
+      if (slot == null) { // пока сервер отвечает, пешка ждёт у грани; отказ вернёт её на место (refreshPawns)
+        leave(d.id, sideOf(px, py));
+        drawPawns();
+        const g = document.querySelector(`#pawn-layer [data-pawn="${d.id}"]`);
+        g?.setAttribute('transform', `translate(${f3(px)} ${f3(py)})`); g?.classList.add('dragging');
+        return;
+      }
+      command(() => movePawn(d.id, slot));
+    };
+    $('field').addEventListener('pointerup', end);
+    $('field').addEventListener('pointercancel', end);
+    // Телефон: без этого палец на своей пешке прокручивает страницу, браузер отменяет перетаскивание (pointercancel),
+    // и пешка возвращается на место — touch-action у элементов внутри SVG браузеры соблюдают не везде.
+    $('field').addEventListener('touchstart', (e) => { if (e.target.closest('.pawn.mine')) e.preventDefault(); }, { passive: false, signal });
+    $('field').addEventListener('dragstart', (e) => e.preventDefault(), { signal }); // картинку портрета мышью не утащить
+    // Касание свободного места гекса — выбранная своя пешка, стоящая здесь, переходит туда
+    // (второй способ рядом с перетаскиванием: выбрать пешку, затем место).
+    $('field').addEventListener('click', (e) => {
+      if (busy || e.target.closest('.pawn')) return;
+      const el = e.target.closest('.slot'), p = selectedMine();
+      if (!el || !p || p.walk || p.x !== x || p.y !== y) return;
+      const to = PAWN_SLOTS.find((s) => s.field === Number(el.dataset.slot));
+      if (!to || to.i === p.slot) return;
+      command(() => movePawn(p.id, to.i));
+    }, { signal });
+  }
+  onSelect(() => { drawPawns(); renderUnits(); drawPawnDots(world, x, y); renderActs(); }, signal);
+  watchPawns(refreshPawns, signal);
   // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
   // клетка с деревьями — фото её породы и возраста (автор, 23.12.2026); руда в домене важнее,
   // а в центре поселения стоит площадь, под ней остаётся фото почвы
   const field = () => {
     const square = world.settlements.some((s) => s.x === x && s.y === y);
     const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !square ? fieldTreeUrl(a.tree.species, a.tree.stage) : null;
-    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, square);
+    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, square, placeAt(world.hex.cat, world.hex.eco, x, y));
+    drawPawns();
   };
   field();
   people.then(([map, me]) => {
     Object.assign(world, { settlements: map.settlements, total: map.total, me });
     ({ terrain, a } = terrainAt(world, x, y));
-    render();
+    render(); renderActs();
     if (a?.revealed) field(); // в домене руда открыта, в центре — площадь
+    readHex();
   }).catch(() => { world.offline = true; render(); });
   // основание поселения: сервер бросает форму домена, после успеха страница открывается заново
   $('info').addEventListener('input', (e) => { if (e.target.id === 'found-name') world.draft = e.target.value; });
@@ -326,7 +712,10 @@ if (cell) {
     e.preventDefault();
     const btn = e.target.querySelector('button');
     btn.disabled = true; btn.textContent = t('settle.busy'); $('found-err').textContent = '';
-    try { await account.settlements.found(x, y, $('found-name').value); location.reload(); } catch (err) {
+    const name = $('found-name') ? cleanName($('found-name').value) : ''; // первому домену название даёт сервер
+    const bad = $('found-name') && (!latinNameOk(name) ? 'bad_name' : nameBanned(name) ? 'banned_name' : null);
+    if (bad) { btn.disabled = false; btn.textContent = t('settle.btn'); $('found-err').textContent = settleText(bad); return; }
+    try { await account.settlements.found(x, y, name); location.reload(); } catch (err) {
       if (!$('found')) return;
       const b = $('found').querySelector('button');
       b.disabled = false; b.textContent = t('settle.btn');
@@ -339,6 +728,7 @@ if (cell) {
     document.querySelector('.field-svg')?.setAttribute('aria-label', t('field.aria'));
     $('copy').textContent = t('copy');
     $('dist-out').innerHTML = '';
+    drawPawns(); renderUnits(); drawTabs(); renderActs(); drawLog();
   }, signal);
 
   // телефон: вкладки под полем переключают, какой блок показан (на широком экране видны все)

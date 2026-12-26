@@ -6,6 +6,7 @@ import { decodeElevation } from './terrain/hexstore.js';
 import { treeAt } from './trees.js';
 import { Surface } from './surface.js';
 import { boundsOf, contour, pathOf, lordHue } from './settlements.js';
+import { DOT } from './buildingart.js';
 
 export const TOPO = {
   plain: '#e9ebc6', meadow: '#d3e4ae', steppe: '#f2e5b4', marsh: '#c9dfd3', sand: '#f8edc6', clay: '#eccdb4', drybed: '#ecd9b4',
@@ -56,7 +57,11 @@ export function clipFeatures(features, box) {
   return out;
 }
 
-/** Рисует карту домена s; cell — клетка страницы. Возвращает { canvas, top } (top — наивысшая точка домена). */
+/**
+ * Рисует карту домена s; cell — клетка страницы. Возвращает { canvas, every, top, pawns, places }: every — шаг горизонталей,
+ * top — наивысшая точка домена, pawns(dots) — поставить точки пешек (js/pawns.js pawnDots) поверх готовой карты,
+ * places(list) — постройки домена, [x, y, тип, стройка], квадратами под пешками.
+ */
 export async function drawTopo(sfc, s, cell, width = 480) {
   const elev = await loadElevation();
   const [bx0, by0, bx1, by1] = boundsOf(s.runs), pad = 5;
@@ -146,6 +151,27 @@ export async function drawTopo(sfc, s, cell, width = 480) {
   }
   ctx.fillStyle = `hsl(${hue},75%,42%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * unit;
   ctx.beginPath(); ctx.rect(ox - q, oy - q, 2 * q, 2 * q); ctx.fill(); ctx.stroke();
-  if (cell.x !== s.x || cell.y !== s.y) { const [mx, my] = at(hexCenter(cell.x, cell.y)); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.beginPath(); ctx.arc(mx, my, 5 * unit, 0, 7); ctx.fill(); ctx.stroke(); }
-  return { canvas, every, top };
+  if (cell.x !== s.x || cell.y !== s.y) { const [mx, my] = at(hexCenter(cell.x, cell.y)); // клетка страницы — кольцо, а не точка: точками показаны пешки
+    ctx.beginPath(); ctx.arc(mx, my, 9 * unit, 0, 7);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 5 * unit; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * unit; ctx.stroke(); }
+  let base = null, drawn = '[[],[]]', pts = [], marks = []; // карта без знаков: считать её заново ради них не нужно
+  const draw = () => {
+    const key = JSON.stringify([pts, marks]);
+    if (key === drawn) return;
+    drawn = key;
+    if (!base) { base = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }); base.getContext('2d').drawImage(canvas, 0, 0); }
+    ctx.drawImage(base, 0, 0);
+    for (const [px, py, color, site] of marks) { // стройка — пустая рамка цвета постройки
+      const r = 3.5 * unit;
+      ctx.beginPath(); ctx.rect(px - r, py - r, 2 * r, 2 * r); ctx.fillStyle = site ? '#111' : color; ctx.fill(); ctx.strokeStyle = site ? color : '#111'; ctx.lineWidth = 1.4 * unit; ctx.stroke();
+    }
+    for (const { sel, at: [px, py] } of pts) {
+      if (sel) { ctx.beginPath(); ctx.arc(px, py, 10 * unit, 0, 7); ctx.fillStyle = 'rgba(61,139,255,.35)'; ctx.fill(); ctx.strokeStyle = '#3d8bff'; ctx.lineWidth = 3 * unit; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(px, py, 4.5 * unit, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(20,20,20,.8)'; ctx.lineWidth = 1.5 * unit; ctx.stroke();
+    }
+  };
+  const pawns = (dots) => { pts = dots.filter(({ X, Y }) => X > box[0] && X < box[2] && Y > box[1] && Y < box[3]).map((p) => ({ sel: p.sel, at: at(p).map(Math.round) })); draw(); };
+  // площадь в центре уже отмечена знаком поселения, у неё цвета нет
+  const places = (list) => { marks = list.filter(([, , type]) => DOT[type]).map(([x, y, type, site]) => [...at(hexCenter(x, y)).map(Math.round), DOT[type], site != null]); draw(); };
+  return { canvas, every, top, pawns, places };
 }

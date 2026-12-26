@@ -10,7 +10,7 @@
 </head>
 <body class="start-page" data-open>
 <nav class="topbar">
-  <span class="tb-brand brand"><button type="button" class="lang-btn" data-lang-switch aria-haspopup="menu" aria-expanded="false" data-i18n-title="lang.title" title="Language · Мова · Язык">World</button> <a href="/">of Rulers</a></span>
+  <span class="tb-brand brand"><a href="/">World of Rulers</a></span>
   <a data-players class="tb-btn" href="/map" data-i18n-title="start.toMap" title="Map">🗺</a>
   <a class="tb-btn" href="/forum" data-i18n-title="nav.forum" title="Forum">💬</a>
   <a class="tb-btn" href="/encyclopedia" data-i18n-title="start.toEnc" title="Encyclopedia">📖</a>
@@ -99,6 +99,15 @@
       <h2 data-i18n="acc.me.h">You are signed in</h2>
       <div class="st-me-lord" id="me-lord" hidden></div>
       <p class="st-note" id="me-name"></p>
+      <form class="st-form" id="rename" hidden novalidate autocomplete="off">
+        <fieldset>
+          <legend data-i18n="acc.rename.h">Rename in Latin letters</legend>
+          <p class="st-note" data-i18n="acc.rename.p">Names in the game are now written in Latin letters only (A–Z, spaces and apostrophes). Give new names to:</p>
+          <div class="st-form" id="rename-fields"></div>
+        </fieldset>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-green" type="submit" data-i18n="acc.rename.btn">Save names</button>
+      </form>
       <a class="st-btn st-primary" href="/map" data-i18n="acc.me.play">Enter the game</a>
       <button class="st-btn st-blue" type="button" id="sign-out" data-i18n="acc.me.out">Sign out</button>
     </div>
