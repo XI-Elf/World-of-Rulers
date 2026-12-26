@@ -17,7 +17,10 @@
 
 /* герб: пока у поселений гербов нет — пустой щит с пунктиром */
 .stl-shield { flex:none; width:44px; height:53px; }
-.stl-shield path { fill:rgba(255,255,255,.05); stroke:#a59e8f; stroke-width:3; stroke-dasharray:7 5; }
+.stl-shield .part { fill:rgba(255,255,255,.04); }
+.stl-shield .part:hover { fill:rgba(255,255,255,.1); }
+.stl-shield .fess { stroke:#a59e8f; stroke-width:1.5; stroke-dasharray:4 4; fill:none; }
+.stl-shield .rim { fill:none; stroke:#a59e8f; stroke-width:3; stroke-dasharray:7 5; }
 .stl-shield.big { display:block; width:96px; height:115px; margin:0 auto; }
 .stl-arms { margin:2px 0 6px; text-align:center; font-size:13px; }
 
@@ -149,3 +152,20 @@
 .eco-book ul { list-style:none; margin:0; padding:0; font-variant-numeric:tabular-nums; }
 .eco-says { margin:0; min-height:0; color:#a9d18e; } .eco-says:empty { display:none; } .eco-says.bad { color:#ff9c88; }
 .eco-day { margin:0; color:#a59e8f; font-size:13px; text-align:center; }
+
+/* обзор домена (26.12.2026): значки специалистов, построек и товаров; вассальное дерево; выбор формы щита */
+.stl-ico { display:flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:8px; background:#2a2926; border:1px solid rgba(255,255,255,.15); font-size:30px; }
+.stl-tree { margin:10px 0; }
+.stl-tree h3 { margin:0 0 6px; }
+.stl-tree ul { margin:0; padding-left:14px; border-left:2px solid #6d675b; list-style:none; }
+.stl-tree p { margin:6px 0 0; }
+.stl-shapes { display:flex; flex-wrap:wrap; gap:8px; border:0; padding:0; margin:4px 0 8px; }
+.stl-shapes legend { padding:0; margin-bottom:4px; }
+.stl-shapes label { display:flex; flex-direction:column; align-items:center; gap:3px; width:78px; padding:6px 4px; border-radius:8px; border:1px solid rgba(255,255,255,.15); cursor:pointer; font-size:12px; text-align:center; }
+.stl-shapes label:has(input:checked) { border-color:#d4a64a; background:rgba(212,166,74,.12); }
+.stl-shapes input { position:absolute; opacity:0; pointer-events:none; }
+.stl-shapes input:focus-visible + svg { outline:2px solid #d4a64a; outline-offset:2px; }
+.stl-shapes svg { width:34px; height:41px; }
+.stl-shapes svg path { fill:rgba(255,255,255,.06); stroke:#cfc8b8; stroke-width:4; }
+.stl-shapes label.locked { cursor:not-allowed; opacity:.55; }
+.stl-shapes label small { font-size:10px; color:#b9b2a3; }

@@ -8,7 +8,7 @@ export const TABS = [
   { key: 'forum', href: '/forum', match: (p) => p === '/forum' || p.startsWith('/forum/') },
   { key: 'encyclopedia', href: '/encyclopedia', match: (p) => p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html' },
   { key: 'rating', href: '/rating', match: (p) => p === '/rating' || p.startsWith('/rating/') },
-  { key: 'armorial', href: '/armorial', match: (p) => p === '/armorial' || p.startsWith('/armorial/') },
+  { key: 'armorial', href: '/armorial', match: (p) => p === '/armorial' || p.startsWith('/armorial/') || p.startsWith('/settlement/') }, // страница домена — в Гербовнике (автор, 26.12.2026)
   { key: 'news', href: '/news', match: (p) => p === '/news' || p.startsWith('/news/') },
 ];
 
