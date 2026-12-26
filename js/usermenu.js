@@ -7,6 +7,7 @@ import { selectPawn } from './pawns.js';
 import { navigate } from './router.js';
 import './unitstrings.js';
 import './mailstrings.js';
+import { hasUnseen } from './news.js';
 import { nm } from './translit.js';
 
 // роза ветров в меню лорда: сразу к лорду на карте (/map?lord, js/app.js); рисуется кодом
@@ -53,6 +54,7 @@ export function mountUserMenu(nav) {
         <a href="/lord/unit">${t('unit.manage')}</a>
         <a href="/mail">${unread ? t('mail.menu.n', { n: unread }) : t('mail.menu')}</a>
         ${portraits > 1 ? `<a href="/lord#portraits">${t('portrait.change')}</a>` : ''}` : ''}
+        <a href="/news">${t('nav.news')}${hasUnseen() ? ` <span class="um-new">${t('news.new')}</span>` : ''}</a>
         <a href="/account">${t('acct.h')}</a><button type="button" data-out>${t('um.out')}</button>`;
     }
   };
@@ -95,6 +97,7 @@ export function mountUserMenu(nav) {
   }
   setInterval(() => { if (document.visibilityState !== 'hidden') mail(); }, 60_000);
   addEventListener('wor:mail', mail);
+  addEventListener('wor:news', draw); // «Что нового» прочитано
   place();
   document.addEventListener('click', (e) => { for (const b of boxes) if (!b.box.contains(e.target)) close(b); });
   addEventListener('wor:navigate', () => { place(); mail(); });

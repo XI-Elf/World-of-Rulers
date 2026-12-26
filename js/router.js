@@ -179,6 +179,8 @@ export async function navigate(href, { replace = false } = {}) {
 }
 
 // ---------- заранее: разметка и модули разделов, карта в фоне ----------
+/** Окно «Что нового в игре» (js/newspopup.js), если вошедший игрок ещё не видел важных изменений. */
+const news = () => import('./newspopup.js').then((m) => m.maybeShowNews()).catch(() => {});
 const later = (fn) => (globalThis.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
 let warmed = false;
 function canPreloadMap() {
@@ -251,6 +253,8 @@ function start() {
       navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {}); // пусть новый кеш готовится заранее
     });
     later(warm); later(registerWorker);
+    news(); addEventListener('wor:navigate', () => setTimeout(news, 300)); // после входа — на следующем разделе
+    import('./account.js').then(({ account }) => account.onChange((s) => { if (s) setTimeout(news, 300); })).catch(() => {});
   }, 1000); // сначала — сама страница и её картинки
   if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
 }

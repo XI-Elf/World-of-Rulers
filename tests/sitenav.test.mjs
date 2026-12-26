@@ -4,7 +4,7 @@ import { TABS, activeTab, PAGES, pageFromPath } from '../js/navstrings.js';
 import { DICT, LANGS } from '../js/i18n.js';
 
 test('полоса вкладок: разделы по порядку', () => {
-  assert.deepEqual(TABS.map((x) => x.key), ['map', 'forum', 'encyclopedia', 'rating', 'armorial']);
+  assert.deepEqual(TABS.map((x) => x.key), ['map', 'forum', 'encyclopedia', 'rating', 'armorial', 'news']);
 });
 
 test('полоса вкладок: открытая вкладка по адресу', () => {
@@ -16,6 +16,7 @@ test('полоса вкладок: открытая вкладка по адре
   assert.equal(activeTab('/forum'), 'forum');
   assert.equal(activeTab('/rating'), 'rating');
   assert.equal(activeTab('/armorial'), 'armorial');
+  assert.equal(activeTab('/news'), 'news');
   assert.equal(activeTab('/mapx'), null);
   assert.equal(pageFromPath('/armorial/'), 'armorial');
   assert.equal(pageFromPath('/map'), null);
@@ -26,7 +27,7 @@ test('полоса вкладок и разделы: подписи на все�
     for (const k of ['aria', ...TABS.map((x) => x.key)]) assert.ok(DICT[code][`nav.${k}`], `${code} nav.${k}`);
     for (const k of ['empty']) assert.ok(DICT[code][`page.${k}`], `${code} page.${k}`);
   }
-  assert.deepEqual(PAGES, ['rating', 'armorial']);
+  assert.deepEqual(PAGES, ['rating', 'armorial', 'news']);
 });
 
 test('vercel.json: адреса разделов ведут на section.html', async () => {
