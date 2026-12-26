@@ -7,6 +7,7 @@ import { selectPawn } from './pawns.js';
 import { navigate } from './router.js';
 import './unitstrings.js';
 import './mailstrings.js';
+import { nm } from './translit.js';
 
 // роза ветров в меню лорда: сразу к лорду на карте (/map?lord, js/app.js); рисуется кодом
 const ROSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/>'
@@ -45,9 +46,9 @@ export function mountUserMenu(nav) {
   const draw = () => {
     for (const { btn, pop } of boxes) {
       btn.innerHTML = miniatureOf(lord ?? {}) + (unread ? `<span class="um-dot">${unread > 99 ? '99+' : unread}</span>` : '');
-      btn.setAttribute('aria-label', (lord ? t('um.open', { name: lord.name }) : t('um.title')) + (unread ? `. ${t('mail.unread', { n: unread })}` : ''));
+      btn.setAttribute('aria-label', (lord ? t('um.open', { name: nm(lord.name) }) : t('um.title')) + (unread ? `. ${t('mail.unread', { n: unread })}` : ''));
       btn.title = lord?.name ?? t('um.title');
-      pop.innerHTML = `${lord ? `<div class="um-head"><a class="um-lord" href="/lord"><b>${esc(lord.name)}</b><span>${esc(t('unit.house', { house: lord.house }))}</span></a>
+      pop.innerHTML = `${lord ? `<div class="um-head"><a class="um-lord" href="/lord"><b>${esc(nm(lord.name))}</b><span>${esc(t('unit.house', { house: nm(lord.house) }))}</span></a>
         <a class="um-go" data-players href="/map?lord" data-tip aria-label="${esc(t('um.toLord'))}">${ROSE}</a></div>
         <a href="/lord/unit">${t('unit.manage')}</a>
         <a href="/mail">${unread ? t('mail.menu.n', { n: unread }) : t('mail.menu')}</a>

@@ -8,6 +8,7 @@ import { mailError } from './mailstrings.js';
 import './unitstrings.js';
 import './encsections.js'; // подпись «Карта» для кнопки «←» на телефоне
 import { t, getLang, locale, initPage, onLangChange } from './i18n.js';
+import { nm } from './translit.js';
 
 /** Тема и текст письма на языке игрока: у писем игры — из i18n, у писем игроков — как написаны. */
 export function letterText(m, lang) {
@@ -50,7 +51,7 @@ let view = mailView(location.hash), list = null, letter = null, status = 'mail.l
 
 const when = (d) => new Date(d).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const who = (m) => (m.from_game && m.box === 'in' ? `<span class="ml-face ml-game">W</span><b>${t('mail.game')}</b>`
-  : m.other ? `<span class="ml-face">${miniatureOf(m.other)}</span><b>${esc(m.other.name)}</b> <span class="dim">${esc(t('unit.house', { house: m.other.house }))}</span>`
+  : m.other ? `<span class="ml-face">${miniatureOf(m.other)}</span><b>${esc(nm(m.other.name))}</b> <span class="dim">${esc(t('unit.house', { house: nm(m.other.house) }))}</span>`
     : `<span class="ml-face"></span><i class="dim">${t('mail.gone.lord')}</i>`);
 const tabs = () => `<nav class="ml-tabs">${[['in', '#in'], ['out', '#out'], ['new', '#new']].map(([k, href]) => {
   const on = k === 'new' ? view.compose : view.box === k || (letter && letter.box === k && view.letter);
@@ -94,7 +95,7 @@ function letterHtml() {
 function composeHtml() {
   const to = compose.to;
   return `<form class="ld-card ml-form" autocomplete="off">
-    <label>${t('mail.to')}<span class="ml-to">${to ? `<span class="ml-chip"><span class="ml-face">${miniatureOf(to)}</span><b>${esc(to.name)}</b> <span class="dim">${esc(to.house)}</span><button type="button" data-unpick aria-label="×">×</button></span>`
+    <label>${t('mail.to')}<span class="ml-to">${to ? `<span class="ml-chip"><span class="ml-face">${miniatureOf(to)}</span><b>${esc(nm(to.name))}</b> <span class="dim">${esc(nm(to.house))}</span><button type="button" data-unpick aria-label="×">×</button></span>`
       : `<input name="to" placeholder="${esc(t('mail.toPh'))}" maxlength="80" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ml-found" aria-describedby="ml-guess">`
         + `<span class="ml-found" id="ml-found" role="listbox" aria-label="${esc(t('mail.to'))}"></span>`}</span><span class="ml-guess dim" id="ml-guess" aria-live="polite"></span></label>
     <label>${t('mail.subject')}<input name="subject" maxlength="120" value="${esc(compose.subject)}"></label>
@@ -139,13 +140,13 @@ function drawFound() {
   if (!input || !box) return;
   const open = found.length > 0 && !!input.value.trim();
   box.innerHTML = open ? found.map((c, i) => `<button type="button" role="option" id="ml-opt-${i}" tabindex="-1" data-pick="${i}" aria-selected="${i === active}"${c.exact ? ' data-exact' : ''}>`
-    + `<span class="ml-face">${miniatureOf(c)}</span><span class="ml-opt"><b>${esc(c.name)}</b> <span class="dim">${esc(t('unit.house', { house: c.house }))}</span></span></button>`).join('') : '';
+    + `<span class="ml-face">${miniatureOf(c)}</span><span class="ml-opt"><b>${esc(nm(c.name))}</b> <span class="dim">${esc(t('unit.house', { house: nm(c.house) }))}</span></span></button>`).join('') : '';
   input.setAttribute('aria-expanded', String(open));
   if (open && active >= 0) input.setAttribute('aria-activedescendant', `ml-opt-${active}`); else input.removeAttribute('aria-activedescendant');
   const g = found[active] ?? guessOf(found), exact = found.filter((c) => c.exact); // подсвеченный стрелками или узнанный
   hint.textContent = !input.value.trim() || asked !== input.value.trim() ? ''
-    : g ? t('mail.guess', { name: g.name, house: g.house })
-      : exact.length > 1 ? t('mail.many', { house: exact[0].house })
+    : g ? t('mail.guess', { name: nm(g.name), house: nm(g.house) })
+      : exact.length > 1 ? t('mail.many', { house: nm(exact[0].house) })
         : found.length ? '' : t('mail.none');
 }
 function pickLord(c) { if (!c) return; compose.to = c; found = []; active = -1; render(); root.querySelector('[name=subject]')?.focus(); }
