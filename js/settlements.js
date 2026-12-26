@@ -29,8 +29,8 @@ const SIDES = [
 const R = 1 / Math.sqrt(3);
 
 /**
- * Контур домена: замкнутые линии [[X, Y], …] в инях, домен слева. Идёт по серединам крайних
- * сторон гексов, поэтому без мелких зубцов, а у соседних доменов общая граница совпадает.
+ * Контур домена: замкнутые линии [[X, Y], …] в инях, домен слева. Идёт по крайним сторонам гексов,
+ * от вершины к вершине (автор, 26.12.2026: «периметр домену має йти по гексам»); у соседних доменов общая граница совпадает.
  */
 export function contour(runs) {
   const has = new Set();
@@ -44,14 +44,14 @@ export function contour(runs) {
       if (has.has(`${x + dx},${y + dy}`)) continue;
       const a0 = (k * 60 - 30) * Math.PI / 180, a1 = (k * 60 + 30) * Math.PI / 180;
       const p = [c.X + R * Math.cos(a0), c.Y + R * Math.sin(a0)], q = [c.X + R * Math.cos(a1), c.Y + R * Math.sin(a1)];
-      from.set(key(...p), { to: key(...q), mid: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] });
+      from.set(key(...p), { to: key(...q), at: p });
     }
   }
   const loops = [];
   while (from.size) {
     const loop = [];
     let k = from.keys().next().value;
-    while (from.has(k)) { const e = from.get(k); from.delete(k); loop.push(e.mid); k = e.to; }
+    while (from.has(k)) { const e = from.get(k); from.delete(k); loop.push(e.at); k = e.to; }
     loops.push(loop);
   }
   return loops;
