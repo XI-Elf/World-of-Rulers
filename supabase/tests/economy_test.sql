@@ -183,7 +183,7 @@ begin
   perform pg_temp.login(1);
   assert pg_temp.err('Grainstead', 'cancel_order', jsonb_build_object('n', (select max(id) from economy.orders))) = 'gone', 'only one''s own order';
   assert (public.market_view(pg_temp.id('Grainstead'))->'goods'->'timber'->'sell') = '[[700000, 40]]';
-  -- the domain page (0021): a stranger sees the goods on sale and the peaceful workers, not the stock
+  -- the domain page (0022): a stranger sees the goods on sale and the peaceful workers, not the stock
   j := public.economy_settlement(pg_temp.id('Woodstead'));
   assert j->'selling' = '["timber"]' and not (j ? 'stocks') and jsonb_typeof(j->'staff') = 'object', 'selling: ' || j::text;
   j := public.economy_settlement(pg_temp.id('Grainstead'));
