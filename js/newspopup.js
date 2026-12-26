@@ -10,8 +10,9 @@ import { esc } from './common.js';
 let dlg = null;
 
 export function maybeShowNews() {
-  if (dlg || !signedInNow() || location.pathname === '/news') return;
-  const items = forPopup(loadSeen());
+  const demo = location.search.includes('newsdemo'); // TEMP: окно на тестовой версии без входа (убрать перед выкладкой)
+  if (dlg || (!signedInNow() && !demo) || location.pathname === '/news') return;
+  const items = forPopup(demo ? null : loadSeen());
   if (!items.length || typeof HTMLDialogElement !== 'function') return;
   dlg = document.createElement('dialog');
   dlg.className = 'nw-pop';
