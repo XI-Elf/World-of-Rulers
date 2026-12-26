@@ -25,6 +25,20 @@ export function mailView(hash) {
   if (m) return { letter: Number(m[1]) };
   return { box: 'in' };
 }
+/** Лорд, которого игра узнала по введённому тексту: единственное точное совпадение по дому или «имя дом». */
+export const guessOf = (list) => { const ex = list.filter((c) => c.exact); return ex.length === 1 ? ex[0] : null; };
+// «Письмо отправлено» / «удалено» — на уровне модуля: переход по адресу может заново смонтировать страницу
+let flash = '', flashUntil = 0;
+/**
+ * Отметка точных совпадений, если сервер её не дал (база ещё без миграции 0019): дом или «имя дом» совпали с текстом
+ * без учёта регистра и лишних пробелов. Точные — первыми, остальные в прежнем порядке.
+ */
+export function markExact(list, q) {
+  if (!list.length || 'exact' in list[0]) return list;
+  const low = (v) => String(v).toLowerCase().replace(/\s+/g, ' ').trim(), want = low(q);
+  const marked = list.map((c) => ({ ...c, exact: low(c.house) === want || low(`${c.name} ${c.house}`) === want }));
+  return [...marked.filter((c) => c.exact), ...marked.filter((c) => !c.exact)];
+}
 /** Текст письма в HTML: переносы строк, без разметки. */
 const paras = (s) => esc(s).replace(/\r?\n/g, '<br>');
 
@@ -32,7 +46,7 @@ export default async function mount({ signal } = {}) {
 
 initPage();
 const root = document.getElementById('page');
-let flash = '', flashUntil = 0, view = mailView(location.hash), list = null, letter = null, status = 'mail.loading', note = '', compose = { to: null, subject: '', body: '' };
+let view = mailView(location.hash), list = null, letter = null, status = 'mail.loading', note = '', compose = { to: null, subject: '', body: '' };
 
 const when = (d) => new Date(d).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const who = (m) => (m.from_game && m.box === 'in' ? `<span class="ml-face ml-game">W</span><b>${t('mail.game')}</b>`
@@ -81,7 +95,8 @@ function composeHtml() {
   const to = compose.to;
   return `<form class="ld-card ml-form" autocomplete="off">
     <label>${t('mail.to')}<span class="ml-to">${to ? `<span class="ml-chip"><span class="ml-face">${miniatureOf(to)}</span><b>${esc(to.name)}</b> <span class="dim">${esc(to.house)}</span><button type="button" data-unpick aria-label="×">×</button></span>`
-      : `<input name="to" placeholder="${esc(t('mail.toPh'))}" maxlength="80"><span class="ml-found" role="listbox"></span>`}</span></label>
+      : `<input name="to" placeholder="${esc(t('mail.toPh'))}" maxlength="80" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ml-found" aria-describedby="ml-guess">`
+        + `<span class="ml-found" id="ml-found" role="listbox" aria-label="${esc(t('mail.to'))}"></span>`}</span><span class="ml-guess dim" id="ml-guess" aria-live="polite"></span></label>
     <label>${t('mail.subject')}<input name="subject" maxlength="120" value="${esc(compose.subject)}"></label>
     <label>${t('mail.body')}<textarea name="body" rows="9" maxlength="4000">${esc(compose.body)}</textarea></label>
     <button class="btn">${t('mail.send')}</button><p role="status" class="ml-note">${esc(note)}</p></form>`;
@@ -112,24 +127,70 @@ async function load() {
   if (!signal?.aborted) render();
 }
 
-// «Кому»: подсказки по имени или дому, выбор из списка
-let findTimer = 0, found = [];
+// «Кому» — список с автодополнением по образцу WAI-ARIA APG (combobox with list autocomplete): игрок вводит фамилию дома
+// (или имя), видит лордов этого дома, стрелки ↑/↓ выбирают, Enter подставляет, Esc закрывает список. Как в Gmail,
+// выбранный адресат становится карточкой с портретом, а введённый текст без адресата письмо не отправит. Своё для игры:
+// фамилия дома у игрока одна, поэтому если текст точно совпал с домом (или «имя дом») ровно одного лорда, игра узнаёт
+// адресата сама — подсвечивает его, пишет, кому уйдёт письмо, и подставляет при Enter, «Отправить» или уходе из поля.
+let findTimer = 0, found = [], active = -1, asked = '';
+const toInput = () => root.querySelector('[name=to]');
+function drawFound() {
+  const input = toInput(), box = root.querySelector('.ml-found'), hint = root.querySelector('.ml-guess');
+  if (!input || !box) return;
+  const open = found.length > 0 && !!input.value.trim();
+  box.innerHTML = open ? found.map((c, i) => `<button type="button" role="option" id="ml-opt-${i}" tabindex="-1" data-pick="${i}" aria-selected="${i === active}"${c.exact ? ' data-exact' : ''}>`
+    + `<span class="ml-face">${miniatureOf(c)}</span><span class="ml-opt"><b>${esc(c.name)}</b> <span class="dim">${esc(t('unit.house', { house: c.house }))}</span></span></button>`).join('') : '';
+  input.setAttribute('aria-expanded', String(open));
+  if (open && active >= 0) input.setAttribute('aria-activedescendant', `ml-opt-${active}`); else input.removeAttribute('aria-activedescendant');
+  const g = found[active] ?? guessOf(found), exact = found.filter((c) => c.exact); // подсвеченный стрелками или узнанный
+  hint.textContent = !input.value.trim() || asked !== input.value.trim() ? ''
+    : g ? t('mail.guess', { name: g.name, house: g.house })
+      : exact.length > 1 ? t('mail.many', { house: exact[0].house })
+        : found.length ? '' : t('mail.none');
+}
+function pickLord(c) { if (!c) return; compose.to = c; found = []; active = -1; render(); root.querySelector('[name=subject]')?.focus(); }
 root.addEventListener('input', (e) => {
   if (e.target.name === 'subject') compose.subject = e.target.value;
   if (e.target.name === 'body') compose.body = e.target.value;
   if (e.target.name !== 'to') return;
   clearTimeout(findTimer);
-  const q = e.target.value.trim(), box = root.querySelector('.ml-found');
-  if (!q) { box.innerHTML = ''; return; }
+  const q = e.target.value.trim();
+  if (!q) { found = []; active = -1; asked = ''; drawFound(); return; }
   findTimer = setTimeout(async () => {
-    found = await account.mail.find(q).catch(() => []);
-    if (!box.isConnected) return;
-    box.innerHTML = found.map((c, i) => `<button type="button" role="option" data-pick="${i}"><span class="ml-face">${miniatureOf(c)}</span><b>${esc(c.name)}</b> <span class="dim">${esc(c.house)}</span></button>`).join('');
-  }, 250);
+    const list = markExact(await account.mail.find(q).catch(() => []), q);
+    if (!toInput() || toInput().value.trim() !== q) return; // уже ввели другое
+    found = list; asked = q;
+    active = guessOf(found) ? found.indexOf(guessOf(found)) : -1; // узнанный адресат подсвечен сразу
+    drawFound();
+  }, 200);
+});
+root.addEventListener('keydown', (e) => {
+  if (e.target.name !== 'to') return;
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && found.length) {
+    e.preventDefault();
+    active = e.key === 'ArrowDown' ? (active + 1) % found.length : (active <= 0 ? found.length : active) - 1;
+    drawFound();
+  } else if (e.key === 'Enter') {
+    e.preventDefault(); // Enter в поле «Кому» выбирает адресата, а не отправляет письмо
+    pickLord(found[active] ?? guessOf(found));
+  } else if (e.key === 'Escape') {
+    if (found.length) { found = []; active = -1; drawFound(); } else e.target.value = '';
+  }
+});
+// нажатие на подсказку не должно сначала снимать фокус с поля (иначе список пропадёт до клика)
+root.addEventListener('mousedown', (e) => { if (e.target.closest('[data-pick]')) e.preventDefault(); });
+root.addEventListener('focusout', (e) => { // ушли из поля: узнанный адресат становится карточкой, как в почтовых программах
+  if (e.target.name !== 'to' || compose.to || asked !== e.target.value.trim() || !guessOf(found)) return;
+  const next = e.relatedTarget?.getAttribute?.('name'); // куда перешёл игрок: туда же вернуть фокус после перерисовки
+  setTimeout(() => {
+    if (compose.to || !guessOf(found)) return;
+    compose.to = guessOf(found); found = []; active = -1; render();
+    if (next) root.querySelector(`[name="${next}"]`)?.focus();
+  }, 0);
 });
 root.addEventListener('click', async (e) => {
   const pick = e.target.closest('[data-pick]');
-  if (pick) { compose.to = found[Number(pick.dataset.pick)]; render(); root.querySelector('[name=subject]')?.focus(); return; }
+  if (pick) { pickLord(found[Number(pick.dataset.pick)]); return; }
   if (e.target.closest('[data-unpick]')) { compose.to = null; render(); root.querySelector('[name=to]')?.focus(); return; }
   if (e.target.closest('[data-reply]') && letter) {
     const { subject } = letterText(letter, getLang());
@@ -156,7 +217,12 @@ root.addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target, btn = form.querySelector('.btn');
   const say = (key) => { note = t(key); form.querySelector('.ml-note').textContent = note; };
-  if (!compose.to) return say('mail.pick');
+  if (!compose.to) { // адрес не выбран: отправить узнанному по фамилии, иначе попросить выбрать
+    const q = toInput()?.value.trim() ?? '';
+    const g = q && (asked === q ? guessOf(found) : guessOf(markExact(await account.mail.find(q).catch(() => []), q)));
+    if (!g) return say('mail.pick');
+    compose.to = g;
+  }
   btn.disabled = true;
   try {
     await account.mail.send(compose.to.id, compose.subject, compose.body);

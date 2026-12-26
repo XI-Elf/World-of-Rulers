@@ -473,7 +473,7 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .ml-form input, .ml-form textarea { display:block; width:100%; margin-top:4px; padding:9px 10px; background:#1f1c18; color:#e8e2d4; border:1px solid #5b5244; border-radius:4px; text-transform:none; font:inherit; }
 .ml-form textarea { resize:vertical; min-height:160px; }
 .ml-to { position:relative; display:block; }
-.ml-found { position:absolute; left:0; right:0; top:100%; z-index:20; display:flex; flex-direction:column; background:#2b2620; border:1px solid #5b5244; border-radius:0 0 6px 6px; }
+.ml-found { display:flex; flex-direction:column; background:#2b2620; border:1px solid #5b5244; border-top:0; border-radius:0 0 6px 6px; }
 .ml-found:empty { display:none; }
 .ml-found button { display:flex; align-items:center; gap:8px; padding:8px 10px; border:0; border-radius:0; background:none; color:#e8e2d4; text-align:left; text-transform:none; }
 .ml-found button:hover, .ml-found button:focus-visible { background:rgba(255,255,255,.1); }
@@ -487,3 +487,7 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .ld-pick button[aria-pressed="true"] { border-color:#c9a55c; }
 .ld-pick button:hover:not([aria-pressed="true"]) { border-color:#a8873f; }
 .ld-portraits p:empty { display:none; }
+.ml-found button[aria-selected="true"] { background:rgba(201,165,92,.22); }
+.ml-found button[data-exact] b { color:#f3d58e; }
+.ml-opt { min-width:0; overflow-wrap:anywhere; }
+.ml-guess { display:block; margin-top:4px; font-size:14px; } .ml-guess:empty { display:none; }
