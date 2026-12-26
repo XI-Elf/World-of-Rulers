@@ -15,6 +15,7 @@ import { encUrl } from './enctree.js';
 import { oreThumbUrl } from './fieldart.js';
 import { ORE_PICTURES } from './hidden.js';
 import { economyPage } from './economypage.js';
+import { amount } from './economy.js';
 import { LATIN_NAME_RE, nameBanned, cleanName } from './namerule.js';
 import './settlestrings.js'; // settle.level.*, settle.map
 import './settlementstrings.js';
@@ -37,6 +38,15 @@ const ROCK_THUMB = { granite: 1, basalt: 1, limestone: 1, sandstone: 1, marble: 
 const SWATCH = { clay: '#b6552f', peat: '#4b3b27', marsh: '#5e6d4b', alluvium: '#c9b07a', plain: '#9aa25a' };
 const cache = new Map(); // номер поселения → { topo, objects } на весь заход: вкладки не считают заново
 
+/** Формы щита (автор, 26.12.2026, по его схеме): итальянский — по умолчанию; выбирает владелец. */
+export const SHIELDS = {
+  italian: 'M50 4C78 4 94 30 94 58C94 84 76 104 57 110L50 118L43 110C24 104 6 84 6 58C6 30 22 4 50 4Z',
+  french: 'M8 6H92V90Q92 100 78 101Q60 102 50 116Q40 102 22 101Q8 100 8 90Z',
+  varangian: 'M8 6H92Q94 56 50 116Q6 56 8 6Z',
+  icelandic: 'M12 6H88V80Q88 100 68 104Q58 106 50 112Q42 106 32 104Q12 100 12 80Z',
+  german: 'M20 8Q35 17 50 8Q65 17 80 8Q93 20 86 34Q80 45 90 56Q97 72 84 86Q74 97 64 104Q57 108 50 117Q43 108 36 104Q26 97 16 86Q3 72 10 56Q20 45 14 34Q7 20 20 8Z',
+};
+
 export default async function mount({ signal } = {}) {
 
 initPage();
@@ -48,8 +58,12 @@ const store = () => (cache.get(route.id) ?? cache.set(route.id, {}).get(route.id
 const when = (d) => new Date(d).toLocaleDateString(locale(), { dateStyle: 'long' });
 const cellLink = (x, y, text = formatCode(x, y)) => `<a href="${fieldPath(x, y)}">${esc(text)}</a>`;
 const levelName = () => t(`settle.level.${s.level || 1}`);
-const shield = (big = false) => `<svg class="stl-shield${big ? ' big' : ''}" viewBox="0 0 100 120" role="img" aria-label="${esc(t('stl.arms'))}"><title>${esc(t('stl.arms'))}</title>
-  <path d="M8 8h84v46c0 32-20 50-42 60C28 104 8 86 8 54z"/></svg>`;
+// на щите — место под герб дома (вверху) и под знак поселения (внизу); гербов в игре пока нет, места пустые
+const shield = (big = false, shape = s.shield) => { const d = SHIELDS[shape] || SHIELDS.italian, id = `stl-clip-${big ? 'b' : 's'}`;
+  return `<svg class="stl-shield${big ? ' big' : ''}" viewBox="0 0 100 120" role="img" aria-label="${esc(t('stl.arms'))}"><title>${esc(t('stl.arms'))}</title>
+  <defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>
+  <g clip-path="url(#${id})"><rect class="part" x="0" y="0" width="100" height="52"><title>${esc(t('stl.shield.family'))}</title></rect><rect class="part" x="0" y="52" width="100" height="68"><title>${esc(t('stl.shield.sign'))}</title></rect><path class="fess" d="M0 52H100"/></g>
+  <path class="rim" d="${d}"/></svg>`; };
 const portrait = (cls) => {
   const svg = s.look ? lordPortrait(s.look, s.sex, { label: s.lord }) : '';
   return `<span class="${cls}">${svg || '<span class="stl-noface" aria-hidden="true"></span>'}</span>`;
@@ -61,11 +75,13 @@ function navBar() {
   const cur = route.view.split('/')[0];
   return `<nav class="stl-nav" aria-label="${esc(t('stl.nav.aria'))}">${items.map(([v, ico]) => `<a href="${settlementPath(s.id, v)}"${cur === v ? ' aria-current="page"' : ''}><span class="ico" aria-hidden="true">${ico}</span><span>${t(`stl.nav.${v}`)}</span></a>`).join('')}</nav>`;
 }
+// страница домена — в Гербовнике, в разделе дома владельца (автор, 26.12.2026); страниц домов пока нет
 function crumbs() {
-  const head = `<a href="${settlementPath(s.id)}">${esc(levelName())} ${esc(nm(s.name))}</a>`;
-  if (route.view === 'overview') return `<p class="stl-crumbs">${esc(levelName())} ${esc(nm(s.name))}</p>`;
+  const arrow = ' <span aria-hidden="true">→</span> ', title = `${esc(levelName())} ${esc(nm(s.name))}`;
+  const lead = `<a href="/armorial">${esc(t('nav.armorial'))}</a>${arrow}${esc(t('stl.house', { name: nm(s.house) }))}${arrow}`;
+  if (route.view === 'overview') return `<p class="stl-crumbs">${lead}${title}</p>`;
   const tail = route.view === 'edit' ? t('stl.edit.h') : t(`stl.nav.${route.view.split('/')[0]}`);
-  return `<p class="stl-crumbs">${head} <span aria-hidden="true">→</span> ${esc(tail)}</p>`;
+  return `<p class="stl-crumbs">${lead}<a href="${settlementPath(s.id)}">${title}</a>${arrow}${esc(tail)}</p>`;
 }
 function header() {
   return `<header class="stl-head">${shield()}<div><h1>${esc(levelName())} ${esc(nm(s.name))}</h1>${s.motto ? `<p class="stl-motto">«${esc(s.motto)}»</p>` : ''}</div></header>`;
@@ -74,6 +90,38 @@ const row = (label, items) => `<section class="stl-row"><h3>${label}</h3><div cl
 const lordTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'residents')}">${portrait('stl-face')}<b>${esc(nm(s.lord))}</b><small>${t('stl.head')}</small></a>`;
 const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buildings')}"><span class="stl-swatch square" aria-hidden="true"></span><b>${eco.square()}</b><small>1</small></a>`;
 
+// обзор по образцу автора (26.12.2026): щит, тип и название, дата, государство и материк, площадь, население,
+// ключевые фигуры; ниже — члены, вассальное дерево, мирные специалисты, постройки и ресурсы. Военных не показывает;
+// чужому — только то, чем домен торгует, владельцу — все запасы.
+const ECO_ICON = { field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠', market: '⚖️', builders: '⚒',
+  wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨' };
+const tile = (ico, name, n, href = null) => { const inner = `<span class="stl-swatch stl-ico" aria-hidden="true">${ECO_ICON[ico] || ''}</span><b title="${esc(name)}">${esc(name)}</b><small>${n}</small>`;
+  return href ? `<a class="stl-tile" href="${href}">${inner}</a>` : `<div class="stl-tile">${inner}</div>`; };
+const ECO_ORDER = ['field', 'fishery', 'hunter', 'pasture', 'woodcutter', 'quarry', 'mine', 'mill', 'bakery', 'forge', 'house', 'market'];
+function staffRow() {
+  const e = eco.ready ? eco.eco : null;
+  if (!e) return row(t('stl.staff'), `<p class="stl-note">${eco.ready ? '—' : '…'}</p>`);
+  const staff = e.staff || {}, tiles = [...ECO_ORDER, 'builders'].filter((k) => staff[k] > 0)
+    .map((k) => tile(k, k === 'builders' ? t('eco.builders') : t(`stl.job.${k}`), fmt(staff[k]), settlementPath(s.id, 'residents'))).join('');
+  return row(t('stl.staff'), tiles);
+}
+function worksRow() {
+  const e = eco.ready ? eco.eco : null, works = e?.works || {};
+  const tiles = ECO_ORDER.filter((k) => k !== 'market' && works[k]?.[0] > 0).map((k) => tile(k, t(`eco.b.${k}`), fmt(works[k][0]), settlementPath(s.id, 'buildings'))).join('');
+  return row(t('stl.nav.buildings'), squareTile() + tiles);
+}
+function goodsRow() {
+  const e = eco.ready ? eco.eco : null;
+  if (!e) return row(t('stl.trade'), `<p class="stl-note">${eco.ready ? '—' : '…'}</p>`);
+  const selling = new Set(e.selling || []), codes = Object.keys(ECO_ICON).filter((k) => !ECO_ORDER.includes(k) && k !== 'builders');
+  if (!e.mine) return row(t('stl.trade'), codes.filter((k) => selling.has(k)).map((k) => tile(k, t(`eco.r.${k}`), '')).join(''));
+  const tiles = codes.filter((k) => (e.stocks?.[k] ?? 0) >= 1000).map((k) => tile(k, t(`eco.r.${k}`), `${amount(e.stocks[k])}${selling.has(k) ? ` · ${t('stl.onSale')}` : ''}`, settlementPath(s.id, 'resources'))).join('');
+  return row(t('stl.nav.resources'), tiles);
+}
+function vassalTree() {
+  return `<section class="stl-card stl-tree"><h3>${t('stl.tree')}</h3><ul><li><b>${esc(levelName())} ${esc(nm(s.name))}</b> <span class="dim">— ${esc(nm(s.lord))}</span></li></ul>
+    <p class="dim small">${t('stl.tree.alone')}</p></section>`;
+}
 function overview() {
   return `<article class="stl-card stl-overview">
     ${shield(true)}<p class="stl-arms dim">${t('stl.arms')}</p>
@@ -81,13 +129,18 @@ function overview() {
     ${s.motto ? `<p class="stl-motto">«${esc(s.motto)}»</p>` : ''}
     <p class="stl-founded">${t('stl.founded', { date: when(s.founded_at) })}</p>
     <dl class="stl-facts">
+      <dt>${t('stl.state')}</dt><dd>${t('stl.state.none')}</dd>
+      <dt>${t('continent')}</dt><dd>${t('stl.continent.none')}</dd>
       <dt>${t('stl.area')}</dt><dd>${(() => { const y2 = Math.round(sqYinOf(s.land)); return t('stl.area.value', { n: fmt(y2), yin: plural(y2, 'pl.sqyin'), qing: fmt(qingOf(s.land), 2) }); })()}</dd>
       <dt>${t('stl.population')}</dt><dd>${eco.people() ?? '…'}</dd>
       <dt>${t('stl.people')}</dt><dd>${esc(nm(s.lord))}, ${esc(nm(s.house))}: ${t('stl.head').toLowerCase()}</dd>
     </dl></article>
     <p class="stl-links"><a href="/map?at=${formatCode(s.x, s.y)}">${t('stl.find')}</a>${s.mine ? ` · <a href="${settlementPath(s.id, 'edit')}">${t('stl.edit')}</a>` : ''}</p>
     ${row(t('stl.members'), lordTile())}
-    ${row(t('stl.nav.buildings'), squareTile())}`;
+    ${vassalTree()}
+    ${staffRow()}
+    ${worksRow()}
+    ${goodsRow()}`;
 }
 
 function residents() {
@@ -140,6 +193,7 @@ function edit() {
   if (!s.mine) return `<p class="stl-empty">${t('stl.edit.notMine')}</p>`;
   return `<form class="stl-card stl-form" id="stl-edit" autocomplete="off">
     <h2>${t('stl.edit.h')}</h2>${shield(true)}<p class="stl-arms dim">${t('stl.arms')}</p>
+    <fieldset class="stl-shapes"><legend>${t('stl.shield.h')}</legend>${Object.keys(SHIELDS).map((k) => `<label><input type="radio" name="shield" value="${k}"${(s.shield || 'italian') === k ? ' checked' : ''}><svg viewBox="0 0 100 120" aria-hidden="true"><path d="${SHIELDS[k]}"/></svg><span>${t(`stl.shield.${k}`)}</span></label>`).join('')}</fieldset>
     <label for="stl-name">${t('stl.edit.name')}</label><input id="stl-name" name="name" maxlength="${NAME_MAX}" required value="${esc(s.name)}">
     <label for="stl-motto">${t('stl.edit.motto')}</label><input id="stl-motto" name="motto" maxlength="${MOTTO_MAX}" placeholder="${esc(t('stl.edit.mottoPh'))}" value="${esc(s.motto || '')}">
     <p class="dim small">${t('stl.edit.rule')}</p>
@@ -215,27 +269,33 @@ addEventListener('popstate', () => {
   else if (r) location.reload(); // назад к другому поселению: роутер страницу не меняет, она сама ведёт свои адреса
 }, { signal });
 
+// форма щита в правке: щит над выбором сразу её показывает
+root.addEventListener('change', (e) => {
+  if (e.target.name !== 'shield' || !SHIELDS[e.target.value]) return;
+  for (const p of root.querySelectorAll('#stl-edit .stl-shield.big clipPath path, #stl-edit .stl-shield.big .rim')) p.setAttribute('d', SHIELDS[e.target.value]);
+});
 // правка названия и девиза
 root.addEventListener('submit', async (e) => {
   if (e.target.id !== 'stl-edit') return;
   e.preventDefault();
   const btn = e.target.querySelector('button'), err = $('stl-err');
   const name = cleanName($('stl-name').value), motto = $('stl-motto').value.replace(/\s+/g, ' ').trim();
+  const shape = e.target.querySelector('input[name="shield"]:checked')?.value || s.shield || 'italian';
   err.textContent = '';
   if (name !== s.name && !(name.length >= 2 && name.length <= NAME_MAX && LATIN_NAME_RE.test(name))) { err.textContent = t('stl.err.bad_name'); return; }
   if (name !== s.name && nameBanned(name)) { err.textContent = t('stl.err.banned_name'); return; }
   if (motto.length > MOTTO_MAX) { err.textContent = t('stl.err.bad_motto'); return; }
   btn.disabled = true; btn.textContent = t('stl.edit.saving');
   try {
-    await account.settlements.edit(s.id, name, motto);
-    Object.assign(s, { name, motto });
+    await account.settlements.edit(s.id, name, motto, shape);
+    Object.assign(s, { name, motto, shield: shape });
     const c = store(); delete c.topo; // подпись миникарты — с новым названием
     history.pushState(null, '', settlementPath(s.id));
     route = parseSettlementPath(location.pathname);
     render();
   } catch (ex) {
     btn.disabled = false; btn.textContent = t('stl.edit.save');
-    err.textContent = ['bad_name', 'banned_name', 'bad_motto', 'gone'].includes(ex.code) ? t(`stl.err.${ex.code}`) : accountError(ex.code);
+    err.textContent = ['bad_name', 'banned_name', 'bad_motto', 'bad_shield', 'gone'].includes(ex.code) ? t(`stl.err.${ex.code}`) : accountError(ex.code);
   }
 });
 

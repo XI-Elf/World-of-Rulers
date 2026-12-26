@@ -224,7 +224,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       /** Поселение для его страницы (миграция 0011) или null. */
       async get(id) { return rpc('settlement_get', { p_id: id }, { auth: true }); },
       /** Название и девиз своего поселения; ошибки — коды edit: gone, bad_name, bad_motto. */
-      async edit(id, name, motto = '') { await rpc('settlement_edit', { p_id: id, p_name: name, p_motto: motto }, { auth: true }); },
+      async edit(id, name, motto = '', shield = null) { await rpc('settlement_edit', { p_id: id, p_name: name, p_motto: motto, p_shield: shield }, { auth: true }); },
       /** Основать поселение; возвращает его номер. */
       async found(x, y, name) {
         const t = await token();
