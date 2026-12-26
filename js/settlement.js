@@ -20,6 +20,7 @@ import { LATIN_NAME_RE, nameBanned, cleanName } from './namerule.js';
 import './settlestrings.js'; // settle.level.*, settle.map
 import './settlementstrings.js';
 import { nm } from './translit.js';
+import { housePath } from './armorial.js';
 
 /** Разделы страницы: адрес → ключ. */
 export const VIEWS = ['overview', 'residents', 'buildings', 'buildings/land', 'buildings/new', 'resources', 'resources/short', 'resources/market', 'finances', 'edit'];
@@ -79,7 +80,7 @@ function navBar() {
 // страница домена — в Гербовнике, в разделе дома владельца (автор, 26.12.2026); страниц домов пока нет
 function crumbs() {
   const arrow = ' <span aria-hidden="true">→</span> ', title = `${esc(levelName())} ${esc(nm(s.name))}`;
-  const lead = `<a href="/armorial">${esc(t('nav.armorial'))}</a>${arrow}${esc(t('stl.house', { name: nm(s.house) }))}${arrow}`;
+  const lead = `<a href="/armorial">${esc(t('nav.armorial'))}</a>${arrow}<a href="${housePath(s.house)}">${esc(t('stl.house', { name: nm(s.house) }))}</a>${arrow}`;
   if (route.view === 'overview') return `<p class="stl-crumbs">${lead}${title}</p>`;
   const tail = route.view === 'edit' ? t('stl.edit.h') : t(`stl.nav.${route.view.split('/')[0]}`);
   return `<p class="stl-crumbs">${lead}<a href="${settlementPath(s.id)}">${title}</a>${arrow}${esc(tail)}</p>`;

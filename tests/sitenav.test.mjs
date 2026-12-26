@@ -46,3 +46,16 @@ test('поиск: статьи энциклопедии и код клетки',
   assert.ok(search('zzzzqq').length === 0);
   for (const { code } of LANGS) for (const k of ['title', 'ph', 'hint', 'none', 'cell']) assert.ok(DICT[code][`search.${k}`], `${code} search.${k}`);
 });
+
+test('гербовник: адреса дома, раздел и подписи на всех языках', async () => {
+  const { housePath, houseFromPath } = await import('../js/armorial.js');
+  const { docOf } = await import('../js/routes.js');
+  assert.equal(housePath("O'Neil Dor"), "/armorial/O'Neil%20Dor");
+  assert.equal(houseFromPath("/armorial/O'Neil%20Dor"), "O'Neil Dor");
+  assert.equal(houseFromPath('/armorial'), null);
+  assert.equal(pageFromPath('/armorial/Bauglir'), 'armorial');
+  assert.equal(docOf('/armorial/Bauglir'), 'section');
+  for (const { code } of LANGS) for (const k of ['count', 'loading', 'error', 'noArms', 'yours', 'back', 'members', 'domains', 'noDomains', 'guest', 'notFound', 'lord']) {
+    assert.ok(DICT[code][`arm.${k}`], `${code} arm.${k}`);
+  }
+});

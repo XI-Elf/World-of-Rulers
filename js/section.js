@@ -1,9 +1,10 @@
-// Разделы /rating, /armorial, /news (section.html). Рейтинг рисует js/rating.js, «Что нового» — js/newspage.js; домов в гербовнике нет, пока их не создадут игроки.
+// Разделы /rating, /armorial, /news (section.html). Рейтинг рисует js/rating.js, «Что нового» — js/newspage.js; Гербовник (все дома игроков и страница дома) — js/armorial.js.
 import { pageFromPath } from './navstrings.js';
 import './encsections.js'; // подпись «Карта» для кнопки «←» на телефоне
 import { t, initPage, onLangChange } from './i18n.js';
 import { renderRating } from './rating.js';
 import { renderNews, resetNewsPage } from './newspage.js';
+import { renderArmorial } from './armorial.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -19,6 +20,7 @@ function render() {
   document.title = `${t(`nav.${page}`)} — World of Rulers`;
   if (page === 'rating') return renderRating(root);
   if (page === 'news') return renderNews(root);
+  if (page === 'armorial') return renderArmorial(root, signal);
   root.innerHTML = `<h1 class="enc-h">${t(`nav.${page}`)}</h1><p class="enc-empty">${t('page.empty')}</p>`;
 }
 
