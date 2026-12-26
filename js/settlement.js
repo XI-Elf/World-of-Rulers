@@ -169,7 +169,7 @@ const VIEW_HTML = { overview, residents, buildings, 'buildings/land': buildings,
 function render() {
   if (failed) { root.innerHTML = `<p class="stl-empty">${failed}</p>`; return; }
   if (!s) { root.innerHTML = `<p class="stl-note">${t('stl.loading')}</p>`; return; }
-  document.title = `${levelName()} ${s.name} — World of Rulers`;
+  document.title = `${levelName()} ${nm(s.name)} — World of Rulers`;
   $('tb-back').href = `/map?at=${formatCode(s.x, s.y)}`;
   const center = `${crumbs()}${route.view === 'overview' || route.view === 'edit' ? '' : header()}${navBar()}${VIEW_HTML[route.view]()}`;
   root.innerHTML = `<div class="stl-grid">${lordCard()}<div class="stl-main">${center}</div>${side()}</div>`;

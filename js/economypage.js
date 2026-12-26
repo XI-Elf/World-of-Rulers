@@ -126,7 +126,7 @@ export function economyPage({ s, root, render, signal }) {
       const block = buildBlock(cat, eco, b), spot = eco.spots?.[b.code], have = b.code === 'market' && (eco.places ?? []).some((p) => p[2] === 'market');
       return `<li class="stl-item">${b.code === 'market' ? '<span class="stl-thumb stl-swatch square" aria-hidden="true"></span>' : `<span class="stl-thumb eco-ico" aria-hidden="true">${buildingIcon(b.code)}</span>`}<div><b>${bld(b.code)}</b>
         <p>${buildingGives(b)}</p><p class="dim">${buildingCosts(cat, eco, b)}</p>
-        <p>${have ? t('eco.new.standing') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t('eco.new.nospot')}</p>${block && !have ? `<p class="dim small">${t(`eco.err.${block}`)}</p>` : ''}</div></li>`;
+        <p>${have ? t('eco.new.standing') : block === 'no_land' ? t('eco.err.no_land') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t('eco.new.nospot')}</p>${block && block !== 'no_land' && !have ? `<p class="dim small">${t(`eco.err.${block}`)}</p>` : ''}</div></li>`;
     }).join('')}</ul>`;
   }
 
@@ -166,13 +166,13 @@ export function economyPage({ s, root, render, signal }) {
     const d = draft.order || {}, own = market.own, names = cat.resources.map((r) => [r.code, good(r.code)]);
     const shut = !hasMarket(eco) && `<p class="stl-note">${t('eco.market.none')}${eco.mine ? ` ${t('eco.market.how', { code: hexLink(s.x, s.y) })}` : ''}</p>`;
     const form = shut || (own.length ? card(t('eco.order'), `<form class="eco-form" data-form="order" autocomplete="off">
-      ${own.length > 1 || own[0].id !== s.id ? field('eco-o-as', t('eco.order.as'), `<select id="eco-o-as" name="as">${options(own.map((o) => [o.id, o.name]), d.as ?? s.id)}</select>`) : ''}
+      ${own.length > 1 || own[0].id !== s.id ? field('eco-o-as', t('eco.order.as'), `<select id="eco-o-as" name="as">${options(own.map((o) => [o.id, nm(o.name)]), d.as ?? s.id)}</select>`) : ''}
       <div class="eco-sides"><label><input type="radio" name="side" value="buy"${d.side === 'sell' ? '' : ' checked'}> ${t('eco.buy')}</label><label><input type="radio" name="side" value="sell"${d.side === 'sell' ? ' checked' : ''}> ${t('eco.sell')}</label></div>
       ${field('eco-o-r', t('eco.goods'), `<select id="eco-o-r" name="resource">${options(names, d.resource)}</select>`)}${field('eco-o-n', t('eco.units'), num('eco-o-n', 'n', d.n ?? 10, 1000000))}
       ${field('eco-o-p', t('eco.order.price'), `<input id="eco-o-p" name="price" inputmode="decimal" maxlength="8" value="${esc(d.price ?? '')}" required>`)}
       <button class="eco-btn">${t('eco.order.place')}</button><p class="dim small">${t('eco.order.note', { fee: cat.fee_bp / 100 })}</p></form>`) : `<p class="stl-note">${t('eco.order.none')}</p>`);
     const mine = eco.mine && eco.orders.length ? card(t('eco.mine'), `<ul class="eco-lines">${eco.orders.map((o) => `<li>${t('eco.mine.row', { side: t(`eco.${o.side}`), goods: good(o.resource), n: fmt(o.open), price: money3(o.price), name: esc(nm(o.name)) })}<button type="button" class="eco-btn quiet" data-eco="cancel_order" data-n="${o.id}">${t('eco.cancel')}</button></li>`).join('')}</ul>`) : '';
-    const to = market.near.map((n) => [n.id, n.name]), sd = draft.ship || {}, have = cat.resources.filter((r) => eco.mine && eco.stocks[r.code] >= 1000);
+    const to = market.near.map((n) => [n.id, nm(n.name)]), sd = draft.ship || {}, have = cat.resources.filter((r) => eco.mine && eco.stocks[r.code] >= 1000);
     const ship = eco.mine && to.length && have.length ? card(t('eco.ship'), `<form class="eco-form" data-form="ship" autocomplete="off">${field('eco-s-to', t('eco.ship.to'), `<select id="eco-s-to" name="to">${options(to, sd.to)}</select>`)}
       ${field('eco-s-r', t('eco.goods'), `<select id="eco-s-r" name="resource">${options(have.map((r) => [r.code, good(r.code)]), sd.resource)}</select>`)}${field('eco-s-n', t('eco.units'), num('eco-s-n', 'n', sd.n ?? 10, 1000000))}<button class="eco-btn">${t('eco.ship.go')}</button></form>`) : '';
     const near = card(t('eco.near'), market.near.length ? `<ul class="eco-lines">${market.near.map((n) => `<li><a href="/settlement/${n.id}/resources/market">${esc(nm(n.name))}</a> <span class="dim">${t('eco.near.row', { n: fmt(n.yin), k: n.orders })}${n.market === false ? `, ${t('eco.near.nomarket')}` : ''}</span></li>`).join('')}</ul>` : `<p class="dim">${t('eco.near.none')}</p>`);
