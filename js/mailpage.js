@@ -29,6 +29,16 @@ export function mailView(hash) {
 export const guessOf = (list) => { const ex = list.filter((c) => c.exact); return ex.length === 1 ? ex[0] : null; };
 // «Письмо отправлено» / «удалено» — на уровне модуля: переход по адресу может заново смонтировать страницу
 let flash = '', flashUntil = 0;
+/**
+ * Отметка точных совпадений, если сервер её не дал (база ещё без миграции 0019): дом или «имя дом» совпали с текстом
+ * без учёта регистра и лишних пробелов. Точные — первыми, остальные в прежнем порядке.
+ */
+export function markExact(list, q) {
+  if (!list.length || 'exact' in list[0]) return list;
+  const low = (v) => String(v).toLowerCase().replace(/\s+/g, ' ').trim(), want = low(q);
+  const marked = list.map((c) => ({ ...c, exact: low(c.house) === want || low(`${c.name} ${c.house}`) === want }));
+  return [...marked.filter((c) => c.exact), ...marked.filter((c) => !c.exact)];
+}
 /** Текст письма в HTML: переносы строк, без разметки. */
 const paras = (s) => esc(s).replace(/\r?\n/g, '<br>');
 
@@ -147,7 +157,7 @@ root.addEventListener('input', (e) => {
   const q = e.target.value.trim();
   if (!q) { found = []; active = -1; asked = ''; drawFound(); return; }
   findTimer = setTimeout(async () => {
-    const list = await account.mail.find(q).catch(() => []);
+    const list = markExact(await account.mail.find(q).catch(() => []), q);
     if (!toInput() || toInput().value.trim() !== q) return; // уже ввели другое
     found = list; asked = q;
     active = guessOf(found) ? found.indexOf(guessOf(found)) : -1; // узнанный адресат подсвечен сразу
@@ -209,7 +219,7 @@ root.addEventListener('submit', async (e) => {
   const say = (key) => { note = t(key); form.querySelector('.ml-note').textContent = note; };
   if (!compose.to) { // адрес не выбран: отправить узнанному по фамилии, иначе попросить выбрать
     const q = toInput()?.value.trim() ?? '';
-    const g = q && (asked === q ? guessOf(found) : guessOf(await account.mail.find(q).catch(() => [])));
+    const g = q && (asked === q ? guessOf(found) : guessOf(markExact(await account.mail.find(q).catch(() => []), q)));
     if (!g) return say('mail.pick');
     compose.to = g;
   }

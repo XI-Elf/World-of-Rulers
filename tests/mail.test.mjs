@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccount } from '../js/account.js';
-import { letterText, mailView, guessOf } from '../js/mailpage.js';
+import { letterText, mailView, guessOf, markExact } from '../js/mailpage.js';
 import { MAIL_STRINGS, mailError } from '../js/mailstrings.js';
 import { specialLook, decodeLook, LOOK_RE } from '../js/lordlook.js';
 import { lordMiniature, lordPortrait } from '../js/lordart.js';
@@ -55,4 +55,13 @@ test('почта: адресат по фамилии дома — только �
   assert.equal(guessOf([{ id: 1, exact: true }, { id: 2, exact: true }]), null);
   assert.equal(guessOf([{ id: 2, exact: false }]), null);
   assert.equal(guessOf([]), null);
+});
+
+test('почта: без отметки сервера точное совпадение по дому находит страница', () => {
+  const rows = [{ id: 9, name: 'Oakes', house: 'Oakley' }, { id: 7, name: 'Aldric', house: 'Oak' }];
+  const m = markExact(rows, '  OAK ');
+  assert.equal(m[0].id, 7); assert.equal(m[0].exact, true); assert.equal(m[1].exact, false);
+  assert.equal(guessOf(markExact(rows, 'aldric   oak')).id, 7);
+  const server = [{ id: 1, house: 'X', name: 'Y', exact: false }];
+  assert.equal(markExact(server, 'x'), server); // отметка сервера главнее
 });
