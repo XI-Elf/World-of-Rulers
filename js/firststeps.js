@@ -4,6 +4,7 @@
 // Что игрок уже видел, хранится в браузере (localStorage) отдельно для каждой учётной записи.
 // Логика выбора — без DOM (тесты в node); показ — mountFirstSteps.
 import { DICT, t, onLangChange } from './i18n.js';
+import { nm } from './translit.js';
 
 const STRINGS = {
   en: {
@@ -100,8 +101,8 @@ export function mountFirstSteps(root, getLord) {
     const st = load(uid), p = plan(st, mine);
     // письмо
     if (p.letter && lord) {
-      const hi = t(lord.sex === 'f' ? 'fs.letter.hi.f' : 'fs.letter.hi.m', { name: esc(lord.name) });
-      const p2 = t('fs.letter.p2', { house: `<b>${esc(lord.house)}</b>`, enc: `<a href="/encyclopedia">${t('fs.letter.enc')}</a>`, forum: `<a href="/forum">${t('fs.letter.forum')}</a>` });
+      const hi = t(lord.sex === 'f' ? 'fs.letter.hi.f' : 'fs.letter.hi.m', { name: esc(nm(lord.name)) });
+      const p2 = t('fs.letter.p2', { house: `<b>${esc(nm(lord.house))}</b>`, enc: `<a href="/encyclopedia">${t('fs.letter.enc')}</a>`, forum: `<a href="/forum">${t('fs.letter.forum')}</a>` });
       letter.innerHTML = `<div class="fs-letter" role="dialog" aria-modal="true" aria-labelledby="fs-letter-h">
         <p class="fs-from">${t('fs.letter.from')}</p><h2 id="fs-letter-h">${t('fs.letter.h')}</h2>
         <p>${hi}</p><p>${t('fs.letter.p1')}</p><p>${p2}</p><p>${t('fs.letter.p3')}</p>
@@ -116,7 +117,7 @@ export function mountFirstSteps(root, getLord) {
     }
     pill.hidden = true;
     const key = p.hints[p.step], last = p.step >= p.hints.length - 1;
-    const text = t(key, { name: `<b>${esc(mine[0]?.name ?? '')}</b>` });
+    const text = t(key, { name: `<b>${esc(nm(mine[0]?.name ?? ''))}</b>` });
     box.innerHTML = `<div class="fs-head"><b>${t('fs.h')}</b><span>${p.step + 1} / ${p.hints.length}</span></div><p>${text}</p>
       <div class="fs-row">${p.stage === 'before'
         ? `${last ? '' : `<button type="button" class="fs-btn" data-fs="next">${t('fs.next')}</button>`}<button type="button" class="fs-btn fs-ghost" data-fs="hide">${t('fs.hide')}</button>`

@@ -1,0 +1,63 @@
+// Имена на языке сайта (просьба автора, 26.12.2026): имена лордов, дома и домены пишутся и
+// хранятся латиницей (js/namerule.js), а на русском и украинском сайте показываются кириллицей.
+// Это транслитерация по правилам, а не перевод: Smith → Смит / Сміт, Bohdan → Богдан, Kyiv → Киив /
+// Київ; буквы и частые сочетания передаются по таблице ниже, поэтому редкое имя может прочитаться
+// не так, как его произносит автор. На английском имя показывается как записано. Знаки не из латиницы (старые
+// имена до правила) остаются как есть. Модуль без DOM — тесты в node (tests/translit.test.mjs).
+import { getLang } from './i18n.js';
+
+const V = 'aeiouy';
+const isV = (c) => V.includes(c);
+
+// [латиница, русский, украинский]; длинные сочетания проверяются раньше коротких
+const RULES = [
+  ['shch', 'щ', 'щ'],
+  ['stead$', 'стед', 'стед'],
+  ['sch', 'ш', 'ш'],
+  ['zh', 'ж', 'ж'], ['kh', 'х', 'х'], ['ch', 'ч', 'ч'], ['sh', 'ш', 'ш'],
+  ['ts', 'ц', 'ц'], ['tz', 'ц', 'ц'], ['th', 'т', 'т'], ['ph', 'ф', 'ф'], ['gh', 'г', 'г'],
+  ['ck', 'к', 'к'], ['qu', 'кв', 'кв'],
+  ['ya', 'я', 'я'], ['yu', 'ю', 'ю'], ['yo', 'ё', 'йо'], ['ye', 'е', 'є'],
+  ['ohn$', 'он', 'он'], ['ah$', 'а', 'а'], ['ia$', 'ия', 'ія'],
+  ['iy$', 'ий', 'ій'], ['yy$', 'ый', 'ий'],
+  ['ee', 'и', 'і'], ['oo', 'у', 'у'], ['ou', 'у', 'у'],
+  ['ay', 'ей', 'ей'], ['ey$', 'и', 'і'], ['ey', 'ей', 'ей'], ['ai', 'ай', 'ай'], ['ei', 'ей', 'ей'],
+];
+const ONE_RU = { a: 'а', b: 'б', d: 'д', e: 'е', f: 'ф', g: 'г', h: 'г', i: 'и', j: 'дж', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', q: 'к', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', w: 'в', x: 'кс', y: 'и', z: 'з' };
+const ONE_UK = { ...ONE_RU, i: 'і' };
+
+/** Одно слово (только латинские буквы) → кириллица, регистр по первой букве (или всё заглавными). */
+function word(w, lang) {
+  const lo = w.toLowerCase(), one = lang === 'uk' ? ONE_UK : ONE_RU, col = lang === 'uk' ? 2 : 1;
+  let out = '';
+  for (let i = 0; i < lo.length;) {
+    let hit = null;
+    for (const r of RULES) {
+      const end = r[0].endsWith('$'), key = end ? r[0].slice(0, -1) : r[0];
+      if (lo.startsWith(key, i) && (!end || i + key.length === lo.length)) { hit = [key.length, r[col]]; break; }
+    }
+    if (hit) { out += hit[1]; i += hit[0]; continue; }
+    const c = lo[i], prev = lo[i - 1], next = lo[i + 1];
+    if (c === 'y' && next === 'i' && (i === 0 || isV(prev))) { out += lang === 'uk' ? 'ї' : 'йи'; i += 2; continue; }
+    if (c === 'c') out += next && 'eiy'.includes(next) ? 'с' : 'к';
+    else if (c === 'e' && i === 0 && lang === 'ru') out += 'э';
+    else if (c === 'i' && lang === 'uk' && prev && isV(prev)) out += 'ї';
+    else if (c === 'y' && i === lo.length - 1 && prev && !isV(prev)) out += lang === 'uk' ? 'і' : 'и';
+    else if (c === 'y' && lang === 'uk') out += 'и';
+    else out += one[c] ?? c;
+    i += 1;
+  }
+  if (w.length > 1 && w === w.toUpperCase()) return out.toUpperCase();
+  return w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase() ? out[0].toUpperCase() + out.slice(1) : out;
+}
+
+/** Имя на языке lang: 'ru' и 'uk' — кириллицей, иначе как есть. */
+export function translit(s, lang) {
+  if (s == null) return s;
+  const str = String(s);
+  if (lang !== 'ru' && lang !== 'uk') return str;
+  return str.replace(/[A-Za-z]+/g, (w) => word(w, lang)).replace(/'/g, '’');
+}
+
+/** Имя лорда, дома или домена на текущем языке сайта. */
+export const nm = (s) => translit(s, getLang());

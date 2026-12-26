@@ -14,6 +14,7 @@ import { ACCOUNT_STRINGS } from './accountstrings.js';
 import { TURNSTILE_SITE_KEY } from './serverconfig.js';
 import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i18n.js';
 import { navigate } from './router.js';
+import { nm } from './translit.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -135,7 +136,7 @@ let meLord = null;
 function renderMyLord() {
   const face = meLord?.look ? lordPortrait(meLord.look, meLord.sex, { label: t('lord.portrait') }) : '';
   $('me-lord').hidden = !face;
-  $('me-lord').innerHTML = face && `${face}<b>${esc(meLord.name)}</b><span>${esc(t('lord.house', { house: meLord.house }))}</span>`;
+  $('me-lord').innerHTML = face && `${face}<b>${esc(nm(meLord.name))}</b><span>${esc(t('lord.house', { house: nm(meLord.house) }))}</span>`;
 }
 if (signedIn()) showMe();
 $('sign-out').addEventListener('click', async (e) => {
@@ -278,7 +279,7 @@ function renderLobby() {
     ? topics.map((x) => `<article class="st-topic">
         <a class="st-topic-t" href="${esc(x.href)}">${esc(x.title)}</a>
         <time datetime="${esc(x.at || '')}">${x.at ? esc(new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })) : ''}</time>
-        <span class="st-topic-by">${t('start.topics.by', { who: x.author.href ? `<a href="${esc(x.author.href)}">${esc(x.author.name)}</a>` : `<b>${esc(x.author.name)}</b>` })}</span>
+        <span class="st-topic-by">${t('start.topics.by', { who: x.author.href ? `<a href="${esc(x.author.href)}">${esc(nm(x.author.name))}</a>` : `<b>${esc(nm(x.author.name))}</b>` })}</span>
       </article>`).join('')
     : `<p class="st-empty">${esc(t('start.topics.empty'))}</p>`;
 }

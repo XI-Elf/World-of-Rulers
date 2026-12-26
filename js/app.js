@@ -21,6 +21,7 @@ import { readRoad } from '../supabase/functions/_shared/march.js';
 import { pawnError } from './pawnstrings.js';
 import { lordMiniature } from './lordart.js';
 import { mountFirstSteps } from './firststeps.js';
+import { nm } from './translit.js';
 
 // Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
 /** hidden — собрать карту в фоне, не показывая; возвращает { show(url), hide() } для js/router.js. */
@@ -84,7 +85,7 @@ const selMine = () => { const id = selectedPawn(); return id ? minePawn(id) : nu
 const codeOf = (x, y) => { try { return formatCode(x, y); } catch { return ''; } };
 const bar = $('pawn-bar');
 const pawnText = (p, at) => {
-  const name = esc(p.name);
+  const name = esc(nm(p.name));
   if (plan) {
     const way = t('pawn.map.way', { name, code: codeOf(plan.x, plan.y) });
     if (plan.road?.code) return pawnError(plan.road.code);

@@ -8,6 +8,7 @@ import { mailError } from './mailstrings.js';
 import './unitstrings.js';
 import './encsections.js'; // подпись «Карта» для кнопки «←» на телефоне
 import { t, getLang, locale, initPage, onLangChange } from './i18n.js';
+import { nm } from './translit.js';
 
 /** Тема и текст письма на языке игрока: у писем игры — из i18n, у писем игроков — как написаны. */
 export function letterText(m, lang) {
@@ -36,7 +37,7 @@ let flash = '', flashUntil = 0, view = mailView(location.hash), list = null, let
 
 const when = (d) => new Date(d).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const who = (m) => (m.from_game && m.box === 'in' ? `<span class="ml-face ml-game">W</span><b>${t('mail.game')}</b>`
-  : m.other ? `<span class="ml-face">${miniatureOf(m.other)}</span><b>${esc(m.other.name)}</b> <span class="dim">${esc(t('unit.house', { house: m.other.house }))}</span>`
+  : m.other ? `<span class="ml-face">${miniatureOf(m.other)}</span><b>${esc(nm(m.other.name))}</b> <span class="dim">${esc(t('unit.house', { house: nm(m.other.house) }))}</span>`
     : `<span class="ml-face"></span><i class="dim">${t('mail.gone.lord')}</i>`);
 const tabs = () => `<nav class="ml-tabs">${[['in', '#in'], ['out', '#out'], ['new', '#new']].map(([k, href]) => {
   const on = k === 'new' ? view.compose : view.box === k || (letter && letter.box === k && view.letter);
@@ -80,7 +81,7 @@ function letterHtml() {
 function composeHtml() {
   const to = compose.to;
   return `<form class="ld-card ml-form" autocomplete="off">
-    <label>${t('mail.to')}<span class="ml-to">${to ? `<span class="ml-chip"><span class="ml-face">${miniatureOf(to)}</span><b>${esc(to.name)}</b> <span class="dim">${esc(to.house)}</span><button type="button" data-unpick aria-label="×">×</button></span>`
+    <label>${t('mail.to')}<span class="ml-to">${to ? `<span class="ml-chip"><span class="ml-face">${miniatureOf(to)}</span><b>${esc(nm(to.name))}</b> <span class="dim">${esc(nm(to.house))}</span><button type="button" data-unpick aria-label="×">×</button></span>`
       : `<input name="to" placeholder="${esc(t('mail.toPh'))}" maxlength="80"><span class="ml-found" role="listbox"></span>`}</span></label>
     <label>${t('mail.subject')}<input name="subject" maxlength="120" value="${esc(compose.subject)}"></label>
     <label>${t('mail.body')}<textarea name="body" rows="9" maxlength="4000">${esc(compose.body)}</textarea></label>
@@ -124,7 +125,7 @@ root.addEventListener('input', (e) => {
   findTimer = setTimeout(async () => {
     found = await account.mail.find(q).catch(() => []);
     if (!box.isConnected) return;
-    box.innerHTML = found.map((c, i) => `<button type="button" role="option" data-pick="${i}"><span class="ml-face">${miniatureOf(c)}</span><b>${esc(c.name)}</b> <span class="dim">${esc(c.house)}</span></button>`).join('');
+    box.innerHTML = found.map((c, i) => `<button type="button" role="option" data-pick="${i}"><span class="ml-face">${miniatureOf(c)}</span><b>${esc(nm(c.name))}</b> <span class="dim">${esc(nm(c.house))}</span></button>`).join('');
   }, 250);
 });
 root.addEventListener('click', async (e) => {
