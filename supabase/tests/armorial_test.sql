@@ -1,4 +1,4 @@
--- Checks for 0023_armorial.sql (test database with the auth stub, see README «Аккаунты»).
+-- Checks for 20261226113426_armorial.sql (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
 delete from auth.users;
