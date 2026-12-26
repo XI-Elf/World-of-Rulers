@@ -30,7 +30,6 @@ function treeShadow() {
 import { RESOURCE_NAMES } from './surface.js';
 import { visibleDeposits, oreOf } from './hidden.js';
 import { mapOffset, MAP_PAWN_R, PAWN_SLOTS } from './pawns.js';
-import { nm } from './translit.js';
 const PAWN_ORDER = PAWN_SLOTS.map((s) => s.i);
 
 const SEA = '#2f6585';
@@ -876,7 +875,8 @@ export class MapView {
 
   /**
    * Домены (образцы автора, 23.12.2026): чёрно-белый пунктир по границе, внутри вдоль неё полоса
-   * цвета лорда, название у центра. У своих поселений — ещё и круг района влияния.
+   * цвета лорда. Названия и квадрата центра на карте нет (автор, 26.12.2026): герб домена под камерой —
+   * слева сверху (js/app.js). У своих поселений — ещё и круг района влияния.
    * Рисуются в снимок сцены, а не каждый кадр.
    */
   #paintDomains(s) {
@@ -904,19 +904,6 @@ export class MapView {
       }
     }
     ctx.setLineDash([]);
-    if (s >= LABEL_MIN) {
-      const dpr = pixelRatio();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
-      ctx.font = `600 ${s < 4 ? 13 : 16}px Georgia, 'Times New Roman', serif`;
-      for (const d of seen) {
-        const [sx, sy] = this.toScreen(d.at.X, d.at.Y), r = s < 4 ? 4 : 6;
-        ctx.fillStyle = `hsl(${d.hue},75%,42%)`; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.rect(sx - r, sy - r, 2 * r, 2 * r); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = 'rgba(10,10,10,.85)'; ctx.lineWidth = 3.5; ctx.strokeText(nm(d.name), sx, sy + r + 4);
-        ctx.fillStyle = '#fff'; ctx.fillText(nm(d.name), sx, sy + r + 4);
-      }
-    }
     ctx.restore();
   }
 

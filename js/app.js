@@ -205,10 +205,31 @@ startTerrain(view, world).then((t) => {
   window.__world = { store: t.store, updater: t.updater, gl: t.gl, buildMs: t.buildMs, readyMs: t.readyMs };
 });
 
+// герб домена под камерой (автор, 26.12.2026): слева сверху полупрозрачный квадрат с гексом-гербом, пока центр
+// экрана в границах домена; нажатие — страница домена. Своих гербов у домов пока нет — гекс пустой.
+let armsAt = null;
+const domainUnder = (X, Y) => {
+  const h = hexAt(X, Y);
+  return (view.settlements || []).find((d) => d.box[0] <= X && X <= d.box[2] && d.box[1] <= Y && Y <= d.box[3] && d.runs.some(([y, a, b]) => y === h.y && h.x >= a && h.x <= b));
+};
+const showArms = () => {
+  const el = $('map-arms');
+  if (!el) return;
+  const d = shown ? domainUnder(view.cam.x, view.cam.y) : null;
+  const key = d ? `${d.id}:${d.name}:${d.hue}` : null;
+  if (key === armsAt) return;
+  armsAt = key;
+  el.hidden = !d;
+  if (!d) return;
+  el.href = `/settlement/${d.id}`;
+  el.style.setProperty('--arms-hue', d.hue);
+  el.title = t('settle.arms', { name: nm(d.name) }); el.setAttribute('aria-label', el.title);
+};
+setInterval(showArms, 300);
 // телефон: в углу — погода и код клетки в центре экрана
 let hudKey = '';
 // смена языка: заголовок, подпись под курсором, подписи месторождений на карте
-onLangChange(() => { if (shown) document.title = t('title.map'); view.onHover(lastHover); hudKey = ''; view.invalidate(true); renderBar(); });
+onLangChange(() => { if (shown) document.title = t('title.map'); view.onHover(lastHover); hudKey = ''; armsAt = null; view.invalidate(true); renderBar(); });
 setInterval(() => {
   if (!shown || !$('hud').offsetParent) return; // блок скрыт (на компьютере виден только код, под датой и временем)
   const h = hexAt(view.cam.x, view.cam.y), key = `${h.x},${h.y}`;
