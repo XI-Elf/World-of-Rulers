@@ -39,7 +39,7 @@ const head = () => `<h1 class="ld-name">${esc(nm(lord.name))}</h1><p class="ld-h
 
 function infoPage(at) {
   const own = !other || lord.mine, held = lord.settlements ?? [];
-  const lands = held.map((s) => `<li>${link(s, nm(s.name))} <span class="dim">${t(`settle.level.${s.level}`).toLowerCase()}, ${fmt(s.land)} ${plural(s.land, 'pl.cell')}</span></li>`).join('');
+  const lands = held.map((s) => `<li>${s.id ? `<a href="/settlement/${Number(s.id)}">${esc(nm(s.name))}</a> <span class="dim">${link(s)}</span>` : link(s, nm(s.name))} <span class="dim">${t(`settle.level.${s.level}`).toLowerCase()}, ${fmt(s.land)} ${plural(s.land, 'pl.cell')}</span></li>`).join('');
   const log = [[lord.created_at, t(`unit.log.born.${lord.sex}`, { name: esc(nm(lord.name)) })],
     ...held.filter((s) => s.founder).map((s) => [s.founded_at, t(`unit.log.found.${lord.sex}`, { name: esc(nm(lord.name)), place: link(s, nm(s.name)) })])].reverse();
   return `<div class="ld-info"><div class="ld-frame">${portraitOf(lord, t('unit.find1', { name: nm(lord.name) }))}</div>

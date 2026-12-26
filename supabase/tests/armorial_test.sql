@@ -1,4 +1,4 @@
--- Checks for 20261226113426_armorial.sql (test database with the auth stub, see README «Аккаунты»).
+-- Checks for 20261226113426_armorial.sql and 20261226114142_house_titles.sql (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
 delete from auth.users;
@@ -19,6 +19,7 @@ do $$ begin
   assert public.houses_list() -> 1 -> 'domains' = 'null'::jsonb, 'a guest sees no domains';
   assert public.house_page('bauglir') ->> 'house' = 'Bauglir', 'any letter case';
   assert public.house_page('Nobody') is null, 'no such house';
+  assert public.house_page('Bauglir') ? 'founded', 'founded date';
 end $$;
 reset role;
 set local role authenticated;
@@ -28,6 +29,7 @@ do $$ begin
   assert (public.houses_list() -> 1 ->> 'mine')::boolean, 'own house';
   assert jsonb_array_length(public.house_page('Bauglir') -> 'domains') = 1, 'domain listed';
   assert public.house_page('Bauglir') -> 'domains' -> 0 ->> 'lord' = 'Helga', 'lord of the domain';
+  assert public.lord_page((select id from public.characters where name = 'Helga')) -> 'settlements' -> 0 ? 'id', 'domain id on the lord page';
 end $$;
 reset role;
 rollback;

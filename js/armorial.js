@@ -1,11 +1,12 @@
 // Гербовник (/armorial): база фамилий — все дома игроков плиткой по три в ряд, у каждого герб и фамилия;
 // нажатие ведёт на страницу дома /armorial/<фамилия>: герб, члены дома (ссылки на страницы лордов) и домены дома
 // (ссылки на страницы доменов). Гербов у домов пока нет — показывается пустой щит, ничего не выдумывается
-// (просьба автора, 26.12.2026). Данные — миграция 20261226113426_armorial (houses_list, house_page); домены видит только вошедший игрок.
+// (просьба автора, 26.12.2026). Страница дома — по образцу автора: дата основания, персонажи с титулами (глава
+// каждого своего поселения — из данных, ничего не выдумывается), ряд портретов, ряд доменов со щитами. Данные — миграции 20261226113426_armorial и 20261226114142_house_titles (houses_list, house_page); домены видит только вошедший игрок.
 import { account } from './account.js';
 import { esc, fmt } from './common.js';
-import { miniatureOf } from './lordface.js';
-import { t } from './i18n.js';
+import { portraitOf } from './lordface.js';
+import { t, locale } from './i18n.js';
 import { nm } from './translit.js';
 import './settlestrings.js'; // settle.level.*
 import './settlementstrings.js'; // stl.house
@@ -22,6 +23,7 @@ export function houseFromPath(pathname) {
 
 const STRINGS = {
   en: {
+    'arm.founded': 'Founded on {date}', 'arm.chars': 'Characters:', 'arm.head': 'head of {place}',
     'arm.count': 'Houses: {n}', 'arm.loading': 'Loading the houses…', 'arm.error': 'Could not load the Armorial. Please try again later.',
     'arm.noArms': 'The house has no coat of arms yet', 'arm.yours': 'your house', 'arm.back': '← Armorial',
     'arm.members': 'Members of the house', 'arm.domains': 'Domains of the house', 'arm.noDomains': 'The house has no domains yet.',
@@ -29,6 +31,7 @@ const STRINGS = {
     'arm.lord': 'Lord {name}',
   },
   uk: {
+    'arm.founded': 'Засновано {date}', 'arm.chars': 'Персонажі:', 'arm.head': 'голова поселення {place}',
     'arm.count': 'Домів: {n}', 'arm.loading': 'Завантажуємо доми…', 'arm.error': 'Не вдалося завантажити Гербовник. Спробуйте пізніше.',
     'arm.noArms': 'Герба в дому поки немає', 'arm.yours': 'ваш дім', 'arm.back': '← Гербовник',
     'arm.members': 'Члени дому', 'arm.domains': 'Домени дому', 'arm.noDomains': 'У дому поки немає доменів.',
@@ -36,6 +39,7 @@ const STRINGS = {
     'arm.lord': 'Лорд {name}',
   },
   ru: {
+    'arm.founded': 'Основан {date}', 'arm.chars': 'Персонажи:', 'arm.head': 'глава поселения {place}',
     'arm.count': 'Домов: {n}', 'arm.loading': 'Загружаем дома…', 'arm.error': 'Не удалось загрузить Гербовник. Попробуйте позже.',
     'arm.noArms': 'Герба у дома пока нет', 'arm.yours': 'ваш дом', 'arm.back': '← Гербовник',
     'arm.members': 'Члены дома', 'arm.domains': 'Домены дома', 'arm.noDomains': 'У дома пока нет доменов.',
@@ -65,20 +69,28 @@ function listHtml() {
       <b>${esc(nm(h.house))}</b>${h.mine ? `<small>${esc(t('arm.yours'))}</small>` : ''}</a>`).join('')}</div>`;
 }
 
+const date = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
+const lordLink = (m) => `<a href="/lord/${Number(m.id)}">${esc(nm(m.name))}</a>`;
+const domainLink = (d) => `<a href="/settlement/${Number(d.id)}">${esc(nm(d.name))}</a>`;
+
 function houseHtml(name) {
   const back = `<a class="enc-back" href="/armorial">${esc(t('arm.back'))}</a>`;
   const p = pages.get(name.toLowerCase());
   if (p === undefined) return back + note('arm.loading');
   if (p === 'error') return back + note('arm.error');
   if (!p) return back + note('arm.notFound');
-  const members = p.members.map((m) => `<a class="arm-member" href="/lord/${Number(m.id)}"><span class="arm-face">${miniatureOf(m)}</span><b>${esc(nm(m.name))}</b></a>`).join('');
-  const domains = p.domains == null ? note('arm.guest') : !p.domains.length ? note('arm.noDomains')
-    : `<div class="enc-list">${p.domains.map((d) => `<a class="enc-row" href="/settlement/${Number(d.id)}"><span class="enc-row-t">
-        <b>${esc(t(`settle.level.${d.level || 1}`))} ${esc(nm(d.name))}</b><span>${esc(t('arm.lord', { name: nm(d.lord) }))}</span></span></a>`).join('')}</div>`;
-  return `${back}<div class="arm-head">${shield('arm-shield big')}<h1 class="enc-h">${esc(t('stl.house', { name: nm(p.house) }))}</h1>
-    ${p.mine ? `<div class="enc-sub">${esc(t('arm.yours'))}</div>` : ''}</div>
-    <h2 class="arm-h">${esc(t('arm.members'))}</h2><div class="arm-members">${members}</div>
-    <h2 class="arm-h">${esc(t('arm.domains'))}</h2>${domains}`;
+  const doms = p.domains ?? [];
+  // «Хельга, глава поселения Bauglirstead; Hrolf.» — титулы только из поселений, которые лорд держит
+  const chars = p.members.map((m) => [lordLink(m), ...doms.filter((d) => d.lord_id === m.id).map((d) => t('arm.head', { place: domainLink(d) }))].join(', ')).join('; ');
+  const faces = p.members.map((m) => `<a class="arm-face" href="/lord/${Number(m.id)}">${portraitOf(m)}<b>${esc(nm(m.name))}</b></a>`).join('');
+  const domains = p.domains == null ? note('arm.guest') : !doms.length ? note('arm.noDomains')
+    : `<div class="arm-row">${doms.map((d) => `<a class="arm-dom" href="/settlement/${Number(d.id)}">${shield()}<b>${esc(nm(d.name))}</b>
+        <small>${esc(t(`settle.level.${d.level || 1}`))}</small></a>`).join('')}</div>`;
+  return `${back}<section class="arm-card arm-head">${shield('arm-shield big')}<h1 class="enc-h">${esc(t('stl.house', { name: nm(p.house) }))}</h1>
+    ${p.founded ? `<p class="arm-founded">${esc(t('arm.founded', { date: date(p.founded) }))}</p>` : ''}
+    <p class="arm-chars"><b>${esc(t('arm.chars'))}</b> ${chars}.</p>${p.mine ? `<p class="enc-sub">${esc(t('arm.yours'))}</p>` : ''}</section>
+    <section class="arm-card"><h2 class="arm-h">${esc(t('arm.members'))}</h2><div class="arm-row">${faces}</div></section>
+    <section class="arm-card"><h2 class="arm-h">${esc(t('arm.domains'))}</h2>${domains}</section>`;
 }
 
 function draw() {
