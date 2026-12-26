@@ -1,7 +1,7 @@
 -- World of Rulers: the domain page in the Armorial (26.12.2026, layout after the author's Lands of Lords screenshots).
 -- The shape of the shield: Italian. French, Varangian, Icelandic and German are known but locked for now (author, 26.12.2026).
 -- Every signed-in player sees the peaceful specialists of a domain (workers of its buildings) and the goods it sells;
--- military numbers are never shown. The owner sees everything, as before (0015, 0016).
+-- military numbers are for the owner only (there are no troops yet; nothing here returns them). The owner sees everything, as before (0015, 0016).
 
 alter table public.settlements add column if not exists shield text not null default 'italian';
 do $$ begin
