@@ -38,7 +38,8 @@ const ROCK_THUMB = { granite: 1, basalt: 1, limestone: 1, sandstone: 1, marble: 
 const SWATCH = { clay: '#b6552f', peat: '#4b3b27', marsh: '#5e6d4b', alluvium: '#c9b07a', plain: '#9aa25a' };
 const cache = new Map(); // номер поселения → { topo, objects } на весь заход: вкладки не считают заново
 
-/** Формы щита (автор, 26.12.2026, по его схеме): итальянский — по умолчанию; выбирает владелец. */
+/** Формы щита (автор, 26.12.2026, по его схеме). Пока доступен только итальянский, остальные показаны заблокированными (автор, 26.12.2026). */
+export const SHIELD_OPEN = ['italian'];
 export const SHIELDS = {
   italian: 'M50 4C78 4 94 30 94 58C94 84 76 104 57 110L50 118L43 110C24 104 6 84 6 58C6 30 22 4 50 4Z',
   french: 'M8 6H92V90Q92 100 78 101Q60 102 50 116Q40 102 22 101Q8 100 8 90Z',
@@ -91,8 +92,8 @@ const lordTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'reside
 const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buildings')}"><span class="stl-swatch square" aria-hidden="true"></span><b>${eco.square()}</b><small>1</small></a>`;
 
 // обзор по образцу автора (26.12.2026): щит, тип и название, дата, государство и материк, площадь, население,
-// ключевые фигуры; ниже — члены, вассальное дерево, мирные специалисты, постройки и ресурсы. Военных не показывает;
-// чужому — только то, чем домен торгует, владельцу — все запасы.
+// ключевые фигуры; ниже — члены, вассальное дерево, мирные специалисты, постройки и ресурсы. Военных видит только владелец
+// (автор, 26.12.2026; войск в игре пока нет, сервер их никому не отдаёт); чужому — только то, чем домен торгует, владельцу — все запасы.
 const ECO_ICON = { field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠', market: '⚖️', builders: '⚒',
   wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨' };
 const tile = (ico, name, n, href = null) => { const inner = `<span class="stl-swatch stl-ico" aria-hidden="true">${ECO_ICON[ico] || ''}</span><b title="${esc(name)}">${esc(name)}</b><small>${n}</small>`;
@@ -139,6 +140,7 @@ function overview() {
     ${row(t('stl.members'), lordTile())}
     ${vassalTree()}
     ${staffRow()}
+    ${s.mine ? row(t('stl.military'), `<p class="stl-note">${t('stl.military.none')}</p>`) : ''}
     ${worksRow()}
     ${goodsRow()}`;
 }
@@ -193,7 +195,8 @@ function edit() {
   if (!s.mine) return `<p class="stl-empty">${t('stl.edit.notMine')}</p>`;
   return `<form class="stl-card stl-form" id="stl-edit" autocomplete="off">
     <h2>${t('stl.edit.h')}</h2>${shield(true)}<p class="stl-arms dim">${t('stl.arms')}</p>
-    <fieldset class="stl-shapes"><legend>${t('stl.shield.h')}</legend>${Object.keys(SHIELDS).map((k) => `<label><input type="radio" name="shield" value="${k}"${(s.shield || 'italian') === k ? ' checked' : ''}><svg viewBox="0 0 100 120" aria-hidden="true"><path d="${SHIELDS[k]}"/></svg><span>${t(`stl.shield.${k}`)}</span></label>`).join('')}</fieldset>
+    <fieldset class="stl-shapes"><legend>${t('stl.shield.h')}</legend>${Object.keys(SHIELDS).map((k) => { const open = SHIELD_OPEN.includes(k);
+      return `<label${open ? '' : ` class="locked" title="${esc(t('stl.shield.locked'))}"`}><input type="radio" name="shield" value="${k}"${(s.shield || 'italian') === k ? ' checked' : ''}${open ? '' : ' disabled'}><svg viewBox="0 0 100 120" aria-hidden="true"><path d="${SHIELDS[k]}"/></svg><span>${t(`stl.shield.${k}`)}</span>${open ? '' : `<small>🔒 ${t('stl.shield.locked')}</small>`}</label>`; }).join('')}</fieldset>
     <label for="stl-name">${t('stl.edit.name')}</label><input id="stl-name" name="name" maxlength="${NAME_MAX}" required value="${esc(s.name)}">
     <label for="stl-motto">${t('stl.edit.motto')}</label><input id="stl-motto" name="motto" maxlength="${MOTTO_MAX}" placeholder="${esc(t('stl.edit.mottoPh'))}" value="${esc(s.motto || '')}">
     <p class="dim small">${t('stl.edit.rule')}</p>

@@ -1,5 +1,5 @@
 -- World of Rulers: the domain page in the Armorial (26.12.2026, layout after the author's Lands of Lords screenshots).
--- The shape of the shield (Italian by default; French, Varangian, Icelandic, German): the owner chooses it.
+-- The shape of the shield: Italian. French, Varangian, Icelandic and German are known but locked for now (author, 26.12.2026).
 -- Every signed-in player sees the peaceful specialists of a domain (workers of its buildings) and the goods it sells;
 -- military numbers are never shown. The owner sees everything, as before (0015, 0016).
 
@@ -34,7 +34,8 @@ begin
   end if;
   if v_new <> v_name and private.name_banned(v_new) then perform private.edit_fail('banned_name'); end if;
   if char_length(v_motto) > 80 or v_motto ~ '[[:cntrl:]]' then perform private.edit_fail('bad_motto'); end if;
-  if p_shield is not null and p_shield not in ('italian', 'french', 'varangian', 'icelandic', 'german') then perform private.edit_fail('bad_shield'); end if;
+  -- only the Italian shield for now; the other shapes are shown locked (author, 26.12.2026)
+  if p_shield is not null and p_shield <> 'italian' then perform private.edit_fail('bad_shield'); end if;
   update public.settlements set name = v_new, motto = v_motto, shield = coalesce(p_shield, shield) where id = p_id;
 end $$;
 revoke all on function public.settlement_edit(bigint, text, text, text) from public, anon;

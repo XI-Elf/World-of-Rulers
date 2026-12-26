@@ -32,11 +32,12 @@ do $$ declare s bigint := (select id from ids); begin
   assert pg_temp.code(format('select public.settlement_edit(%s, ''Reed'', E''a\nb'')', s)) = 'edit: bad_motto';
   assert pg_temp.code(format('select public.settlement_edit(%s, ''O''''Reed Hill'', ''Вперёд и выше!'')', s)) = 'ok';
   assert public.settlement_get(s)->>'name' = 'O''Reed Hill' and public.settlement_get(s)->>'motto' = 'Вперёд и выше!';
-  -- the shape of the shield (0021): Italian by default, the owner chooses another; null keeps it
+  -- the shape of the shield (0021): Italian; the other shapes are locked for now
   assert public.settlement_get(s)->>'shield' = 'italian';
-  assert pg_temp.code(format('select public.settlement_edit(%s, ''O''''Reed Hill'', '''', ''german'')', s)) = 'ok';
-  assert pg_temp.code(format('select public.settlement_edit(%s, ''O''''Reed Hill'', '''')', s)) = 'ok' and public.settlement_get(s)->>'shield' = 'german';
+  assert pg_temp.code(format('select public.settlement_edit(%s, ''O''''Reed Hill'', '''', ''italian'')', s)) = 'ok';
+  assert pg_temp.code(format('select public.settlement_edit(%s, ''O''''Reed Hill'', '''', ''german'')', s)) = 'edit: bad_shield';
   assert pg_temp.code(format('select public.settlement_edit(%s, ''O''''Reed Hill'', '''', ''round'')', s)) = 'edit: bad_shield';
+  assert pg_temp.code(format('select public.settlement_edit(%s, ''O''''Reed Hill'', '''')', s)) = 'ok' and public.settlement_get(s)->>'shield' = 'italian';
 end $$;
 reset role;
 set local role anon;

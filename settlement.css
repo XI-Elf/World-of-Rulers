@@ -167,3 +167,5 @@
 .stl-shapes input:focus-visible + svg { outline:2px solid #d4a64a; outline-offset:2px; }
 .stl-shapes svg { width:34px; height:41px; }
 .stl-shapes svg path { fill:rgba(255,255,255,.06); stroke:#cfc8b8; stroke-width:4; }
+.stl-shapes label.locked { cursor:not-allowed; opacity:.55; }
+.stl-shapes label small { font-size:10px; color:#b9b2a3; }
