@@ -274,6 +274,13 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       /** Любой лорд по номеру (открыто всем) или null; settlements — только вошедшему игроку. */
       async page(id) { return rpc('lord_page', { p_id: id }, { auth: 'maybe' }); },
     },
+    /** Гербовник (миграция 0023): все дома игроков и страница дома; домены — только вошедшему игроку. */
+    houses: {
+      /** [{ house, members, domains (null для гостя), mine }] по алфавиту. */
+      async list() { return (await rpc('houses_list', {}, { auth: 'maybe' })) ?? []; },
+      /** { house, mine, members: [{ id, name, sex, look }], domains: [{ id, name, level, x, y, lord_id, lord }] | null } или null. */
+      async page(name) { return rpc('house_page', { p_house: name }, { auth: 'maybe' }); },
+    },
     /** Почта между персонажами и портреты лорда (миграция 0018); ошибки — mail_<код>, тексты в mailstrings.js. */
     mail: {
       /** Папка 'in' (входящие) или 'out' (отправленные), новые сверху, по 30. */
