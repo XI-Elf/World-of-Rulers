@@ -149,3 +149,4 @@
 .eco-book ul { list-style:none; margin:0; padding:0; font-variant-numeric:tabular-nums; }
 .eco-says { margin:0; min-height:0; color:#a9d18e; } .eco-says:empty { display:none; } .eco-says.bad { color:#ff9c88; }
 .eco-day { margin:0; color:#a59e8f; font-size:13px; text-align:center; }
+.stl-domain .topo-legend, .domain-map .topo-legend { font-style:normal; font-family:system-ui, sans-serif; }

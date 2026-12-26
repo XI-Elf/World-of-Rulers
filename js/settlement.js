@@ -8,6 +8,7 @@ import { accountError } from './accountstrings.js';
 import { fieldPath, formatCode } from './coords.js';
 import { lordPortrait } from './lordart.js';
 import { drawTopo } from './topomap.js';
+import { legendHtml } from './topolegend.js';
 import { watchPawns, onSelect, pawnsState, pawnDots } from './pawns.js';
 import { loadTrees, TREES, STAGES, tr as trl, stageUrl } from './trees.js';
 import { domainObjects, sqYinOf, qingOf } from './domainobjects.js';
@@ -157,7 +158,7 @@ function side() {
       <dt><a href="${settlementPath(s.id, 'buildings')}">${t('stl.sum.buildings')}</a></dt><dd>${n(eco.ready ? fmt(1 + eco.count()) : '—')}</dd>
       <dt><a href="${settlementPath(s.id, 'resources')}">${t('stl.sum.resources')}</a></dt><dd>${n(eco.kinds() ?? '—')}</dd>
     </dl>
-    <figure class="stl-domain"><div id="stl-topo" role="img" aria-label="${esc(t('settle.map', { name: nm(s.name) }))}"></div><figcaption>${esc(t('settle.map', { name: nm(s.name) }))}</figcaption></figure>
+    <figure class="stl-domain"><div id="stl-topo" role="img" aria-label="${esc(t('settle.map', { name: nm(s.name) }))}"></div><figcaption>${esc(t('settle.map', { name: nm(s.name) }))}<span id="stl-legend"></span></figcaption></figure>
   </aside>`;
 }
 function lordCard() {
@@ -183,7 +184,7 @@ const world = () => (worldP ??= Promise.all([loadWorld(), loadTrees()]).then(([w
 function showTopo() {
   const c = store();
   c.topo ??= world().then((w) => drawTopo(w.sfc, s, { x: s.x, y: s.y }, 480));
-  c.topo.then(({ canvas, pawns, places }) => { places(eco?.eco?.places ?? []); pawns(pawnDots()); const box = $('stl-topo'); if (box && s) box.replaceChildren(canvas); })
+  c.topo.then(({ canvas, pawns, places, legend }) => { places(eco?.eco?.places ?? []); pawns(pawnDots()); const box = $('stl-topo'); if (box && s) box.replaceChildren(canvas); legend((L) => { const el = $('stl-legend'); if (el) el.innerHTML = legendHtml(L); }); })
     .catch(() => $('stl-topo')?.closest('figure')?.remove()); // без высот — без миникарты
 }
 // пешки точками на миникарте домена (автор, 25.12.2026)

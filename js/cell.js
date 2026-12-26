@@ -16,6 +16,7 @@ import { accountError } from './accountstrings.js';
 import { groundCode } from './ground.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { drawTopo } from './topomap.js';
+import { legendHtml } from './topolegend.js';
 import { ownerOf, influenceOf, whyNot, INFLUENCE_ON } from './settlements.js';
 import { forecast, FORECAST_KINDS } from './forecast.js';
 import { settleText, hasSettleError } from './settlestrings.js';
@@ -214,8 +215,9 @@ function fieldSquare(x, y) {
 // Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
 function showDomainMap(world, s, x, y) {
   world.topo ??= drawTopo(world.sfc, s, { x, y });
-  world.topo.then(({ canvas, every, pawns, places }) => {
+  world.topo.then(({ canvas, every, pawns, places, legend }) => {
     places(world.hex.eco?.places ?? []); pawns(pawnDots());
+    legend((L) => { const el = $('domain-legend'); if (el) el.innerHTML = legendHtml(L); }); // подписи знаков, что есть на карте
     const box = $('domain-map');
     if (!box) return;
     box.replaceChildren(canvas);
@@ -231,7 +233,7 @@ function settlementSection(world, s, x, y) {
     <p>${t('settle.lord', { name: esc(nm(s.lord)), house: esc(nm(s.house)) })}</p>
     ${(s.twins ?? []).map((tw) => `<p class="twin twin-${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}">${t(`settle.twin.${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}`, { name: `<a href="${fieldPath(tw.x, tw.y)}">${esc(nm(tw.name))}</a>`, house: esc(nm(tw.house)) })}</p>`).join('')}
     <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: nm(s.name) }))}"></div>
-    <figcaption>${esc(t('settle.map', { name: nm(s.name) }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
+    <figcaption>${esc(t('settle.map', { name: nm(s.name) }))}<br><span class="dim" id="domain-every"></span><span id="domain-legend"></span></figcaption></figure>
     <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${INFLUENCE_ON ? `${t('settle.influence', { r: influenceOf(s) })}<br>` : ''}${t('settle.founded', { date: when(s.founded_at) })}</div>
     ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
 }
