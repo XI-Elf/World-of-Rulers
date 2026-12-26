@@ -9,6 +9,7 @@ export const TABS = [
   { key: 'encyclopedia', href: '/encyclopedia', match: (p) => p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html' },
   { key: 'rating', href: '/rating', match: (p) => p === '/rating' || p.startsWith('/rating/') },
   { key: 'armorial', href: '/armorial', match: (p) => p === '/armorial' || p.startsWith('/armorial/') },
+  { key: 'news', href: '/news', match: (p) => p === '/news' || p.startsWith('/news/') },
 ];
 
 /** Вошёл ли игрок (есть сохранённая сессия; ключ — SESSION_KEY в account.js). Карта — только для игроков. */
@@ -22,7 +23,7 @@ export const visibleTabs = (signedIn = signedInNow()) => TABS.filter((tab) => si
 export const activeTab = (pathname) => TABS.find((tab) => tab.match(pathname))?.key ?? null;
 
 /** Разделы, которые открывает страница section.html. */
-export const PAGES = ['rating', 'armorial'];
+export const PAGES = ['rating', 'armorial', 'news'];
 export const pageFromPath = (pathname) => {
   const m = /^\/([a-z]+)\/?$/.exec(pathname);
   return m && PAGES.includes(m[1]) ? m[1] : null;
@@ -30,17 +31,17 @@ export const pageFromPath = (pathname) => {
 
 const STRINGS = {
   en: {
-    'nav.aria': 'Sections', 'nav.map': 'Map', 'nav.forum': 'Forum', 'nav.encyclopedia': 'Encyclopedia', 'nav.rating': 'Rating', 'nav.armorial': 'Armorial',
+    'nav.aria': 'Sections', 'nav.map': 'Map', 'nav.forum': 'Forum', 'nav.encyclopedia': 'Encyclopedia', 'nav.rating': 'Rating', 'nav.armorial': 'Armorial', 'nav.news': 'What’s new',
     'page.empty': 'Nothing here yet.',
     'um.toLord': 'Show my lord on the map', 'search.title': 'Search', 'search.ph': 'Search', 'search.hint': 'Encyclopedia articles, or a cell code such as 02900E01000N', 'search.none': 'Nothing found', 'search.cell': 'Open cell',
   },
   uk: {
-    'nav.aria': 'Розділи', 'nav.map': 'Мапа', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Енциклопедія', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник',
+    'nav.aria': 'Розділи', 'nav.map': 'Мапа', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Енциклопедія', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник', 'nav.news': 'Що нового',
     'page.empty': 'Поки що порожньо.',
     'um.toLord': 'Показати мого лорда на мапі', 'search.title': 'Пошук', 'search.ph': 'Пошук', 'search.hint': 'Статті енциклопедії або код клітинки, наприклад 02900E01000N', 'search.none': 'Нічого не знайдено', 'search.cell': 'Відкрити клітинку',
   },
   ru: {
-    'nav.aria': 'Разделы', 'nav.map': 'Карта', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Энциклопедия', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник',
+    'nav.aria': 'Разделы', 'nav.map': 'Карта', 'nav.forum': 'Форум', 'nav.encyclopedia': 'Энциклопедия', 'nav.rating': 'Рейтинг', 'nav.armorial': 'Гербовник', 'nav.news': 'Что нового',
     'page.empty': 'Пока пусто.',
     'um.toLord': 'Показать моего лорда на карте', 'search.title': 'Поиск', 'search.ph': 'Поиск', 'search.hint': 'Статьи энциклопедии или код клетки, например 02900E01000N', 'search.none': 'Ничего не найдено', 'search.cell': 'Открыть клетку',
   },

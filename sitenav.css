@@ -85,3 +85,30 @@ html.wor-guest [data-players] { display:none !important; }
 .upd :is(a, button):focus-visible { outline:2px solid #f3eee2; outline-offset:2px; }
 @media (min-width:761px) { .upd { top:calc(var(--sn-h) + 10px); } }
 @media (max-width:480px) { .upd { flex-wrap:wrap; justify-content:flex-end; width:calc(100% - 16px); } .upd .upd-text { flex-basis:100%; margin:0; } }
+
+/* «Что нового» (js/news.js, js/newspage.js, js/newspopup.js): точка на вкладке, отметка в меню лорда, страница /news и окно после входа */
+.sitenav a.sn-tab { position:relative; }
+.sitenav a.sn-tab.sn-new::after { content:''; position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background:#d9a441; box-shadow:0 0 0 2px #4a221c; }
+.um-new, .nw-badge { display:inline-block; padding:1px 6px; border-radius:9px; background:#c79a4a; color:#1f1c18; font:600 11px/1.4 system-ui, sans-serif; vertical-align:1px; }
+.nw-list { display:flex; flex-direction:column; gap:14px; }
+.nw-item { padding:14px 16px; border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.18); border-radius:10px; color:#e9e2d3; font:15px/1.45 system-ui, sans-serif; scroll-margin-top:calc(var(--sn-h, 0px) + 12px); }
+.nw-item.nw-fresh { border-color:#c79a4a; }
+.nw-item p { margin:0 0 8px; }
+.nw-item p:last-child { margin-bottom:0; }
+.nw-item .nw-meta { margin-bottom:4px; color:#a59e8f; font-size:13px; }
+.nw-title { margin:0 0 8px; color:#f3eee2; font:600 19px/1.25 Georgia, 'Times New Roman', serif; }
+.nw-why, .nw-todo { padding-left:10px; border-left:3px solid rgba(199,154,74,.6); }
+.nw-todo { border-left-color:#7fa36a; }
+.nw-why b, .nw-todo b { color:#f3eee2; }
+.nw-all { align-self:flex-start; color:#e2c48a; font-size:13px; }
+.nw-pop { width:min(560px, calc(100% - 24px)); max-height:calc(100% - 32px); padding:18px 18px 14px; border-radius:10px; border:1px solid #c79a4a; background:#2b2620; color:#f3eee2;
+  box-shadow:0 10px 40px rgba(0,0,0,.6); overflow:auto; }
+.nw-pop::backdrop { background:rgba(0,0,0,.55); }
+.nw-pop-h { margin:0 0 12px; text-align:center; font:600 22px/1.2 Georgia, 'Times New Roman', serif; }
+.nw-pop-list { display:flex; flex-direction:column; gap:12px; }
+.nw-pop .nw-item { background:rgba(0,0,0,.22); }
+.nw-pop .nw-title { font-size:17px; }
+.nw-pop-btns { display:flex; align-items:center; justify-content:flex-end; gap:14px; margin-top:14px; }
+.nw-pop-all { color:#e2c48a; font:14px system-ui, sans-serif; }
+.nw-pop-ok { padding:9px 18px; border-radius:5px; border:1px solid #c79a4a; background:#c79a4a; color:#1f1c18; font:600 14px system-ui, sans-serif; cursor:pointer; }
+.nw-pop :is(a, button):focus-visible { outline:2px solid #f3eee2; outline-offset:2px; }
