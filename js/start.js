@@ -1,7 +1,7 @@
 // Начальная страница: / — вход («Войти», «Регистрация», «Забыл пароль»),
 // /register — регистрация, /forgot — восстановление пароля. Переходы между экранами
 // без перезагрузки (history), кнопка «назад» браузера работает.
-// Справа — число игроков в игре и в сети и популярные темы игроков, внизу — день недели.
+// Справа — число игроков в игре и в сети, последние изменения («Что нового», js/newspage.js) и популярные темы игроков, внизу — день недели.
 import { SCREENS, screenFromPath, dayParts, nextPath } from './startstrings.js';
 import { loadLobby, validTopic } from './lobby.js';
 import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
@@ -14,6 +14,7 @@ import { ACCOUNT_STRINGS } from './accountstrings.js';
 import { TURNSTILE_SITE_KEY } from './serverconfig.js';
 import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i18n.js';
 import { navigate } from './router.js';
+import { newsBlockHtml } from './newspage.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -283,8 +284,11 @@ function renderLobby() {
     : `<p class="st-empty">${esc(t('start.topics.empty'))}</p>`;
 }
 
+function renderNewsBlock() { $('news').innerHTML = newsBlockHtml(3); }
+addEventListener('wor:news', renderNewsBlock, { signal });
+
 function rerender() {
-  langs(); day(); renderLobby(); renderLord(); renderMyLord(); renderRename();
+  langs(); day(); renderNewsBlock(); renderLobby(); renderLord(); renderMyLord(); renderRename();
   const me = $('me-name'); if (me.dataset.name) me.textContent = t('acc.me.as', { name: me.dataset.name });
   for (const form of document.querySelectorAll('form[data-form], #rename')) {
     const p = form.querySelector('.st-msg');

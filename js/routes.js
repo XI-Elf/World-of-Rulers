@@ -33,7 +33,7 @@ export function docOf(pathname) {
   if (p.startsWith('/map/') || p === '/cell.html') return 'cell';
   if (p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html') return 'encyclopedia';
   if (p === '/forum' || p.startsWith('/forum/') || p === '/forum.html') return 'forum';
-  if (p === '/rating' || p === '/armorial' || p === '/section.html') return 'section';
+  if (p === '/rating' || p === '/armorial' || p === '/news' || p === '/section.html') return 'section';
   if (p === '/lord' || p === '/lord/unit' || p === '/lord.html') return 'lord';
   if (p.startsWith('/lord/')) return 'anylord';
   if (p === '/account' || p === '/account.html') return 'account';
