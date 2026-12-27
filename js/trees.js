@@ -62,10 +62,12 @@ export const GROUP_ASPECT = 340 / 280;
 export const HEX_H = 2 / Math.sqrt(3);
 /**
  * Высота ячейки группы на карте, инь, до разброса +0…25 %: самое высокое дерево атласа (TOP, доля ячейки)
- * выходит ровно в 1–1,25 высоты гекса (автор: «всі дерева в грі мають бути висотою не більше ніж 1–1.25
- * висоти гекса», 27.12.2026). Где в ячейке основание стволов — GROUP_BASE (доля сверху).
+ * выходит в 2/3…5/6 высоты гекса. Автор: «не вище ніж 1–1.25 висоти гекса» (27.12.2026), а увидев это на
+ * сайте — «все ще вище чим потрібно, треба текстуру зменшити десь в півтора рази» (27.12.2026).
+ * Где в ячейке основание стволов — GROUP_BASE (доля сверху).
  */
-export const GROUP_SIZE = HEX_H / TOP, GROUP_GROW = 0.25, GROUP_BASE = 0.97;
+export const TREE_SCALE = 1 / 1.5;
+export const GROUP_SIZE = (HEX_H / TOP) * TREE_SCALE, GROUP_GROW = 0.25, GROUP_BASE = 0.97;
 export const stageUrl = (k, stage) => `/field-photos/trees/${k}_${stage}.webp`;
 /** Фото для большого гекса клетки: лес породы в этом возрасте. */
 export const fieldTreeUrl = (k, stage) => `/field-photos/trees/${k}_hex_${stage}.webp`;
@@ -119,6 +121,14 @@ export function treeSprites(x, y, t) {
 
 /** Отступ стволов от края гекса, инь. */
 export const SPOT_MARGIN = 0.04;
+/**
+ * Сколько стволов группы держать в гексе, инь: в стороны и к северу. У широкой группы (3–4 взрослых
+ * дерева) крайние стволы могут выйти за край — иначе для неё в гексе нет места, кроме середины, а автор
+ * увидел на сайте группы в центре: «вона досі стоїть в центрі гексу» (27.12.2026).
+ */
+export const FOOT_MAX = [0.15, 0.1];
+/** Номера случайных чисел клетки для места группы: x и y (по y сортирует js/terrain/gltrees.js). */
+export const SPOT_SEED = [14, 15];
 const SQ3 = Math.sqrt(3);
 /** Разброс стволов группы (w — в стороны, d — задние к северу), доли ячейки; порода без замера — посередине. */
 export function groupFoot(species, stage, col) {
@@ -126,20 +136,21 @@ export function groupFoot(species, stage, col) {
   return a ? [a[i], a[i + 1]] : [0.5, 0];
 }
 /**
- * Где в гексе основание группы: точка, равномерно случайная по той части гекса, где все стволы группы
- * (прямоугольник ±w в стороны и d к северу от основания) помещаются в гекс с отступом SPOT_MARGIN.
+ * Где в гексе основание группы: точка, равномерно случайная по той части гекса, где стволы группы
+ * (прямоугольник ±w в стороны и d к северу от основания, не больше FOOT_MAX) помещаются в гекс с
+ * отступом SPOT_MARGIN.
  * Та часть — гекс, суженный на ширину стволов: середина постоянной ширины и скосы к верхней и нижней
  * вершинам. Шейдер деревьев (js/terrain/gltrees.js) считает то же самое.
  */
 export function treeSpot(x, y, species, stage, col, size) {
   const [fw, fd] = groupFoot(species, stage, col);
   const a = 0.5 - SPOT_MARGIN, R = (2 * a) / SQ3;                   // гекс с отступом: полуширина, до вершины
-  const w = Math.min(fw * size, a - 0.03), d = Math.min(fd * size, R * 0.8);
+  const w = Math.min(fw * size, FOOT_MAX[0]), d = Math.min(fd * size, FOOT_MAX[1]);
   const A = a - w, h = (R - d) / 2, L = A / SQ3;                       // полуширина, полвысоты середины, скос
-  const s = rnd(x, y, 11), u = Math.abs(2 * s - 1), r = u * A * (h + L / 2);
+  const s = rnd(x, y, SPOT_SEED[1]), u = Math.abs(2 * s - 1), r = u * A * (h + L / 2);
   const t = r <= A * h ? r / A : h + L * (1 - Math.sqrt(Math.max(0, 1 - (2 * (r - A * h)) / (A * L))));
   const g = t <= h ? A : A * Math.max(0, 1 - (t - h) / L);
-  return [(2 * rnd(x, y, 10) - 1) * g, -d / 2 + (s < 0.5 ? -t : t)];
+  return [(2 * rnd(x, y, SPOT_SEED[0]) - 1) * g, -d / 2 + (s < 0.5 ? -t : t)];
 }
 
 /** Случайное число 0…1 клетки; то же считает шейдер деревьев (js/terrain/gltrees.js). */

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeTrees, rnd } from '../js/trees.js';
+import { decodeTrees, rnd, SPOT_SEED } from '../js/trees.js';
 import { TreeIndex } from '../js/terrain/gltrees.js';
 import { rasterizeCells, SURFACES, cellSurf } from '../js/terrain/hexstore.js';
 
@@ -38,7 +38,7 @@ test('список деревьев для WebGL: все клетки слоя, 
   assert.ok(got.length > 500);
   let py = Infinity, pd = 0;
   for (const t of got) {
-    const x = t & 8191, y = (t >>> 13) & 4095, i = y * layer.w + x, d = Math.floor(rnd(x, y, 11) * 4);
+    const x = t & 8191, y = (t >>> 13) & 4095, i = y * layer.w + x, d = Math.floor(rnd(x, y, SPOT_SEED[1]) * 4);
     assert.ok(x >= 2700 && x <= 2800 && y >= 950 && y <= 1000);
     assert.equal(((t >>> 25) & 3) + 1, layer.sp[i]);
     assert.equal(t >>> 27, layer.sc[i]);

@@ -15,7 +15,7 @@
 // Раньше издали был отдельный слой-пятно, а группы рисовал 2D-холст: тысячи drawImage за раз останавливали
 // страницу на полсекунды и дольше.
 import { ROW_H } from '../coords.js';
-import { TREE_KEYS, STAGE_H, GROUP_ASPECT, GROUP_SIZE, GROUP_GROW, GROUP_BASE, SPOT_MARGIN, groupFoot, rnd } from '../trees.js';
+import { TREE_KEYS, STAGE_H, GROUP_ASPECT, GROUP_SIZE, GROUP_GROW, GROUP_BASE, SPOT_MARGIN, FOOT_MAX, SPOT_SEED, groupFoot, rnd } from '../trees.js';
 import { COLS, ROWS } from './pixels.js';
 import { buildPrograms } from './glterrain.js';
 
@@ -64,7 +64,7 @@ export class TreeIndex {
     let o = 0;
     for (let k = 0; k < spans.length; k += 3) {
       const y = spans[k], a = spans[k + 1], b = spans[k + 2], pos = new Uint32Array(BUCKETS + 1), bk = new Uint8Array(b - a);
-      for (let i = a; i < b; i++) { const q = BUCKETS - 1 - Math.floor(rnd(list[i] & 8191, y, 11) * BUCKETS); bk[i - a] = q; pos[q + 1]++; }
+      for (let i = a; i < b; i++) { const q = BUCKETS - 1 - Math.floor(rnd(list[i] & 8191, y, SPOT_SEED[1]) * BUCKETS); bk[i - a] = q; pos[q + 1]++; }
       for (let q = 0; q < BUCKETS; q++) pos[q + 1] += pos[q];
       for (let i = a; i < b; i++) out[o + pos[bk[i - a]]++] = list[i];
       o += b - a;
@@ -94,12 +94,12 @@ float rnd(int x, int y, int s) { // то же, что rnd в js/trees.js
 vec2 spot(int x, int y, int sp, int stage, int col, float S) { // то же, что treeSpot в js/trees.js
   int i = ((sp * 7 + stage) * 4 + col) * 2;
   float a = ${f(0.5 - SPOT_MARGIN)}, R = a * ${f(2 / Math.sqrt(3))};
-  float w = min(FOOT[i] * S, a - 0.03), d = min(FOOT[i + 1] * S, R * 0.8);
+  float w = min(FOOT[i] * S, ${f(FOOT_MAX[0])}), d = min(FOOT[i + 1] * S, ${f(FOOT_MAX[1])});
   float A = a - w, h = (R - d) * 0.5, L = A / ${f(Math.sqrt(3))};
-  float s = rnd(x, y, 11), r = abs(2.0 * s - 1.0) * A * (h + L * 0.5);
+  float s = rnd(x, y, ${SPOT_SEED[1]}), r = abs(2.0 * s - 1.0) * A * (h + L * 0.5);
   float t = r <= A * h ? r / A : h + L * (1.0 - sqrt(max(0.0, 1.0 - 2.0 * (r - A * h) / (A * L))));
   float g = t <= h ? A : A * max(0.0, 1.0 - (t - h) / L);
-  return vec2((2.0 * rnd(x, y, 10) - 1.0) * g, -d * 0.5 + (s < 0.5 ? -t : t));
+  return vec2((2.0 * rnd(x, y, ${SPOT_SEED[0]}) - 1.0) * g, -d * 0.5 + (s < 0.5 ? -t : t));
 }
 void main() {
   int x = int(aTree & 8191u), y = int((aTree >> 13) & 4095u);
