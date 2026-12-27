@@ -45,6 +45,13 @@ test('на песке (бор) нет дуба; стадии и густота �
   assert.equal(counts.size, 4);
 });
 
+test('в лесу на гексе 2–4 дерева купой, одно дерево — только одиночные в поле (автор, 27.12.2026)', () => {
+  let ones = 0;
+  for (let i = 0; i < layer.sc.length; i++) if (layer.sp[i] && (layer.sc[i] & 3) === 0) ones++;
+  assert.equal(ones, meta.lone_trees, 'гексов с одним деревом столько же, сколько одиночных деревьев в поле');
+  assert.ok(meta.lone_trees > 0 && meta.lone_trees < meta.forest_hexes * 0.1);
+});
+
 test('treeAt: без поверхности и на воде — null', () => {
   assert.equal(treeAt(-1, 0, 'plain'), null);
   assert.equal(treeAt(0, 0, null), null);
