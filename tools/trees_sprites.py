@@ -164,4 +164,8 @@ def main(keys):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:] or ['oak', 'birch', 'pine'])
+    keys = sys.argv[1:] or ['oak', 'birch', 'pine']
+    main(keys)
+    # где в группах стволы и высота самого высокого дерева -> js/treebase.js (по всем породам с картинками)
+    import trees_base
+    trees_base.main(sorted({f[:-len('_groups.webp')] for f in os.listdir(os.path.join(ROOT, 'textures', 'trees')) if f.endswith('_groups.webp')}))
