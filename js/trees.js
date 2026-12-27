@@ -10,6 +10,7 @@
 // растёт в природе), стадии — по выделам одного возраста, у опушки реже и моложе.
 // Карта, мини-карта и страница клетки читают один и тот же слой.
 import { getLang } from './i18n.js';
+import { TOP, SPREAD } from './treebase.js';
 
 const L = (en, uk, ru) => ({ en, uk, ru });
 
@@ -57,8 +58,14 @@ export const spriteUrl = (k) => `/textures/trees/${k}_single.webp`;
 export const groupUrl = (k) => `/textures/trees/${k}_groups.webp`;
 /** Ширина ячейки группы к её высоте (tools/trees_sprites.py: GW / CELL). */
 export const GROUP_ASPECT = 340 / 280;
-/** Высота ячейки группы на карте, инь (до разброса ±12 %), и где в ней основание стволов (доля сверху). */
-export const GROUP_SIZE = 1.75, GROUP_BASE = 0.97;
+/** Высота гекса (от вершины до вершины), инь: гекс вершиной на север, ширина 1 (js/coords.js). */
+export const HEX_H = 2 / Math.sqrt(3);
+/**
+ * Высота ячейки группы на карте, инь, до разброса +0…25 %: самое высокое дерево атласа (TOP, доля ячейки)
+ * выходит ровно в 1–1,25 высоты гекса (автор: «всі дерева в грі мають бути висотою не більше ніж 1–1.25
+ * висоти гекса», 27.12.2026). Где в ячейке основание стволов — GROUP_BASE (доля сверху).
+ */
+export const GROUP_SIZE = HEX_H / TOP, GROUP_GROW = 0.25, GROUP_BASE = 0.97;
 export const stageUrl = (k, stage) => `/field-photos/trees/${k}_${stage}.webp`;
 /** Фото для большого гекса клетки: лес породы в этом возрасте. */
 export const fieldTreeUrl = (k, stage) => `/field-photos/trees/${k}_hex_${stage}.webp`;
@@ -97,18 +104,42 @@ export async function decodeTrees(meta, bytes) {
 }
 /**
  * Как нарисовать деревья клетки: одна картинка атласа — группа из 1–4 деревьев одного возраста (автор:
- * «в одном гексе растут деревья одного возраста… текстуры 1, 2, 3, 4 дерева», 23.12.2026), чуть сдвинутая
- * от центра, разного размера и иногда зеркальная, чтобы соседние гексы не повторялись. Группа шире гекса —
- * кроны заходят на соседей. dx, dy — от центра гекса в инях (dy — к северу); size — высота ячейки, инь;
+ * «в одном гексе растут деревья одного возраста… текстуры 1, 2, 3, 4 дерева», 23.12.2026), разного размера
+ * и иногда зеркальная, чтобы соседние гексы не повторялись. Стоит группа не в середине гекса, а в случайном
+ * месте всего гекса (автор, 27.12.2026), но так, что стволы остаются внутри гекса; кроны могут заходить на
+ * соседей. Место постоянное для клетки — у всех игроков и после перезагрузки одно и то же.
+ * dx, dy — основание группы от центра гекса в инях (dy — к северу); size — высота ячейки, инь;
  * col — столбец атласа (число деревьев − 1); base — где в ячейке основание стволов.
  */
 export function treeSprites(x, y, t) {
-  return [{
-    dx: (rnd(x, y, 10) - 0.5) * 0.6, dy: (rnd(x, y, 11) - 0.5) * 0.5, // разброс, чтобы не было рядов
-    size: GROUP_SIZE * (0.88 + 0.24 * rnd(x, y, 12)),
-    flip: rnd(x, y, 13) < 0.5,
-    stage: t.stage, col: t.count - 1, base: GROUP_BASE,
-  }];
+  const size = GROUP_SIZE * (1 + GROUP_GROW * rnd(x, y, 12)), col = t.count - 1;
+  const [dx, dy] = treeSpot(x, y, t.species, t.stage, col, size);
+  return [{ dx, dy, size, flip: rnd(x, y, 13) < 0.5, stage: t.stage, col, base: GROUP_BASE }];
+}
+
+/** Отступ стволов от края гекса, инь. */
+export const SPOT_MARGIN = 0.04;
+const SQ3 = Math.sqrt(3);
+/** Разброс стволов группы (w — в стороны, d — задние к северу), доли ячейки; порода без замера — посередине. */
+export function groupFoot(species, stage, col) {
+  const a = SPREAD[species], i = ((stage - 1) * 4 + col) * 2;
+  return a ? [a[i], a[i + 1]] : [0.5, 0];
+}
+/**
+ * Где в гексе основание группы: точка, равномерно случайная по той части гекса, где все стволы группы
+ * (прямоугольник ±w в стороны и d к северу от основания) помещаются в гекс с отступом SPOT_MARGIN.
+ * Та часть — гекс, суженный на ширину стволов: середина постоянной ширины и скосы к верхней и нижней
+ * вершинам. Шейдер деревьев (js/terrain/gltrees.js) считает то же самое.
+ */
+export function treeSpot(x, y, species, stage, col, size) {
+  const [fw, fd] = groupFoot(species, stage, col);
+  const a = 0.5 - SPOT_MARGIN, R = (2 * a) / SQ3;                   // гекс с отступом: полуширина, до вершины
+  const w = Math.min(fw * size, a - 0.03), d = Math.min(fd * size, R * 0.8);
+  const A = a - w, h = (R - d) / 2, L = A / SQ3;                       // полуширина, полвысоты середины, скос
+  const s = rnd(x, y, 11), u = Math.abs(2 * s - 1), r = u * A * (h + L / 2);
+  const t = r <= A * h ? r / A : h + L * (1 - Math.sqrt(Math.max(0, 1 - (2 * (r - A * h)) / (A * L))));
+  const g = t <= h ? A : A * Math.max(0, 1 - (t - h) / L);
+  return [(2 * rnd(x, y, 10) - 1) * g, -d / 2 + (s < 0.5 ? -t : t)];
 }
 
 /** Случайное число 0…1 клетки; то же считает шейдер деревьев (js/terrain/gltrees.js). */

@@ -15,7 +15,7 @@
 // Раньше издали был отдельный слой-пятно, а группы рисовал 2D-холст: тысячи drawImage за раз останавливали
 // страницу на полсекунды и дольше.
 import { ROW_H } from '../coords.js';
-import { TREE_KEYS, STAGE_H, GROUP_ASPECT, GROUP_SIZE, GROUP_BASE, rnd } from '../trees.js';
+import { TREE_KEYS, STAGE_H, GROUP_ASPECT, GROUP_SIZE, GROUP_GROW, GROUP_BASE, SPOT_MARGIN, groupFoot, rnd } from '../trees.js';
 import { COLS, ROWS } from './pixels.js';
 import { buildPrograms } from './glterrain.js';
 
@@ -74,6 +74,8 @@ export class TreeIndex {
 }
 
 const f = (v) => v.toFixed(6);
+// разброс стволов групп (js/trees.js groupFoot) для шейдера: порода × стадия × столбец, пара (w, d)
+const FOOT = TREE_KEYS.flatMap((k) => Array.from({ length: 28 }, (_, i) => groupFoot(k, (i >> 2) + 1, i & 3)).flat());
 const VS = `#version 300 es
 precision highp float; precision highp int;
 layout(location = 0) in uint aTree;
@@ -83,10 +85,21 @@ uniform vec2 uScale;    // инь → координаты отсечения
 uniform int uPass;      // 0 подстилка, 1 тень, 2 деревья
 out vec2 vUv; flat out float vLayer; flat out float vAlpha;
 const float H[7] = float[7](${STAGE_H.map(f).join(', ')});
+const float FOOT[${FOOT.length}] = float[${FOOT.length}](${FOOT.map(f).join(', ')});
 float rnd(int x, int y, int s) { // то же, что rnd в js/trees.js
   uint h = (uint(x) * 0x27d4eb2du) ^ (uint(y) * 0x165667b1u) ^ (uint(s) * 0x9e3779b1u);
   h = (h ^ (h >> 15)) * 0x2c1b3c6du; h = (h ^ (h >> 12)) * 0x297a2d39u;
   return float(h ^ (h >> 15)) / 4294967296.0;
+}
+vec2 spot(int x, int y, int sp, int stage, int col, float S) { // то же, что treeSpot в js/trees.js
+  int i = ((sp * 7 + stage) * 4 + col) * 2;
+  float a = ${f(0.5 - SPOT_MARGIN)}, R = a * ${f(2 / Math.sqrt(3))};
+  float w = min(FOOT[i] * S, a - 0.03), d = min(FOOT[i + 1] * S, R * 0.8);
+  float A = a - w, h = (R - d) * 0.5, L = A / ${f(Math.sqrt(3))};
+  float s = rnd(x, y, 11), r = abs(2.0 * s - 1.0) * A * (h + L * 0.5);
+  float t = r <= A * h ? r / A : h + L * (1.0 - sqrt(max(0.0, 1.0 - 2.0 * (r - A * h) / (A * L))));
+  float g = t <= h ? A : A * max(0.0, 1.0 - (t - h) / L);
+  return vec2((2.0 * rnd(x, y, 10) - 1.0) * g, -d * 0.5 + (s < 0.5 ? -t : t));
 }
 void main() {
   int x = int(aTree & 8191u), y = int((aTree >> 13) & 4095u);
@@ -96,8 +109,8 @@ void main() {
   vec2 p; vUv = q * 2.0 - 1.0; vLayer = 0.0; vAlpha = 1.0;
   if (uPass == 0) { p = c + vUv * 0.85; vAlpha = 0.12 + 0.07 * float(col + 1); }
   else {
-    c += vec2((rnd(x, y, 10) - 0.5) * 0.6, (rnd(x, y, 11) - 0.5) * 0.5);
-    float S = ${f(GROUP_SIZE)} * (0.88 + 0.24 * rnd(x, y, 12));
+    float S = ${f(GROUP_SIZE)} * (1.0 + ${f(GROUP_GROW)} * rnd(x, y, 12));
+    c += spot(x, y, sp, stage, col, S);
     if (uPass == 1) {
       float w = S * H[stage] * (0.6 + 0.22 * float(col)), hg = S * H[stage] * 0.32;
       p = c + vec2(w * 0.18, -hg * 0.2) + vUv * 0.5 * vec2(w, hg);
@@ -163,7 +176,7 @@ export class GLTrees {
     this.cell = cell; // ячейка в видеопамяти
     // крупнее (px холста на инь) картинка расплывается — такой план рисует 2D-холст из файла; картинка
     // полного размера та же, что в файле, поэтому для неё предела нет
-    this.maxScale = cell[1] >= FILE_CELL[1] ? Infinity : (cell[1] * 1.1) / GROUP_SIZE;
+    this.maxScale = cell[1] >= FILE_CELL[1] ? Infinity : (cell[1] * 1.1) / (GROUP_SIZE * (1 + GROUP_GROW / 2));
     this.size = [layer.w + 0.5, layer.h * ROW_H];
     const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.mapRes = coarse || maxTex < this.size[0] ? 0.5 : 1; // пикселей на инь
