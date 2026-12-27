@@ -263,8 +263,10 @@ for (let i = 0; i < N; i++) {
     // густота плавно растёт от края вглубь (по запасу над порогом), с прогалинами и густыми местами
     const deep = Math.min(1, (score[i] - T) / 0.09);
     const u = densNoise(x, y) * 0.6 + deep * 0.55 + (r01(xx, yy, SEED + 42) - 0.5) * 0.3;
-    count = u < 0.3 ? 1 : u < 0.5 ? 2 : u < 0.75 ? 3 : 4;
-    count = Math.min(count, cap[i]);
+    // в лесу на гексе всегда купа из 2–4 деревьев; одиночные — только в поле (автор: «текстури дерев по
+    // 2-4 дерева на одному гексі… купою», «залишити одиночні», 27.12.2026)
+    count = u < 0.5 ? 2 : u < 0.75 ? 3 : 4;
+    count = Math.max(2, Math.min(count, cap[i]));
   } else if (comm[i] >= 0 && s !== 'meadow' && s !== 'steppe' && dForest[i] <= 6 &&
              r01(xx, yy, SEED + 51) < 0.32 * Math.pow(0.62, dForest[i] - 1) * (score[i] > -8 ? 1 : 0)) {
     // за опушкой — отдельные деревья и молодняк, всё реже с удалением от леса
@@ -276,8 +278,8 @@ for (let i = 0; i < N; i++) {
   const dead = r01(xx, yy, SEED + 61) < 0.035 || fbm(x, y, 11, 2, SEED + 62) > 0.36;
   let sp = pickSpecies(i, x, y, stage);
   if (!sp || BARE.has(s)) continue;
-  // рядом со скалой или глиной — одно дерево посередине клетки: группа шире гекса, её края стояли бы на камне
-  if (count > 1) { const n = nbrs(i, NB); for (let k = 0; k < n; k++) if (BARE.has(SURF[NB[k]]) && LAND[NB[k]]) { count = 1; break; } }
+  // рядом со скалой или глиной — купа поменьше (2 дерева): широкая группа краями стояла бы на камне
+  if (count > 2) { const n = nbrs(i, NB); for (let k = 0; k < n; k++) if (BARE.has(SURF[NB[k]]) && LAND[NB[k]]) { count = 2; break; } }
   if (LIFE_MAX[sp] && stage > LIFE_MAX[sp] && r01(xx, yy, SEED + 71) > 0.1) stage = LIFE_MAX[sp];
   if (dead && stage >= 3) stage = 7;
   spOut[i] = SP_IDX[sp];

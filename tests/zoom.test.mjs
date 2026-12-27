@@ -13,12 +13,12 @@ const cells = rasterizeCells(JSON.parse(fs.readFileSync('data/surface.geojson'))
 const BARE = new Set(['rock', 'granite', 'basalt', 'limestone', 'sandstone', 'marble', 'clay']);
 const bare = (i) => BARE.has(SURFACES[cellSurf(cells[i])]);
 
-test('на скалах и глине нет деревьев, рядом с ними — не больше одного на клетке', () => {
+test('на скалах и глине нет деревьев, рядом с ними — купа не больше двух деревьев', () => {
   const { w, h } = layer;
   for (let i = 0; i < cells.length; i++) {
     if (!layer.sp[i]) continue;
     assert.ok(!bare(i), `дерево на скале или глине, клетка ${i}`);
-    if (!(layer.sc[i] & 3)) continue;
+    if ((layer.sc[i] & 3) < 2) continue; // 1–2 дерева рядом со скалой можно
     const y = Math.floor(i / w), x = i - y * w, d = y & 1 ? 0 : -1;
     for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x + d, y - 1], [x + d + 1, y - 1], [x + d, y + 1], [x + d + 1, y + 1]]) {
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
