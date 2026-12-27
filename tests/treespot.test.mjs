@@ -62,6 +62,18 @@ test('группы из 4 древних деревьев тоже не жмут
   assert.ok(near / 3000 < 0.15 && far / 3000 > 0.35, `рядом с серединой ${near}, далеко ${far}`);
 });
 
+test('внизу, вверху, слева и справа — поровну', () => {
+  let bot = 0, top = 0, left = 0, right = 0;
+  for (const k of TREE_KEYS) for (let i = 0; i < 4000; i++) {
+    const [p] = treeSprites(i * 41, i * 7 + 1, { species: k, stage: 1 + (i % 7), count: 1 + (i % 4) });
+    if (p.dy < -0.18) bot++; else if (p.dy > 0.18) top++;
+    if (p.dx < -0.15) left++; else if (p.dx > 0.15) right++;
+  }
+  assert.ok(Math.abs(bot - top) / (bot + top) < 0.05, `внизу ${bot}, вверху ${top}`);
+  assert.ok(Math.abs(left - right) / (left + right) < 0.05, `слева ${left}, справа ${right}`);
+  assert.ok(bot / 12000 > 0.2 && left / 12000 > 0.2, `внизу ${bot}, слева ${left}`);
+});
+
 test('место постоянное для клетки', () => {
   const a = treeSprites(2600, 1450, { species: 'oak', stage: 4, count: 2 });
   const b = treeSprites(2600, 1450, { species: 'oak', stage: 4, count: 2 });
