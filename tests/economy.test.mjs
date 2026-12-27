@@ -1,10 +1,10 @@
 // Хозяйство поселений (клиент): числа, прогнозы, повтор команды, тексты. Правила сервера — supabase/tests/economy_test.sql.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { parsePrice, parseWhole, foodDays, freeLand, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError } from '../js/economy.js';
 import { STRINGS } from '../js/economystrings.js';
 import { createAccount, AccountError } from '../js/account.js';
+import { migration } from './sqlfile.mjs';
 
 const cat = {
   purse: 60e6,
@@ -84,7 +84,7 @@ test('запросы и ошибки сервера', async () => {
 });
 
 test('тексты: три языка, все ошибки, постройки и товары сервера названы', () => {
-  const sql = ['0015_economy', '0016_places'].map((n) => readFileSync(new URL(`../supabase/migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n'), keys = Object.keys(STRINGS.en).sort();
+  const sql = ['0015_economy', '0016_places'].map(migration).join('\n'), keys = Object.keys(STRINGS.en).sort();
   for (const l of ['uk', 'ru']) assert.deepEqual(Object.keys(STRINGS[l]).sort(), keys, l);
   for (const m of sql.matchAll(/economy\.fail\('(\w+)'\)/g)) assert.ok(STRINGS.en[`eco.err.${m[1]}`], m[1]);
   const part = (a, b) => sql.slice(sql.indexOf(a), sql.indexOf(b, sql.indexOf(a)));

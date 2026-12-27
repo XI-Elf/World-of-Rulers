@@ -1,5 +1,6 @@
 // Правило имён (латиница, пробелы и апострофы): js/namerule.js и supabase/functions/_shared/http.ts должны совпадать.
 import test from 'node:test';
+import { migration } from './sqlfile.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { LATIN_NAME_RE, cleanName, latinNameOk } from '../js/namerule.js';
@@ -33,7 +34,7 @@ test('the registration form checks the lord and house names before sending', () 
 });
 
 test('renaming in the database checks the same rule', () => {
-  const sql = fs.readFileSync(new URL('../supabase/migrations/0007_rename.sql', import.meta.url), 'utf8');
+  const sql = migration('0007_rename');
   const re = LATIN_NAME_RE.source.replace(/'/g, "''");
   assert.ok(sql.includes(`char_length(p) between 2 and 40 and p ~ '${re}'`));
   for (const fn of ['lord_rename(text, text)', 'settlement_rename(bigint, text)']) assert.ok(sql.includes(`grant execute on function public.${fn}`) || sql.includes(`public.${fn}`), fn);
@@ -45,7 +46,7 @@ test('the rename screen has its texts in three languages', async () => {
 });
 
 test('house names are unique between players: database, signup and texts', async () => {
-  const sql = fs.readFileSync(new URL('../supabase/migrations/0009_unique_house.sql', import.meta.url), 'utf8');
+  const sql = migration('0009_unique_house');
   assert.match(sql, /lower\(c\.house\) = lower\(btrim\(p_house\)\)/);
   assert.match(sql, /rename_fail\('house_taken'\)/);
   const signup = fs.readFileSync(new URL('../supabase/functions/signup/index.ts', import.meta.url), 'utf8');
@@ -55,7 +56,7 @@ test('house names are unique between players: database, signup and texts', async
 });
 
 test('namesake settlements: random title in the database, texts in three languages', async () => {
-  const sql = fs.readFileSync(new URL('../supabase/migrations/0010_twin_cities.sql', import.meta.url), 'utf8');
+  const sql = migration('0010_twin_cities');
   assert.match(sql, /random\(\) < 0\.5 then 'brother' else 'frenemy'/);
   assert.match(sql, /c\.user_id is distinct from v_user/); // only settlements of other players
   await import('../js/settlestrings.js');
@@ -76,7 +77,7 @@ test('the server and the database ban the same way', () => {
   assert.ok(server.includes(`export const BANNED_RE = ${BANNED_RE};`));
   for (const piece of ['.replace(/ph/g, "p").replace(/th/g, "t")', '.replace(/o{2,}|ou|oe|w/g, "u").replace(/e{2,}|ea|ie|y/g, "i")', '.replace(/(.)\\1+/g, "$1")'])
     assert.ok(server.includes(piece), piece);
-  const sql = fs.readFileSync(new URL('../supabase/migrations/0012_banned_names.sql', import.meta.url), 'utf8');
+  const sql = migration('0012_banned_names');
   for (const piece of ["'o{2,}|ou|oe|w', 'u'", "'e{2,}|ea|ie|y', 'i'", `k ~ '${BANNED_RE.source}'`]) assert.ok(sql.includes(piece), piece);
   assert.equal(banKey('Pooteen'), 'putin');
 });
@@ -91,7 +92,7 @@ test('the banned-name error has texts in three languages', async () => {
 });
 
 test('until names are fixed, the game is closed on the server and on the site', async () => {
-  const sql = fs.readFileSync(new URL('../supabase/migrations/0020_names_gate.sql', import.meta.url), 'utf8');
+  const sql = migration('0020_names_gate');
   for (const table of ['public.world_actions', 'public.forum_topics', 'public.forum_posts', 'public.settlements', 'public.mail', 'economy.commands'])
     assert.match(sql, new RegExp(`create trigger names_gate[^;]* on ${table.replace('.', '\\.')}`), table);
   assert.match(sql, /raise exception 'rename: required'/);
