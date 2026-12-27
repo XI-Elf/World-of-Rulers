@@ -124,13 +124,18 @@ html.wor-guest [data-players] { display:none !important; }
 .arm-shield { display:block; width:56px; height:67px; }
 .arm-shield .rim { fill:rgba(255,255,255,.04); stroke:#a59e8f; stroke-width:3; stroke-dasharray:7 5; }
 .arm-shield.big { width:96px; height:115px; margin:0 auto; }
-.arm-head { display:flex; flex-direction:column; align-items:center; gap:6px; }
-.arm-h { margin:8px 0 0; color:#f3eee2; font:600 19px/1.2 Georgia, 'Times New Roman', serif; }
-.arm-members { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
-.arm-member { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px; border-radius:10px; text-decoration:none; color:#e8e2d4;
-  background:#2b2620; border:1px solid #4a4136; text-align:center; }
-.arm-member:hover, .arm-member:focus-visible { border-color:#8a5a4a; outline:none; }
-.arm-member b { color:#f3eee2; font-size:14px; overflow-wrap:anywhere; }
-.arm-face { display:block; width:54px; }
-.arm-face svg { display:block; width:100%; height:auto; }
+.arm-card { padding:14px 12px; border-radius:10px; background:#2b2620; border:1px solid #4a4136; }
+.arm-head { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; }
+.arm-founded { margin:0; color:#cfc8b8; }
+.arm-chars { margin:0; text-align:left; align-self:stretch; line-height:1.5; }
+.arm-chars a { color:#8fb6e8; }
+.arm-h { margin:0 0 10px; color:#f3eee2; font:600 18px/1.2 Georgia, 'Times New Roman', serif; }
+/* ряды портретов и доменов: листаются вбок, как в образце */
+.arm-row { display:flex; gap:10px; overflow-x:auto; padding-bottom:4px; scroll-snap-type:x proximity; }
+.arm-face, .arm-dom { flex:none; width:112px; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; text-decoration:none; color:#e8e2d4; scroll-snap-align:start; }
+.arm-face svg { display:block; width:100%; height:auto; border-radius:6px; }
+.arm-face b, .arm-dom b { width:100%; color:#f3eee2; font:600 14px/1.25 Georgia, 'Times New Roman', serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.arm-dom small { color:#a59e8f; font-size:12px; }
+.arm-dom .arm-shield { width:72px; height:86px; }
+.arm-face:hover b, .arm-dom:hover b, .arm-face:focus-visible b, .arm-dom:focus-visible b { text-decoration:underline; }
 @media (max-width:420px) { .arm-tile b { font-size:14px; } .arm-shield { width:44px; height:53px; } }

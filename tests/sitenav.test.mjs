@@ -55,7 +55,7 @@ test('гербовник: адреса дома, раздел и подписи 
   assert.equal(houseFromPath('/armorial'), null);
   assert.equal(pageFromPath('/armorial/Bauglir'), 'armorial');
   assert.equal(docOf('/armorial/Bauglir'), 'section');
-  for (const { code } of LANGS) for (const k of ['count', 'loading', 'error', 'noArms', 'yours', 'back', 'members', 'domains', 'noDomains', 'guest', 'notFound', 'lord']) {
+  for (const { code } of LANGS) for (const k of ['count', 'loading', 'error', 'noArms', 'yours', 'back', 'members', 'domains', 'noDomains', 'guest', 'notFound', 'lord', 'founded', 'chars', 'head']) {
     assert.ok(DICT[code][`arm.${k}`], `${code} arm.${k}`);
   }
 });
