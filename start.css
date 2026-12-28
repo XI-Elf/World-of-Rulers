@@ -87,6 +87,15 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
 .st-me-lord svg { width:230px; margin-bottom:6px; border:1px solid rgba(255,255,255,.22); border-radius:5px; }
 .st-me-lord b { color:#f3eee2; font:600 20px/1.2 Georgia, 'Times New Roman', serif; }
 .st-me-lord span { color:#cfc8b8; font-size:14px; }
+/* «Жизнь мира» (js/worldlife.js): новые лорды и домены под кнопками экрана игрока */
+.st-life { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+.st-life[hidden] { display:none; }
+.st-life h3 { margin:6px 0 0; color:#cfc8b8; font-size:14px; font-weight:600; }
+.st-life ul { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; }
+.st-life-row { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; }
+.st-life-row .rt-name { display:flex; flex-direction:column; min-width:0; }
+.st-life-row .rt-name span { color:#cfc8b8; }
+.st-life-row time { flex:none; color:#a59e8f; }
 
 @media (max-width:1000px) {
   .start { grid-template-columns:minmax(0, 1fr) 230px; }
