@@ -6,7 +6,7 @@
 import { rasterizeCells, decodeElevation, HexStore, Elevation } from './hexstore.js';
 import { VisualFields, WaterGeometry, NX2, NY2 } from './fields.js';
 import { decodeBaked, elevationKey, gunzip } from './baked.js';
-import { BUILD } from '../buildinfo.js';
+import { FIELDS_CODE } from '../buildinfo.js';
 
 const FIELDS = ['h2', 'wd', 'light', 'sdf', 'fracA', 'fracB'];
 
@@ -24,8 +24,9 @@ async function loadBaked(base, w, h, surface) {
 }
 
 // Высоты и освещение (h2, light) — самая долгая часть расчёта (секунды на телефоне). Посчитанные,
-// они хранятся на устройстве (IndexedDB) до следующей выкладки: ключ — номер выкладки (код расчёта)
-// и отпечатки готовых полей. Без номера выкладки (BUILD = 'dev') и без IndexedDB — всегда расчёт.
+// они хранятся на устройстве (IndexedDB), пока не изменится код расчёта или данные рельефа: ключ — отпечаток
+// кода (FIELDS_CODE, ставит tools/stamp_build.mjs) и отпечатки готовых полей. Выкладка, не трогавшая
+// рельеф, их не сбрасывает. Без отпечатка (FIELDS_CODE = 'dev') и без IndexedDB — всегда расчёт.
 const DB = 'wor-terrain', STORE = 'fields';
 function openDb() {
   return new Promise((ok, no) => {
@@ -46,7 +47,7 @@ async function readSaved(key) {
 let saving = Promise.resolve();
 export const savingDone = () => saving;
 
-/** Сохраняет поля под ключом; прежние (другой выкладки) удаляются. */
+/** Сохраняет поля под ключом; прежние (другого кода или данных) удаляются. */
 async function save(key, value) {
   const db = await openDb();
   try {
@@ -71,7 +72,7 @@ export async function buildTerrainData({ w, h, base = '', surface = null }) {
       const store = new HexStore({ w, h, cells: b.cells, elevation, seed: baked.meta.seed });
       const fields = new VisualFields(store, null);
       Object.assign(fields, { sdf: b.sdf, wd: b.wd, fracA: b.fracA, fracB: b.fracB });
-      const key = BUILD !== 'dev' && `${BUILD}|${baked.meta.surface}|${baked.meta.elevation}|${w}x${h}`;
+      const key = FIELDS_CODE !== 'dev' && `${FIELDS_CODE}|${baked.meta.surface}|${baked.meta.elevation}|${w}x${h}`;
       const hit = key ? await readSaved(key).catch(() => null) : null;
       const fits = hit && hit.h2?.length === fields.h2.length && hit.light?.length === fields.light.length;
       if (fits) Object.assign(fields, { h2: hit.h2, light: hit.light });
