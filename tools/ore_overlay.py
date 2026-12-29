@@ -7,7 +7,8 @@
 #
 #   python3 tools/ore_overlay.py <папка с картинками автора>
 #
-# Входные файлы: <руда>_ore_map.png, <руда>_ore_minimap.png, <руда>_ore_photo.png.
+# Входные файлы: <руда>_ore_map.png, <руда>_ore_minimap.png, <руда>_ore_hex.png (гекс, прозрачные углы;
+# прежнее имя <руда>_ore_photo.png тоже подходит).
 # Выход: textures/ore/<руда>.webp и textures/ore/mini/<руда>.webp (RGBA, бесшовные),
 #        field-photos/ore/<руда>.webp (фото как есть, сжато) и field-photos/thumb/ore-<руда>.webp.
 import os
@@ -16,6 +17,8 @@ import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+
+from hexart import hex_image, thumb
 
 ORES = ['iron', 'copper', 'tin', 'lead', 'silver', 'gold']
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -96,12 +99,12 @@ def main(src_dir):
     for ore in ORES:
         c1 = overlay(f'{src_dir}/{ore}_ore_map.png', ore, f'{ROOT}/textures/ore/{ore}.webp')
         c2 = overlay(f'{src_dir}/{ore}_ore_minimap.png', ore, f'{ROOT}/textures/ore/mini/{ore}.webp', 'mini')
-        photo = Image.open(f'{src_dir}/{ore}_ore_photo.png').convert('RGB')
-        photo.save(f'{ROOT}/field-photos/ore/{ore}.webp', 'WEBP', quality=82, method=6)
-        w, h = photo.size
-        s = min(w, h)
-        photo.crop(((w - s) // 2, (h - s) // 2, (w + s) // 2, (h + s) // 2)).resize((192, 192), Image.LANCZOS) \
-            .save(f'{ROOT}/field-photos/thumb/ore-{ore}.webp', 'WEBP', quality=80, method=6)
+        # гекс руды (промпты 29.12.2026: <руда>_ore_hex.png, прозрачные углы); прежнее имя _ore_photo тоже подходит
+        hx = next((f'{src_dir}/{ore}_ore_{k}.png' for k in ('hex', 'photo') if os.path.exists(f'{src_dir}/{ore}_ore_{k}.png')), None)
+        if hx:
+            photo = hex_image(hx)
+            photo.save(f'{ROOT}/field-photos/ore/{ore}.webp', 'WEBP', quality=82, alpha_quality=90, method=6)
+            thumb(photo).save(f'{ROOT}/field-photos/thumb/ore-{ore}.webp', 'WEBP', quality=80, method=6)
         print(f'{ore}: руда занимает {c1:.1%} рисунка карты, {c2:.1%} мини-карты')
 
 
