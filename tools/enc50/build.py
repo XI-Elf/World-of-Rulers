@@ -71,7 +71,12 @@ def place(a):
     if sec == 2:
         if desc.startswith('Реликвия'): return 'items', 'relics'
         if any(b['t'] == 'h' and b['v'].startswith('Стадии') for b in a['blocks']): return 'buildings', 'structures'
-        return 'items', 'goods'
+        # предмет — то, что весит, потребляется, производится на объектах или служит снаряжением;
+        # мастерские («специализация»), посадки и помещения («выпускаемая продукция») и прочее — сооружения
+        allt = ' '.join(b['v'] for b in a['blocks'])
+        if 'Специализация' in allt or 'Выпускаемая продукция' in fields: return 'buildings', 'structures'
+        if re.search(r'Масса|Потребление', allt) or fields & {'Производство на объектах', 'Снаряжение'}: return 'items', 'goods'
+        return 'buildings', 'structures'
     if sec == 3:
         return ('units', 'positions') if re.search(r'Должность в организации', desc + ' '.join(b['v'] for b in a['blocks'])) else ('units', 'people')
     if sec == 4: return 'organizations', 'orgs'
