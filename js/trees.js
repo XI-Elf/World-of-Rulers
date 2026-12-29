@@ -11,6 +11,7 @@
 // Карта, мини-карта и страница клетки читают один и тот же слой.
 import { getLang } from './i18n.js';
 import { TOP, SPREAD } from './treebase.js';
+import { hash01 } from './cellinfo.js';
 
 const L = (en, uk, ru) => ({ en, uk, ru });
 
@@ -93,7 +94,32 @@ export const maxStrength = (species, stage) => STRENGTH[species][stage - 1];
 /** Прочность одного дерева t ({ species, stage, dead }) в начале: у живого полная, мёртвое — то, чья прочность дошла до 0. */
 export const strengthOf = (t) => (t.dead ? 0 : maxStrength(t.species, t.stage));
 /** Древесина деревьев клетки t ({ species, stage, count }): тип и диапазон на все деревья клетки. */
-export const woodOf = (t) => ({ type: t.species, min: WOOD[t.stage - 1][0] * t.count, max: WOOD[t.stage - 1][1] * t.count });
+/**
+ * Сколько древесины даёт порода по сравнению с дубом: средний объём ствола одного дерева, автор выбрал этот способ
+ * 29.12.2026 («1б»). Реальные таблицы хода роста, I класс бонитета, 100 лет, умеренное прореживание, Schober (1995)
+ * в выписке Thünen (literatur.thuenen.de/digbib_extern/dn068245.pdf): дуб (Jüttner 1955) 282 ствола, 349 м³/га →
+ * 1,24 м³; бук (1967) 350, 472 → 1,35; сосна (Wiedemann 1943) 346, 429 → 1,24; ель (Wiedemann 1936/42) 435, 754 → 1,73.
+ * Берёзы в этих таблицах нет: оценка по таблице 23 (Моисеев и др., 1987; учебник ННГАСУ 4784) при равной высоте
+ * 35 м — у берёзы ствол 1,22 м³, у сосны 1,41 м³, то есть берёза ≈ 0,87 сосны. Остальные породы — когда появятся в игре.
+ */
+export const WOOD_FACTOR = { oak: 1, beech: 1.09, pine: 1, spruce: 1.39, birch: 0.87 };
+/** Древесина одного дерева породы на стадии (1–6), [наименьшее, наибольшее]; у саженца хотя бы 1. */
+export function woodPerTree(species, stage) {
+  const f = WOOD_FACTOR[species] ?? 1, [a, b] = WOOD[stage - 1];
+  if (!b) return [0, 0];
+  return [Math.max(1, Math.round(a * f)), Math.max(1, Math.round(b * f))];
+}
+export const woodOf = (t) => {
+  const [a, b] = woodPerTree(t.species, t.stage);
+  return { type: t.species, min: a * t.count, max: b * t.count };
+};
+/**
+ * Уровень качества пропса — 0…100 (автор, 29.12.2026): от него зависит, каким выйдет следующий продукт из этого
+ * ресурса. Начальное качество дерева случайное у каждого дерева («2б»), но одинаковое у всех игроков: берётся из
+ * хеша клетки (x, y) и номера дерева в клетке (0…count−1). Переработки по качеству в игре пока нет: это только данные.
+ */
+export const QUALITY_MAX = 100;
+export const treeQuality = (x, y, i) => Math.floor(hash01(x, y, i, 7331) * (QUALITY_MAX + 1));
 /** Подпись возраста: «средние» или «мёртвые, средние». */
 export const stageLabel = (t) => (t.dead ? `${tr(DEAD)}, ${tr(STAGES[t.stage - 1]).toLowerCase()}` : tr(STAGES[t.stage - 1]));
 export const tr = (o) => o[getLang()] || o.en;

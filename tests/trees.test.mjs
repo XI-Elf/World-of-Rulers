@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeTrees, setTreeLayer, treeAt, TREES, treeCode, atlasRow, ATLAS_ROWS, STAGE_H, WOOD, woodOf, STRENGTH, maxStrength, strengthOf } from '../js/trees.js';
+import { decodeTrees, setTreeLayer, treeAt, TREES, treeCode, atlasRow, ATLAS_ROWS, STAGE_H, WOOD, woodOf, STRENGTH, maxStrength, strengthOf, WOOD_FACTOR, woodPerTree, treeQuality, QUALITY_MAX } from '../js/trees.js';
 import { rasterizeCells, SURFACES, cellSurf, cellWater } from '../js/terrain/hexstore.js';
 
 const meta = JSON.parse(fs.readFileSync('data/trees.json'));
@@ -95,4 +95,23 @@ test('прочность деревьев: дуб 180 молодой, 360 дре
   assert.ok(maxStrength('beech', 6) > maxStrength('oak', 6) && maxStrength('spruce', 6) < maxStrength('pine', 6));
   assert.equal(strengthOf({ species: 'birch', stage: 4, count: 2 }), 235);
   assert.equal(strengthOf({ species: 'pine', stage: 5, dead: true, count: 1 }), 0);
+});
+
+test('древесина по породе: по объёму ствола, дуб и сосна как в таблице, ель больше, берёза меньше', () => {
+  for (const k of Object.keys(TREES)) assert.ok(WOOD_FACTOR[k], `коэффициент древесины породы ${k}`);
+  assert.deepEqual(woodPerTree('oak', 6), [280, 340]); assert.deepEqual(woodPerTree('oak', 2), [1, 9]);
+  assert.deepEqual(woodPerTree('spruce', 6), [389, 473]); assert.deepEqual(woodPerTree('birch', 6), [244, 296]);
+  assert.deepEqual(woodPerTree('birch', 2), [1, 8]); assert.deepEqual(woodPerTree('pine', 1), [0, 0]);
+  assert.deepEqual(woodOf({ species: 'birch', stage: 4, dead: true, count: 2 }), { type: 'birch', min: 104, max: 156 });
+  for (const k of Object.keys(WOOD_FACTOR)) for (let s = 3; s <= 6; s++) assert.ok(woodPerTree(k, s)[0] > woodPerTree(k, s - 1)[1], `${k}: зазор ${s - 1}–${s}`);
+});
+
+test('качество дерева 0–100: у каждого дерева своё, у всех игроков одинаковое', () => {
+  const seen = new Set();
+  for (let i = 0; i < 2000; i++) {
+    const q = treeQuality(i % 50, (i / 50) | 0, i % 4);
+    assert.ok(Number.isInteger(q) && q >= 0 && q <= QUALITY_MAX); seen.add(q);
+  }
+  assert.ok(seen.size > 90, 'качество разное');
+  assert.equal(treeQuality(10, 20, 1), treeQuality(10, 20, 1));
 });
