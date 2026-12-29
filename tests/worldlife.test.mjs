@@ -1,4 +1,4 @@
-// «Жизнь мира» на начальной странице (js/worldlife.js, миграция 20261228193413_world_life).
+// «Жизнь мира» на начальной странице (js/worldlife.js, миграция 20261229154446_world_life).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -274,7 +274,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       /** Любой лорд по номеру (открыто всем) или null; settlements — только вошедшему игроку. */
       async page(id) { return rpc('lord_page', { p_id: id }, { auth: 'maybe' }); },
     },
-    /** Жизнь мира (миграция 20261228193413_world_life): { lords: [{ id, name, house, sex, look, born }], domains: [...] | null (гость) }. */
+    /** Жизнь мира (миграция 20261229154446_world_life): { lords: [{ id, name, house, sex, look, born }], domains: [...] | null (гость) }. */
     async worldLife(limit = 5) { return rpc('world_life', { p_limit: limit }, { auth: 'maybe' }); },
     /** Гербовник (миграция 20261226113426_armorial): все дома игроков и страница дома; домены — только вошедшему игроку. */
     houses: {
