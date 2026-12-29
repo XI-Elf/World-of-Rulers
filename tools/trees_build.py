@@ -4,7 +4,8 @@
 #
 # Входные файлы на породу: <порода>_map_trial.png (атлас: 4 столбца густоты × 7 строк стадий, прозрачный фон),
 # <порода>_stages_trial.png (7 стадий одного дерева слева направо, прозрачный фон),
-# <порода>_hex_stage_01.png … _07.png (фото леса каждого возраста для большого гекса клетки, 1536×1024).
+# <порода>_hex_stage_01.png … _07.png (лес каждого возраста для большого гекса клетки, 1536×1024: шестиугольник
+# с плоским верхом на всю высоту, вокруг прозрачно — см. tools/hexart.py).
 # Имена атласа и полосы стадий без _trial тоже подходят; чего в папке нет, то не пересобирается.
 # Выход: textures/trees/<порода>.webp (атлас, RGBA), field-photos/trees/<порода>_<1..7>.webp (стадии, RGBA,
 # обрезаны по дереву), field-photos/trees/<порода>_hex_<1..7>.webp (фото по возрастам).
@@ -13,6 +14,8 @@ import sys
 
 import numpy as np
 from PIL import Image
+
+from hexart import hex_image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPECIES = ['oak', 'birch', 'pine']
@@ -88,9 +91,8 @@ def main(src):
         for i in range(1, 8):
             p = find(src, key, f'hex_stage_{i:02d}')
             if p:
-                im = Image.open(p).convert('RGB')
-                im.thumbnail((1536, 1024))
-                im.save(os.path.join(ph, f'{key}_hex_{i}.webp'), 'WEBP', quality=80, method=6)
+                im = hex_image(p)  # гекс с прозрачными углами (tools/hexart.py); прежнее фото тоже проходит
+                im.save(os.path.join(ph, f'{key}_hex_{i}.webp'), 'WEBP', quality=80, alpha_quality=90, method=6)
                 print(key, 'hex', i, im.size)
 
 
