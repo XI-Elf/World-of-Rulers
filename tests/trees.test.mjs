@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeTrees, setTreeLayer, treeAt, TREES, treeCode, atlasRow, ATLAS_ROWS, STAGE_H, WOOD, woodOf } from '../js/trees.js';
+import { decodeTrees, setTreeLayer, treeAt, TREES, treeCode, atlasRow, ATLAS_ROWS, STAGE_H, WOOD, woodOf, STRENGTH, maxStrength, strengthOf } from '../js/trees.js';
 import { rasterizeCells, SURFACES, cellSurf, cellWater } from '../js/terrain/hexstore.js';
 
 const meta = JSON.parse(fs.readFileSync('data/trees.json'));
@@ -83,4 +83,16 @@ test('loadTrees: загружает и распаковывает слой', asy
     assert.equal(l.w, meta.w);
     assert.deepEqual(Array.from(l.sp.subarray(0, 1000)), Array.from(layer.sp.subarray(0, 1000)));
   } finally { globalThis.fetch = saved; }
+});
+
+test('прочность деревьев: дуб 180 молодой, 360 древний, растёт со стадией, у мёртвого 0', () => {
+  assert.equal(maxStrength('oak', 2), 180); assert.equal(maxStrength('oak', 6), 360); assert.equal(maxStrength('oak', 1), 90);
+  for (const k of Object.keys(TREES)) assert.ok(STRENGTH[k], `прочность породы ${k}`);
+  for (const [k, row] of Object.entries(STRENGTH)) {
+    assert.equal(row.length, 6, k);
+    for (let s = 1; s < 6; s++) assert.ok(row[s] > row[s - 1], `${k}: стадия ${s + 1} прочнее ${s}`);
+  }
+  assert.ok(maxStrength('beech', 6) > maxStrength('oak', 6) && maxStrength('spruce', 6) < maxStrength('pine', 6));
+  assert.equal(strengthOf({ species: 'birch', stage: 4, count: 2 }), 235);
+  assert.equal(strengthOf({ species: 'pine', stage: 5, dead: true, count: 1 }), 0);
 });
