@@ -5,7 +5,7 @@
 import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf, INFLUENCE_ON } from './settlements.js';
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA, TILE_YIN } from './textures.js';
-import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, ATLAS_ROWS, treeLayer } from './trees.js';
+import { treeAt, treeCode, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, ATLAS_ROWS, treeLayer } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
 let floorImg = null;
@@ -69,8 +69,8 @@ function buildForestCanvas(l) {
     for (let x = 0; x < l.w; x++) {
       const i = y * l.w + x, sp = l.sp[i];
       if (!sp) continue;
-      const rgb = FOREST_RGB[l.species[sp - 1]] || [80, 96, 50], cnt = (l.sc[i] & 3) + 1, st = (l.sc[i] >> 2) + 1;
-      const a = Math.min(1, (0.2 + 0.2 * cnt) * (st <= 2 ? 0.45 : st === 7 ? 0.6 : 1));
+      const rgb = FOREST_RGB[l.species[sp - 1]] || [80, 96, 50], t = treeCode('', l.sc[i]), cnt = t.count, st = t.stage;
+      const a = Math.min(1, (0.2 + 0.2 * cnt) * (st <= 2 ? 0.45 : t.dead ? 0.6 : 1)); // мёртвые без листвы — реже
       const v = 0.85 + 0.3 * (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296; // крапчатость крон
       const o = (row * W + (x >> 1)) * 4;
       acc[o] += rgb[0] * v * a; acc[o + 1] += rgb[1] * v * a; acc[o + 2] += rgb[2] * v * a; acc[o + 3] += a;
