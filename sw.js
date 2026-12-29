@@ -6,9 +6,20 @@
 // а следующий переход между разделами делает обычной загрузкой — уже с новыми файлами.
 // Открытие сайта по ссылке: сначала сверяем номер с сервером (/version.json), и если вышла новая
 // выкладка, кеш прежней удаляем и отдаём всё с сервера — ссылка всегда ведёт на актуальную игру.
+// Тяжёлые файлы (данные карты, текстуры, фото полей, картинки лордов) лежат в отдельном кеше FILES_CACHE,
+// который переживает выкладки: каждый файл хранится под отпечатком своего содержимого (FILES ставит
+// tools/stamp_build.mjs). После выкладки заново скачиваются только изменившиеся файлы, а не все ~10 МБ карты.
 // Аварийное выключение: выложить sw.js, где VERSION = 'off' — он удалит кеши и снимет себя.
 const VERSION = 'dev';
 const CACHE = `wor-${VERSION}`;
+const FILES_CACHE = 'worfiles'; // не «wor-…»: такие кеши удаляются с каждой выкладкой
+/** Адрес файла → отпечаток содержимого. В репозитории пусто, на Vercel заполняет tools/stamp_build.mjs. */
+const FILES = {};
+// Вышла новая выкладка, а этот воркер ещё старый: его отпечатки могут не совпасть с сервером, и файлы
+// он берёт с сервера. Отметка — пустой кеш STALE: она переживает перезапуск воркера, а новый воркер
+// удалит её вместе с остальными кешами «wor-…».
+const STALE = `wor-stale-${VERSION}`;
+let stale = false;
 
 // Адрес → файл страницы (как rewrites в vercel.json и docOf в js/routes.js; тест сверяет их).
 const DOC_FILE = { index: '/index.html', map: '/map.html', cell: '/cell.html', encyclopedia: '/encyclopedia.html', forum: '/forum.html', section: '/section.html', lord: '/lord.html', anylord: '/lord.html', account: '/account.html', settlement: '/settlement.html', mail: '/mail.html' };
@@ -32,7 +43,8 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith('wor-') && k !== CACHE) await caches.delete(k);
-    if (VERSION === 'off' || VERSION === 'dev') { await self.registration.unregister(); return; }
+    if (VERSION === 'off' || VERSION === 'dev') { await caches.delete(FILES_CACHE); await self.registration.unregister(); return; }
+    await pruneFiles();
     await self.clients.claim();
   })());
 });
@@ -44,6 +56,8 @@ async function dropIfStale() {
     const r = await fetch('/version.json', { cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) });
     const build = r.ok ? (await r.json()).build : null;
     if (!build || build === 'dev' || build === VERSION) return;
+    stale = true;
+    await caches.open(STALE);
     await caches.delete(CACHE); // нового воркера поставит сама страница (js/router.js), когда загрузится
   } catch { /* остаёмся на кеше */ }
 }
@@ -58,6 +72,31 @@ async function cached(req, key = req) {
   return res;
 }
 
+/** Ключ файла в FILES_CACHE: адрес и отпечаток; null — файл не из списка (или адрес с параметрами). */
+function fileKey(url) {
+  const hash = !url.search && Object.prototype.hasOwnProperty.call(FILES, url.pathname) ? FILES[url.pathname] : null;
+  return hash ? `${url.origin}${url.pathname}?v=${hash}` : null;
+}
+
+/** Из кеша файлов по отпечатку; нет — с сервера и в кеш. Старый воркер после выкладки берёт файлы с сервера. */
+async function keptFile(req, key) {
+  if (stale || (stale = await caches.has(STALE))) return fetch(req);
+  const cache = await caches.open(FILES_CACHE);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok && res.status === 200 && res.type === 'basic') cache.put(key, res.clone()).catch(() => {});
+  return res;
+}
+
+/** Убирает из кеша файлов то, чего нет в списке этой выкладки (файл изменился или удалён). */
+async function pruneFiles() {
+  try {
+    const cache = await caches.open(FILES_CACHE), want = new Set(Object.keys(FILES).map((p) => `${self.location.origin}${p}?v=${FILES[p]}`));
+    for (const r of await cache.keys()) if (!want.has(r.url)) await cache.delete(r);
+  } catch { /* кеша нет — нечего чистить */ }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (VERSION === 'dev' || VERSION === 'off' || req.method !== 'GET' || req.headers.has('range')) return;
@@ -70,5 +109,6 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(dropIfStale().then(() => cached(new Request(DOC_FILE[doc], { credentials: 'same-origin' }))).catch(() => fetch(req)));
     return;
   }
-  e.respondWith(cached(req).catch(() => fetch(req)));
+  const key = fileKey(url);
+  e.respondWith((key ? keptFile(req, key) : cached(req)).catch(() => fetch(req)));
 });
