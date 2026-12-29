@@ -4,7 +4,7 @@ import { ALL, SECTIONS, sectionFromPath } from '../js/encsections.js';
 import { DICT, LANGS } from '../js/i18n.js';
 
 test('энциклопедия: разделы без хронологии', () => {
-  assert.deepEqual(SECTIONS, ['organizations', 'units', 'buildings', 'resources', 'geology', 'cults', 'skills', 'actions']);
+  assert.deepEqual(SECTIONS, ['organizations', 'units', 'buildings', 'items', 'resources', 'geology', 'cults', 'skills', 'actions']);
   assert.ok(!ALL.some((k) => /chron/.test(k)));
 });
 

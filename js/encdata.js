@@ -1,0 +1,95 @@
+// Статьи справочника автора (Encyclopedia-50, tools/enc50/build.py) в энциклопедии.
+// Списки разделов (enc/<язык>/<раздел>.json) и сами статьи (enc/<язык>/a/<адрес>.json) грузятся
+// только когда их открывают — на старте страницы ничего лишнего не скачивается.
+// Подразделы со статьями справочника помечены data: true и добавляются в дерево js/enctree.js при импорте.
+import { DICT, getLang, locale } from './i18n.js';
+import { TREE } from './enctree.js';
+import './enc50strings.js';
+
+/** Раздел -> подразделы справочника (key; existing — подраздел уже есть в дереве, к нему добавляются статьи). */
+export const DATA_SUBS = {
+  organizations: ['orgs'],
+  units: ['people', 'positions'],
+  buildings: ['structures'],
+  items: ['goods', 'relics'],
+  resources: ['ores', 'materials'],
+  geology: ['terrain'],
+  skills: ['attributes', 'skills'],
+  actions: ['mechanics'],
+  almanac: ['holidays', 'notation'],
+};
+
+for (const [sec, subs] of Object.entries(DATA_SUBS)) {
+  const node = TREE[sec] || (TREE[sec] = { intro: `enc.${sec}.intro`, subs: [] });
+  for (const key of subs) {
+    const have = node.subs.find((s) => s.key === key);
+    if (have) have.data = true;
+    else node.subs.push({ key, items: [], data: true });
+  }
+}
+
+const SWATCH = { organizations: '#5b4a6b', units: '#6b4f3a', buildings: '#7a6a55', items: '#6b5d45', resources: '#5b5244',
+  geology: '#5f6b4a', skills: '#3f5f86', actions: '#3f5f86', almanac: '#7d5f3a' };
+
+const cache = new Map(); // `${lang}/${file}` -> Promise
+function get(file, lang = getLang()) {
+  const k = `${lang}/${file}`;
+  if (!cache.has(k)) {
+    cache.set(k, fetch(`/enc/${k}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((v) => { if (v === null) cache.delete(k); return v; }));
+  }
+  return cache.get(k);
+}
+
+/** Список статей раздела: [{ key, sub, title, short, swatch }] по алфавиту текущего языка; [] — если нет. */
+export async function listOf(sec, lang = getLang()) {
+  if (!DATA_SUBS[sec]) return [];
+  const raw = await get(sec, lang);
+  if (!raw) return [];
+  if (!raw.sorted) {
+    const coll = new Intl.Collator(locale());
+    const keep = new Map(raw.map((x, i) => [x, i]));
+    // условные обозначения и характеристики — в порядке справочника, остальное — по алфавиту
+    raw.sort((a, b) => (a.s === b.s && ['notation', 'attributes'].includes(a.s) ? keep.get(a) - keep.get(b) : coll.compare(a.t, b.t)));
+    raw.sorted = true;
+  }
+  return raw.map((x) => ({ key: x.k, sub: x.s, title: x.t, short: x.d, swatch: SWATCH[sec], data: true }));
+}
+
+/** Статьи справочника в подразделе. */
+export async function dataItems(sec, subKey, lang = getLang()) {
+  return (await listOf(sec, lang)).filter((x) => x.sub === subKey);
+}
+
+/** Статья справочника: { title, html } или null. */
+export async function article(slug, lang = getLang()) {
+  if (!/^[a-z0-9-]+$/.test(slug)) return null;
+  const a = await get(`a/${slug}`, lang);
+  return a && { title: a.t, html: a.h };
+}
+
+/** Данные справочника к уже написанной статье (раздел/подраздел/ключ): html или null. */
+export async function extraFor(sec, sub, key, lang = getLang()) {
+  const a = await get(`a/${sec}~${sub}~${key}`, lang);
+  return a ? a.h : null;
+}
+
+/** Вступление раздела навыков берётся из справочника (meta.json) и кладётся в словарь. */
+export async function loadMeta(lang = getLang()) {
+  const m = await get('meta', lang);
+  if (m?.skillsIntro) DICT[lang]['enc.skills.intro'] = m.skillsIntro;
+}
+
+/** Для поиска: все загруженные списки текущего языка; load() догружает остальные, готовность — onReady. */
+export function loadedLists(lang = getLang()) {
+  const out = [];
+  for (const sec of Object.keys(DATA_SUBS)) {
+    const v = cached[`${lang}/${sec}`];
+    if (v) for (const x of v) out.push({ sec, ...x });
+  }
+  return out;
+}
+const cached = {};
+export async function loadAll(lang = getLang()) {
+  await Promise.all(Object.keys(DATA_SUBS).map(async (sec) => { cached[`${lang}/${sec}`] = await get(sec, lang) || []; }));
+}
