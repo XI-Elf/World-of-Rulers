@@ -39,7 +39,8 @@ export const TREES = {
 };
 export const TREE_KEYS = Object.keys(TREES);
 
-// 6 стадий роста по ТЗ + мёртвое дерево (автор, 22.12.2026). Строка атласа = номер стадии.
+// 6 стадий роста по ТЗ (22.12.2026); мёртвым дерево бывает на любой стадии (автор, 29.12.2026: «Оно должно быть
+// мёртвым. На всех этапах»). Атлас — 12 строк: 1–6 живые стадии, 7–12 мёртвые деревья тех же стадий и размеров.
 export const STAGES = [
   L('Seedlings', 'Паростки', 'Ростки'),
   L('Young', 'Молоді', 'Молодые'),
@@ -47,14 +48,29 @@ export const STAGES = [
   L('Mature', 'Зрілі', 'Зрелые'),
   L('Tall', 'Високі', 'Высокие'),
   L('Ancient', 'Стародавні', 'Древние'),
-  L('Dead', 'Мертві', 'Мёртвые'),
 ];
+export const DEAD = L('Dead', 'Мертві', 'Мёртвые');
+/** Стадий роста и строк атласа (живые, затем мёртвые). */
+export const GROWTH = STAGES.length, ATLAS_ROWS = 2 * GROWTH;
+/** Строка атласа (1–12) по стадии (1–6) и тому, мёртвое ли дерево. */
+export const atlasRow = (stage, dead) => stage + (dead ? GROWTH : 0);
+/**
+ * Древесина с одного дерева по стадии (1–6), [наименьшее, наибольшее]; тип древесины — порода дерева (дубовая,
+ * берёзовая, сосновая). Автор, 29.12.2026: «с молодого дерева можно собрать от 1 до 9 древесины соответствующего
+ * типа, с древнего от 280 до 340», остальные стадии между ними с большим зазором; мёртвое — «столько же», сколько
+ * живое той же стадии. Росток рубить нечего. Сбора древесины в игре пока нет: это только данные.
+ */
+export const WOOD = [[0, 0], [1, 9], [20, 35], [60, 90], [140, 200], [280, 340]];
+/** Древесина деревьев клетки t ({ species, stage, count }): тип и диапазон на все деревья клетки. */
+export const woodOf = (t) => ({ type: t.species, min: WOOD[t.stage - 1][0] * t.count, max: WOOD[t.stage - 1][1] * t.count });
+/** Подпись возраста: «средние» или «мёртвые, средние». */
+export const stageLabel = (t) => (t.dead ? `${tr(DEAD)}, ${tr(STAGES[t.stage - 1]).toLowerCase()}` : tr(STAGES[t.stage - 1]));
 export const tr = (o) => o[getLang()] || o.en;
 
 export const atlasUrl = (k) => `/textures/trees/${k}.webp`;
-/** Одиночные деревья по стадиям (1 столбец × 7 строк), вырезанные из атласа целиком: tools/trees_sprites.py. */
+/** Одиночные деревья по строкам атласа (1 столбец × 12 строк), вырезанные из атласа целиком: tools/trees_sprites.py. */
 export const spriteUrl = (k) => `/textures/trees/${k}_single.webp`;
-/** Группы деревьев атласа (4 столбца: 1–4 дерева × 7 строк стадий), вырезанные целиком: tools/trees_sprites.py. */
+/** Группы деревьев атласа (4 столбца: 1–4 дерева × 12 строк), вырезанные целиком: tools/trees_sprites.py. */
 export const groupUrl = (k) => `/textures/trees/${k}_groups.webp`;
 /** Ширина ячейки группы к её высоте (tools/trees_sprites.py: GW / CELL). */
 export const GROUP_ASPECT = 340 / 280;
@@ -68,9 +84,11 @@ export const HEX_H = 2 / Math.sqrt(3);
  */
 export const TREE_SCALE = 1 / 1.5;
 export const GROUP_SIZE = (HEX_H / TOP) * TREE_SCALE, GROUP_GROW = 0.25, GROUP_BASE = 0.97;
-export const stageUrl = (k, stage) => `/field-photos/trees/${k}_${stage}.webp`;
-/** Фото для большого гекса клетки: лес породы в этом возрасте. */
-export const fieldTreeUrl = (k, stage) => `/field-photos/trees/${k}_hex_${stage}.webp`;
+/** Картинка дерева стадии (энциклопедия, списки). Мёртвое — одна картинка мёртвого дерева (_7) для любой стадии:
+ * гекс клетки и картинки стадий автор менять не стал (29.12.2026). */
+export const stageUrl = (k, stage, dead = false) => `/field-photos/trees/${k}_${dead ? 7 : stage}.webp`;
+/** Фото для большого гекса клетки: лес породы в этом возрасте; мёртвый лес — одно фото на все стадии. */
+export const fieldTreeUrl = (k, stage, dead = false) => `/field-photos/trees/${k}_hex_${dead ? 7 : stage}.webp`;
 
 // ---------- слой лесов (data/trees.json + data/trees.bin.gz) ----------
 let layer = null, loading = null;
@@ -111,12 +129,13 @@ export async function decodeTrees(meta, bytes) {
  * месте всего гекса (автор, 27.12.2026), но так, что стволы остаются внутри гекса; кроны могут заходить на
  * соседей. Место постоянное для клетки — у всех игроков и после перезагрузки одно и то же.
  * dx, dy — основание группы от центра гекса в инях (dy — к северу); size — высота ячейки, инь;
- * col — столбец атласа (число деревьев − 1); base — где в ячейке основание стволов.
+ * row — строка атласа (1–12), stage — стадия роста (1–6); col — столбец атласа (число деревьев − 1);
+ * base — где в ячейке основание стволов.
  */
 export function treeSprites(x, y, t) {
-  const size = GROUP_SIZE * (1 + GROUP_GROW * rnd(x, y, 12)), col = t.count - 1;
-  const [dx, dy] = treeSpot(x, y, t.species, t.stage, col, size);
-  return [{ dx, dy, size, flip: rnd(x, y, 13) < 0.5, stage: t.stage, col, base: GROUP_BASE }];
+  const size = GROUP_SIZE * (1 + GROUP_GROW * rnd(x, y, 12)), col = t.count - 1, row = t.row ?? atlasRow(t.stage, t.dead);
+  const [dx, dy] = treeSpot(x, y, t.species, row, col, size);
+  return [{ dx, dy, size, flip: rnd(x, y, 13) < 0.5, stage: t.stage, row, col, base: GROUP_BASE }];
 }
 
 /** Отступ стволов от края гекса, инь. */
@@ -132,10 +151,10 @@ export const FOOT_MAX = [0.06, 0];
 /** Номера случайных чисел клетки для места группы: x и y (по y сортирует js/terrain/gltrees.js). */
 export const SPOT_SEED = [14, 15];
 const SQ3 = Math.sqrt(3);
-/** Разброс стволов группы (w — в стороны, d — задние к северу), доли ячейки; порода без замера — посередине. */
-export function groupFoot(species, stage, col) {
-  const a = SPREAD[species], i = ((stage - 1) * 4 + col) * 2;
-  return a ? [a[i], a[i + 1]] : [0.5, 0];
+/** Разброс стволов группы строки атласа row (w — в стороны, d — задние к северу), доли ячейки; без замера — посередине. */
+export function groupFoot(species, row, col) {
+  const a = SPREAD[species], i = ((row - 1) * 4 + col) * 2;
+  return a && a[i + 1] !== undefined ? [a[i], a[i + 1]] : [0.5, 0];
 }
 /**
  * Где в гексе основание группы: точка, равномерно случайная по той части гекса, где стволы группы
@@ -144,8 +163,8 @@ export function groupFoot(species, stage, col) {
  * Та часть — гекс, суженный на ширину стволов: середина постоянной ширины и скосы к верхней и нижней
  * вершинам. Шейдер деревьев (js/terrain/gltrees.js) считает то же самое.
  */
-export function treeSpot(x, y, species, stage, col, size) {
-  const [fw, fd] = groupFoot(species, stage, col);
+export function treeSpot(x, y, species, row, col, size) {
+  const [fw, fd] = groupFoot(species, row, col);
   const a = 0.5 - SPOT_MARGIN, R = (2 * a) / SQ3;                   // гекс с отступом: полуширина, до вершины
   const w = Math.min(fw * size, FOOT_MAX[0]), d = Math.min(fd * size, FOOT_MAX[1]);
   const A = a - w, h = (R - d) / 2, L = A / SQ3;                       // полуширина, полвысоты середины, скос
@@ -163,8 +182,9 @@ export function rnd(x, y, s) {
 }
 
 // основание ствола — на 0,97 высоты ячейки (tools/trees_sprites.py, BASE)
-/** Высота дерева стадии, доля ячейки (tools/trees_sprites.py: HEIGHT × TOP) — для тени на земле. */
-export const STAGE_H = [0.07, 0.2, 0.45, 0.72, 0.87, 1, 0.8].map((v) => v * 0.94);
+/** Высота дерева строки атласа, доля ячейки (tools/trees_sprites.py: HEIGHT × TOP) — для тени на земле. Мёртвое — как живое. */
+const GROW_H = [0.07, 0.2, 0.45, 0.72, 0.87, 1];
+export const STAGE_H = [...GROW_H, ...GROW_H].map((v) => v * 0.94);
 
 /** Загруженный слой (или null): для карты на дальних приближениях. */
 export const treeLayer = () => layer;
@@ -175,7 +195,7 @@ export function setTreeLayer(l) { layer = l; }
 /**
  * Деревья на клетке или null. surface — тип поверхности клетки; water — вода клетки (если есть);
  * shore — побережье/берег: там деревьев нет.
- * Ответ: { species, stage (1–7), count (1–4) }.
+ * Ответ: { species, stage (1–6), dead, row (строка атласа 1–12), count (1–4) }.
  */
 export function treeAt(x, y, surface, water = null, shore = null) {
   if (!layer || !surface || water || shore || x < 0 || y < 0 || x >= layer.w || y >= layer.h) return null;
@@ -184,5 +204,11 @@ export function treeAt(x, y, surface, water = null, shore = null) {
   const species = layer.species[s - 1];
   if (!TREES[species]) return null;
   const c = layer.sc[i];
-  return { species, stage: (c >> 2) + 1, count: (c & 3) + 1 };
+  return treeCode(species, c);
+}
+
+/** Байт стадии/густоты слоя ((строка атласа − 1)·4 + (число деревьев − 1)) → описание деревьев клетки. */
+export function treeCode(species, c) {
+  const row = ((c >> 2) & 15) + 1, dead = row > GROWTH;
+  return { species, stage: dead ? row - GROWTH : row, dead, row, count: (c & 3) + 1 };
 }

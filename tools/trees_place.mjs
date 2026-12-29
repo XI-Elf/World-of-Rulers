@@ -249,7 +249,7 @@ function standStage(x, y) {
   return 6;
 }
 const NB = new Int32Array(6);
-const stat = { forest: 0, lone: 0, bySurf: {}, bySp: {}, byStage: [0, 0, 0, 0, 0, 0, 0, 0], byComm: {}, landBySurf: {} };
+const stat = { forest: 0, lone: 0, bySurf: {}, bySp: {}, byStage: new Array(13).fill(0), byComm: {}, landBySurf: {} };
 for (let i = 0; i < N; i++) {
   if (!LAND[i]) continue;
   const s = SURF[i], sh = SHORE[SH[i]], key = (sh ? sh + ':' : '') + s;
@@ -281,21 +281,23 @@ for (let i = 0; i < N; i++) {
   // рядом со скалой или глиной — купа поменьше (2 дерева): широкая группа краями стояла бы на камне
   if (count > 2) { const n = nbrs(i, NB); for (let k = 0; k < n; k++) if (BARE.has(SURF[NB[k]]) && LAND[NB[k]]) { count = 2; break; } }
   if (LIFE_MAX[sp] && stage > LIFE_MAX[sp] && r01(xx, yy, SEED + 71) > 0.1) stage = LIFE_MAX[sp];
-  if (dead && stage >= 3) stage = 7;
+  // мёртвым бывает дерево любой стадии (автор, 29.12.2026: «Оно должно быть мёртвым. На всех этапах»):
+  // строка атласа 7–12 — мёртвое дерево той же стадии и того же размера (js/trees.js)
+  const row = stage + (dead ? 6 : 0);
   spOut[i] = SP_IDX[sp];
-  scOut[i] = ((stage - 1) << 2) | (count - 1);
+  scOut[i] = ((row - 1) << 2) | (count - 1);
   if (isLone) stat.lone++; else {
     stat.forest++;
     stat.bySurf[key] = (stat.bySurf[key] || 0) + 1;
     stat.bySp[sp] = (stat.bySp[sp] || 0) + 1;
-    stat.byStage[stage]++;
+    stat.byStage[row]++;
     stat.byComm[COMM[comm[i]]] = (stat.byComm[COMM[comm[i]]] || 0) + 1;
   }
 }
 
 // ---------- запись ----------
 // Два слоя по w×h байт: породы (0 — нет дерева, иначе номер в SPECIES + 1) и стадия/густота
-// ((стадия−1)·4 + (число деревьев−1)). Каждый ряд записан как XOR с рядом ниже — так сжимается лучше.
+// ((строка атласа−1)·4 + (число деревьев−1); строки 1–6 — живые стадии, 7–12 — мёртвые). Каждый ряд записан как XOR с рядом ниже — так сжимается лучше.
 function rowXor(a) {
   const o = new Uint8Array(N);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; o[i] = y ? a[i] ^ a[i - w] : a[i]; }
@@ -305,7 +307,7 @@ const buf = zlib.gzipSync(Buffer.concat([rowXor(spOut), rowXor(scOut)]), { level
 fs.writeFileSync(D('trees.bin.gz'), buf);
 const pct = (n, d) => Math.round((1000 * n) / d) / 10;
 const out = {
-  file: 'trees.bin.gz', encoding: 'gzip; два слоя w×h байт (породы, затем (стадия−1)·4+(густота−1)); ряд y хранится как XOR с рядом y−1; ряд 0 — юг',
+  file: 'trees.bin.gz', encoding: 'gzip; два слоя w×h байт (породы, затем (строка атласа−1)·4+(густота−1), строки 7–12 — мёртвые); ряд y хранится как XOR с рядом y−1; ряд 0 — юг',
   w, h, species: SPECIES, available: AVAIL, target_share: TARGET,
   forest_share: pct(stat.forest, landN), forest_hexes: stat.forest, land_hexes: landN, lone_trees: stat.lone,
   share_by_surface: Object.fromEntries(Object.entries(stat.landBySurf).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, pct(stat.bySurf[k] || 0, v)])),
