@@ -16,6 +16,7 @@ import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i1
 import { navigate } from './router.js';
 import { newsBlockHtml } from './newspage.js';
 import { nm } from './translit.js';
+import { mountWorldLife } from './worldlife.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -60,6 +61,7 @@ $('screen-me').querySelector('a.st-primary').href = next;
 // сообщение по тому, куда гость шёл: на форум (писать) или на карту и клетки
 if (new URLSearchParams(location.search).has('next') && !signedIn()) message($('screen-login').querySelector('form'), next.startsWith('/forum') ? 'start.needLogin.forum' : 'start.needLogin', 'info');
 
+let renderLife = () => {};
 async function showMe() {
   const me = await whoAmI();
   if (!me) { if (!$('screen-me').hidden) show('login'); return; }
@@ -68,6 +70,7 @@ async function showMe() {
   el.textContent = me.name ? t('acc.me.as', { name: me.name }) : '';
   meLord = await myLord();
   renderMyLord();
+  renderLife = mountWorldLife($('life'), () => account.worldLife()); // «Жизнь мира» (js/worldlife.js)
   await loadRename();
 }
 
@@ -301,7 +304,7 @@ function renderNewsBlock() { $('news').innerHTML = newsBlockHtml(3); }
 addEventListener('wor:news', renderNewsBlock, { signal });
 
 function rerender() {
-  langs(); day(); renderNewsBlock(); renderLobby(); renderLord(); renderMyLord(); renderRename();
+  langs(); day(); renderNewsBlock(); renderLobby(); renderLord(); renderMyLord(); renderRename(); renderLife();
   const me = $('me-name'); if (me.dataset.name) me.textContent = t('acc.me.as', { name: me.dataset.name });
   for (const form of document.querySelectorAll('form[data-form], #rename')) {
     const p = form.querySelector('.st-msg');
