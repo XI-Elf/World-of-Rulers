@@ -98,9 +98,10 @@ test('мини-карта и поле клетки: шестиугольник �
   assert.ok(!/circle|ellipse|<image/.test(field));
 });
 
-test('постройка на поле — без двора-овала, в списке построек значок прежний', () => {
+test('постройка на поле — без двора-овала и теней, в списке построек значок прежний', () => {
   const onField = buildingArt('house', { yard: false }), icon = buildingArt('house');
   assert.ok(!onField.includes('tree-blur'), 'двора-овала нет');
+  assert.ok(!onField.includes('#1d1710'), 'теней нет');
   assert.ok(icon.includes('tree-blur'));
   assert.ok(buildingArt('house').includes('tree-blur'), 'флаг не прилипает к следующему рисунку');
 });

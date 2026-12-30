@@ -5,8 +5,9 @@ const f = (v) => +v.toFixed(3);
 const poly = (pts, fill, extra = '') => `<path d="M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z" fill="${fill}" ${extra}/>`;
 const line = (pts, stroke, w) => `<path d="M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const oval = (x, y, rx, ry, fill, extra = '') => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}" ${extra}/>`;
-const shade = (x, y, rx) => oval(x, y, rx, rx * 0.3, '#1d1710', 'fill-opacity=".45"');
-let ground = true; // на поле клетки двора-овала нет: под постройкой — площадь во весь гекс (js/builtarea.js, автор, 30.12.2026)
+
+let ground = true; // на поле клетки двора-овала и теней нет: под постройкой — площадь во весь гекс (js/builtarea.js, автор, 30.12.2026)
+const shade = (x, y, rx) => (ground ? oval(x, y, rx, rx * 0.3, '#1d1710', 'fill-opacity=".45"') : '');
 const yard = (rx, fill = '#7a6546') => (ground ? oval(0, 0.35, rx, rx * 0.5, fill, 'fill-opacity=".75" filter="url(#tree-blur)"') : '');
 
 /** Дом: (x, y) — середина низа фасада, w — ширина; правая стена и скат крыши уходят вглубь. */
@@ -53,6 +54,7 @@ const scaffold = () => [-1.5, -0.5, 0.5, 1.5].map((x) => line([[x, 0.95], [x, -1
 export const DRAWN = Object.keys(ART);
 /** Постройка на поле: type — код economy.building_types, building — ещё строится, title — подпись. Нет рисунка — пусто: рыночную площадь автор
     велел не рисовать (25.12.2026), на поле остаётся обычная мощёная площадь. */
+/** yard: false — без двора-овала и теней (поле клетки, где под постройкой площадь шестиугольником). */
 export function buildingArt(type, { building = false, title = '', yard: withYard = true } = {}) {
   if (!ART[type]) return '';
   ground = withYard;
