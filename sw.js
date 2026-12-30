@@ -78,14 +78,38 @@ function fileKey(url) {
   return hash ? `${url.origin}${url.pathname}?v=${hash}` : null;
 }
 
-/** Из кеша файлов по отпечатку; нет — с сервера и в кеш. Старый воркер после выкладки берёт файлы с сервера. */
-async function keptFile(req, key) {
+/** Отпечаток содержимого, как в tools/stamp_build.mjs: первые 12 знаков SHA-256. */
+async function hashOf(buf) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  let s = '';
+  for (let i = 0; i < 6; i++) s += d[i].toString(16).padStart(2, '0');
+  return s;
+}
+
+/** Помечает воркер устаревшим: дальше файлы — с сервера (новый воркер удалит отметку вместе с кешами «wor-…»). */
+async function markStale() { stale = true; await caches.open(STALE).catch(() => {}); }
+
+/**
+ * Из кеша файлов по отпечатку; нет — с сервера и в кеш. Старый воркер после выкладки берёт файлы с сервера.
+ * С сервера файл приходит по обычному адресу, без отпечатка: если выкладка уже сменилась, а этот воркер о ней ещё не
+ * знает, придёт файл новой выкладки. Под старый ключ он не кладётся: в кеш попадает только файл, чьё содержимое
+ * совпало с отпечатком в ключе. Иначе после отката выкладки старый ключ снова стал бы нужным, а под ним лежал бы чужой
+ * файл. Несовпадение значит, что вышла другая выкладка: остальные файлы этот воркер тоже берёт с сервера.
+ */
+async function keptFile(req, key, wait = () => {}) {
   if (stale || (stale = await caches.has(STALE))) return fetch(req);
   const cache = await caches.open(FILES_CACHE);
   const hit = await cache.match(key);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok && res.status === 200 && res.type === 'basic') cache.put(key, res.clone()).catch(() => {});
+  if (res.ok && res.status === 200 && res.type === 'basic') {
+    const copy = res.clone();
+    wait((async () => {
+      const buf = await copy.arrayBuffer();
+      if ((await hashOf(buf)) !== key.slice(key.lastIndexOf('=') + 1)) { await markStale(); return; }
+      await cache.put(key, new Response(buf, { status: 200, statusText: copy.statusText, headers: copy.headers }));
+    })().catch(() => {}));
+  }
   return res;
 }
 
@@ -110,5 +134,5 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   const key = fileKey(url);
-  e.respondWith((key ? keptFile(req, key) : cached(req)).catch(() => fetch(req)));
+  e.respondWith((key ? keptFile(req, key, (p) => e.waitUntil(p)) : cached(req)).catch(() => fetch(req)));
 });

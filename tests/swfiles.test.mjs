@@ -5,6 +5,7 @@ import { readFileSync, mkdtempSync, cpSync, writeFileSync, appendFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { fileHashes, fieldsCode, stampFiles, stamp } from '../tools/stamp_build.mjs';
 
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
@@ -54,4 +55,43 @@ test('buildinfo.js: отпечаток кода рельефа ставится 
   assert.match(read('js/buildinfo.js'), /^export const FIELDS_CODE = 'dev';$/m);
   assert.match(stamp(read('js/buildinfo.js'), 'export const FIELDS_CODE', 'f00'), /FIELDS_CODE = 'f00';/);
   assert.match(read('js/terrain/build.js'), /FIELDS_CODE !== 'dev'/);
+});
+
+/**
+ * Воркер выкладки с отпечатком FILES[path] = want; сервер по обычному адресу отдаёт body. Возвращает, что получила
+ * страница и что легло в кеш файлов (аудит 29.12.2026: файл новой выкладки не должен лечь под ключ старой).
+ */
+async function keptOnce(want, body) {
+  const on = {}, store = new Map(), names = new Set();
+  const cache = {
+    match: async (k) => (store.has(k) ? new Response(store.get(k)) : undefined),
+    put: async (k, r) => { store.set(k, Buffer.from(await r.arrayBuffer()).toString()); },
+  };
+  const ctx = {
+    self: { addEventListener: (n, f) => { on[n] = f; }, location: { origin: 'https://x' } },
+    caches: { open: async (n) => { names.add(n); return cache; }, has: async (n) => names.has(n), delete: async (n) => names.delete(n) },
+    fetch: async () => Object.defineProperty(new Response(body, { status: 200 }), 'type', { value: 'basic' }),
+    crypto: globalThis.crypto, Response, Request, URL, AbortSignal,
+  };
+  vm.runInNewContext(stampFiles(read('sw.js'), { '/data/trees.bin.gz': want }).replace("VERSION = 'dev'", "VERSION = 'a'"), ctx);
+  const req = { url: 'https://x/data/trees.bin.gz', method: 'GET', mode: 'cors', headers: new Map() };
+  let answer; const waits = [];
+  on.fetch({ request: req, respondWith: (p) => { answer = p; }, waitUntil: (p) => waits.push(p) });
+  const page = await (await answer).text();
+  await Promise.all(waits);
+  return { page, kept: Object.fromEntries(store), stale: names.has('wor-stale-a') };
+}
+
+test('sw.js: в кеш файлов ложится только файл, совпавший с отпечатком', async () => {
+  const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
+  const same = await keptOnce(hash('старый'), 'старый');
+  assert.equal(same.page, 'старый');
+  assert.deepEqual(same.kept, { [`https://x/data/trees.bin.gz?v=${hash('старый')}`]: 'старый' });
+  assert.equal(same.stale, false);
+  // выкладка сменилась, а воркер старый: страница получает новый файл, но под старым ключом его нет,
+  // и дальше воркер берёт файлы с сервера
+  const other = await keptOnce(hash('старый'), 'новый');
+  assert.equal(other.page, 'новый');
+  assert.deepEqual(other.kept, {});
+  assert.equal(other.stale, true);
 });
