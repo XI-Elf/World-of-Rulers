@@ -52,14 +52,20 @@ test('справочник: переводы без русского текст�
 test('справочник: нет богов другой игры и фэнтези (решение автора 29.12.2026)', () => {
   for (const lang of LANGS) for (const f of readdirSync(`${root}/enc/${lang}/a`)) {
     const { h, t } = json(`${lang}/a/${f}`);
-    assert.doesNotMatch(`${t} ${h}`, /Байгон|Ургос|Финдус|Baighon|Urgos|Fyndus|Дракон|Зомби|Dragon|Zombie|Палантир|Palantir/, `${lang} ${f}`);
+    assert.doesNotMatch(`${t} ${h}`, /Байгон|Ургос|Финдус|Baighon|Urgos|Fyndus|Дракон|Зомби|Dragon|Zombie|Палантир|Palantir|Эндшпил|Endgame|токен|token|премиум|premium|Телепати|Telepath/i, `${lang} ${f}`);
   }
+});
+
+test('справочник: у каждого подраздела есть подпись на трёх языках', async () => {
+  const { DATA_SUBS } = await import('../js/encdata.js');
+  const { DICT } = await import('../js/i18n.js');
+  for (const lang of LANGS) for (const subs of Object.values(DATA_SUBS)) for (const k of subs) assert.ok(DICT[lang][`enc.sub.${k}`], `${lang} ${k}`);
 });
 
 test('справочник: адрес статьи разбирается как статья подраздела', async () => {
   const { parsePath } = await import('../js/enctree.js');
   await import('../js/encdata.js');
-  const p = parsePath('/encyclopedia/items/goods/nails');
-  assert.equal(p.sub.key, 'goods'); assert.equal(p.slug, 'nails'); assert.equal(p.path, '/encyclopedia/items/goods/nails');
-  assert.equal(parsePath('/encyclopedia/items/goods/<x>').path, '/encyclopedia/items/goods');
+  const p = parsePath('/encyclopedia/items/tools/axes');
+  assert.equal(p.sub.key, 'tools'); assert.equal(p.slug, 'axes'); assert.equal(p.path, '/encyclopedia/items/tools/axes');
+  assert.equal(parsePath('/encyclopedia/items/tools/<x>').path, '/encyclopedia/items/tools');
 });
