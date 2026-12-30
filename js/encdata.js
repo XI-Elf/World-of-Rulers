@@ -4,6 +4,7 @@
 // Подразделы со статьями справочника помечены data: true и добавляются в дерево js/enctree.js при импорте.
 import { DICT, getLang, locale } from './i18n.js';
 import { TREE } from './enctree.js';
+import { rankOf } from './encorder.js';
 import './enc50strings.js';
 
 /** Раздел -> подразделы справочника (key; existing — подраздел уже есть в дереве, к нему добавляются статьи). */
@@ -42,7 +43,7 @@ function get(file, lang = getLang()) {
   return cache.get(k);
 }
 
-/** Список статей раздела: [{ key, sub, title, short, swatch }] по алфавиту текущего языка; [] — если нет. */
+/** Список статей раздела: [{ key, sub, title, short, swatch }] по подразделам, внутри — по алфавиту текущего языка, организации — по рангу; [] — если нет. */
 export async function listOf(sec, lang = getLang()) {
   if (!DATA_SUBS[sec]) return [];
   const raw = await get(sec, lang);
@@ -50,8 +51,14 @@ export async function listOf(sec, lang = getLang()) {
   if (!raw.sorted) {
     const coll = new Intl.Collator(locale());
     const keep = new Map(raw.map((x, i) => [x, i]));
-    // условные обозначения и характеристики — в порядке справочника, остальное — по алфавиту
-    raw.sort((a, b) => (a.s === b.s && ['notation', 'attributes'].includes(a.s) ? keep.get(a) - keep.get(b) : coll.compare(a.t, b.t)));
+    // условные обозначения и характеристики — в порядке справочника, организации — от простой к высокой (js/encorder.js), остальное — по алфавиту
+    const subs = DATA_SUBS[sec];
+    raw.sort((a, b) => {
+      if (a.s !== b.s) return subs.indexOf(a.s) - subs.indexOf(b.s);
+      if (['notation', 'attributes'].includes(a.s)) return keep.get(a) - keep.get(b);
+      const ra = rankOf(a.s, a.k), rb = rankOf(b.s, b.k);
+      return ra === rb ? coll.compare(a.t, b.t) : ra - rb;
+    });
     raw.sorted = true;
   }
   return raw.map((x) => ({ key: x.k, sub: x.s, title: x.t, short: x.d, swatch: SWATCH[sec], data: true }));
