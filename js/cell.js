@@ -32,6 +32,7 @@ import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
 import { buildPanel, placeSection } from './cellbuild.js';
 import { buildingArt } from './buildingart.js';
+import { builtAt, treesGone, mergeBuilt, miniBuilt, fieldBuilt } from './builtarea.js';
 import { nm } from './translit.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
@@ -113,7 +114,7 @@ function drawMini(world, x, y, w) {
     const poly = `<polygon points="${pts(cx, cy, 1.02)}" fill="${tex ? `url(#mt-${tex})` : MINI_COLOR[looksAs(terrain, a)]}" class="${h.ring ? 'ring' : 'center'}"><title>${code} · ${name}</title></polygon>`;
     // лёгкий шум по клеткам (просьба автора игры, 2026-12-21): каждая клетка чуть светлее или темнее
     // соседних, чтобы соседние клетки одного типа различались; постоянный для клетки
-    if (a && a.tree) trees.push({ cx, cy, x: h.x, y: h.y, ...a.tree });
+    if (a && a.tree && !treesGone(h.x, h.y)) trees.push({ cx, cy, x: h.x, y: h.y, ...a.tree }); // застроено — деревьев нет (js/builtarea.js)
     const v = hash01(h.x, h.y, 31) * 2 - 1;
     let ore = '';
     if (a && a.ore) { // рисунок руды поверх поверхности (прозрачный, кроме самой руды)
@@ -121,7 +122,9 @@ function drawMini(world, x, y, w) {
       ore = `<polygon points="${pts(cx, cy, 1.02)}" fill="url(#mt-ore_${a.ore})" fill-opacity="${ORE_ALPHA}" pointer-events="none"/>`;
     }
     const tint = `<polygon points="${pts(cx, cy)}" fill="${v > 0 ? '#fff' : '#000'}" fill-opacity="${(Math.abs(v) * MINI_NOISE).toFixed(3)}" pointer-events="none"/>`;
-    return h.ring && code ? `<a href="/map/${code}">${poly}${ore}${tint}</a>` : poly + ore + tint;
+    // постройка — шестиугольник ровно по гексу (автор, 30.12.2026)
+    const b = builtAt(h.x, h.y), area = b ? miniBuilt(b, cx, cy, esc(builtTitle(b, code))) : '';
+    return h.ring && code ? `<a href="/map/${code}">${poly}${ore}${tint}${area}</a>` : poly + ore + tint + area;
   }).join('');
   // мини-карта — шестиугольник с прямыми гранями по силуэту группы из 19 клеток (ряды 3-4-5-4-3):
   // плоский верх и низ, вершины слева и справа в крайних клетках среднего ряда. Радиус 7/3 —
@@ -163,9 +166,12 @@ function drawPawnDots(world, x, y) {
   }
 }
 
+/** Подпись застроенного гекса: код, постройка и «строится». */
+const builtTitle = (b, code = '') => `${code ? `${code} · ` : ''}${t(`eco.b.${b.type}`)}${b.site ? ` (${t('eco.hex.site')})` : ''}`;
+
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null, square = false, place = null) {
+function drawField(terrain, x, y, bank, photo = null, area = null) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
@@ -183,7 +189,7 @@ function drawField(terrain, x, y, bank, photo = null, square = false, place = nu
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
-      ${square ? fieldSquare(x, y) : ''}${place ? buildingArt(place.type, { building: place.site != null, title: esc(t(`eco.b.${place.type}`)) }) : ''}
+      ${area ? fieldBuilt(area, FIELD_W, FIELD_H, esc(area.type === 'market' && !area.site ? t('bld.square') : builtTitle(area))) : ''}${area ? buildingArt(area.type, { building: area.site, title: esc(t(`eco.b.${area.type}`)), yard: false }) : ''}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
     </g>
@@ -191,23 +197,6 @@ function drawField(terrain, x, y, bank, photo = null, square = false, place = nu
     <path class="edge inner" d="${line(outlineOf(slots.filter((sl) => sl.ring <= 1)))}"/>
     <g id="side-hint"></g><g id="pawn-layer"></g></svg>`;
   $('field').querySelector('.field-bg i').style.backgroundImage = `url("${art}")`;
-}
-
-// Площадь — постройка в центре поселения (автор, 23.12.2026): мощёный круг поверх фото почвы, камни кольцами.
-// Рисунок временный, пока нет картинки автора. Круг сплюснут: поле показано наискосок.
-function fieldSquare(x, y) {
-  const RX = 2.35, FLAT = 0.64, rings = 13, f = (v) => v.toFixed(3);
-  let stones = '';
-  for (let r = 1; r <= rings; r++) {
-    const a = ((r - 1) / rings) * RX + 0.012, b = (r / rings) * RX - 0.012, n = Math.max(6, Math.round((2 * Math.PI * (r - 0.5)) / 1.25)), turn = hash01(x, y, r) * 6.28;
-    for (let i = 0; i < n; i++) {
-      if (r === rings && hash01(x, y, r, i) < 0.3) continue; // край неровный
-      const p = turn + (i / n) * 2 * Math.PI + 0.014 / b, q = turn + ((i + 1) / n) * 2 * Math.PI - 0.014 / b, at = (R, t) => `${f(R * Math.cos(t))} ${f(R * Math.sin(t) * FLAT)}`;
-      const v = hash01(x, y, r * 100 + i);
-      stones += `<path d="M${at(a, p)}L${at(b, p)}A${f(b)} ${f(b * FLAT)} 0 0 1 ${at(b, q)}L${at(a, q)}Z" fill="hsl(${Math.round(32 + v * 12)},${Math.round(8 + v * 8)}%,${Math.round(46 + hash01(x, y, i, r) * 20)}%)"/>`;
-    }
-  }
-  return `<g transform="translate(0 .1)"><title>${t('bld.square')}</title><ellipse rx="${RX + 0.12}" ry="${f((RX + 0.12) * FLAT)}" fill="#3b3226" fill-opacity=".8" filter="url(#tree-blur)"/>${stones}</g>`;
 }
 
 // Топографическая миникарта домена (js/topomap.js): рисуется один раз, в блок ставится после его сборки.
@@ -558,6 +547,7 @@ if (cell) {
     try { await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
     await readHex(); // и после отказа: показать, как на самом деле
+    await readBuilt(); // построенное или снесённое — сразу на поле и мини-карте
     busy = false;
     if (signal?.aborted) return;
     logKey = null; readLog(); renderActs();
@@ -690,13 +680,21 @@ if (cell) {
   // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
   // клетка с деревьями — фото её породы и возраста (автор, 23.12.2026); руда в домене важнее,
   // а в центре поселения стоит площадь, под ней остаётся фото почвы
+  // застроенная клетка — площадь шестиугольником во всё поле (автор, 30.12.2026; js/builtarea.js): под ней фото почвы,
+  // без деревьев. Площадь в центре поселения стоит всегда, даже пока список построек не пришёл.
   const field = () => {
-    const square = world.settlements.some((s) => s.x === x && s.y === y);
-    const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !square ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
-    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, square, placeAt(world.hex.cat, world.hex.eco, x, y));
+    const square = world.settlements.some((s) => s.x === x && s.y === y), place = placeAt(world.hex.cat, world.hex.eco, x, y);
+    const area = builtAt(x, y) ?? (place ? { type: place.type, site: place.site != null } : square ? { type: 'market', site: false } : null);
+    const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !area ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
+    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, area);
     drawPawns();
   };
-  field();
+  // постройки вокруг клетки (её и двух колец мини-карты): после стройки и сноса — заново
+  const readBuilt = () => account.settlements.places({ x, y, r: 3 }).then((list) => {
+    if (signal?.aborted || !mergeBuilt(list, { x, y }, 3)) return;
+    drawMini(world, x, y, w); drawPawnDots(world, x, y); field();
+  }).catch(() => { /* сервер недоступен — без построек */ });
+  field(); readBuilt();
   people.then(([map, me]) => {
     Object.assign(world, { settlements: map.settlements, total: map.total, me });
     ({ terrain, a } = terrainAt(world, x, y));

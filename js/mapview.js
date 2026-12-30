@@ -5,6 +5,7 @@
 import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf, INFLUENCE_ON } from './settlements.js';
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA, TILE_YIN } from './textures.js';
+import { paintBuilt, treesGone } from './builtarea.js';
 import { treeAt, treeCode, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, ATLAS_ROWS, treeLayer } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
@@ -664,7 +665,7 @@ export class MapView {
       this.#toWorldAxes(ctx);
       { const t0 = performance.now(); this.#paintTrees(ctx); this.treeMs += performance.now() - t0; }
       this.#paintOverlays(s);
-      this.#paintDomains(s);
+      this.#paintBuilt(s); this.#paintDomains(s);
       return;
     }
     ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H);
@@ -678,7 +679,7 @@ export class MapView {
     if (!this.relief) { // ландшафт WebGL ещё строится: набросок без размытых краёв, рек и горизонталей — они и занимали сотни мс
       ctx.fillStyle = STYLE.land; ctx.fill(this.land, 'evenodd');
       for (const l of this.layers) { ctx.fillStyle = STYLE[l.kind]; ctx.fill(l.path, 'evenodd'); }
-      this.#paintDomains(s);
+      this.#paintBuilt(s); this.#paintDomains(s);
       return;
     }
     // мелководье вдоль берега — ширина в инях, поэтому одинакова при любом масштабе
@@ -741,7 +742,7 @@ export class MapView {
     ctx.restore();
 
     this.#paintOverlays(s);
-    this.#paintDomains(s);
+    this.#paintBuilt(s); this.#paintDomains(s);
     // линий сетки гексов (швов) на карте нет: граница поля видна только при удержании пальца/кнопки
   }
 
@@ -831,7 +832,7 @@ export class MapView {
     for (let y = y1; y >= y0; y--) {
       for (let x = x0; x <= x1; x++) {
         const tr = treeAt(x, y, st.surface(x, y), st.water(x, y), st.shore(x, y));
-        if (!tr || !this.treeImgs[tr.species]) continue;
+        if (!tr || !this.treeImgs[tr.species] || treesGone(x, y)) continue; // застроено или вырублено (js/builtarea.js)
         const c = hexCenter(x, y);
         floor.push(c.X, c.Y, tr.count);
         for (const p of treeSprites(x, y, tr)) list.push({ X: c.X + p.dx, Y: c.Y + p.dy, p, img: this.treeImgs[tr.species] });
@@ -955,6 +956,12 @@ export class MapView {
     ctx.setLineDash([]);
     ctx.restore();
   }
+
+  /** Постройки игроков (js/builtarea.js) изменились: перерисовать снимок сцены. */
+  builtChanged() { this.invalidate(true); }
+
+  /** Застроенные гексы — шестиугольник ровно по гексу (автор, 30.12.2026), в снимок сцены под границами доменов. */
+  #paintBuilt(s) { paintBuilt(this.ctx, this.#visible(1), 1 / s, hexCenter); }
 
   #hexPath(ctx, x, y) {
     const { X, Y } = hexCenter(x, y);

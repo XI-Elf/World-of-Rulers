@@ -22,6 +22,7 @@ import { pawnError } from './pawnstrings.js';
 import { lordMiniature } from './lordart.js';
 import { mountFirstSteps } from './firststeps.js';
 import { nm } from './translit.js';
+import { setBuilt, maskGLTrees } from './builtarea.js';
 
 // Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
 /** hidden — собрать карту в фоне, не показывая; возвращает { show(url), hide() } для js/router.js. */
@@ -70,7 +71,21 @@ const loadSettlements = () => account.settlements.map().then((m) => {
   if (autoHome && mine.length) { autoHome = false; goHome(); }
 }).catch(() => { /* сервер недоступен — карта без доменов */ });
 loadSettlements();
-document.addEventListener('visibilitychange', () => { if (shown && document.visibilityState === 'visible') loadSettlements(); });
+// постройки игроков (js/builtarea.js): шестиугольник по гексу, деревья на нём не рисуются; снесённой постройки в списке нет
+let treesWait = null;
+const builtTrees = () => {
+  clearInterval(treesWait); treesWait = null;
+  if (maskGLTrees(view.terrain?.trees)) { view.invalidate(true); return; }
+  let tries = 0; // деревья WebGL ещё строятся (или карта 2D — тогда деревья пропускает сама js/mapview.js)
+  treesWait = setInterval(() => {
+    const done = maskGLTrees(view.terrain?.trees);
+    if (done) view.invalidate(true);
+    if (done || view.terrain === null || ++tries > 120) { clearInterval(treesWait); treesWait = null; }
+  }, 1000);
+};
+const loadBuilt = () => account.settlements.places().then((list) => { if (setBuilt(list)) { view.builtChanged(); builtTrees(); } }).catch(() => { /* сервер недоступен — карта без построек */ });
+loadBuilt();
+document.addEventListener('visibilitychange', () => { if (shown && document.visibilityState === 'visible') { loadSettlements(); loadBuilt(); } });
 let lastHover = null;
 view.onHover = (f) => {
   lastHover = f;
@@ -262,7 +277,7 @@ return {
     if (wantsLord(url.search)) goLord();
     else if (a) { autoHome = false; goTo(a); }
     syncPlan(); renderBar();
-    loadSettlements(); // за время в других разделах могли основать поселения
+    loadSettlements(); loadBuilt(); // за время в других разделах могли основать поселения, построить или снести
   },
   hide() { shown = false; view.onHover(null); renderBar(); stepsUpdate(); },
 };
