@@ -6,7 +6,7 @@ import { hexCenter } from './coords.js';
 /** Поселения вошедшего игрока, от первого основанного. */
 export const mySettlements = (list) => (list || []).filter((s) => s.mine).sort((a, b) => a.id - b.id);
 
-/** Что показать для поселения: весь домен, а без контура — клетку-центр с запасом в район хутора. */
+/** Что показать для поселения: весь домен, а без контура — клетку-центр с запасом в 24 иня. */
 export function viewOf(s) {
   if (s.runs && s.runs.length) return boundsOf(s.runs);
   const c = hexCenter(s.x, s.y);

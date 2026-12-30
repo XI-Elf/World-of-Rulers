@@ -2,7 +2,7 @@
 // Всё рисуется в мировых координатах (инях) на одном canvas, поэтому при любом масштабе
 // нет тайлов, швов и пустых участков: за пределами данных — тот же цвет моря.
 
-import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf, INFLUENCE_ON } from './settlements.js';
+import { contour, pathOf as contourPath, boundsOf, lordHue } from './settlements.js';
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA, TILE_YIN } from './textures.js';
 import { paintBuilt, treesGone } from './builtarea.js';
@@ -272,7 +272,7 @@ export class MapView {
 
   /** Поселения с сервера (settlements_map): домены, центры, названия. */
   setSettlements(list) {
-    this.settlements = list.map((s) => ({ ...s, path: new Path2D(contourPath(contour(s.runs))), box: boundsOf(s.runs), at: hexCenter(s.x, s.y), hue: lordHue(s.lord_id), reach: influenceOf(s) }));
+    this.settlements = list.map((s) => ({ ...s, path: new Path2D(contourPath(contour(s.runs))), box: boundsOf(s.runs), at: hexCenter(s.x, s.y), hue: lordHue(s.lord_id) }));
     this.invalidate(true);
   }
 
@@ -926,7 +926,7 @@ export class MapView {
   /**
    * Домены (образцы автора, 23.12.2026): чёрно-белый пунктир по границе, внутри вдоль неё полоса
    * цвета лорда. Названия и квадрата центра на карте нет (автор, 26.12.2026): герб домена под камерой —
-   * слева сверху (js/app.js). У своих поселений — ещё и круг района влияния.
+   * слева сверху (js/app.js).
    * Рисуются в снимок сцены, а не каждый кадр.
    */
   #paintDomains(s) {
@@ -948,10 +948,6 @@ export class MapView {
       ctx.lineCap = 'butt'; ctx.lineWidth = w;
       ctx.setLineDash([]); ctx.strokeStyle = 'rgba(15,15,15,.9)'; ctx.stroke(d.path);
       if (s >= LABEL_MIN) { ctx.setLineDash([5 * px, 5 * px]); ctx.strokeStyle = '#fff'; ctx.stroke(d.path); }
-      if (INFLUENCE_ON && d.mine && s >= LABEL_MIN) {
-        ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = 1.6 * px; ctx.strokeStyle = 'rgba(255,255,255,.8)';
-        ctx.beginPath(); ctx.arc(d.at.X, d.at.Y, d.reach, 0, 2 * Math.PI); ctx.stroke();
-      }
     }
     ctx.setLineDash([]);
     ctx.restore();
