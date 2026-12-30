@@ -38,6 +38,7 @@ EXISTING = {
 LEGEND = {'Числа и игровые параметры': ('Numbers and game parameters', 'Числа та ігрові параметри', 'Числа и игровые параметры'),
           'Меры и единицы': ('Measures and units', 'Міри та одиниці', 'Меры и единицы'),
           'Как читать спрос и температуру': ('How to read demand and temperature', 'Як читати попит і температуру', 'Как читать спрос и температуру')}
+TECH_SUFFIX = {'местность', 'Элементы и ресурсы', 'постройка', 'Действия и механики', 'навык', 'действие'}
 # Подписи полей
 LABELS = {
     'Описание и роль': ('Description', 'Опис'), 'Характеристики и параметры': ('Properties', 'Характеристики'),
@@ -107,9 +108,13 @@ def main():
         e = nm.get(ru)
         return e[lang] if e else ru
 
-    def art_title(a, lang):
+    def art_title(a, lang, slug=False):
         t = tr_name(a['title'], lang) if not (lang == 'en' and a['en'] and not re.search('[А-Яа-я]', a['en'])) else a['en']
-        return t + (f" - {tr_name(a['suffix'], lang)}" if a['suffix'] else '')
+        # служебные приписки справочника («- постройка», «- местность»…) различали одноимённые статьи в одном файле;
+        # в энциклопедии они стоят в разных разделах, и в названии их нет (адрес статьи прежний)
+        if a['suffix'] and (slug or a['suffix'] not in TECH_SUFFIX):
+            t += f" - {tr_name(a['suffix'], lang)}"
+        return t
 
     # адреса статей
     url, used, entries = {}, set(), []
@@ -120,7 +125,7 @@ def main():
             url[a['id']] = '/encyclopedia/' + at
             entries.append((a, None, None, None, at)); continue
         sec, sub = regroup(a, *place(a))
-        base = slugify(art_title(a, 'en')); slug, n = base, 1
+        base = slugify(art_title(a, 'en', slug=True)); slug, n = base, 1
         while slug in used: n += 1; slug = f'{base}-{n}'
         used.add(slug)
         url[a['id']] = f'/encyclopedia/{sec}/{sub}/{slug}'
@@ -167,6 +172,7 @@ def main():
         return m.group(1) + ', '.join(items) + m.group(3) if items else ''
 
     missing = set()
+    echo = [0]
 
     def text(v, lang, gods_filter=True):
         if gods_filter: v = E.drop_gods(v, gods)
@@ -205,11 +211,30 @@ def main():
         if lang == 'ru': return k
         return LABELS.get(k, (k, k))[0 if lang == 'en' else 1]
 
-    def body(blocks, lang):
+    def plain(s):
+        s = re.sub(r'\[([^\]]*)\](\(#[A-Za-z0-9]+\)|\x01)', r'\1', s)
+        return re.sub(r'[\s"«».,:!-]+', ' ', s).strip().lower()
+
+    def no_echo(v, a, lang):
+        """Описание без предложений, которые только повторяют название статьи («Мост. Мост через реку…»)."""
+        names = {plain(art_title(a, lang)), plain(art_title(a, lang, slug=True)), plain(tr_name(a['title'], lang) or '')}
+        if lang == 'en' and a['en']: names.add(plain(a['en']))
+        keep = [x for x in E.sentences(v) if plain(x) not in names]
+        # «Восточные ворота. склад 10 куб. иней…» — название с точкой перед строчной буквой
+        if keep:
+            m = re.match(r'^("?(?:\[[^\]]*\]\(#[A-Za-z0-9]+\)|[^.]+)"?)\. (?=[a-zа-яіїєґё])', keep[0])
+            if m and plain(m.group(1)) in names:
+                rest = keep[0][m.end():]
+                keep[0] = rest[:1].upper() + rest[1:]
+        echo[0] += ' '.join(keep) != v
+        return ' '.join(keep)
+
+    def body(blocks, lang, a=None):
         out, ul = [], False
         for b in blocks:
             if b['t'] == 'f' and b['k'] == 'Культы': continue
             v = text(b['v'], lang) if b['v'] else ''
+            if a and b['t'] == 'f' and b['k'] == 'Описание и роль': v = no_echo(v, a, lang)
             if b['t'] == 'f' and not v and b['d'] == 0 and b['k'] != 'Как создать / получить / активировать (вход)': continue
             if b['t'] == 'f' and b['d'] == 1 and not v: continue
             if b['t'] == 'li':
@@ -230,7 +255,7 @@ def main():
 
     def short(a, lang):
         d = next((b['v'] for b in a['blocks'] if b['t'] == 'f' and b['k'] == 'Описание и роль'), '')
-        s = text(d, lang)
+        s = no_echo(text(d, lang), a, lang)
         s = re.sub(r'\[([^\]]*)\](\(#[A-Za-z0-9]+\)|\x01)', lambda m: m.group(1) if m.group(2) != '\x01' else f'[{m.group(1)}]', s)
         s = s.replace('**', '')
         m = re.match(r'^.*?[.!?](?=\s|$)', s)
@@ -252,7 +277,7 @@ def main():
         os.makedirs(f'{OUT}/{lang}/a', exist_ok=True)
         lists = {}
         for a, sec, sub, slug, at in entries:
-            h = body(a['blocks'], lang)
+            h = body(a['blocks'], lang, a)
             if at:
                 key = at.replace('/', '~')
                 json.dump({'at': at, 'h': h}, open(f'{OUT}/{lang}/a/{key}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
@@ -295,6 +320,7 @@ def main():
             counts.setdefault(sec, len(items))
         json.dump({'skillsIntro': lists['_skills_intro']}, open(f'{OUT}/{lang}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False)
     print('статьи по разделам:', counts, 'дополняют написанные:', sum(1 for e in entries if e[4]))
+    print('повторов названия убрано (в описаниях и строках списков, на трёх языках):', echo[0])
     print('исключены: богов', len(gods), 'фэнтези', len(FANTASY))
     if missing:
         print('НЕТ ПЕРЕВОДА', len(missing)); [print('  ', m[:150]) for m in list(missing)[:20]]
