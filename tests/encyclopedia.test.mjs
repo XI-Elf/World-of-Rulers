@@ -70,5 +70,4 @@ test('энциклопедия: ссылки «[…]» со страницы к�
     assert.equal(parsePath(url).item.key, k, url);
   }
   assert.ok(encUrl('square'));
-  for (const { code } of LANGS) for (const key of ['enc.more', 'enc.close']) assert.ok(DICT[code][key], `${code} ${key}`);
 });

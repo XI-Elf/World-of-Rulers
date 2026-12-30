@@ -9,7 +9,7 @@
 //  * Доля леса. Леса Европы без России — 227 млн га, больше трети суши (State of Europe's Forests 2020,
 //    Forest Europe; JRC: https://joint-research-centre.ec.europa.eu/jrc-news-and-updates/how-have-european-forests-evolved-over-past-30-years-2021-01-14_en).
 //    В мире — около 31 % суши (FAO, Global Forest Resources Assessment 2020). Материк умеренный
-//    (средняя за год +8…+11 °C по модели погоды js/cellinfo.js), поэтому цель — 35 % суши, как в Европе.
+//    (средняя за год +8…+11 °C по модели погоды js/cellinfo.js), поэтому исходная цель — около 34 % суши, как в Европе (затем автор убрал 20 % леса с равнин).
 //    Лес по определению FAO — участок от 0,5 га (≈5 гексов: гекс 1 инь ≈ 33 м, ≈0,09 га).
 //  * Где какой лес — эдафическая сетка Погребняка (лесная типология Украины и России): по бедности почвы
 //    бор (сосна) — субор (сосна с дубом) — сугрудок (дуб с сосной, липой) — груд (дубрава с липой, ясенем,
@@ -35,7 +35,15 @@ import { TREES, TIGHT, treeCode, treeSprites, groupFoot } from '../js/trees.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const D = (f) => path.join(ROOT, 'data', f);
-const TARGET = 0.35;   // доля суши под лесом
+// доля леса от всей суши, как в Европе (≈ 34 %); лес плотными пятнами с прогалинами, как на образце автора
+// (весь материк Lands of Lords, 23.12.2026)
+const TARGET = 0.343;
+// часть леса — на лугах (автор, 24.12.2026: «Не все равнины должны быть в лесу, ровно как и луга без леса.
+// Возьми 12 процента леса размести на лугах»); остальные 88 % — на прочей земле
+const MEADOW_SHARE = 0.12;
+// и ещё 20 % леса (от всего леса) убрано с равнин без переноса (автор, 24.12.2026: «Ещё минус 20 процентов
+// леса с равнин убери. Без переноса. Просто убрать»); всего леса становится меньше
+const PLAIN_CUT = 0.2;
 const MIN_FOREST = 6;  // гексов: меньше — не лес (FAO: от 0,5 га)
 const SEED = 20261222;
 
@@ -167,11 +175,12 @@ for (let i = 0; i < N; i++) {
   if (s === 'plain' || s === 'clay') {
     u = s === 'clay' ? 0.85 : 1;
     k = s === 'clay' || fert > 0.62 ? C.dubrava : fert > 0.36 ? C.sugrudok : C.subor;
-  } else if (s === 'sand') { u = 0.9; k = C.bor; }
-  else if (s === 'marsh') { u = 0.55; k = dRiver[i] <= 5 ? C.alder : C.bogwood; cap[i] = 3; }
+  } else if (s === 'meadow') { u = 0.9; k = fert > 0.5 ? C.sugrudok : C.subor; }
+  else if (s === 'sand') { u = 0.9; k = C.bor; }
+  // на болоте деревьев нет (автор, 23.12.2026: «на болоте не должно быть деревьев»)
   else if (STONE.has(s)) { u = 0.45; k = C.rockpine; cap[i] = 2; }
   else if (s === 'steppe') { if (dRiver[i] <= 3) { u = 0.75 - dRiver[i] * 0.12; k = C.ravine; cap[i] = 3; } }
-  // meadow, marble, drybed — без леса
+  // marsh, marble, drybed — без леса
   // на береге и побережье деревьев нет (автор, 23.12.2026: «деревья на воде не должны быть, ровно как на
   // берегу и побережье»); пойменный лес — со второго гекса от реки или озера
   if (sh) { u = 0; k = -1; }
@@ -198,20 +207,32 @@ for (let i = 0; i < N; i++) {
   const wy = y + 40 * fbm(x, y, 200, 3, SEED + 12) + 10 * fbm(x, y, 30, 2, SEED + 14);
   // крупные массивы + поляны и языки (десятки гексов) + мелкая рвань края (несколько гексов),
   // как лес на карте Lands of Lords, который автор прислал образцом (23.12.2026)
-  const f = 0.55 * fbm(wx, wy, 320, 3, SEED + 1) + 0.33 * fbm(wx, wy, 55, 3, SEED + 2) + 0.12 * fbm(x, y, 9, 2, SEED + 3);
-  score[i] = f + 0.3 * (suit[i] - 1) - 0.16 * Math.max(0, 1 - dMeadow[i] / 7) * (0.6 + fbm(x, y, 14, 2, SEED + 4) * 1.6);
+  const f = 0.15 * fbm(wx, wy, 320, 3, SEED + 1) + 0.65 * fbm(wx, wy, 22, 3, SEED + 2) + 0.2 * fbm(x, y, 7, 2, SEED + 3);
+  score[i] = f + 0.3 * (suit[i] - 1);
 }
-let lo = -1, hi = 1, landN = 0;
+// два порога: луга отдельно (12 % леса) и прочая земля (88 %), чтобы доли были ровно такими
+let landN = 0;
 for (let i = 0; i < N; i++) landN += LAND[i];
-for (let it = 0; it < 40; it++) {
-  const mid = (lo + hi) / 2;
-  let n = 0;
-  for (let i = 0; i < N; i++) if (score[i] > mid) n++;
-  if (n / landN > TARGET) lo = mid; else hi = mid;
+const goal = TARGET * landN;
+function threshold(pick, want) {
+  let lo = -1, hi = 1;
+  for (let it = 0; it < 40; it++) {
+    const mid = (lo + hi) / 2;
+    let n = 0;
+    for (let i = 0; i < N; i++) if (score[i] > mid && pick(i)) n++;
+    if (n > want) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
 }
-const T = (lo + hi) / 2;
+const isMeadow = (i) => SURF[i] === 'meadow';
+const isPlain = (i) => SURF[i] === 'plain';
+const Tm = threshold(isMeadow, goal * MEADOW_SHARE), To = threshold((i) => !isMeadow(i) && !BARE.has(SURF[i]), goal * (1 - MEADOW_SHARE));
+let plainN = 0;
+for (let i = 0; i < N; i++) if (isPlain(i) && score[i] > To) plainN++;
+const Tp = threshold(isPlain, plainN - PLAIN_CUT * goal);
+const Tof = (i) => (isMeadow(i) ? Tm : isPlain(i) ? Tp : To);
 const forest = new Uint8Array(N);
-for (let i = 0; i < N; i++) if (score[i] > T) forest[i] = 1;
+for (let i = 0; i < N; i++) if (score[i] > Tof(i)) forest[i] = 1;
 // клочки меньше 0,5 га — не лес; уберём, затем подберём порог ещё раз не нужно: доля проверяется ниже
 {
   const seen = new Uint8Array(N), q = new Int32Array(N), nb = new Int32Array(6);
@@ -261,15 +282,16 @@ for (let i = 0; i < N; i++) {
     const e = dEdge[i];
     if (e <= 2 && r01(xx, yy, SEED + 31) < 0.3) stage = Math.max(1, stage - 2); // опушка: подрост
     // густота плавно растёт от края вглубь (по запасу над порогом), с прогалинами и густыми местами
-    const deep = Math.min(1, (score[i] - T) / 0.09);
+    const deep = Math.min(1, (score[i] - Tof(i)) / 0.09);
     const u = densNoise(x, y) * 0.6 + deep * 0.55 + (r01(xx, yy, SEED + 42) - 0.5) * 0.3;
     // в лесу на гексе всегда купа из 2–4 деревьев; одиночные — только в поле (автор: «текстури дерев по
     // 2-4 дерева на одному гексі… купою», «залишити одиночні», 27.12.2026)
     count = u < 0.5 ? 2 : u < 0.75 ? 3 : 4;
     count = Math.max(2, Math.min(count, cap[i]));
   } else if (comm[i] >= 0 && s !== 'meadow' && s !== 'steppe' && dForest[i] <= 6 &&
-             r01(xx, yy, SEED + 51) < 0.32 * Math.pow(0.62, dForest[i] - 1) * (score[i] > -8 ? 1 : 0)) {
-    // за опушкой — отдельные деревья и молодняк, всё реже с удалением от леса
+             r01(xx, yy, SEED + 51) < 0.2 * Math.pow(0.62, dForest[i] - 1) * (score[i] > -8 ? 1 : 0)) {
+    // за опушкой — отдельные деревья и молодняк, всё реже с удалением от леса (опушек в лесу пятнами больше,
+    // поэтому доля 0,2: одиночных остаётся меньше десятой части леса)
     stage = 1 + Math.floor(r01(xx, yy, SEED + 52) * 5); count = 1; isLone = true;
   } else if (s === 'plain' && !sh && comm[i] >= 0 && r01(xx, yy, SEED + 53) < 0.012) {
     stage = 3 + Math.floor(r01(xx, yy, SEED + 52) * 4); count = 1; isLone = true; // одиночные деревья в поле
@@ -342,7 +364,7 @@ const pct = (n, d) => Math.round((1000 * n) / d) / 10;
 const out = {
   file: 'trees.bin.gz', encoding: 'gzip; два слоя w×h байт (породы, затем (строка атласа−1)·4+(густота−1), строки 7–12 — мёртвые); ряд y хранится как XOR с рядом y−1; ряд 0 — юг',
   w, h, species: SPECIES, available: AVAIL, target_share: TARGET,
-  forest_share: pct(stat.forest, landN), forest_hexes: stat.forest, land_hexes: landN, lone_trees: stat.lone, tight_groups: stat.tight,
+  forest_share: pct(stat.forest, landN), meadow_share_of_forest: pct(stat.bySurf.meadow || 0, stat.forest), forest_hexes: stat.forest, land_hexes: landN, lone_trees: stat.lone, tight_groups: stat.tight,
   share_by_surface: Object.fromEntries(Object.entries(stat.landBySurf).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, pct(stat.bySurf[k] || 0, v)])),
   species_share: Object.fromEntries(Object.entries(stat.bySp).map(([k, v]) => [k, pct(v, stat.forest)])),
   stage_share: stat.byStage.slice(1).map((v) => pct(v, stat.forest)),
