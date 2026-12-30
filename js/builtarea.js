@@ -105,10 +105,11 @@ export function paintBuilt(ctx, box, px, center) {
 /** Точки многоугольника для SVG: «x,y x,y …». */
 export const svgPoints = (pts) => pts.map(([x, y]) => `${x.toFixed(4)},${y.toFixed(4)}`).join(' ');
 
-/** Застроенный гекс на мини-карте клетки: cx, cy — центр в единицах мини-карты (ось y вниз), title — подпись. */
+/** Застроенный гекс на мини-карте клетки: cx, cy — центр в единицах мини-карты (ось y вниз), title — подпись. Край — в style:
+ *  у гексов мини-карты края нет по правилу style.css (.minimap polygon), а атрибут его не перебивает. */
 export function miniBuilt(b, cx, cy, title = '') {
   return `<polygon class="built-area" points="${svgPoints(hexCorners(cx, cy, { up: false }))}" fill="${AREA.fill}" fill-opacity="${b.site ? AREA.site : 0.96}"
-    stroke="${AREA.edge}" stroke-width=".045"${b.site ? ' stroke-dasharray=".08 .06"' : ''} pointer-events="none">${title ? `<title>${title}</title>` : ''}</polygon>`;
+    style="stroke:${AREA.edge};stroke-width:.045${b.site ? ';stroke-dasharray:.08 .06' : ''}" pointer-events="none">${title ? `<title>${title}</title>` : ''}</polygon>`;
 }
 
 /**

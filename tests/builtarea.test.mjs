@@ -92,7 +92,8 @@ test('мини-карта и поле клетки: шестиугольник �
   assert.equal(pts.length, 6);
   for (const [px, py] of pts) assert.ok(Math.abs(Math.hypot(px, py) - 1 / Math.sqrt(3)) < 1e-3);
   assert.ok(!/circle|ellipse|<rect|<image/.test(mini));
-  assert.match(miniBuilt({ type: 'house', site: true }, 0, 0), /stroke-dasharray/);
+  assert.match(miniBuilt({ type: 'house', site: true }, 0, 0), /stroke-dasharray:/);
+  assert.match(mini, /style="stroke:/, 'край виден, хотя у гексов мини-карты края нет');
   const field = fieldBuilt({ type: 'house', site: false }, FIELD_W, FIELD_H);
   assert.match(field, new RegExp(`x="${-FIELD_W / 2}" y="${-FIELD_H / 2}" width="${FIELD_W}" height="${FIELD_H}"`), 'заливает всё поле (оно обрезано по клетке)');
   assert.ok(!/circle|ellipse|<image/.test(field));
