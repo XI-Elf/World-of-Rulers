@@ -8,7 +8,7 @@ import { accountError } from './accountstrings.js';
 import { fieldPath, formatCode } from './coords.js';
 import { lordPortrait } from './lordart.js';
 import { drawTopo } from './topomap.js';
-import { loadTrees, TREES, STAGES, tr as trl, stageUrl } from './trees.js';
+import { loadTrees, TREES, stageLabel, tr as trl, stageUrl } from './trees.js';
 import { domainObjects, sqYinOf, qingOf } from './domainobjects.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { encUrl } from './enctree.js';
@@ -157,8 +157,8 @@ function counters(o) {
 const cellsList = (cells) => `<details class="stl-cells"><summary>${t('stl.cells')}: ${fmt(cells.length)}</summary><p>${cells.map(({ x, y }) => cellLink(x, y)).join(' ')}</p></details>`;
 function treeRow(g) {
   const sp = TREES[g.species], url = encUrl(g.species, 'trees');
-  return `<li class="stl-item"><img class="stl-thumb contain" src="${stageUrl(g.species, g.stage)}" alt="" loading="lazy"><div>
-    <b>${url ? `<a href="${url}">${esc(trl(sp.name))}</a>` : esc(trl(sp.name))}</b> <small>(${esc(trl(STAGES[g.stage - 1]).toLowerCase())})</small>
+  return `<li class="stl-item"><img class="stl-thumb contain" src="${stageUrl(g.species, g.stage, g.dead)}" alt="" loading="lazy"><div>
+    <b>${url ? `<a href="${url}">${esc(trl(sp.name))}</a>` : esc(trl(sp.name))}</b> <small>(${esc(stageLabel(g).toLowerCase())})</small>
     <p>${t('stl.trees.row', { n: fmt(g.trees), trees: plural(g.trees, 'pl.tree'), k: fmt(g.cells.length), cells: plural(g.cells.length, 'pl.cellOn') })}</p>${cellsList(g.cells)}</div></li>`;
 }
 function depositRow(d) {

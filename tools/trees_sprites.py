@@ -1,4 +1,6 @@
-# Одиночные деревья из атласов пород -> textures/trees/<порода>_single.webp (1 столбец × 7 строк).
+# Одиночные деревья из атласов пород -> textures/trees/<порода>_single.webp (1 столбец × 12 строк) и группы
+# -> textures/trees/<порода>_groups.webp (4 столбца × 12 строк): строки 1–6 — живые стадии, 7–12 — мёртвые деревья
+# тех же стадий и размеров (автор, 29.12.2026: «Оно должно быть мёртвым. На всех этапах»).
 #
 #   python3 tools/trees_sprites.py [порода ...]
 #
@@ -19,8 +21,10 @@ from scipy import ndimage as nd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CELL, BASE = 280, 0.97  # пикселей; доля высоты ячейки, где основание ствола
-# ростки, молодые, средние, зрелые, высокие, древние, мёртвые
-HEIGHT = [0.07, 0.2, 0.45, 0.72, 0.87, 1.0, 0.8]
+# ростки, молодые, средние, зрелые, высокие, древние; мёртвые — те же размеры
+GROWTH = [0.07, 0.2, 0.45, 0.72, 0.87, 1.0]
+HEIGHT = GROWTH + GROWTH
+ROWS = len(HEIGHT)
 TOP = 0.94  # высота древнего дерева, доля ячейки
 GW = 340  # ширина ячейки группы деревьев (4 дерева шире одного)
 # у ростков дуба в атласе нарисованы жёлуди — убираем (автор, 23.12.2026): бурые пиксели в нижней части
@@ -31,13 +35,26 @@ NO_ACORN = {'oak': [0]}
 CONTRAST, WARM, TINT, TINT_RGB = 0.75, (1.07, 1.02, 0.80), 0.14, (165, 148, 70)
 
 
+def src_rows(a):
+    """Строк в атласе: ячейки квадратные (4 столбца). Прежний атлас — 7 строк (6 живых стадий и одно мёртвое дерево),
+    новый — 12 (tools/trees_build.py складывает живые и мёртвые)."""
+    return int(round(a.shape[0] / (a.shape[1] / 4)))
+
+
+def pick(n):
+    """Какая строка атласа из n строк даёт строку r вывода: в прежнем атласе (7) все мёртвые — из одного мёртвого
+    дерева (7-я строка), уменьшенного до размера своей стадии, пока нет картинок мёртвых деревьев по стадиям."""
+    return list(range(ROWS)) if n == ROWS else [min(r, n - 1) for r in range(ROWS)]
+
+
 def singles(path):
     a = np.array(Image.open(path).convert('RGBA'))
-    H, W = a.shape[0] / 7, a.shape[1] / 4
+    rows = src_rows(a)
+    H, W = a.shape[0] / rows, a.shape[1] / 4
     lab, n = nd.label(nd.binary_dilation(a[..., 3] > 20, iterations=2))
     objs = nd.find_objects(lab)
     out = []
-    for r in range(7):
+    for r in range(rows):
         best = None
         for i, sl in enumerate(objs):
             ys, xs = sl
@@ -63,26 +80,27 @@ def singles(path):
         crop = a[y0:y1, x0:x1].copy()
         crop[~keep[y0:y1, x0:x1]] = 0
         out.append(crop)
-    return out
+    return [out[i] for i in pick(rows)]
 
 
 def groups(path):
     """Группы атласа целиком: для каждой строки (стадии) и столбца (1–4 дерева) — все куски, чей низ
     в этой строке, а середина — в этом столбце. Кроны, вылезшие в строку выше, остаются с группой."""
     a = np.array(Image.open(path).convert('RGBA'))
-    H, W = a.shape[0] / 7, a.shape[1] / 4
+    rows = src_rows(a)
+    H, W = a.shape[0] / rows, a.shape[1] / 4
     lab, n = nd.label(nd.binary_dilation(a[..., 3] > 20, iterations=2))
     objs = nd.find_objects(lab)
-    cells = [[None] * 4 for _ in range(7)]
+    cells = [[None] * 4 for _ in range(rows)]
     for i, sl in enumerate(objs):
         ys, xs = sl
         if (lab[sl] == i + 1).sum() < 12:
             continue
-        r = min(6, int((ys.stop - 1) // H)); c = min(3, int(((xs.start + xs.stop) / 2) // W))
+        r = min(rows - 1, int((ys.stop - 1) // H)); c = min(3, int(((xs.start + xs.stop) / 2) // W))
         m = lab == i + 1
         cells[r][c] = m if cells[r][c] is None else (cells[r][c] | m)
     out = []
-    for r in range(7):
+    for r in range(rows):
         row = []
         for c in range(4):
             m = cells[r][c]
@@ -93,7 +111,7 @@ def groups(path):
             crop = a[y0:y1, x0:x1].copy(); crop[~m[y0:y1, x0:x1]] = 0
             row.append(crop)
         out.append(row)
-    return out
+    return [out[i] for i in pick(rows)]
 
 
 def no_acorn_all(c):
@@ -132,7 +150,7 @@ def main(keys):
         trees = singles(os.path.join(ROOT, 'textures', 'trees', f'{k}.webp'))
         trees = [no_acorn(t) if r in NO_ACORN.get(k, []) else t for r, t in enumerate(trees)]
         trees = [Image.fromarray(grade(t)) for t in trees]
-        sheet = Image.new('RGBA', (CELL, CELL * 7), (0, 0, 0, 0))
+        sheet = Image.new('RGBA', (CELL, CELL * ROWS), (0, 0, 0, 0))
         sizes = []
         for r, t in enumerate(trees):
             s = min(CELL * TOP * HEIGHT[r] / t.height, (CELL - 4) / t.width)
@@ -146,8 +164,8 @@ def main(keys):
         # группы 1–4 дерева одного возраста (автор: в гексе — одна стадия, 1–4 дерева, 23.12.2026);
         # масштаб строки — тот же, что у одиночного дерева этой стадии, чтобы размеры совпадали
         src = groups(os.path.join(ROOT, 'textures', 'trees', f'{k}.webp'))
-        gs = Image.new('RGBA', (GW * 4, CELL * 7), (0, 0, 0, 0))
-        for r in range(7):
+        gs = Image.new('RGBA', (GW * 4, CELL * ROWS), (0, 0, 0, 0))
+        for r in range(ROWS):
             single = src[r][0] if r not in NO_ACORN.get(k, []) else no_acorn(src[r][0])
             sc = min(CELL * TOP * HEIGHT[r] / single.shape[0], (CELL - 4) / single.shape[1])
             for c in range(4):

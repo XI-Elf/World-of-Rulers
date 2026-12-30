@@ -3,7 +3,7 @@
 // группа стоит в случайном месте гекса, а не в середине, стволы — внутри гекса.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TREE_KEYS, HEX_H, TREE_SCALE, FOOT_MAX, SPOT_SEED, treeSprites, treeSpot, groupFoot, rnd, GROUP_SIZE, GROUP_GROW } from '../js/trees.js';
+import { TREE_KEYS, ATLAS_ROWS, HEX_H, TREE_SCALE, FOOT_MAX, SPOT_SEED, treeSprites, treeSpot, groupFoot, rnd, GROUP_SIZE, GROUP_GROW } from '../js/trees.js';
 import { TOP } from '../js/treebase.js';
 
 const inHex = (x, y) => { // гекс вершиной на север, ширина 1
@@ -25,7 +25,7 @@ test('самое высокое дерево — от 1 до 1,25 высоты �
 });
 
 test('стволы группы (у широких — середина группы) — внутри гекса', () => {
-  for (const k of TREE_KEYS) for (let stage = 1; stage <= 7; stage++) for (let col = 0; col < 4; col++) {
+  for (const k of TREE_KEYS) for (let stage = 1; stage <= ATLAS_ROWS; stage++) for (let col = 0; col < 4; col++) { // stage — строка атласа, мёртвые тоже
     const [fw, fd] = groupFoot(k, stage, col);
     for (let i = 0; i < 400; i++) {
       const x = i * 31 + stage, y = i * 17 + col, size = GROUP_SIZE * (1 + GROUP_GROW * rnd(x, y, 12));
@@ -65,7 +65,7 @@ test('группы из 4 древних деревьев тоже не жмут
 test('внизу, вверху, слева и справа — поровну', () => {
   let bot = 0, top = 0, left = 0, right = 0;
   for (const k of TREE_KEYS) for (let i = 0; i < 4000; i++) {
-    const [p] = treeSprites(i * 41, i * 7 + 1, { species: k, stage: 1 + (i % 7), count: 1 + (i % 4) });
+    const [p] = treeSprites(i * 41, i * 7 + 1, { species: k, stage: 1 + (i % 6), dead: i % 7 === 0, count: 1 + (i % 4) });
     if (p.dy < -0.18) bot++; else if (p.dy > 0.18) top++;
     if (p.dx < -0.15) left++; else if (p.dx > 0.15) right++;
   }

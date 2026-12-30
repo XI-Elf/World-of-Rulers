@@ -33,15 +33,16 @@ test('список деревьев для WebGL: все клетки слоя, 
   const index = new TreeIndex(layer, { cells });
   let n = 0;
   for (const s of layer.sp) if (s) n++;
-  assert.equal(index.list.length, n);
+  assert.equal(index.list.length, 2 * n); // по два числа на клетку: место и вид
   const got = index.gather(2700, 950, 2800, 1000);
-  assert.ok(got.length > 500);
+  assert.ok(got.length > 1000);
   let py = Infinity, pd = 0;
-  for (const t of got) {
+  for (let k = 0; k < got.length; k += 2) {
+    const t = got[k], v = got[k + 1];
     const x = t & 8191, y = (t >>> 13) & 4095, i = y * layer.w + x, d = Math.floor(rnd(x, y, SPOT_SEED[1]) * 4);
     assert.ok(x >= 2700 && x <= 2800 && y >= 950 && y <= 1000);
-    assert.equal(((t >>> 25) & 3) + 1, layer.sp[i]);
-    assert.equal(t >>> 27, layer.sc[i]);
+    assert.equal((v & 255) + 1, layer.sp[i]);
+    assert.equal(((v >>> 8) & 15) << 2 | ((v >>> 12) & 3), layer.sc[i]);
     assert.ok(y < py || (y === py && d <= pd), 'порядок');
     py = y; pd = d;
   }

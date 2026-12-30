@@ -42,7 +42,7 @@ export const localSurface = (sfc, box) => new Surface({ ...sfc, features: clipPo
 
 /**
  * Объекты домена s ({ runs }) по поверхности sfc (GeoJSON). Ответ:
- * { trees: [{ species, stage, trees, cells: [{ x, y, count }] }], deposits: [{ origin, rock, resources, richness, cells: [{ x, y }] }],
+ * { trees: [{ species, stage, dead, row, trees, cells: [{ x, y, count }] }], deposits: [{ origin, rock, resources, richness, cells: [{ x, y }] }],
  *   treeTotal, forestCells, landCells }. Деревья сгруппированы по породе и возрасту, месторождение — одно на всю гору (карьер).
  */
 export function domainObjects(sfc, s) {
@@ -66,8 +66,8 @@ export function domainObjects(sfc, s) {
         const shore = shoreKind(here, neighbors(x, y).map((n) => at(n.x, n.y).water));
         const tr = treeAt(x, y, here.surface, here.water, shore);
         if (tr) {
-          const k = `${tr.species}|${tr.stage}`;
-          if (!trees.has(k)) trees.set(k, { species: tr.species, stage: tr.stage, trees: 0, cells: [] });
+          const k = `${tr.species}|${tr.row}`;
+          if (!trees.has(k)) trees.set(k, { species: tr.species, stage: tr.stage, dead: tr.dead, row: tr.row, trees: 0, cells: [] });
           const g = trees.get(k);
           g.trees += tr.count; g.cells.push({ x, y, count: tr.count });
           forestCells++; treeTotal += tr.count;
@@ -82,7 +82,7 @@ export function domainObjects(sfc, s) {
   }
   const byCells = (p, q) => q.cells.length - p.cells.length;
   return {
-    trees: [...trees.values()].sort((p, q) => q.trees - p.trees || p.species.localeCompare(q.species) || p.stage - q.stage),
+    trees: [...trees.values()].sort((p, q) => q.trees - p.trees || p.species.localeCompare(q.species) || p.row - q.row),
     deposits: [...deposits.values()].sort(byCells),
     treeTotal, forestCells, landCells,
   };
