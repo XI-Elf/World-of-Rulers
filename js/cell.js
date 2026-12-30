@@ -34,6 +34,7 @@ import { buildPanel, placeSection } from './cellbuild.js';
 import { buildingArt } from './buildingart.js';
 import { builtAt, treesGone, mergeBuilt, miniBuilt, fieldBuilt } from './builtarea.js';
 import { nm } from './translit.js';
+import { inParts } from './breath.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -73,7 +74,7 @@ const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v >
 
 function terrainAt(world, x, y) {
   if (world.grid.kind(x, y) === 'outside') return { terrain: 'outside', a: null };
-  const c = hexCenter(x, y), a = world.surface.at(c.X, c.Y);
+  const a = world.surface.cell(x, y);
   // руды и уголь скрыты, пока клетка не вошла в домен (js/hidden.js): до тех пор видна только поверхность
   // рисунок руды (без названия) виден всегда — по нему руду и ищут; фото руды — только в домене
   a.ore = a.deposits.map(oreOf).find(Boolean) || null;
@@ -84,8 +85,7 @@ function terrainAt(world, x, y) {
   if (a.surface && !a.water && !NO_SHORE.has(a.surface)) {
     const around = neighbors(x, y).map((n) => {
       if (world.grid.kind(n.x, n.y) === 'outside') return 'sea';
-      const p = hexCenter(n.x, n.y);
-      return world.surface.at(p.X, p.Y).water;
+      return world.surface.cell(n.x, n.y).water;
     });
     shore = shoreKind(a, around);
   }
@@ -341,6 +341,8 @@ if (cell) {
   ]);
   world.hex = { state: 'load', cat: null, eco: null }; // постройки домена, если гекс в нём
   world.settlements = []; world.me = null; world.total = null; world.offline = false;
+  await inParts(world.surface.prepare(hexArea(x, y, 3))); // местность клетки, мини-карты и их соседей — частями
+  if (signal?.aborted) return; // игрок уже ушёл на другую страницу
   let { terrain, a } = terrainAt(world, x, y);
   const w = weather(x, y, new Date(), a, terrain === 'outside' ? 'sea' : terrain);
   const render = () => {

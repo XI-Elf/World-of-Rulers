@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { setBuilt, mergeBuilt, setCleared, builtAt, builtList, treesGone, treelessCells, hexCorners, paintBuilt, miniBuilt, fieldBuilt, maskGLTrees, withoutTrees } from '../js/builtarea.js';
+import { setBuilt, mergeBuilt, setCleared, builtAt, builtList, treesGone, treelessCells, hexCorners, paintBuilt, miniBuilt, fieldBuilt, maskGLTrees } from '../js/builtarea.js';
+import { TreeIndex } from '../js/terrain/gltrees.js';
 import { hexCenter, hexAt } from '../js/coords.js';
 import { FIELD_W, FIELD_H } from '../js/fieldslots.js';
 
@@ -98,28 +99,41 @@ test('мини-карта и поле клетки: шестиугольник �
   assert.ok(!/circle|ellipse|<image/.test(field));
 });
 
-test('деревья WebGL: застроенные клетки на время пересборки обнулены, слой лесов не меняется', () => {
+test('деревья WebGL: застроенные клетки передаются один раз, список деревьев заново не собирается', () => {
   reset();
-  const layer = { w: 4, h: 3, sp: new Uint8Array([1, 1, 1, 1, 2, 2, 2, 2, 0, 3, 3, 3]) }, before = layer.sp.slice();
-  let seen = null, builds = 0;
-  const trees = { layer, changed() { builds++; seen = layer.sp.slice(); } };
-  assert.equal(maskGLTrees(trees), true);
-  assert.equal(builds, 0, 'без построек пересобирать нечего');
-  setBuilt([[1, 1, 'house', false]]); setCleared([[9, 9]]); // вне слоя — пропускается
-  maskGLTrees(trees);
-  assert.equal(builds, 1);
-  assert.equal(seen[1 * 4 + 1], 0);
-  assert.deepEqual(layer.sp, before, 'после пересборки слой как был');
-  maskGLTrees(trees);
-  assert.equal(builds, 1, 'те же клетки — без пересборки');
-  setBuilt([[1, 1, 'house', true]]); maskGLTrees(trees);
-  assert.equal(builds, 1, 'стройка стала готовой — клетки те же');
-  trees.changed(); // пересборка после изменения гексов (js/terrain/terrain.js) — тоже без застроенных
-  assert.equal(seen[5], 0);
-  setBuilt([]); setCleared([]); maskGLTrees(trees);
-  assert.equal(builds, 3); assert.deepEqual(seen, before, 'снесли — деревья вернулись');
+  const calls = [];
+  const trees = { setGone(cells) { calls.push(cells); }, changed() { assert.fail('полная пересборка держит страницу'); } };
   assert.equal(maskGLTrees(null), false);
-  assert.equal(withoutTrees(layer, () => 7), 7);
+  assert.equal(maskGLTrees(trees), true);
+  assert.equal(calls.length, 0, 'без построек перерисовывать нечего');
+  setBuilt([[1, 1, 'house', false]]); maskGLTrees(trees);
+  assert.deepEqual(calls, [[[1, 1]]]);
+  setBuilt([[1, 1, 'house', true]]); maskGLTrees(trees);
+  assert.equal(calls.length, 1, 'те же клетки — без перерисовки');
+  setBuilt([]); maskGLTrees(trees);
+  assert.deepEqual(calls[1], [], 'снесли — деревья вернулись');
+});
+
+test('список деревьев WebGL частями — тот же, что разом', async () => {
+  const w = 60, h = 90, sp = Uint8Array.from({ length: w * h }, (_, i) => (i * 7919) % 5 === 0 ? 0 : 1), sc = Uint8Array.from(sp, (_, i) => i % 48), cells = Uint8Array.from(sp, (_, i) => (i % 11 ? 1 : 0));
+  const layer = { w, h, sp, sc, species: ['oak'] }, a = new TreeIndex(layer, { cells }), b = await TreeIndex.build(layer, { cells });
+  assert.ok(a.list.length > 0);
+  assert.deepEqual(b.list, a.list); assert.deepEqual(b.start, a.start); assert.equal(b.h, a.h);
+});
+
+test('список деревьев WebGL: скрытые клетки пропущены, остальные те же и в том же порядке', () => {
+  const w = 40, h = 30, sp = new Uint8Array(w * h).fill(1), sc = new Uint8Array(w * h).fill(9), cells = new Uint8Array(w * h).fill(1);
+  const index = new TreeIndex({ w, h, sp, sc, species: ['oak'] }, { cells });
+  const all = (i) => { const l = i.gather(0, 0, w - 1, h - 1), out = []; for (let k = 0; k < l.length; k += 2) out.push(`${l[k] & 8191},${l[k] >> 13}`); return out; };
+  const full = all(index), gone = [[0, 0], [5, 7], [6, 7], [39, 29], [900, 900]];
+  assert.equal(full.length, w * h);
+  index.hide(gone);
+  const drop = new Set(gone.map(([x, y]) => `${x},${y}`));
+  assert.deepEqual(all(index), full.filter((k) => !drop.has(k)));
+  index.hide(Array.from({ length: w }, (_, x) => [x, 3])); // целый ряд
+  assert.equal(all(index).length, w * h - w);
+  index.hide([]);
+  assert.deepEqual(all(index), full);
 });
 
 test('сервер: places_map только для вошедших, только чтение', () => {

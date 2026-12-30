@@ -1,6 +1,7 @@
 // Поверхность карты из data/surface.geojson: море, суша, типы поверхности, пояса высот, озёра, реки.
 // Все координаты — в инях. Здания и другие объекты сюда не входят (data/objects/).
 import { named } from './i18n.js';
+import { hexCenter } from './coords.js';
 
 // названия на текущем языке интерфейса (js/i18n.js)
 // камень — пять пород (2026-12-21); сланца и общего «камня» в данных больше нет (их ключи в i18n оставлены)
@@ -62,6 +63,7 @@ function distToLine(coords, x, y) {
 export class Surface {
   constructor(fc) {
     this.fc = fc;
+    this.memo = new Map(); // клетка → ответ at (cell)
     this.bands = fc.relief_bands_yin;
     this.layers = fc.features.map((f) => {
       const polys = ringsOf(f.geometry);
@@ -73,6 +75,32 @@ export class Surface {
   #hit(l, x, y, pad = 0) {
     const [a, b, c, d] = l.bbox;
     return x >= a - pad && x <= c + pad && y >= b - pad && y <= d + pad;
+  }
+
+  /**
+   * Клетка (x, y): то же, что at в её центре, но посчитанное один раз. Страница клетки спрашивает 19 клеток и по шесть
+   * соседей каждой, и не один раз: вместо 37 разных клеток считалось больше двухсот точек. Каждому — своя копия.
+   */
+  cell(x, y) {
+    const k = `${x},${y}`;
+    let v = this.memo.get(k);
+    if (!v) {
+      if (this.memo.size >= 4096) this.memo.clear();
+      const c = hexCenter(x, y);
+      this.memo.set(k, v = this.at(c.X, c.Y));
+    }
+    return { ...v, elevation: v.elevation && [...v.elevation], deposits: [...v.deposits] };
+  }
+
+  /** Посчитать клетки [{ x, y }] заранее: генератор для inParts (js/breath.js), чтобы страница не стояла. */
+  *prepare(cells) {
+    const at = cells.map(({ x, y }) => hexCenter(x, y));
+    for (const l of this.layers) {
+      if (l.edges || !l.polys.length || !at.some((c) => this.#hit(l, c.X, c.Y))) continue;
+      l.edges = indexEdges(l.polys, l.bbox[1]);
+      yield;
+    }
+    for (const { x, y } of cells) { this.cell(x, y); yield; }
   }
 
   /** Что находится в точке (центр поля): {water, surface, elevation, geology, deposits} */

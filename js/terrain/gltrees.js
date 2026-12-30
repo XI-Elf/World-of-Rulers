@@ -15,6 +15,7 @@
 // Раньше издали был отдельный слой-пятно, а группы рисовал 2D-холст: тысячи drawImage за раз останавливали
 // страницу на полсекунды и дольше.
 import { ROW_H } from '../coords.js';
+import { inParts } from '../breath.js';
 import { TREE_KEYS, STAGE_H, GROWTH, TIGHT, GROUP_ASPECT, GROUP_SIZE, GROUP_GROW, GROUP_BASE, SPOT_MARGIN, FOOT_MAX, SPOT_SEED, groupFoot, rnd } from '../trees.js';
 import { COLS, ROWS } from './pixels.js';
 import { buildPrograms } from './glterrain.js';
@@ -23,6 +24,7 @@ const FILE_CELL = [340, 280];        // ячейка атласа в файле,
 const MAX_INSTANCES = 450000;        // больше — снимок крон
 const DENSITY = 0.5, MARGIN = 0.05;  // ожидаемая доля клеток с деревьями; запас вокруг вида
 const BUCKETS = 4;
+const HIDDEN = 255;                 // отметка пропущенной клетки вместо номера ступени (BUCKETS меньше)
 const DIRECT_MAX = 6000;             // групп в кадре: до этого — поштучно каждый кадр, больше — снимок леса
 const SHOT_MARGIN = 0.2;             // запас снимка леса с каждой стороны, доля экрана
 const CHUNK = { moving: 40000, still: 120000 }; // прямоугольников за кадр при рисовании снимков
@@ -33,12 +35,21 @@ const BAND = 64;                     // рядов клеток в части с
  * строка атласа − 1 (4: живые стадии и мёртвые, js/trees.js), число деревьев − 1 (2), отметка TIGHT (1).
  */
 export class TreeIndex {
-  constructor(layer, store) {
+  constructor(layer = null, store = null) { if (layer) for (const _ of this.#fill(layer, store)); }
+  /** То же частями, с передышками: разом список собирается сотни миллисекунд на телефоне. */
+  static async build(layer, store) {
+    const t = new TreeIndex();
+    await inParts(t.#fill(layer, store));
+    return t;
+  }
+
+  *#fill(layer, store) {
     const { w, h, sp, sc } = layer, cells = store.cells;
     const known = layer.species.map((k) => TREE_KEYS.indexOf(k));
     if (w > 8192 || h > 4096 || TREE_KEYS.length > 255) throw new Error('TreeIndex: не хватает битов');
     let most = 0;
     for (let i = 0; i < sp.length; i++) if (sp[i]) most++;
+    yield;
     const list = new Uint32Array(2 * most);
     this.h = h; this.start = new Uint32Array(h + 1);
     let n = 0;
@@ -51,8 +62,15 @@ export class TreeIndex {
         if (k >= 0 && (c & 15) && !(c >> 4)) { list[2 * n] = x | (y << 13); list[2 * n + 1] = k | (((sc[i] >> 2) & 15) << 8) | ((sc[i] & 3) << 12) | (sc[i] & TIGHT ? 1 << 14 : 0); n++; }
       }
       this.start[y + 1] = n;
+      if (!(y & 15)) yield;
     }
     this.list = list.subarray(0, 2 * n);
+  }
+
+  /** Клетки [[x, y]], где деревьев не видно (js/builtarea.js): список остаётся полным, их пропускает gather. */
+  hide(cells) {
+    this.gone = new Map();
+    for (const [x, y] of cells) { if (!this.gone.has(y)) this.gone.set(y, new Set()); this.gone.get(y).add(x); }
   }
 
   /** Деревья прямоугольника клеток с севера на юг (внутри ряда — по сдвигу), чтобы южные заслоняли северные: пары чисел, как в list. */
@@ -66,13 +84,14 @@ export class TreeIndex {
     const out = new Uint32Array(2 * n);
     let o = 0;
     for (let k = 0; k < spans.length; k += 3) {
-      const y = spans[k], a = spans[k + 1], b = spans[k + 2], pos = new Uint32Array(BUCKETS + 1), bk = new Uint8Array(b - a);
-      for (let i = a; i < b; i++) { const q = BUCKETS - 1 - Math.floor(rnd(list[2 * i] & 8191, y, SPOT_SEED[1]) * BUCKETS); bk[i - a] = q; pos[q + 1]++; }
+      const y = spans[k], a = spans[k + 1], b = spans[k + 2], pos = new Uint32Array(BUCKETS + 1), bk = new Uint8Array(b - a), gone = this.gone?.get(y);
+      for (let i = a; i < b; i++) { if (gone?.has(list[2 * i] & 8191)) { bk[i - a] = HIDDEN; continue; } const q = BUCKETS - 1 - Math.floor(rnd(list[2 * i] & 8191, y, SPOT_SEED[1]) * BUCKETS); bk[i - a] = q; pos[q + 1]++; }
       for (let q = 0; q < BUCKETS; q++) pos[q + 1] += pos[q];
-      for (let i = a; i < b; i++) { const j = 2 * (o + pos[bk[i - a]]++); out[j] = list[2 * i]; out[j + 1] = list[2 * i + 1]; }
-      o += b - a;
+      const n = pos[BUCKETS];
+      for (let i = a; i < b; i++) { if (bk[i - a] === HIDDEN) continue; const j = 2 * (o + pos[bk[i - a]]++); out[j] = list[2 * i]; out[j + 1] = list[2 * i + 1]; }
+      o += n;
     }
-    return out;
+    return out.subarray(0, 2 * o);
   }
 }
 
@@ -174,8 +193,8 @@ const texture = (gl, unit, w, h, mips) => {
 };
 
 export class GLTrees {
-  /** small — мало памяти: картинки вдвое мельче. Картинки пород — putAtlas, потом compile() и work() до готовности. */
-  constructor(gl, layer, store, { cell, coarse = false }) {
+  /** index — готовый список деревьев (TreeIndex.build). Картинки пород — putAtlas, потом compile() и work() до готовности. */
+  constructor(gl, layer, store, { cell, coarse = false, index = null }) {
     this.gl = gl; this.layer = layer; this.store = store;
     this.cell = cell; // ячейка в видеопамяти
     // крупнее (px холста на инь) картинка расплывается — такой план рисует 2D-холст из файла; картинка
@@ -190,7 +209,7 @@ export class GLTrees {
     gl.enableVertexAttribArray(0); gl.vertexAttribDivisor(0, 1);
     gl.bindVertexArray(null);
     this.fbo = gl.createFramebuffer();
-    this.changed();
+    if (index) { this.index = index; this.#redo(); } else this.changed();
   }
 
   async compile() { [this.prog, this.mapProg] = await buildPrograms(this.gl, [[VS, FS], [VS_MAP, FS_MAP]]); }
@@ -203,6 +222,12 @@ export class GLTrees {
   /** Клетки изменились: список деревьев и снимки — заново (до готовности видны прежние). */
   changed() {
     this.index = new TreeIndex(this.layer, this.store);
+    this.index.hide(this.gone || []);
+    this.#redo();
+  }
+  /** Клетки [[x, y]] без деревьев (застроены или вырублены): список деревьев тот же, заново — только снимки. */
+  setGone(cells) { this.gone = cells; this.index.hide(cells); this.#redo(); }
+  #redo() {
     this.region = null; this.job = null; this.shotOld = true;
     this.mapJob = { y: this.index.h - 1, tex: this.mapJob?.tex || null };
   }

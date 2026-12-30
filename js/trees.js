@@ -12,6 +12,7 @@
 import { getLang } from './i18n.js';
 import { TOP, SPREAD } from './treebase.js';
 import { hash01 } from './cellinfo.js';
+import { inParts } from './breath.js';
 
 const L = (en, uk, ru) => ({ en, uk, ru });
 
@@ -176,7 +177,12 @@ export async function decodeTrees(meta, bytes) {
   }
   const { w, h } = meta, N = w * h;
   if (bytes.length !== 2 * N) throw new Error(`trees: ${bytes.length} байт вместо ${2 * N}`);
-  for (const off of [0, N]) for (let i = off + w, end = off + N; i < end; i++) bytes[i] ^= bytes[i - w];
+  await inParts((function* () {
+    for (const off of [0, N]) for (let y = 1; y < h; y++) {
+      for (let i = off + y * w, end = i + w; i < end; i++) bytes[i] ^= bytes[i - w];
+      if (!(y & 63)) yield;
+    }
+  })());
   return { w, h, species: meta.species, sp: bytes.subarray(0, N), sc: bytes.subarray(N) };
 }
 /**

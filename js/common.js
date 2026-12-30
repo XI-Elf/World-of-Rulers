@@ -1,6 +1,7 @@
 // Общее для страниц общей карты (map.html) и клетки (cell.html).
 import { hexCenter } from './coords.js';
 import { FieldGrid } from './land.js';
+import { breath } from './breath.js';
 import { Surface, SURFACE_NAMES, RESOURCE_NAMES } from './surface.js';
 import { named, locale } from './i18n.js';
 import { visibleDeposits } from './hidden.js';
@@ -24,11 +25,14 @@ export async function loadWorld() {
     const [fc, sfc, objs] = await Promise.all([
       load('/data/continent.geojson'), load('/data/surface.geojson'), load('/data/objects/index.json'),
     ]);
+    // шаги по отдельности: вместе они держали страницу больше полсекунды
+    await breath();
+    const grid = new FieldGrid(fc.features[0]);
+    await breath();
+    const surface = new Surface(sfc);
+    await breath();
     return {
-      props: fc.features[0].properties,
-      grid: new FieldGrid(fc.features[0]),
-      surface: new Surface(sfc),
-      sfc,
+      props: fc.features[0].properties, grid, surface, sfc,
       objects: { ...objs, base: '/data/objects' },
     };
   })().catch((e) => { worldParts = null; throw e; });

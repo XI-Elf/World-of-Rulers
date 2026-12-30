@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { hexCenter } from '../js/coords.js';
 import { Surface } from '../js/surface.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url)));
@@ -153,4 +154,23 @@ test('быстрый поиск по полосам даёт то же, что �
     if (a.elevation) assert.equal(a.elevation[0], min, `высота ${x},${y}`);
     if (a.surface) assert.ok(inPolys(land.polys, x, y), `суша ${x},${y}`);
   }
+});
+
+test('cell: тот же ответ, что at в центре клетки; правка ответа не портит запомненное', () => {
+  for (let i = 0; i < 300; i++) {
+    const x = (i * 1237) % 5800, y = (i * 733) % 2385, c = hexCenter(x, y), want = s.at(c.X, c.Y);
+    const got = s.cell(x, y);
+    assert.deepEqual(got, want);
+    got.deposits.push({}); got.ore = 'gold'; got.water = 'x';
+    assert.deepEqual(s.cell(x, y), want);
+  }
+});
+
+test('prepare: считает те же клетки частями', () => {
+  const p = new Surface(fc), cells = [{ x: 2700, y: 1000 }, { x: 2701, y: 1000 }];
+  let steps = 0;
+  for (const _ of p.prepare(cells)) steps++;
+  assert.ok(steps > cells.length);
+  assert.equal(p.memo.size, cells.length);
+  for (const { x, y } of cells) assert.deepEqual(p.cell(x, y), s.cell(x, y));
 });

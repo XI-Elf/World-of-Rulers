@@ -126,29 +126,13 @@ export function fieldBuilt(b, w, h, title = '') {
 }
 
 /**
- * Деревья ландшафта WebGL (js/terrain/gltrees.js GLTrees) без застроенных и вырубленных клеток. Слой лесов не
- * меняется: на время пересборки списка деревьев (changed) эти клетки в нём обнуляются и сразу возвращаются.
- * Обёртка ставится один раз и действует и при пересборках после изменения гексов.
+ * Деревья ландшафта WebGL (js/terrain/gltrees.js GLTrees) без застроенных и вырубленных клеток. Ни слой лесов, ни
+ * список деревьев не меняются и не собираются заново (проход по всему слою держал страницу около 0,3 с): эти клетки
+ * пропускаются, когда деревья отдаются на рисование. false — деревьев WebGL ещё нет.
  */
 export function maskGLTrees(trees) {
-  if (!trees?.layer) return false;
-  if (!trees.builtMask) {
-    const rebuild = trees.changed.bind(trees);
-    trees.builtMask = true;
-    trees.changed = () => { trees.builtCells = cellsKey(); return withoutTrees(trees.layer, rebuild); };
-    trees.builtCells = ''; // список деревьев собран без обёртки, то есть со всеми деревьями
-  }
-  // пересобирать, только если клетки без деревьев другие: пересборка — проход по всему слою и новый снимок крон
-  if (trees.builtCells !== cellsKey()) trees.changed();
+  if (!trees) return false;
+  const k = cellsKey();
+  if ((trees.goneKey ?? '') !== k) { trees.goneKey = k; trees.setGone(treelessCells()); } // только если клетки другие: снимок крон рисуется заново
   return true;
-}
-/** Выполнить fn, пока в слое лесов layer ({ w, h, sp }) нет деревьев на клетках treelessCells(). */
-export function withoutTrees(layer, fn) {
-  const saved = [];
-  for (const [x, y] of treelessCells()) {
-    if (x < 0 || y < 0 || x >= layer.w || y >= layer.h) continue;
-    const i = y * layer.w + x;
-    if (layer.sp[i]) { saved.push(i, layer.sp[i]); layer.sp[i] = 0; }
-  }
-  try { return fn(); } finally { for (let j = 0; j < saved.length; j += 2) layer.sp[saved[j]] = saved[j + 1]; }
 }
