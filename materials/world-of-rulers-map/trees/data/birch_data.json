@@ -1,0 +1,374 @@
+{
+ "id": "birch",
+ "group": "deciduous",
+ "names": {
+  "en": "Birch",
+  "uk": "Береза",
+  "ru": "Берёза"
+ },
+ "description": {
+  "en": "A fast-growing, short-lived tree with white bark and small light leaves, one of the first to settle open ground. Its wood burns well, and its bark gives tar and serves for small vessels.",
+  "uk": "Швидкоросле недовговічне дерево з білою корою та дрібним світлим листям, одне з перших заселяє відкриту землю. Його деревина добре горить, а з кори роблять дьоготь і невеликий посуд.",
+  "ru": "Быстрорастущее недолговечное дерево с белой корой и мелкими светлыми листьями, одним из первых заселяет открытую землю. Его древесина хорошо горит, а из коры делают дёготь и небольшую посуду."
+ },
+ "description_status": "черновик WoR, написан заново (не текст Lands of Lords)",
+ "source": {
+  "name": "Lands of Lords",
+  "url": "https://www.landsoflords.com/help/bld/tree:birch",
+  "lol_name": "Birches",
+  "checked": "2026-12-22"
+ },
+ "climate": {
+  "min_c": -45,
+  "max_c": 30,
+  "optimal_c": null,
+  "note": "Оптимальная температура в Lands of Lords не указана."
+ },
+ "growth": {
+  "in_game": false,
+  "lifespan": 490,
+  "biome_modifiers_pct": {
+   "taiga": 0,
+   "tundra": -10,
+   "coniferous forests": -10,
+   "grasslands": -20,
+   "mixed forests": -20,
+   "chaparral": -40,
+   "tropical coniferous forests": -40,
+   "polar desert": -40,
+   "other": -50
+  },
+  "note": "Скорость роста в Lands of Lords задана поправками по биомам; биомов в WoR пока нет. Lifespan — как на странице, единица (дни/годы) там не названа."
+ },
+ "terrain": {
+  "wor_surfaces": [
+   "clay",
+   "meadow",
+   "plain"
+  ],
+  "lol_ground_types": [
+   "Bushland",
+   "Chalky Soil",
+   "Clayey Soil",
+   "Coal Deposit",
+   "Copper Deposit",
+   "Emerald Deposit",
+   "Gold Deposit",
+   "Meadow",
+   "Plain",
+   "Sapphire Deposit",
+   "Silt",
+   "Silver Deposit",
+   "Tundra"
+  ],
+  "unmapped": {
+   "Bushland": "кустарник: в WoR есть запасная текстура scrub, на карте её нет",
+   "Chalky Soil": "возможно limestone, но в WoR известняк — горы, а не почва",
+   "Silt": "возможно bank (речной ил у берега)",
+   "Tundra": "в WoR нет"
+  },
+  "lol_deposits": [
+   "Coal Deposit",
+   "Copper Deposit",
+   "Emerald Deposit",
+   "Gold Deposit",
+   "Sapphire Deposit",
+   "Silver Deposit"
+  ],
+  "note": "В WoR руда — слой поверх поверхности, а не тип почвы, поэтому месторождения из списка LoL не переносятся."
+ },
+ "planting": {
+  "in_game": false,
+  "built_from": "Plantation",
+  "skill": {
+   "key": "plantation",
+   "amount": 20
+  },
+  "resources": [
+   {
+    "key": "birch_wood",
+    "lol": "Birch Wood",
+    "names": {
+     "en": "Birch wood",
+     "uk": "Березова деревина",
+     "ru": "Берёзовая древесина"
+    },
+    "in_game": false,
+    "amount": 20,
+    "unit": "m3",
+    "role": "primary"
+   },
+   {
+    "key": "peat",
+    "lol": "Peat",
+    "names": {
+     "en": "Peat",
+     "uk": "Торф",
+     "ru": "Торф"
+    },
+    "in_game": true,
+    "amount": 1000,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "manure",
+    "lol": "Manure",
+    "names": {
+     "en": "Manure",
+     "uk": "Гній",
+     "ru": "Навоз"
+    },
+    "in_game": false,
+    "amount": 2000,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "guano",
+    "lol": "Guano",
+    "names": {
+     "en": "Guano",
+     "uk": "Гуано",
+     "ru": "Гуано"
+    },
+    "in_game": true,
+    "amount": 150,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "drinking_water",
+    "lol": "Drinking Water",
+    "names": {
+     "en": "Drinking water",
+     "uk": "Питна вода",
+     "ru": "Питьевая вода"
+    },
+    "in_game": false,
+    "amount": 200,
+    "unit": "l",
+    "role": "required"
+   }
+  ]
+ },
+ "production": {
+  "in_game": false,
+  "resources": [
+   {
+    "key": "birch_wood",
+    "lol": "Birch Wood",
+    "names": {
+     "en": "Birch wood",
+     "uk": "Березова деревина",
+     "ru": "Берёзовая древесина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "boar_meat",
+    "lol": "Boar Meat",
+    "names": {
+     "en": "Boar meat",
+     "uk": "Кабанятина",
+     "ru": "Кабанятина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "deer_meat",
+    "lol": "Deer Meat",
+    "names": {
+     "en": "Venison",
+     "uk": "Оленина",
+     "ru": "Оленина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "elk_meat",
+    "lol": "Elk Meat",
+    "names": {
+     "en": "Elk meat",
+     "uk": "Лосятина",
+     "ru": "Лосятина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "paintings",
+    "lol": "Paintings",
+    "names": {
+     "en": "Paintings",
+     "uk": "Картини",
+     "ru": "Картины"
+    },
+    "in_game": false
+   }
+  ]
+ },
+ "training": {
+  "in_game": false,
+  "lol_units": [
+   "Foresters",
+   "Fruit Growers",
+   "Hunters",
+   "Monks Foresters",
+   "Woodcutters"
+  ]
+ },
+ "compatibility": {
+  "in_game": false,
+  "lol": {
+   "full": [
+    "Rurality"
+   ],
+   "partial": {
+    "Low Nobility": 75,
+    "Commandery": 75,
+    "Town": 50,
+    "Urbanity": 25
+   }
+  }
+ },
+ "stages": [
+  {
+   "n": 1,
+   "key": "sapling",
+   "names": {
+    "en": "Seedlings",
+    "uk": "Паростки",
+    "ru": "Ростки"
+   },
+   "lol_stage": "Birch Saplings",
+   "resistance": 80,
+   "defense": null,
+   "skills": {},
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 2,
+   "key": "young",
+   "names": {
+    "en": "Young",
+    "uk": "Молоді",
+    "ru": "Молодые"
+   },
+   "lol_stage": "Young Birches",
+   "resistance": 200,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 5,
+    "explosions": 5,
+    "from_outside": 5
+   },
+   "skills": {
+    "felling": 20,
+    "hunting": 5
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 3,
+   "key": "medium",
+   "names": {
+    "en": "Medium",
+    "uk": "Середні",
+    "ru": "Средние"
+   },
+   "lol_stage": "Medium Birches",
+   "resistance": 240,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 5,
+    "explosions": 5,
+    "from_outside": 10
+   },
+   "skills": {
+    "felling": 30,
+    "hunting": 5
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 4,
+   "key": "mature",
+   "names": {
+    "en": "Mature",
+    "uk": "Зрілі",
+    "ru": "Зрелые"
+   },
+   "lol_stage": "Mature Birches",
+   "resistance": 280,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 10,
+    "explosions": 10,
+    "from_outside": 15
+   },
+   "skills": {
+    "felling": 40,
+    "hunting": 10
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 5,
+   "key": "tall",
+   "names": {
+    "en": "Tall",
+    "uk": "Високі",
+    "ru": "Высокие"
+   },
+   "lol_stage": "Old Birches",
+   "resistance": 320,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 10,
+    "explosions": 10,
+    "from_outside": 20
+   },
+   "skills": {
+    "felling": 45,
+    "hunting": 10
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 6,
+   "key": "ancient",
+   "names": {
+    "en": "Ancient",
+    "uk": "Стародавні",
+    "ru": "Древние"
+   },
+   "lol_stage": null,
+   "resistance": null,
+   "defense": null,
+   "skills": null,
+   "simultaneous_actions": null
+  },
+  {
+   "n": 7,
+   "key": "dead",
+   "names": {
+    "en": "Dead",
+    "uk": "Мертві",
+    "ru": "Мёртвые"
+   },
+   "lol_stage": null,
+   "resistance": null,
+   "defense": null,
+   "skills": null,
+   "simultaneous_actions": null
+  }
+ ],
+ "open_questions": [
+  "В Lands of Lords у породы 5 стадии/стадий (Birch Saplings, Young Birches, Medium Birches, Mature Birches, Old Birches); по ТЗ WoR их 6 + мёртвая. Значения стадий, которых там нет, оставлены пустыми (null) — задать при балансе.",
+  "Мёртвая стадия (7) — решение WoR, в Lands of Lords её нет: прочность, защита и бонусы не заданы."
+ ]
+}
