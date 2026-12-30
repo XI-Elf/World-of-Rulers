@@ -217,7 +217,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     settlements: {
       /** { total, settlements } — все или только с центром не дальше r иней от клетки. */
       async map(near = null) { return rpc('settlements_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
-      /** Постройки на гексах для карты: [[x, y, type, стройка]] — все или не дальше r клеток (js/builtarea.js, …_places_map.sql). */
+      /** Постройки на гексах для карты: [[x, y, type, стройка]] — все или не дальше r клеток (js/builtarea.js, 20261230082530_places_map.sql). */
       async places(near = null) {
         // TEMP: превью для гостя — снимок настоящих построек из базы (30.12.2026), пока places_map не применена; откатить, в main не попадает
         const TEMP = [[5243, 516, 'woodcutter', false], [5242, 515, 'market', false], [5579, 414, 'field', true], [5582, 414, 'field', true], [5579, 413, 'house', true], [5580, 414, 'field', true], [5581, 414, 'field', true], [5581, 413, 'house', false], [5580, 413, 'market', false], [2528, 715, 'house', false], [2527, 715, 'market', true], [2529, 714, 'house', true], [2528, 714, 'woodcutter', false], [2525, 716, 'woodcutter', false], [2526, 716, 'house', false], [2527, 716, 'house', false], [2528, 716, 'pasture', false], [2529, 715, 'house', true], [2518, 719, 'fishery', true], [5206, 928, 'market', true], [5206, 927, 'hunter', true]];
