@@ -119,7 +119,7 @@ test('подсказка на странице клетки: почему осн
   assert.equal(whyNot(at, GROUND.ROUGH, [], me).code, 'rough');
   assert.equal(whyNot(at, GROUND.SEA, [], me).code, 'water');
   assert.equal(whyNot(at, G, [], { ...me, lord: false }).code, 'no_lord');
-  assert.equal(whyNot(at, G, [s(147)], me).code, 'near');
+  assert.equal(whyNot(at, G, [s(99 + MIN_CENTRES)], me).code, 'near');
   assert.equal(whyNot(at, G, [s(100 + MIN_CENTRES)], me), null);
   assert.equal(whyNot(at, G, [{ ...s(160), runs: [[100, 90, 160, 0]] }], me).code, 'taken');
   assert.equal(whyNot(at, G, [], { ...me, count: 5 }).code, 'limit');
@@ -158,4 +158,17 @@ test('топографическая карта: горизонтали и вы�
   const c = hexCenter(2900, 1000), box = [c.X - 30, c.Y - 30, c.X + 30, c.Y + 30];
   const near = new Surface({ ...sfc, features: clipFeatures(sfc.features, box) }), all = new Surface(sfc);
   for (let i = 0; i < 200; i++) { const X = box[0] + (i * 7.3) % 60, Y = box[1] + (i * 3.1) % 60; assert.deepEqual(near.at(X, Y), all.at(X, Y)); }
+});
+
+test('соседи на наименьшем расстоянии: домены не накладываются, и каждому хватает земли', () => {
+  assert.equal(MIN_CENTRES, 36); // автор игры, 30.12.2026
+  for (let seed = 1; seed <= 12; seed++) {
+    const owner = new Set(), taken = (x, y) => owner.has(`${x},${y}`);
+    // шесть соседей вплотную вокруг, последний встаёт между ними
+    for (const [i, [dx, dy]] of [[36, 0], [-36, 0], [18, 36], [-18, 36], [18, -36], [-18, -36], [0, 0]].entries()) {
+      const d = rollDomain(flat(), 200 + dx, 200 + dy, seed * 31 + i, taken);
+      assert.equal(d.land.length, START_CELLS);
+      for (const [x, y] of d.land) { assert.ok(!taken(x, y)); owner.add(`${x},${y}`); }
+    }
+  }
 });

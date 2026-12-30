@@ -9,7 +9,7 @@ export const START_CELLS = 1077; // 0,4 мили² / (√3/2 · (100/3 м)²)
 export const MAX_CELLS = 26916;  // наибольший домен: 10 миль² (правило автора игры, 24.12.2026); расширения домена пока нет
 export const START_REACH = 24;   // дальше от центра клеток начального домена нет, инь
 export const COAST_REACH = 3;    // полоса моря у берега домена, шагов
-export const MIN_CENTRES = 48;   // между центрами поселений, инь
+export const MIN_CENTRES = 36;   // между центрами поселений, инь (автор, 30.12.2026; то же число в private.settle_check)
 export const MIN_RINGS = 2;      // наименьший домен: центр и два кольца клеток вокруг (19 клеток), все — свободная суша
 
 const ROW_H = Math.sqrt(3) / 2;
