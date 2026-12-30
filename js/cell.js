@@ -171,7 +171,7 @@ const builtTitle = (b, code = '') => `${code ? `${code} · ` : ''}${t(`eco.b.${b
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null, area = null, place = null) {
+function drawField(terrain, x, y, bank, photo = null, area = null) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
@@ -189,7 +189,7 @@ function drawField(terrain, x, y, bank, photo = null, area = null, place = null)
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
-      ${area ? fieldBuilt(area, FIELD_W, FIELD_H, esc(area.type === 'market' && !area.site ? t('bld.square') : builtTitle(area))) : ''}${place ? buildingArt(place.type, { building: place.site != null, title: esc(t(`eco.b.${place.type}`)), yard: false }) : ''}
+      ${area ? fieldBuilt(area, FIELD_W, FIELD_H, esc(area.type === 'market' && !area.site ? t('bld.square') : builtTitle(area))) : ''}${area ? buildingArt(area.type, { building: area.site, title: esc(t(`eco.b.${area.type}`)), yard: false }) : ''}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
     </g>
@@ -686,7 +686,7 @@ if (cell) {
     const square = world.settlements.some((s) => s.x === x && s.y === y), place = placeAt(world.hex.cat, world.hex.eco, x, y);
     const area = builtAt(x, y) ?? (place ? { type: place.type, site: place.site != null } : square ? { type: 'market', site: false } : null);
     const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !area ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
-    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, area, place);
+    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, area);
     drawPawns();
   };
   // постройки вокруг клетки (её и двух колец мини-карты): после стройки и сноса — заново
