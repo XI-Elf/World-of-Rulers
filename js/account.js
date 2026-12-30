@@ -217,6 +217,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     settlements: {
       /** { total, settlements } — все или только с центром не дальше r иней от клетки. */
       async map(near = null) { return rpc('settlements_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
+      /** Постройки на гексах для карты: [[x, y, type, стройка]] — все или не дальше r клеток (js/builtarea.js, …_places_map.sql). */
+      async places(near = null) { return (await rpc('places_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true })) ?? []; },
       /** { lord, count, limit, next_at } — что может лорд игрока. */
       async me() { return rpc('settlement_me', {}, { auth: true }); },
       /** Новое название своего поселения, если старое не подходит под правило имён; миграция 0007. */

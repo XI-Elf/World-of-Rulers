@@ -6,7 +6,8 @@ const poly = (pts, fill, extra = '') => `<path d="M${pts.map(([x, y]) => `${f(x)
 const line = (pts, stroke, w) => `<path d="M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const oval = (x, y, rx, ry, fill, extra = '') => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}" ${extra}/>`;
 const shade = (x, y, rx) => oval(x, y, rx, rx * 0.3, '#1d1710', 'fill-opacity=".45"');
-const yard = (rx, fill = '#7a6546') => oval(0, 0.35, rx, rx * 0.5, fill, 'fill-opacity=".75" filter="url(#tree-blur)"');
+let ground = true; // на поле клетки двора-овала нет: под постройкой — площадь во весь гекс (js/builtarea.js, автор, 30.12.2026)
+const yard = (rx, fill = '#7a6546') => (ground ? oval(0, 0.35, rx, rx * 0.5, fill, 'fill-opacity=".75" filter="url(#tree-blur)"') : '');
 
 /** Дом: (x, y) — середина низа фасада, w — ширина; правая стена и скат крыши уходят вглубь. */
 function house(x, y, w, { wall = '#d9c7a0', roof = '#8a5a36', door = true } = {}) {
@@ -52,9 +53,10 @@ const scaffold = () => [-1.5, -0.5, 0.5, 1.5].map((x) => line([[x, 0.95], [x, -1
 export const DRAWN = Object.keys(ART);
 /** Постройка на поле: type — код economy.building_types, building — ещё строится, title — подпись. Нет рисунка — пусто: рыночную площадь автор
     велел не рисовать (25.12.2026), на поле остаётся обычная мощёная площадь. */
-export function buildingArt(type, { building = false, title = '' } = {}) {
+export function buildingArt(type, { building = false, title = '', yard: withYard = true } = {}) {
   if (!ART[type]) return '';
-  return `<g class="building" data-building="${type}"><title>${title}</title>${building ? `<g opacity=".45">${ART[type]()}</g>${scaffold()}` : ART[type]()}</g>`;
+  ground = withYard;
+  try { return `<g class="building" data-building="${type}"><title>${title}</title>${building ? `<g opacity=".45">${ART[type]()}</g>${scaffold()}` : ART[type]()}</g>`; } finally { ground = true; }
 }
 /** Маленькая картинка для списка построек. */
 export const buildingIcon = (type) => (ART[type] ? `<svg class="bld-ico" viewBox="-2.2 -2 4.4 3.3" aria-hidden="true">${ART[type]()}</svg>` : '');
