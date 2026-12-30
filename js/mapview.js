@@ -5,7 +5,7 @@
 import { contour, pathOf as contourPath, boundsOf, lordHue, influenceOf, INFLUENCE_ON } from './settlements.js';
 import { hexCenter, hexAt, ROW_H } from './coords.js';
 import { loadTexture, ORE_TEXTURES, ORE_ALPHA, TILE_YIN } from './textures.js';
-import { treeAt, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, treeLayer } from './trees.js';
+import { treeAt, treeCode, treeSprites, groupUrl, GROUP_ASPECT, TREE_KEYS, STAGE_H, ATLAS_ROWS, treeLayer } from './trees.js';
 
 /** Мягкое пятно лесной подстилки (тень под кронами), рисуется растянутым на гекс. */
 let floorImg = null;
@@ -69,8 +69,8 @@ function buildForestCanvas(l) {
     for (let x = 0; x < l.w; x++) {
       const i = y * l.w + x, sp = l.sp[i];
       if (!sp) continue;
-      const rgb = FOREST_RGB[l.species[sp - 1]] || [80, 96, 50], cnt = (l.sc[i] & 3) + 1, st = (l.sc[i] >> 2) + 1;
-      const a = Math.min(1, (0.2 + 0.2 * cnt) * (st <= 2 ? 0.45 : st === 7 ? 0.6 : 1));
+      const rgb = FOREST_RGB[l.species[sp - 1]] || [80, 96, 50], t = treeCode('', l.sc[i]), cnt = t.count, st = t.stage;
+      const a = Math.min(1, (0.2 + 0.2 * cnt) * (st <= 2 ? 0.45 : t.dead ? 0.6 : 1)); // мёртвые без листвы — реже
       const v = 0.85 + 0.3 * (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296; // крапчатость крон
       const o = (row * W + (x >> 1)) * 4;
       acc[o] += rgb[0] * v * a; acc[o + 1] += rgb[1] * v * a; acc[o + 2] += rgb[2] * v * a; acc[o + 3] += a;
@@ -850,14 +850,14 @@ export class MapView {
     ctx.globalAlpha = k;
     for (const { X, Y, p } of list) {
       if (p.stage <= 2) continue; // у ростков и молодых тени не видно, остаются одни тёмные точки
-      const w = p.size * STAGE_H[p.stage - 1] * (0.6 + 0.22 * p.col), hgt = p.size * STAGE_H[p.stage - 1] * 0.32;
+      const w = p.size * STAGE_H[p.row - 1] * (0.6 + 0.22 * p.col), hgt = p.size * STAGE_H[p.row - 1] * 0.32;
       ctx.drawImage(shadow, X - w / 2 + w * 0.18, Y - hgt / 2 - hgt * 0.2, w, hgt);
     }
     for (const { X, Y, p, img } of list) {
-      const cw = img.naturalWidth / 4, ch = img.naturalHeight / 7, S = p.size, SW = S * GROUP_ASPECT;
+      const cw = img.naturalWidth / 4, ch = img.naturalHeight / ATLAS_ROWS, S = p.size, SW = S * GROUP_ASPECT;
       ctx.setTransform(base);
       ctx.translate(X, Y); ctx.scale(p.flip ? -1 : 1, -1);
-      ctx.drawImage(img, p.col * cw, (p.stage - 1) * ch, cw, ch, -SW / 2, -S * p.base, SW, S);
+      ctx.drawImage(img, p.col * cw, (p.row - 1) * ch, cw, ch, -SW / 2, -S * p.base, SW, S);
     }
     ctx.restore();
   }

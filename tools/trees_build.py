@@ -2,7 +2,9 @@
 #
 #   python3 tools/trees_build.py <папка с картинками автора>
 #
-# Входные файлы на породу: <порода>_map_trial.png (атлас: 4 столбца густоты × 7 строк стадий, прозрачный фон),
+# Входные файлы на породу: <порода>_map.png (живые: 4 столбца густоты × 6 строк стадий, прозрачный фон) и
+# <порода>_dead_map.png (мёртвые деревья тех же 6 стадий, 29.12.2026) — складываются в атлас 4×12; прежний атлас
+# <порода>_map_trial.png (4 × 7, мёртвое дерево одно — 7-я строка) тоже подходит (тогда _dead_map не нужен),
 # <порода>_stages_trial.png (7 стадий одного дерева слева направо, прозрачный фон),
 # <порода>_hex_stage_01.png … _07.png (лес каждого возраста для большого гекса клетки, 1536×1024: шестиугольник
 # с плоским верхом на всю высоту, вокруг прозрачно — см. tools/hexart.py).
@@ -79,8 +81,14 @@ def main(src):
         p = find(src, key, 'map')
         if p:
             im = clean(Image.open(p))
+            dead = find(src, key, 'dead_map')
+            if dead:  # живые и мёртвые (по 4×6) — в один атлас 4×12: мёртвые под живыми
+                d = clean(Image.open(dead)).resize(im.size, Image.LANCZOS)
+                both = Image.new('RGBA', (im.width, im.height * 2), (0, 0, 0, 0))
+                both.paste(im, (0, 0)); both.paste(d, (0, im.height))
+                im = both
             W, H = im.size
-            print(key, 'atlas', W, H, 'cell', W / 4, H / 7)
+            print(key, 'atlas', W, H, 'rows', round(H / (W / 4)))
             im.save(os.path.join(tex, f'{key}.webp'), 'WEBP', quality=86, method=6)
         p = find(src, key, 'stages')
         if p:

@@ -15,7 +15,7 @@
 // Раньше издали был отдельный слой-пятно, а группы рисовал 2D-холст: тысячи drawImage за раз останавливали
 // страницу на полсекунды и дольше.
 import { ROW_H } from '../coords.js';
-import { TREE_KEYS, STAGE_H, GROUP_ASPECT, GROUP_SIZE, GROUP_GROW, GROUP_BASE, SPOT_MARGIN, FOOT_MAX, SPOT_SEED, groupFoot, rnd } from '../trees.js';
+import { TREE_KEYS, STAGE_H, GROWTH, GROUP_ASPECT, GROUP_SIZE, GROUP_GROW, GROUP_BASE, SPOT_MARGIN, FOOT_MAX, SPOT_SEED, groupFoot, rnd } from '../trees.js';
 import { COLS, ROWS } from './pixels.js';
 import { buildPrograms } from './glterrain.js';
 
@@ -28,15 +28,18 @@ const SHOT_MARGIN = 0.2;             // запас снимка леса с ка
 const CHUNK = { moving: 40000, still: 120000 }; // прямоугольников за кадр при рисовании снимков
 const BAND = 64;                     // рядов клеток в части снимка крон
 
-/** Деревья карты списком по рядам: x (13 бит), y (12), порода (2), стадия − 1 (3), число − 1 (2). */
+/**
+ * Деревья карты списком по рядам, по два числа на клетку: место — x (13 бит), y (12); вид — порода (8 бит),
+ * строка атласа − 1 (4: живые стадии и мёртвые, js/trees.js), число деревьев − 1 (2).
+ */
 export class TreeIndex {
   constructor(layer, store) {
     const { w, h, sp, sc } = layer, cells = store.cells;
     const known = layer.species.map((k) => TREE_KEYS.indexOf(k));
-    if (w > 8192 || h > 4096 || TREE_KEYS.length > 4) throw new Error('TreeIndex: не хватает битов');
+    if (w > 8192 || h > 4096 || TREE_KEYS.length > 255) throw new Error('TreeIndex: не хватает битов');
     let most = 0;
     for (let i = 0; i < sp.length; i++) if (sp[i]) most++;
-    const list = new Uint32Array(most);
+    const list = new Uint32Array(2 * most);
     this.h = h; this.start = new Uint32Array(h + 1);
     let n = 0;
     for (let y = 0; y < h; y++) {
@@ -45,28 +48,28 @@ export class TreeIndex {
         if (!s) continue;
         const c = cells[i], k = known[s - 1];
         // 0 в поле типа — нет суши; любой из старших битов — вода, побережье или берег
-        if (k >= 0 && (c & 15) && !(c >> 4)) list[n++] = x | (y << 13) | (k << 25) | ((sc[i] & 31) << 27);
+        if (k >= 0 && (c & 15) && !(c >> 4)) { list[2 * n] = x | (y << 13); list[2 * n + 1] = k | (((sc[i] >> 2) & 15) << 8) | ((sc[i] & 3) << 12); n++; }
       }
       this.start[y + 1] = n;
     }
-    this.list = list.subarray(0, n);
+    this.list = list.subarray(0, 2 * n);
   }
 
-  /** Деревья прямоугольника клеток с севера на юг (внутри ряда — по сдвигу), чтобы южные заслоняли северные. */
+  /** Деревья прямоугольника клеток с севера на юг (внутри ряда — по сдвигу), чтобы южные заслоняли северные: пары чисел, как в list. */
   gather(x0, y0, x1, y1) {
     y0 = Math.max(0, y0); y1 = Math.min(this.h - 1, y1);
     const { list, start } = this;
-    const from = (y, x) => { let a = start[y], b = start[y + 1]; while (a < b) { const m = (a + b) >> 1; if ((list[m] & 8191) < x) a = m + 1; else b = m; } return a; };
+    const from = (y, x) => { let a = start[y], b = start[y + 1]; while (a < b) { const m = (a + b) >> 1; if ((list[2 * m] & 8191) < x) a = m + 1; else b = m; } return a; };
     const spans = [];
     let n = 0;
     for (let y = y1; y >= y0; y--) { const a = from(y, x0), b = from(y, x1 + 1); if (b > a) { spans.push(y, a, b); n += b - a; } }
-    const out = new Uint32Array(n);
+    const out = new Uint32Array(2 * n);
     let o = 0;
     for (let k = 0; k < spans.length; k += 3) {
       const y = spans[k], a = spans[k + 1], b = spans[k + 2], pos = new Uint32Array(BUCKETS + 1), bk = new Uint8Array(b - a);
-      for (let i = a; i < b; i++) { const q = BUCKETS - 1 - Math.floor(rnd(list[i] & 8191, y, SPOT_SEED[1]) * BUCKETS); bk[i - a] = q; pos[q + 1]++; }
+      for (let i = a; i < b; i++) { const q = BUCKETS - 1 - Math.floor(rnd(list[2 * i] & 8191, y, SPOT_SEED[1]) * BUCKETS); bk[i - a] = q; pos[q + 1]++; }
       for (let q = 0; q < BUCKETS; q++) pos[q + 1] += pos[q];
-      for (let i = a; i < b; i++) out[o + pos[bk[i - a]]++] = list[i];
+      for (let i = a; i < b; i++) { const j = 2 * (o + pos[bk[i - a]]++); out[j] = list[2 * i]; out[j + 1] = list[2 * i + 1]; }
       o += b - a;
     }
     return out;
@@ -74,25 +77,25 @@ export class TreeIndex {
 }
 
 const f = (v) => v.toFixed(6);
-// разброс стволов групп (js/trees.js groupFoot) для шейдера: порода × стадия × столбец, пара (w, d)
-const FOOT = TREE_KEYS.flatMap((k) => Array.from({ length: 28 }, (_, i) => groupFoot(k, (i >> 2) + 1, i & 3)).flat());
+// разброс стволов групп (js/trees.js groupFoot) для шейдера: порода × строка атласа × столбец, пара (w, d)
+const FOOT = TREE_KEYS.flatMap((k) => Array.from({ length: ROWS * COLS }, (_, i) => groupFoot(k, (i >> 2) + 1, i & 3)).flat());
 const VS = `#version 300 es
 precision highp float; precision highp int;
-layout(location = 0) in uint aTree;
+layout(location = 0) in uvec2 aTree; // место и вид группы (TreeIndex)
 uniform ivec2 uOrigin;  // опорный гекс (чётный ряд)
 uniform vec2 uCam;      // камера от центра опорного гекса, инь
 uniform vec2 uScale;    // инь → координаты отсечения
 uniform int uPass;      // 0 подстилка, 1 тень, 2 деревья
 out vec2 vUv; flat out float vLayer; flat out float vAlpha;
-const float H[7] = float[7](${STAGE_H.map(f).join(', ')});
+const float H[${ROWS}] = float[${ROWS}](${STAGE_H.map(f).join(', ')});
 const float FOOT[${FOOT.length}] = float[${FOOT.length}](${FOOT.map(f).join(', ')});
 float rnd(int x, int y, int s) { // то же, что rnd в js/trees.js
   uint h = (uint(x) * 0x27d4eb2du) ^ (uint(y) * 0x165667b1u) ^ (uint(s) * 0x9e3779b1u);
   h = (h ^ (h >> 15)) * 0x2c1b3c6du; h = (h ^ (h >> 12)) * 0x297a2d39u;
   return float(h ^ (h >> 15)) / 4294967296.0;
 }
-vec2 spot(int x, int y, int sp, int stage, int col, float S) { // то же, что treeSpot в js/trees.js
-  int i = ((sp * 7 + stage) * 4 + col) * 2;
+vec2 spot(int x, int y, int sp, int row, int col, float S) { // то же, что treeSpot в js/trees.js
+  int i = ((sp * ${ROWS} + row) * ${COLS} + col) * 2;
   float a = ${f(0.5 - SPOT_MARGIN)}, R = a * ${f(2 / Math.sqrt(3))};
   float w = min(FOOT[i] * S, ${f(FOOT_MAX[0])}), d = min(FOOT[i + 1] * S, ${f(FOOT_MAX[1])});
   float A = a - w, h = (R - d) * 0.5, L = A / ${f(Math.sqrt(3))};
@@ -102,23 +105,24 @@ vec2 spot(int x, int y, int sp, int stage, int col, float S) { // то же, ч�
   return vec2((2.0 * rnd(x, y, ${SPOT_SEED[0]}) - 1.0) * g, -d * 0.5 + (s < 0.5 ? -t : t));
 }
 void main() {
-  int x = int(aTree & 8191u), y = int((aTree >> 13) & 4095u);
-  int sp = int((aTree >> 25) & 3u), stage = int(aTree >> 29), col = int((aTree >> 27) & 3u);
+  int x = int(aTree.x & 8191u), y = int((aTree.x >> 13) & 4095u);
+  int sp = int(aTree.y & 255u), row = int((aTree.y >> 8) & 15u), col = int((aTree.y >> 12) & 3u);
+  int stage = row % ${GROWTH}; // стадия роста − 1: мёртвое дерево того же размера, что живое
   vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)); // 0…1, y вверх
   vec2 c = vec2(float(x - uOrigin.x) + 0.5 * float(y & 1), float(y - uOrigin.y) * ${f(ROW_H)});
   vec2 p; vUv = q * 2.0 - 1.0; vLayer = 0.0; vAlpha = 1.0;
   if (uPass == 0) { p = c + vUv * 0.85; vAlpha = 0.12 + 0.07 * float(col + 1); }
   else {
     float S = ${f(GROUP_SIZE)} * (1.0 + ${f(GROUP_GROW)} * rnd(x, y, 12));
-    c += spot(x, y, sp, stage, col, S);
+    c += spot(x, y, sp, row, col, S);
     if (uPass == 1) {
-      float w = S * H[stage] * (0.6 + 0.22 * float(col)), hg = S * H[stage] * 0.32;
+      float w = S * H[row] * (0.6 + 0.22 * float(col)), hg = S * H[row] * 0.32;
       p = c + vec2(w * 0.18, -hg * 0.2) + vUv * 0.5 * vec2(w, hg);
       if (stage < 2) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; } // у ростков и молодых тени не видно
     } else {
       p = c + vec2((q.x - 0.5) * S * ${f(GROUP_ASPECT)}, (q.y - ${f(1 - GROUP_BASE)}) * S);
       vUv = vec2(rnd(x, y, 13) < 0.5 ? 1.0 - q.x : q.x, 1.0 - q.y);
-      vLayer = float(sp * ${COLS * ROWS} + stage * ${COLS} + col);
+      vLayer = float(sp * ${COLS * ROWS} + row * ${COLS} + col);
     }
   }
   gl_Position = vec4((p - uCam) * uScale, 0.0, 1.0);
@@ -234,7 +238,7 @@ export class GLTrees {
   /** Проход pass (0 подстилка, 1 тени, 2 деревья) для групп from … from + n. */
   #pass(pass, from, n) {
     const gl = this.gl;
-    gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, from * 4);
+    gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 8, from * 8);
     gl.uniform1i(this.prog.u.uPass, pass);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
@@ -267,7 +271,7 @@ export class GLTrees {
     if (list.length) {
       this.#begin(this.stock, W / 2, H / 2, 2 / W, 2 / H);
       gl.bufferData(gl.ARRAY_BUFFER, list, gl.STREAM_DRAW);
-      for (let k = 0; k < 3; k++) this.#pass(k, 0, list.length);
+      for (let k = 0; k < 3; k++) this.#pass(k, 0, list.length / 2);
     }
     j.y -= BAND;
     if (j.y < 0) {
@@ -275,7 +279,7 @@ export class GLTrees {
       if (this.map) gl.deleteTexture(this.map);
       this.map = j.tex; this.mapJob = null;
     }
-    return list.length * 3 + 1;
+    return (list.length / 2) * 3 + 1;
   }
 
   /** Начать снимок леса для вида cam: тот же масштаб, запас по краям — целое число пикселей. */
@@ -286,7 +290,7 @@ export class GLTrees {
     const spare = this.spare && this.spare.w === w && this.spare.h === h ? this.spare.tex : null;
     if (this.spare && !spare) gl.deleteTexture(this.spare.tex);
     this.spare = null;
-    this.job = { tex: spare || texture(gl, 9, w, h, false), w, h, cam: { ...cam }, hw, hh, dpr, n: list.length, at: 0 };
+    this.job = { tex: spare || texture(gl, 9, w, h, false), w, h, cam: { ...cam }, hw, hh, dpr, n: list.length / 2, at: 0 };
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.stock); gl.bufferData(gl.ARRAY_BUFFER, list, gl.STREAM_DRAW);
   }
   #dropJob() { if (this.job) { this.spare = this.job; this.job = null; } }
@@ -365,7 +369,7 @@ export class GLTrees {
         const mx = (x1 - x0) * MARGIN, my = (y1 - y0) * MARGIN;
         const q = this.region = { x0: x0 - mx, x1: x1 + mx, y0: y0 - my, y1: y1 + my };
         const list = this.index.gather(Math.floor(q.x0) - 1, Math.floor(q.y0 / ROW_H), Math.ceil(q.x1), Math.ceil(q.y1 / ROW_H));
-        q.n = list.length;
+        q.n = list.length / 2;
         gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.live); gl.bufferData(gl.ARRAY_BUFFER, list, gl.DYNAMIC_DRAW);
       }
       if (this.region.n) { this.#begin(this.live, cam.x, cam.y, sx, sy); for (let k = 0; k < 3; k++) this.#pass(k, 0, this.region.n); }

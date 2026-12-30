@@ -22,7 +22,7 @@ import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
 import { navigate } from './router.js';
 import { mountEncPopup } from './encpopup.js';
-import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, STAGES, tr as trl, groupUrl, GROUP_ASPECT, fieldTreeUrl } from './trees.js';
+import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, stageLabel, tr as trl, groupUrl, GROUP_ASPECT, ATLAS_ROWS, fieldTreeUrl } from './trees.js';
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
 import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, sideOf, layoutOnField, PAWN_SLOTS } from './pawns.js';
@@ -141,9 +141,9 @@ function drawMini(world, x, y, w) {
   for (const tr of trees) for (const p of treeSprites(tr.x, tr.y, tr)) sprites.push({ X: tr.cx + p.dx, Y: tr.cy - p.dy, p, sp: tr.species });
   sprites.sort((a, b) => a.Y - b.Y);
   const floorSvg = trees.map((tr) => `<circle cx="${tr.cx.toFixed(3)}" cy="${tr.cy.toFixed(3)}" r="0.85" fill="url(#tree-floor)" fill-opacity="${(0.12 + 0.07 * tr.count).toFixed(2)}" pointer-events="none"/>`).join('');
-  const shadowSvg = sprites.filter(({ p }) => p.stage > 2).map(({ X, Y, p }) => { const h = p.size * STAGE_H[p.stage - 1], w = h * (0.6 + 0.22 * p.col); return `<ellipse cx="${(X + w * 0.18).toFixed(3)}" cy="${(Y + h * 0.064).toFixed(3)}" rx="${(w / 2).toFixed(3)}" ry="${(h * 0.16).toFixed(3)}" fill="url(#tree-shadow)" pointer-events="none"/>`; }).join('');
+  const shadowSvg = sprites.filter(({ p }) => p.stage > 2).map(({ X, Y, p }) => { const h = p.size * STAGE_H[p.row - 1], w = h * (0.6 + 0.22 * p.col); return `<ellipse cx="${(X + w * 0.18).toFixed(3)}" cy="${(Y + h * 0.064).toFixed(3)}" rx="${(w / 2).toFixed(3)}" ry="${(h * 0.16).toFixed(3)}" fill="url(#tree-shadow)" pointer-events="none"/>`; }).join('');
   const treeSvg = floorSvg + shadowSvg + sprites.map(({ X, Y, p, sp }) => {
-    const S = p.size, SW = S * GROUP_ASPECT, svg = `<svg x="${(X - SW / 2).toFixed(3)}" y="${(Y - S * p.base).toFixed(3)}" width="${SW.toFixed(3)}" height="${S.toFixed(3)}" viewBox="${p.col} ${p.stage - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${groupUrl(sp)}" width="4" height="7" preserveAspectRatio="none"/></svg>`;
+    const S = p.size, SW = S * GROUP_ASPECT, svg = `<svg x="${(X - SW / 2).toFixed(3)}" y="${(Y - S * p.base).toFixed(3)}" width="${SW.toFixed(3)}" height="${S.toFixed(3)}" viewBox="${p.col} ${p.row - 1} 1 1" preserveAspectRatio="none" pointer-events="none" overflow="hidden"><image href="${groupUrl(sp)}" width="4" height="${ATLAS_ROWS}" preserveAspectRatio="none"/></svg>`;
     return p.flip ? `<g transform="matrix(-1 0 0 1 ${(2 * X).toFixed(3)} 0)">${svg}</g>` : svg;
   }).join('');
   const floorDef = trees.length ? '<radialGradient id="tree-floor"><stop offset="0" stop-color="#26341a"/><stop offset="0.55" stop-color="#26341a" stop-opacity="0.6"/><stop offset="1" stop-color="#26341a" stop-opacity="0"/></radialGradient><radialGradient id="tree-shadow"><stop offset="0" stop-color="#1e200c" stop-opacity="0.36"/><stop offset="0.6" stop-color="#1e200c" stop-opacity="0.18"/><stop offset="1" stop-color="#1e200c" stop-opacity="0"/></radialGradient>' : '';
@@ -311,7 +311,7 @@ function info(world, x, y, terrain, a, w) {
       // как в правом меню Lands of Lords (образец автора, 23.12.2026): без фото, коротко и «[…]» — статья в энциклопедии
       const sp = TREES[a.tree.species], n = a.tree.count, url = encUrl(a.tree.species, 'trees');
       parts.push(`<section class="trees">
-        <h2>${trl(sp.name)} <small>(${trl(STAGES[a.tree.stage - 1]).toLowerCase()}, ${n} ${plural(n, 'pl.tree')})</small></h2>
+        <h2>${trl(sp.name)} <small>(${stageLabel(a.tree).toLowerCase()}, ${n} ${plural(n, 'pl.tree')})</small></h2>
         <p class="desc">${firstSentence(trl(sp.text))}${url ? ` <a class="more" href="${url}">[…]</a>` : ''}</p>
         <div class="box"><span class="ico">🌡</span>${t('trees.climate', { a: sp.tmin, b: '+' + sp.tmax })}</div>
       </section>`);
@@ -692,7 +692,7 @@ if (cell) {
   // а в центре поселения стоит площадь, под ней остаётся фото почвы
   const field = () => {
     const square = world.settlements.some((s) => s.x === x && s.y === y);
-    const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !square ? fieldTreeUrl(a.tree.species, a.tree.stage) : null;
+    const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !square ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
     drawField(looksAs(terrain, a), x, y, a && a.surface, photo, square, placeAt(world.hex.cat, world.hex.eco, x, y));
     drawPawns();
   };
