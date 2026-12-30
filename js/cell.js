@@ -30,7 +30,7 @@ import { routeTo, landCode, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
-import { buildPanel, placeSection } from './cellbuild.js';
+import { buildPanel, placeSection, tickSites } from './cellbuild.js';
 import { buildingArt } from './buildingart.js';
 import { builtAt, treesGone, mergeBuilt, miniBuilt, fieldBuilt } from './builtarea.js';
 import { nm } from './translit.js';
@@ -437,6 +437,7 @@ if (cell) {
     setActTab(ACT_TABS[(to + n) % n], true);
   });
   // всё, кроме «Различных действий»: на гексе, где стоит выбранный, — что здесь можно: основать поселение, а в своём домене — строить
+  let hexRead = 0; // когда в последний раз спросили о закончившейся стройке
   let razeAsk = false; // «Снести» нажато один раз
   function tabPanel(p, at, standsHere) {
     const name = esc(nm(p.name)), dom = ownerOf(world.settlements, x, y);
@@ -509,6 +510,7 @@ if (cell) {
       if (at?.walking) b.querySelector('.unit-where').textContent = t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) });
     }
     if (pawnsState().mine.some((p) => p.walk)) drawPawnDots(world, x, y);
+    if (!busy && Date.now() - hexRead > 5000 && tickSites(document.querySelector('.act-panel'))) { hexRead = Date.now(); readHex().then(readBuilt).then(renderActs); } // стройка закончилась
   }, 250);
   signal?.addEventListener('abort', () => clearInterval(ticking), { once: true });
   const lordHere = () => { const l = myLord(); return !!l && !l.walk && l.x === x && l.y === y; };

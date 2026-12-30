@@ -59,28 +59,48 @@ export function freeLand(cat, eco, land) {
   return (eco.land[land] || 0) - used;
 }
 
-/** Почему нельзя построить: null, 'no_land', 'no_goods' или 'many_sites'. Решает всё равно сервер. */
+/** Сколько чего нужно на постройку, тысячные: сумма по видам работ { timber: 12000, nails: 25000 }. */
+export function needs(b) {
+  const out = {};
+  for (const j of b.jobs ?? []) for (const [r, q] of Object.entries(j.need ?? {})) out[r] = (out[r] || 0) + q;
+  return out;
+}
+/** Чего не хватает на постройку, целыми единицами: [[код, единиц]]. Так же считает действие supply на сервере. */
+export const missing = (eco, b) => Object.entries(needs(b)).map(([r, q]) => [r, Math.ceil((q - (eco.stocks?.[r] || 0)) / 1000)]).filter(([, n]) => n > 0);
+/** Цена недостающего у странствующего купца, микромонеты. */
+export const supplyCost = (cat, eco, b) => missing(eco, b).reduce((sum, [r, n]) => sum + Math.floor((n * cat.resources.find((v) => v.code === r).price * cat.supply_bp) / 1e4), 0);
+
+/** Почему нельзя построить: null, 'busy', 'no_land' или 'no_goods'. Решает всё равно сервер. */
 export function buildBlock(cat, eco, b) {
-  if (eco.sites.length >= 10) return 'many_sites';
+  if (eco.sites.some((s) => s.lord != null)) return 'busy';
   if (b.land && freeLand(cat, eco, b.land) < b.cells) return 'no_land';
-  if ((eco.stocks.timber || 0) < b.timber || (eco.stocks.stone || 0) < b.stone) return 'no_goods';
+  if (missing(eco, b).length) return 'no_goods';
   return null;
 }
 
+/** Когда закончатся стройки, по часам этого устройства: сервер присылает, сколько секунд осталось (left). */
+export function stamp(eco, now = Date.now()) {
+  for (const s of eco?.sites ?? []) s.ends = now + s.left * 1000;
+  return eco;
+}
+/** Доля готового у стройки, 0–1. */
+export const siteDone = (s, now = Date.now()) => (s?.ends ? Math.min(1, Math.max(0, 1 - (s.ends - now) / (new Date(s.ends_at) - new Date(s.starts_at)))) : null);
+
 /** То же для гекса, ответ economy_hex: null — гекс ничей. */
 export async function loadHex(api, x, y) {
-  const eco = await api.hex(x, y);
+  const eco = stamp(await api.hex(x, y));
   if (!eco || (eco.open && eco.ground !== false)) return eco;
   await api.open(eco.id);
-  return api.hex(x, y);
+  return stamp(await api.hex(x, y));
 }
 
-/** Что стоит на гексе: { type, site, done } или null. site — номер стройки, done — её доля 0–1 (известна только лорду поселения). */
+/** Что стоит на гексе: { type, site, was, ends, done } или null. site — номер стройки, type — что строится, was — что здесь было
+ * и пока служит; ends и done (доля 0–1) известны только лорду поселения. */
 export function placeAt(cat, eco, x, y) {
   const p = eco?.places?.find((q) => q[0] === x && q[1] === y);
   if (!p) return null;
-  const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]), type = typeOf(cat, p[2]);
-  return { type: p[2], site: p[3], done: site && type ? site.done / type.labour : null };
+  const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]);
+  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, ends: site?.ends ?? null, done: siteDone(site) };
 }
 
 /** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */
@@ -110,18 +130,18 @@ export function merchantPays(cat, eco, code, units) {
  * Команда серверу. Если связь оборвалась, та же команда с тем же номером уходит ещё раз: сервер выполнит её один раз.
  */
 export async function command(api, id, action, args = {}, key = crypto.randomUUID()) {
-  try { return await api.act(id, action, args, key); } catch (e) {
+  try { return stamp(await api.act(id, action, args, key)); } catch (e) {
     if (e.code !== 'offline') throw e;
-    return api.act(id, action, args, key);
+    return stamp(await api.act(id, action, args, key));
   }
 }
 
 /** Хозяйство поселения; ещё не открытое или без гексов — открывает (земля домена считается на сервере один раз). */
 export async function loadEconomy(api, id) {
-  const eco = await api.get(id);
+  const eco = stamp(await api.get(id));
   if (eco.open && eco.ground !== false) return eco;
   await api.open(id);
-  return api.get(id);
+  return stamp(await api.get(id));
 }
 
 /** Текст ошибки хозяйства или null, если код не из хозяйства. */

@@ -3,17 +3,19 @@
 begin;
 -- The engine is checked on the types removed from the game on 30.12.2026 (migration only_squares): test fixtures, not the game.
 insert into economy.building_types(code, sort, land, cells, workers, housing, in1, in1_qty, in2, in2_qty, out, out_qty, timber, stone, labour, upkeep) values
-  ('fishery',     2, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
-  ('hunter',      3, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),
-  ('pasture',     4, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,   4000, 30000),
-  ('field',       5, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,   6000, 30000),
-  ('mill',        6, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000,  20000, 30000),
-  ('bakery',      7, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  16000, 30000),
-  ('woodcutter',  8, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,   4000, 30000),
-  ('quarry',      9, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,   8000, 30000),
-  ('mine',       10, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  12000, 30000),
-  ('forge',      11, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
-  ('house',      12, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
+  ('fishery',     13, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
+  ('hunter',      14, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),
+  ('pasture',     15, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,   4000, 30000),
+  ('field',       16, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,   6000, 30000),
+  ('mill',        17, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000,  20000, 30000),
+  ('bakery',      18, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  16000, 30000),
+  ('woodcutter',  19, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,   4000, 30000),
+  ('quarry',      20, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,   8000, 30000),
+  ('mine',       21, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  12000, 30000),
+  ('forge',      22, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
+  ('house',      23, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
+-- their materials and hours: four builders of the old rules worked `labour` / 4000 days
+update economy.building_types set labour = labour * 60 / 4000, jobs = jsonb_build_array(jsonb_build_object('job', 'carpentry', 'n', 1, 'need', jsonb_build_object('timber', timber, 'stone', stone))) where sort > 12;
 do $$ begin assert economy.day_at(date_trunc('day', now(), 'UTC') + interval '47 hours') - economy.day_at(now()) = 1, 'a game day is a day'; end $$;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000041', 'e1@test'), ('00000000-0000-0000-0000-000000000042', 'e2@test');
 insert into public.characters(user_id, name, house, sex, look) values
@@ -23,6 +25,27 @@ insert into public.settlements(character_id, founder_id, name, x, y, land, runs)
     join public.characters c on c.name = v.lord order by v.x;
 select economy.set_pace(24); -- the checks below play an hour a day
 create function pg_temp.id(p text) returns bigint language sql as $$ select id from public.settlements where name = p $$;
+-- the buildings the game gave a new settlement before 26.12.2026 (0015): the checks below were written for them
+create function pg_temp.start(p text) returns void language plpgsql as $$
+declare b economy.building_types; t economy.towns; v_feed bigint := 0; v_n int; v_hands int; v_fields int := 0;
+begin
+  select * into t from economy.towns where settlement_id = pg_temp.id(p);
+  v_hands := t.persons * 45 / 100000 - 6;
+  for b in select * from economy.building_types bt where bt.code in ('field', 'fishery', 'hunter', 'pasture') order by array_position(array['field', 'fishery', 'hunter', 'pasture'], bt.code) loop
+    v_n := least((t.land->>b.land)::bigint / b.cells, ceil(greatest(0, t.persons * 11 / 10 - v_feed)::numeric / b.out_qty), v_hands / b.workers);
+    if b.code = 'field' then
+      if v_n < 2 then continue; end if;
+      v_fields := v_n;
+    end if;
+    if v_n > 0 then
+      insert into economy.works(settlement_id, type, count, crew) values (t.settlement_id, b.code, v_n, v_n * b.workers);
+      v_feed := v_feed + v_n * b.out_qty; v_hands := v_hands - v_n * b.workers;
+    end if;
+  end loop;
+  if v_fields > 0 then insert into economy.works(settlement_id, type, count, crew) values (t.settlement_id, 'mill', 1, 2), (t.settlement_id, 'bakery', 1, 4); end if;
+  insert into economy.works(settlement_id, type, count) values (t.settlement_id, 'house', ceil(t.persons * 1.2 / 40000)::int);
+  update economy.stocks set qty = t.persons * 10 where settlement_id = t.settlement_id and resource = 1 and v_fields > 0;
+end $$;
 create function pg_temp.login(p int) returns void language sql as $$ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000004' || p, true) $$;
 -- so many game days go by: everything written with a time moves into the past
 create function pg_temp.pass(p_days numeric) returns void language plpgsql as $$
@@ -33,6 +56,7 @@ begin
   update economy.orders set expires_at = expires_at - d;
   update economy.shipments set arrives_at = arrives_at - d;
   update economy.trades set at = at - d;
+  update economy.sites set starts_at = starts_at - d, ends_at = ends_at - d;
 end $$;
 create function pg_temp.act(p text, p_action text, p_args jsonb, p_command uuid default gen_random_uuid()) returns jsonb language plpgsql as $$
 declare g economy.plots;
@@ -40,6 +64,7 @@ begin
   delete from private.rate_limits;
   if p_action = 'build' and p_args ? 'type' and exists (select 1 from economy.building_types where code = p_args->>'type') then -- the lord goes to the nearest hex that suits
     select (economy.spot(pg_temp.id(p), b)).* into g from economy.building_types b where b.code = p_args->>'type';
+    update economy.sites set lord_id = null; -- one lord works on several buildings here
     insert into public.pawns(character_id, x, y) select character_id, g.x, g.y from public.settlements where id = pg_temp.id(p)
       on conflict (character_id) do update set x = excluded.x, y = excluded.y;
     p_args := p_args || jsonb_build_object('x', g.x, 'y', g.y);
@@ -59,7 +84,7 @@ create function pg_temp.sync(p text) returns void language sql as $$ select econ
 create function pg_temp.print(p text) returns text language sql as $$
   select (to_jsonb(t) - 'settlement_id' - 'opened_at')::text || (select jsonb_object_agg(resource, qty)::text from economy.stocks where settlement_id = t.settlement_id)
     || (select jsonb_agg(jsonb_build_array(type, count, crew) order by type)::text from economy.works where settlement_id = t.settlement_id)
-    || coalesce((select jsonb_agg(jsonb_build_array(type, done) order by id)::text from economy.sites where settlement_id = t.settlement_id), '')
+    || coalesce((select jsonb_agg(jsonb_build_array(type, was) order by id)::text from economy.sites where settlement_id = t.settlement_id), '')
     || (select jsonb_agg(jsonb_build_array(month, reason, delta) order by month, reason)::text from economy.books where settlement_id = t.settlement_id)
     from economy.towns t where t.settlement_id = pg_temp.id(p) $$;
 create function pg_temp.sound(p_when text) returns void language plpgsql as $$
@@ -80,6 +105,7 @@ begin
   perform public.economy_open(pg_temp.id('Second'), farm); perform public.economy_open(pg_temp.id('Twin'), farm); perform public.economy_open(pg_temp.id('Twinb'), farm);
   perform public.economy_open(pg_temp.id('Rock'), '{"arable":0,"forest":67,"rough":183,"water":201,"stone":0,"iron":0}');
   perform public.economy_open(pg_temp.id('Twin'), wood);
+  for s1 in select name from public.settlements loop perform pg_temp.start(s1); end loop;
   perform pg_temp.ground('Grainstead'); perform pg_temp.ground('Twin'); perform pg_temp.ground('Twinb');
   assert pg_temp.cash('Twin') = 1500 and (select land from economy.towns where settlement_id = pg_temp.id('Twin')) = farm, 'opened once';
   perform pg_temp.sound('opening');
@@ -98,7 +124,6 @@ begin
 
   -- one day of the guide's mill: 2 workers turn 100 wheat into 80 flour; too few workers, proportionally less
   delete from economy.works where settlement_id = pg_temp.id('Second') and type not in ('mill', 'house');
-  update economy.towns set builders = 0 where settlement_id = pg_temp.id('Second');
   update economy.stocks set qty = case resource when 1 then 1000000 else 0 end where settlement_id = pg_temp.id('Second');
   update economy.resources set spoil = 0;
   perform pg_temp.pass(1); perform pg_temp.sync('Second');

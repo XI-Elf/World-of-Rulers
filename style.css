@@ -431,6 +431,10 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .bld-list b, .act-panel > p > b { color:#f3eee2; }
 .bld-list p { margin:2px 0 0; color:#cfc8b8; font-size:13px; }
 .bld-list p.dim { color:#a59e8f; }
+.bld-jobs { list-style:none; margin:6px 0 0; padding:0; font-size:13px; color:#cfc8b8; }
+.bld-list .bld-jobs { display:block; } .bld-jobs li, .bld-list .bld-jobs li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 10px; padding:2px 0; border:0; background:none; }
+.bld-jobs span { color:#f3eee2; }
+.act-panel h3.act-h { margin:12px 0 0; font-size:15px; }
 .bld-ico { flex:none; width:64px; height:48px; }
 .act-panel .btn:disabled { opacity:.5; cursor:default; }
 .act-panel a { color:#e0c98a; }
