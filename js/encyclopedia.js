@@ -5,7 +5,8 @@
 import { ALMANAC, SECTIONS } from './encsections.js';
 import { TREE, parsePath, firstSentence } from './enctree.js';
 import { esc } from './common.js';
-import { t, initPage, onLangChange } from './i18n.js';
+import { t, initPage, onLangChange, DICT, getLang } from './i18n.js';
+import { dataItems, article, extraFor, loadMeta } from './encdata.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -28,21 +29,42 @@ function sectionPage(sec) {
   const node = TREE[sec];
   if (!node) return `<p class="enc-empty">${t('enc.empty')}</p>`;
   const shots = node.subs.map((s) => s.items.find((i) => i.thumb)).filter(Boolean).slice(0, 3); // по одной из подразделов
+  const intro = DICT[getLang()][node.intro] ?? DICT.en[node.intro];
   return `${shots.length ? `<div class="enc-strip">${shots.map((i) => pic(i)).join('')}</div>` : ''}
-    <p class="enc-intro">${t(node.intro)}</p>
+    ${intro ? `<p class="enc-intro">${intro}</p>` : ''}
     ${node.subs.map((s) => link(`/encyclopedia/${sec}/${s.key}`, 'enc-btn', t(`enc.sub.${s.key}`))).join('')}`;
 }
 
-const subPage = (sec, sub) => `<div class="enc-list">${sub.items.map((i) => link(`/encyclopedia/${sec}/${sub.key}/${i.key}`, 'enc-row',
-  `${pic(i)}<span class="enc-row-t"><b>${t(i.title)}</b><span>${firstSentence(t(i.text), t(i.title))}</span></span>`)).join('')}</div>`;
+// строки списка: написанные статьи (ключи словаря) и статьи справочника (готовый текст, js/encdata.js)
+const row = (sec, sub, i) => link(`/encyclopedia/${sec}/${sub.key}/${i.key}`, 'enc-row', i.data
+  ? `${pic(i)}<span class="enc-row-t"><b>${esc(i.title)}</b><span>${esc(i.short || '')}</span></span>`
+  : `${pic(i)}<span class="enc-row-t"><b>${t(i.title)}</b><span>${firstSentence(t(i.text), t(i.title))}</span></span>`);
+const subPage = (sec, sub, extra) => {
+  const all = [...sub.items, ...extra];
+  return all.length ? `<div class="enc-list">${all.map((i) => row(sec, sub, i)).join('')}</div>` : `<p class="enc-empty">${t('enc.empty')}</p>`;
+};
 
-const itemPage = (item) => `${pic(item, true)}<p class="enc-text">${t(item.text)}</p>`;
+const refBlock = (h) => (h ? `<div class="enc-text e50"><h2 class="e50-h2">${t('enc.ref')}</h2>${h}</div>` : '');
+const itemPage = (item, extra) => `${pic(item, true)}<p class="enc-text">${t(item.text)}</p>${refBlock(extra)}`;
+const dataPage = (a) => `<div class="enc-text e50">${a.html}</div>`;
 
-function render() {
-  const p = parsePath(location.pathname);
+let seq = 0;
+async function render() {
+  const n = ++seq;
+  let p = parsePath(location.pathname);
+  // статья справочника: адрес /encyclopedia/<раздел>/<подраздел>/<адрес статьи>
+  const lang = getLang();
+  const [extra, data] = await Promise.all([
+    p.sub?.data ? dataItems(p.section, p.sub.key, lang) : [],
+    p.slug ? article(p.slug, lang) : null,
+    p.section === 'skills' && !p.sub ? loadMeta(lang) : null,
+  ]);
+  const ref = p.item ? await extraFor(p.section, p.sub.key, p.item.key, lang) : null;
+  if (n !== seq) return; // пока грузилось, игрок ушёл на другую страницу
+  if (p.slug && (!data || !extra.some((i) => i.key === p.slug))) p = { ...p, slug: null, path: p.path.replace(/\/[^/]+$/, '') };
   if (p.path !== location.pathname) history.replaceState(null, '', p.path);
-  const { section: sec, sub, item } = p;
-  const title = item ? t(item.title) : sub ? t(`enc.sub.${sub.key}`) : sec ? t(`enc.${sec}`) : null;
+  const { section: sec, sub, item, slug } = p;
+  const title = item ? t(item.title) : slug ? data.title : sub ? t(`enc.sub.${sub.key}`) : sec ? t(`enc.${sec}`) : null;
   document.title = title ? `${title} — ${t('enc.pageTitle')}` : t('enc.pageTitle');
   if (!sec) {
     root.innerHTML = `<h1 class="enc-h">${t('enc.title')}</h1>
@@ -51,14 +73,15 @@ function render() {
       ${SECTIONS.map((k) => link(`/encyclopedia/${k}`, 'enc-btn', t(`enc.${k}`))).join('')}`;
     return;
   }
-  const up = item ? back(`/encyclopedia/${sec}/${sub.key}`, t(`enc.sub.${sub.key}`))
+  const up = item || slug ? back(`/encyclopedia/${sec}/${sub.key}`, t(`enc.sub.${sub.key}`))
     : sub ? back(`/encyclopedia/${sec}`, t(`enc.${sec}`))
       : link('/encyclopedia', 'enc-back', t('enc.back'));
-  root.innerHTML = `${up}<h1 class="enc-h">${title}</h1>${item ? itemPage(item) : sub ? subPage(sec, sub) : sectionPage(sec)}`;
+  root.innerHTML = `${up}<h1 class="enc-h">${slug ? esc(title) : title}</h1>${item ? itemPage(item, ref) : slug ? dataPage(data) : sub ? subPage(sec, sub, extra) : sectionPage(sec)}`;
 }
 
 root.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-nav]');
+  // ссылки внутри статей справочника ведут и в другие разделы — это тоже переход внутри страницы
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
   e.preventDefault();
   history.pushState(null, '', a.getAttribute('href'));

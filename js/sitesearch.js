@@ -5,6 +5,10 @@ import { TREE } from './enctree.js';
 import { parseCode } from './coords.js';
 import { t, locale } from './i18n.js';
 import { signedInNow } from './navstrings.js';
+import { loadedLists, loadAll } from './encdata.js';
+
+/** Списки статей справочника грузятся при первом открытии поиска; cb — перерисовать результаты. */
+export function onReady(cb) { loadAll().then(cb, () => {}); }
 
 const norm = (s) => s.toLocaleLowerCase(locale()).replace(/ё/g, 'е');
 
@@ -28,6 +32,12 @@ export function search(query, limit = 8, signedIn = signedInNow()) {
         else if (n.includes(q)) inside.push(hit);
       }
     }
+  }
+  for (const x of loadedLists()) {
+    const n = norm(x.t);
+    const hit = { title: x.t, where: `${t('enc.title')} · ${t(`enc.sub.${x.s}`)}`, href: `/encyclopedia/${x.sec}/${x.s}/${x.k}` };
+    if (n.startsWith(q) || n.split(/[\s-]+/).some((w) => w.startsWith(q))) starts.push(hit);
+    else if (n.includes(q)) inside.push(hit);
   }
   return out.concat(starts, inside).slice(0, limit);
 }
