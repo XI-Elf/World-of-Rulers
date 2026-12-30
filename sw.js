@@ -6,9 +6,11 @@
 // а следующий переход между разделами делает обычной загрузкой — уже с новыми файлами.
 // Открытие сайта по ссылке: сначала сверяем номер с сервером (/version.json), и если вышла новая
 // выкладка, кеш прежней удаляем и отдаём всё с сервера — ссылка всегда ведёт на актуальную игру.
-// Тяжёлые файлы (данные карты, текстуры, фото полей, картинки лордов) лежат в отдельном кеше FILES_CACHE,
-// который переживает выкладки: каждый файл хранится под отпечатком своего содержимого (FILES ставит
-// tools/stamp_build.mjs). После выкладки заново скачиваются только изменившиеся файлы, а не все ~10 МБ карты.
+// Файлы с отпечатками (код, стили, данные карты, текстуры, фото полей, картинки лордов, списки
+// энциклопедии) лежат в отдельном кеше FILES_CACHE, который переживает выкладки: каждый файл хранится под
+// отпечатком своего содержимого (FILES ставит tools/stamp_build.mjs). После выкладки заново скачивается только
+// то, что в ней изменилось. Тот же список отпечатков приходит в /version.json: узнав о новой выкладке, воркер
+// прежней берёт её список и отдаёт из кеша всё, что не изменилось, — первая загрузка после выкладки тоже быстрая.
 // Аварийное выключение: выложить sw.js, где VERSION = 'off' — он удалит кеши и снимет себя.
 const VERSION = 'dev';
 const CACHE = `wor-${VERSION}`;
@@ -20,6 +22,15 @@ const FILES = {};
 // удалит её вместе с остальными кешами «wor-…».
 const STALE = `wor-stale-${VERSION}`;
 let stale = false;
+// Список отпечатков новой выкладки, полученный из /version.json, пока новый воркер ещё не встал. Хранится в кеше
+// NEWER (переживает перезапуск воркера; новый воркер удалит его вместе с остальными кешами «wor-…»).
+const NEWER = `wor-newer-${VERSION}`;
+let files = null; // null — ещё не читали NEWER
+async function currentFiles() {
+  if (files) return files;
+  try { const r = await (await caches.open(NEWER)).match('/files'); files = r ? (await r.json()) : FILES; } catch { files = FILES; }
+  return files;
+}
 
 // Адрес → файл страницы (как rewrites в vercel.json и docOf в js/routes.js; тест сверяет их).
 const DOC_FILE = { index: '/index.html', map: '/map.html', cell: '/cell.html', encyclopedia: '/encyclopedia.html', forum: '/forum.html', section: '/section.html', lord: '/lord.html', anylord: '/lord.html', account: '/account.html', settlement: '/settlement.html', mail: '/mail.html' };
@@ -54,11 +65,17 @@ const CHECK_MS = 2000;
 async function dropIfStale() {
   try {
     const r = await fetch('/version.json', { cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) });
-    const build = r.ok ? (await r.json()).build : null;
+    const v = r.ok ? await r.json() : null, build = v && v.build;
     if (!build || build === 'dev' || build === VERSION) return;
+    await caches.delete(CACHE); // нового воркера поставит сама страница (js/router.js), когда загрузится
+    if (v.files && typeof v.files === 'object') { // список новой выкладки: неизменившееся — из кеша
+      if (JSON.stringify(v.files) === JSON.stringify(await currentFiles())) return;
+      files = v.files;
+      await (await caches.open(NEWER)).put('/files', new Response(JSON.stringify(v.files), { headers: { 'content-type': 'application/json' } }));
+      return;
+    }
     stale = true;
     await caches.open(STALE);
-    await caches.delete(CACHE); // нового воркера поставит сама страница (js/router.js), когда загрузится
   } catch { /* остаёмся на кеше */ }
 }
 
@@ -72,9 +89,9 @@ async function cached(req, key = req) {
   return res;
 }
 
-/** Ключ файла в FILES_CACHE: адрес и отпечаток; null — файл не из списка (или адрес с параметрами). */
-function fileKey(url) {
-  const hash = !url.search && Object.prototype.hasOwnProperty.call(FILES, url.pathname) ? FILES[url.pathname] : null;
+/** Ключ файла в FILES_CACHE: адрес и отпечаток; null — файл не из списка (или адрес с параметрами). list — список отпечатков. */
+function fileKey(url, list = FILES) {
+  const hash = !url.search && Object.prototype.hasOwnProperty.call(list, url.pathname) ? list[url.pathname] : null;
   return hash ? `${url.origin}${url.pathname}?v=${hash}` : null;
 }
 
@@ -113,7 +130,7 @@ async function keptFile(req, key, wait = () => {}) {
   return res;
 }
 
-/** Убирает из кеша файлов то, чего нет в списке этой выкладки (файл изменился или удалён). */
+/** Убирает из кеша файлов то, чего нет в списке этой выкладки (файл изменился или удалён). Список новее — у нового воркера, он и чистит. */
 async function pruneFiles() {
   try {
     const cache = await caches.open(FILES_CACHE), want = new Set(Object.keys(FILES).map((p) => `${self.location.origin}${p}?v=${FILES[p]}`));
@@ -130,9 +147,46 @@ self.addEventListener('fetch', (e) => {
     const doc = docOf(url.pathname);
     if (!doc) return;
     // страница раздела — один файл на все его адреса (/map/<код> → cell.html), как на сервере
-    e.respondWith(dropIfStale().then(() => cached(new Request(DOC_FILE[doc], { credentials: 'same-origin' }))).catch(() => fetch(req)));
+    e.respondWith(dropIfStale().then(async () => {
+      const page = new Request(DOC_FILE[doc], { credentials: 'same-origin' }), key = fileKey(new URL(DOC_FILE[doc], url), await currentFiles());
+      return key ? keptFile(page, key, (p) => e.waitUntil(p)) : cached(page);
+    }).catch(() => fetch(req)));
     return;
   }
-  const key = fileKey(url);
-  e.respondWith((key ? keptFile(req, key, (p) => e.waitUntil(p)) : cached(req)).catch(() => fetch(req)));
+  e.respondWith(currentFiles().then((list) => {
+    const key = fileKey(url, list);
+    return key ? keptFile(req, key, (p) => e.waitUntil(p)) : cached(req);
+  }).catch(() => fetch(req)));
 });
+
+// Первый заход: страница загрузилась раньше, чем встал воркер, и её файлы прошли мимо кеша. Страница присылает
+// их список (js/router.js), воркер складывает файлы с отпечатками в кеш — второй заход уже весь с устройства.
+// Браузер отдаёт их из своего кеша, сверив с сервером (короткий ответ «не изменился»), так что заново они не скачиваются.
+self.addEventListener('message', (e) => {
+  const d = e.data;
+  if (VERSION === 'dev' || VERSION === 'off' || !d || d.type !== 'keep' || !Array.isArray(d.urls)) return;
+  e.waitUntil(keepAll(d.urls.slice(0, 400)));
+});
+async function keepAll(urls) {
+  const list = await currentFiles(), todo = [];
+  for (const u of urls) {
+    let url;
+    try { url = new URL(u, self.location.origin); } catch { continue; }
+    if (url.origin !== self.location.origin) continue;
+    const doc = docOf(url.pathname); // страница — по своему адресу (/map?debug → /map.html), файл — только без параметров
+    if (!doc && url.search) continue;
+    const path = doc ? DOC_FILE[doc] : url.pathname, key = fileKey(new URL(path, self.location.origin), list);
+    if (key) todo.push({ path, key });
+  }
+  const seen = new Set(), queue = todo.filter((t) => !seen.has(t.key) && seen.add(t.key));
+  const cache = await caches.open(FILES_CACHE);
+  const worker = async () => {
+    for (let t; (t = queue.shift());) {
+      if (stale) return;
+      if (await cache.match(t.key)) continue;
+      const waits = [];
+      try { await keptFile(new Request(t.path, { credentials: 'same-origin' }), t.key, (p) => waits.push(p)); await Promise.all(waits); } catch { /* нет сети — возьмём в следующий раз */ }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
