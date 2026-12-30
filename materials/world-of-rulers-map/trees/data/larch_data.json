@@ -1,0 +1,388 @@
+{
+ "id": "larch",
+ "group": "conifer",
+ "names": {
+  "en": "Larch",
+  "uk": "Модрина",
+  "ru": "Лиственница"
+ },
+ "description": {
+  "en": "A conifer that sheds its soft needles every autumn and lives very long. Its heavy, resinous wood resists rot and is used for foundations, bridges and boats.",
+  "uk": "Хвойне дерево, що щоосені скидає мʼяку хвою і живе дуже довго. Його важка смолиста деревина не боїться гниття і йде на підвалини, мости та човни.",
+  "ru": "Хвойное дерево, которое каждую осень сбрасывает мягкую хвою и живёт очень долго. Его тяжёлая смолистая древесина не боится гниения и идёт на основания домов, мосты и лодки."
+ },
+ "description_status": "черновик WoR, написан заново (не текст Lands of Lords)",
+ "source": {
+  "name": "Lands of Lords",
+  "url": "https://www.landsoflords.com/help/bld/tree:larch",
+  "lol_name": "Larches",
+  "checked": "2026-12-22"
+ },
+ "climate": {
+  "min_c": -50,
+  "max_c": 30,
+  "optimal_c": null,
+  "note": "Оптимальная температура в Lands of Lords не указана."
+ },
+ "growth": {
+  "in_game": false,
+  "lifespan": 2800,
+  "biome_modifiers_pct": {
+   "taiga": 0,
+   "coniferous forests": 0,
+   "grasslands": -10,
+   "tundra": -10,
+   "mixed forests": -20,
+   "tropical coniferous forests": -30,
+   "chaparral": -40,
+   "polar desert": -40,
+   "other": -50
+  },
+  "note": "Скорость роста в Lands of Lords задана поправками по биомам; биомов в WoR пока нет. Lifespan — как на странице, единица (дни/годы) там не названа."
+ },
+ "terrain": {
+  "wor_surfaces": [
+   "clay",
+   "meadow",
+   "plain"
+  ],
+  "lol_ground_types": [
+   "Bushland",
+   "Chalky Soil",
+   "Clayey Soil",
+   "Coal Deposit",
+   "Copper Deposit",
+   "Diamond Deposit",
+   "Emerald Deposit",
+   "Gold Deposit",
+   "Iron Deposit",
+   "Limey Plateau",
+   "Meadow",
+   "Plain",
+   "Ruby Deposit",
+   "Sapphire Deposit",
+   "Schist",
+   "Shrubland",
+   "Silt",
+   "Silver Deposit",
+   "Slate",
+   "Tin Deposit",
+   "Tundra"
+  ],
+  "unmapped": {
+   "Bushland": "кустарник: в WoR есть запасная текстура scrub, на карте её нет",
+   "Chalky Soil": "возможно limestone, но в WoR известняк — горы, а не почва",
+   "Limey Plateau": "возможно limestone (горы)",
+   "Schist": "в WoR нет",
+   "Shrubland": "кустарник: в WoR есть запасная текстура scrub, на карте её нет",
+   "Silt": "возможно bank (речной ил у берега)",
+   "Slate": "в WoR нет (сланец есть только в цветах геологии)",
+   "Tundra": "в WoR нет"
+  },
+  "lol_deposits": [
+   "Coal Deposit",
+   "Copper Deposit",
+   "Diamond Deposit",
+   "Emerald Deposit",
+   "Gold Deposit",
+   "Iron Deposit",
+   "Ruby Deposit",
+   "Sapphire Deposit",
+   "Silver Deposit",
+   "Tin Deposit"
+  ],
+  "note": "В WoR руда — слой поверх поверхности, а не тип почвы, поэтому месторождения из списка LoL не переносятся."
+ },
+ "planting": {
+  "in_game": false,
+  "built_from": "Plantation",
+  "skill": {
+   "key": "plantation",
+   "amount": 20
+  },
+  "resources": [
+   {
+    "key": "larch_wood",
+    "lol": "Larch",
+    "names": {
+     "en": "Larch wood",
+     "uk": "Модринова деревина",
+     "ru": "Лиственничная древесина"
+    },
+    "in_game": false,
+    "amount": 20,
+    "unit": "m3",
+    "role": "primary"
+   },
+   {
+    "key": "peat",
+    "lol": "Peat",
+    "names": {
+     "en": "Peat",
+     "uk": "Торф",
+     "ru": "Торф"
+    },
+    "in_game": true,
+    "amount": 1000,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "manure",
+    "lol": "Manure",
+    "names": {
+     "en": "Manure",
+     "uk": "Гній",
+     "ru": "Навоз"
+    },
+    "in_game": false,
+    "amount": 2000,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "guano",
+    "lol": "Guano",
+    "names": {
+     "en": "Guano",
+     "uk": "Гуано",
+     "ru": "Гуано"
+    },
+    "in_game": true,
+    "amount": 150,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "drinking_water",
+    "lol": "Drinking Water",
+    "names": {
+     "en": "Drinking water",
+     "uk": "Питна вода",
+     "ru": "Питьевая вода"
+    },
+    "in_game": false,
+    "amount": 200,
+    "unit": "l",
+    "role": "required"
+   }
+  ]
+ },
+ "production": {
+  "in_game": false,
+  "resources": [
+   {
+    "key": "deer_meat",
+    "lol": "Deer Meat",
+    "names": {
+     "en": "Venison",
+     "uk": "Оленина",
+     "ru": "Оленина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "elk_meat",
+    "lol": "Elk Meat",
+    "names": {
+     "en": "Elk meat",
+     "uk": "Лосятина",
+     "ru": "Лосятина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "larch_wood",
+    "lol": "Larch",
+    "names": {
+     "en": "Larch wood",
+     "uk": "Модринова деревина",
+     "ru": "Лиственничная древесина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "paintings",
+    "lol": "Paintings",
+    "names": {
+     "en": "Paintings",
+     "uk": "Картини",
+     "ru": "Картины"
+    },
+    "in_game": false
+   }
+  ]
+ },
+ "training": {
+  "in_game": false,
+  "lol_units": [
+   "Foresters",
+   "Fruit Growers",
+   "Hunters",
+   "Monks Foresters",
+   "Woodcutters"
+  ]
+ },
+ "compatibility": {
+  "in_game": false,
+  "lol": {
+   "full": [
+    "Rurality"
+   ],
+   "partial": {
+    "Low Nobility": 75,
+    "Commandery": 75,
+    "Town": 50,
+    "Urbanity": 25
+   }
+  }
+ },
+ "stages": [
+  {
+   "n": 1,
+   "key": "sapling",
+   "names": {
+    "en": "Seedlings",
+    "uk": "Паростки",
+    "ru": "Ростки"
+   },
+   "lol_stage": "Larch Saplings",
+   "resistance": 80,
+   "defense": null,
+   "skills": {},
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 2,
+   "key": "young",
+   "names": {
+    "en": "Young",
+    "uk": "Молоді",
+    "ru": "Молодые"
+   },
+   "lol_stage": "Young Larches",
+   "resistance": 200,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 5,
+    "explosions": 5,
+    "from_outside": 5
+   },
+   "skills": {
+    "felling": 20,
+    "hunting": 5
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 3,
+   "key": "medium",
+   "names": {
+    "en": "Medium",
+    "uk": "Середні",
+    "ru": "Средние"
+   },
+   "lol_stage": "Medium Larches",
+   "resistance": 240,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 5,
+    "explosions": 5,
+    "from_outside": 10
+   },
+   "skills": {
+    "felling": 30,
+    "hunting": 5
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 4,
+   "key": "mature",
+   "names": {
+    "en": "Mature",
+    "uk": "Зрілі",
+    "ru": "Зрелые"
+   },
+   "lol_stage": "Mature Larches",
+   "resistance": 280,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 10,
+    "explosions": 10,
+    "from_outside": 15
+   },
+   "skills": {
+    "felling": 40,
+    "hunting": 10
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 5,
+   "key": "tall",
+   "names": {
+    "en": "Tall",
+    "uk": "Високі",
+    "ru": "Высокие"
+   },
+   "lol_stage": "High Larches",
+   "resistance": 320,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 10,
+    "explosions": 10,
+    "from_outside": 20
+   },
+   "skills": {
+    "felling": 45,
+    "hunting": 10
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 6,
+   "key": "ancient",
+   "names": {
+    "en": "Ancient",
+    "uk": "Стародавні",
+    "ru": "Древние"
+   },
+   "lol_stage": "Ancient Larches",
+   "resistance": 360,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 10,
+    "explosions": 10,
+    "from_outside": 25
+   },
+   "skills": {
+    "felling": 50,
+    "hunting": 5
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 7,
+   "key": "dead",
+   "names": {
+    "en": "Dead",
+    "uk": "Мертві",
+    "ru": "Мёртвые"
+   },
+   "lol_stage": null,
+   "resistance": null,
+   "defense": null,
+   "skills": null,
+   "simultaneous_actions": null
+  }
+ ],
+ "open_questions": [
+  "Мёртвая стадия (7) — решение WoR, в Lands of Lords её нет: прочность, защита и бонусы не заданы."
+ ]
+}
