@@ -15,7 +15,7 @@ import { straightDistance } from './coords.js';
 
 const SQ3 = Math.sqrt(3);
 /** Цвета примитива: заливка (пергамент), край, непрозрачность стройки. */
-export const AREA = { fill: '#d4c29a', edge: '#8f7752', site: 0.55 };
+export const AREA = { fill: '#e6dcc4', edge: '#6f5a3c', site: 0.55 };
 
 const key = (x, y) => `${x},${y}`;
 let built = new Map(), cleared = new Set(), stamp = '';
@@ -108,7 +108,7 @@ export const svgPoints = (pts) => pts.map(([x, y]) => `${x.toFixed(4)},${y.toFix
 /** Застроенный гекс на мини-карте клетки: cx, cy — центр в единицах мини-карты (ось y вниз), title — подпись. */
 export function miniBuilt(b, cx, cy, title = '') {
   return `<polygon class="built-area" points="${svgPoints(hexCorners(cx, cy, { up: false }))}" fill="${AREA.fill}" fill-opacity="${b.site ? AREA.site : 0.96}"
-    stroke="${AREA.edge}" stroke-width=".03"${b.site ? ' stroke-dasharray=".08 .06"' : ''} pointer-events="none">${title ? `<title>${title}</title>` : ''}</polygon>`;
+    stroke="${AREA.edge}" stroke-width=".045"${b.site ? ' stroke-dasharray=".08 .06"' : ''} pointer-events="none">${title ? `<title>${title}</title>` : ''}</polygon>`;
 }
 
 /**
