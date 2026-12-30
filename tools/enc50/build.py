@@ -8,13 +8,20 @@ enc/<язык>/a/<адрес>.json — статья: { t: название, h: h
 import html, json, os, re, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import enc50 as E
+from groups import regroup
 
 ROOT = os.path.dirname(os.path.dirname(E.HERE))
 OUT = os.path.join(ROOT, 'enc')
 LANGS = ('en', 'uk', 'ru')
 
 # Фэнтези (автор 29.12.2026: «всё фентези из справочника и игры убрать, кроме культов»)
-FANTASY = {'r940', 'r953', 'r618', 'r803', 'r549', 'r591', 'r244', 'r443', 'r356'}
+FANTASY = {'r940', 'r953', 'r618', 'r803', 'r549', 'r591', 'r244', 'r443', 'r356',
+           'r1213', 'r1639', 'r1456'}  # 30.12: Тени, Телепатический контакт, Одушевление (автоматоны с ИИ)
+# Служебные статьи другой игры (автор 30.12.2026: «ці записи забери»): администрация игры, модераторы, Эндшпиль и его награда
+META = {'r807', 'r1627', 'r1264', 'r834', 'r861', 'r868', 'r874', 'r1049', 'r1079', 'r1081', 'r1123', 'r1135', 'r1209', 'r1229', 'r462'}
+# Предложения о токенах, премиуме и «быть в сети» — правила чужого сайта, а не игры
+META_SENT = re.compile(r'токен|премиум|он-лайн|в сети')
+FANTASY |= META
 
 # Статьи, которые уже есть в энциклопедии: русское название в справочнике -> раздел/подраздел/ключ
 EXISTING = {
@@ -112,7 +119,7 @@ def main():
         if at:
             url[a['id']] = '/encyclopedia/' + at
             entries.append((a, None, None, None, at)); continue
-        sec, sub = place(a)
+        sec, sub = regroup(a, *place(a))
         base = slugify(art_title(a, 'en')); slug, n = base, 1
         while slug in used: n += 1; slug = f'{base}-{n}'
         used.add(slug)
@@ -165,6 +172,7 @@ def main():
         if gods_filter: v = E.drop_gods(v, gods)
         out = []
         for s in E.sentences(v):
+            if META_SENT.search(s): continue
             tpl, slots = E.normalize(s, names_re, titles_ru)
             if lang != 'ru' and re.search('[А-Яа-яЁё]', tpl):
                 t = tm[lang].get(tpl)

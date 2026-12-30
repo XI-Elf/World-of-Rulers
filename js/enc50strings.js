@@ -1,28 +1,72 @@
 // Подписи подразделов энциклопедии со статьями справочника автора (js/encdata.js) — EN, UK, RU.
-// Названия подразделов — названия разделов справочника.
+// Подкатегории — просьба автора 30.12.2026 (мирская власть, секулярное и регулярное духовенство и т. д.).
 import { DICT } from './i18n.js';
 
-const STRINGS = {
-  en: {
-    'enc.sub.materials': 'Elements and resources', 'enc.sub.terrain': 'Other terrain',
-    'enc.sub.goods': 'Items', 'enc.sub.relics': 'Relics', 'enc.sub.structures': 'Structures',
-    'enc.sub.people': 'Units and characters', 'enc.sub.positions': 'Positions in organizations', 'enc.sub.orgs': 'Organizations and factions',
-    'enc.sub.attributes': 'Attributes', 'enc.sub.skills': 'Skills', 'enc.sub.mechanics': 'Actions and mechanics',
-    'enc.sub.holidays': 'Holidays', 'enc.sub.notation': 'Notation', 'enc.ref': 'From the reference book', 'enc.loading': 'Loading…',
-  },
-  uk: {
-    'enc.sub.materials': 'Елементи й ресурси', 'enc.sub.terrain': 'Інша місцевість',
-    'enc.sub.goods': 'Предмети', 'enc.sub.relics': 'Реліквії', 'enc.sub.structures': 'Споруди',
-    'enc.sub.people': 'Юніти й персонажі', 'enc.sub.positions': 'Посади в організаціях', 'enc.sub.orgs': 'Організації та фракції',
-    'enc.sub.attributes': 'Характеристики', 'enc.sub.skills': 'Навички', 'enc.sub.mechanics': 'Дії та механіки',
-    'enc.sub.holidays': 'Свята', 'enc.sub.notation': 'Умовні позначення', 'enc.ref': 'З довідника', 'enc.loading': 'Завантаження…',
-  },
-  ru: {
-    'enc.sub.materials': 'Элементы и ресурсы', 'enc.sub.terrain': 'Другая местность',
-    'enc.sub.goods': 'Предметы', 'enc.sub.relics': 'Реликвии', 'enc.sub.structures': 'Сооружения',
-    'enc.sub.people': 'Юниты и персонажи', 'enc.sub.positions': 'Должности в организациях', 'enc.sub.orgs': 'Организации и фракции',
-    'enc.sub.attributes': 'Характеристики', 'enc.sub.skills': 'Навыки', 'enc.sub.mechanics': 'Действия и механики',
-    'enc.sub.holidays': 'Праздники', 'enc.sub.notation': 'Условные обозначения', 'enc.ref': 'Из справочника', 'enc.loading': 'Загрузка…',
-  },
+// ключ: [EN, UK, RU]
+const SUBS = {
+  power: ['Lay power', 'Мирська влада', 'Мирская власть'],
+  secular: ['Secular clergy', 'Секулярне духовенство', 'Секулярное духовенство'],
+  regular: ['Regular clergy', 'Регулярне духовенство', 'Регулярное духовенство'],
+  societies: ['Guilds and societies', 'Гільдії та товариства', 'Гильдии и общества'],
+  troops: ['Troops', 'Війська', 'Войска'],
+  siege: ['Siege engines', 'Облогові машини', 'Осадные машины'],
+  outlaws: ['Outlaws', 'Розбійники й вигнанці', 'Разбойники и изгои'],
+  court: ['Lords and court', 'Лорди й двір', 'Лорды и двор'],
+  clergy: ['Clergy and monks', 'Духовенство й ченці', 'Духовенство и монахи'],
+  service: ['Service and entertainment', 'Обслуговування й розваги', 'Обслуживание и развлечения'],
+  farming: ['Farming, hunting and forestry', 'Землеробство, полювання й ліс', 'Земледелие, охота и лес'],
+  building: ['Building and mining', 'Будівництво й видобуток', 'Стройка и добыча'],
+  crafts: ['Crafts', 'Ремесла', 'Ремёсла'],
+  animals: ['Animals', 'Тварини', 'Животные'],
+  pos_power: ['Positions: lay power', 'Посади: мирська влада', 'Должности: мирская власть'],
+  pos_secular: ['Positions: secular clergy', 'Посади: секулярне духовенство', 'Должности: секулярное духовенство'],
+  pos_regular: ['Positions: regular clergy', 'Посади: регулярне духовенство', 'Должности: регулярное духовенство'],
+  pos_societies: ['Positions: guilds and societies', 'Посади: гільдії та товариства', 'Должности: гильдии и общества'],
+  residences: ['Palaces and dwellings', 'Палаци й житло', 'Дворцы и жильё'],
+  urban: ['Streets and squares', 'Вулиці й площі', 'Улицы и площади'],
+  religious: ['Churches and monasteries', 'Храми й монастирі', 'Храмы и монастыри'],
+  forts: ['Fortifications', 'Укріплення', 'Укрепления'],
+  workshops: ['Workshops and manufactories', 'Майстерні й мануфактури', 'Мастерские и мануфактуры'],
+  farms: ['Fields and farms', 'Поля й ферми', 'Поля и фермы'],
+  mines: ['Mines and quarries', 'Шахти й кар’єри', 'Шахты и карьеры'],
+  storage: ['Warehouses', 'Склади', 'Склады'],
+  ships: ['Ships', 'Судна', 'Суда'],
+  wonders: ['Great works', 'Великі споруди', 'Великие постройки'],
+  weapons: ['Weapons', 'Зброя', 'Оружие'],
+  armour: ['Armour and shields', 'Обладунки й щити', 'Доспехи и щиты'],
+  ammo: ['Ammunition and siege weapons', 'Боєприпаси й облогова зброя', 'Боеприпасы и осадное оружие'],
+  tools: ['Tools', 'Інструменти', 'Инструменты'],
+  provisions: ['Food and drink', 'Їжа й напої', 'Еда и напитки'],
+  clothing: ['Clothing and jewellery', 'Одяг і прикраси', 'Одежда и украшения'],
+  household: ['Household', 'Побут', 'Быт'],
+  culture: ['Art and music', 'Мистецтво й музика', 'Искусство и музыка'],
+  transport: ['Transport', 'Транспорт', 'Транспорт'],
+  textiles: ['Hides and fabric', 'Шкури й тканина', 'Шкуры и ткани'],
+  relics: ['Relics', 'Реліквії', 'Реликвии'],
+  wood: ['Wood', 'Деревина', 'Древесина'],
+  crops: ['Plants and foodstuffs', 'Рослини й продукти', 'Растения и продукты'],
+  stone: ['Stone and minerals', 'Камінь і мінерали', 'Камень и минералы'],
+  metals: ['Metals and ores', 'Метали й руди', 'Металлы и руды'],
+  gems: ['Gemstones', 'Самоцвіти', 'Драгоценные камни'],
+  fibres: ['Fibres and animal products', 'Волокна й продукти тварин', 'Волокна и продукты животных'],
+  wares: ['Goods', 'Вироби', 'Изделия'],
+  terrain: ['Other terrain', 'Інша місцевість', 'Другая местность'],
+  attributes: ['Attributes', 'Характеристики', 'Характеристики'],
+  skills: ['Skills', 'Навички', 'Навыки'],
+  politics: ['Organizations and politics', 'Організації й політика', 'Организации и политика'],
+  war: ['War and duels', 'Війна й поєдинки', 'Война и поединки'],
+  ceremonies: ['Ceremonies, faith and family', 'Обряди, віра й родина', 'Обряды, вера и семья'],
+  performances: ['Performances and service', 'Вистави й обслуговування', 'Представления и обслуживание'],
+  work: ['Work and building', 'Робота й будівництво', 'Работа и строительство'],
+  holidays: ['Holidays', 'Свята', 'Праздники'],
+  notation: ['Notation', 'Умовні позначення', 'Условные обозначения'],
 };
-for (const [lang, s] of Object.entries(STRINGS)) Object.assign(DICT[lang], s);
+const OTHER = {
+  en: { 'enc.ref': 'From the reference book', 'enc.loading': 'Loading…' },
+  uk: { 'enc.ref': 'З довідника', 'enc.loading': 'Завантаження…' },
+  ru: { 'enc.ref': 'Из справочника', 'enc.loading': 'Загрузка…' },
+};
+['en', 'uk', 'ru'].forEach((lang, i) => {
+  for (const [k, v] of Object.entries(SUBS)) if (!DICT[lang][`enc.sub.${k}`]) DICT[lang][`enc.sub.${k}`] = v[i];
+  Object.assign(DICT[lang], OTHER[lang]);
+});

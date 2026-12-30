@@ -8,14 +8,15 @@ import './enc50strings.js';
 
 /** Раздел -> подразделы справочника (key; existing — подраздел уже есть в дереве, к нему добавляются статьи). */
 export const DATA_SUBS = {
-  organizations: ['orgs'],
-  units: ['people', 'positions'],
-  buildings: ['structures'],
-  items: ['goods', 'relics'],
-  resources: ['ores', 'materials'],
+  organizations: ['power', 'secular', 'regular', 'societies'],
+  units: ['troops', 'siege', 'outlaws', 'court', 'clergy', 'service', 'farming', 'building', 'crafts', 'animals',
+    'pos_power', 'pos_secular', 'pos_regular', 'pos_societies'],
+  buildings: ['public', 'residences', 'urban', 'religious', 'forts', 'workshops', 'farms', 'mines', 'storage', 'ships', 'wonders'],
+  items: ['weapons', 'armour', 'ammo', 'tools', 'provisions', 'clothing', 'household', 'culture', 'transport', 'textiles', 'relics'],
+  resources: ['ores', 'trees', 'wood', 'crops', 'animals', 'stone', 'metals', 'gems', 'fibres', 'wares'],
   geology: ['terrain'],
   skills: ['attributes', 'skills'],
-  actions: ['mechanics'],
+  actions: ['travel', 'politics', 'war', 'ceremonies', 'performances', 'work'],
   almanac: ['holidays', 'notation'],
 };
 
