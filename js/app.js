@@ -23,6 +23,7 @@ import { lordMiniature } from './lordart.js';
 import { mountFirstSteps } from './firststeps.js';
 import { nm } from './translit.js';
 import { setBuilt, maskGLTrees } from './builtarea.js';
+import { breath } from './breath.js';
 
 // Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
 /** hidden — собрать карту в фоне, не показывая; возвращает { show(url), hide() } для js/router.js. */
@@ -42,6 +43,7 @@ if (shown) document.title = t('title.map'); // боковой панели св�
 
 const view = new MapView($('map'), { grid, surface: sfc, objects, relief: '/data/relief.png' });
 window.__view = view; // для замеров производительности
+await breath(); // карта собрана — остальное запуска отдельным шагом
 loadTrees().then((l) => { if (l && view.relief) view.invalidate(true); }); // слой лесов на 2D-карте (js/trees.js)
 // домены и названия поселений; после возвращения на вкладку — свежие
 // «Мои владения»: при первом открытии карты (без ?at и пока игрок сам не двигал карту) — к своему

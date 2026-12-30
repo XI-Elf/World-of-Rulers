@@ -5,7 +5,8 @@ import { buildTerrainData, restore } from './build.js';
 import { ChunkUpdater } from './chunks.js';
 import { heightAt } from './hexstore.js';
 import { textureUrl } from '../textures.js';
-import { GLTrees, atlasCell } from './gltrees.js';
+import { GLTrees, TreeIndex, atlasCell } from './gltrees.js';
+import { maskGLTrees } from '../builtarea.js';
 import { loadPixels } from './pixels.js';
 import { loadTrees, TREE_KEYS, groupUrl } from '../trees.js';
 import { surfaceKey } from './baked.js';
@@ -68,7 +69,9 @@ async function startTrees(gl, store, coarse) {
   if (!layer || gl.lost) return false;
   const cell = atlasCell(navigator.deviceMemory <= 2); // при 2 ГБ памяти картинки деревьев вдвое мельче
   await pause();
-  const trees = new GLTrees(gl.gl, layer, store, { cell, coarse: !!coarse });
+  const index = await TreeIndex.build(layer, store); // частями: разом — сотни миллисекунд на телефоне
+  const trees = new GLTrees(gl.gl, layer, store, { cell, coarse: !!coarse, index });
+  maskGLTrees(trees); // постройки уже известны — снимок крон сразу без деревьев под ними, а не два раза
   await Promise.all([
     loadPixels(TREE_KEYS.map((k) => ({ kind: 'atlas', url: groupUrl(k), size: cell })), (i, { px }) => trees.putAtlas(i, px, TREE_KEYS.length)),
     trees.compile(),
