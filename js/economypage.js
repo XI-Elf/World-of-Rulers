@@ -8,9 +8,8 @@ import { routeTo, arrival } from './march.js';
 import './pawnstrings.js'; // подписи времени
 import { logTime } from './cellactions.js';
 import { fieldPath, formatCode } from './coords.js';
-import { buildingIcon } from './buildingart.js';
-import { buildingGives, buildingCosts } from './cellbuild.js';
-import { hasMarket, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError } from './economy.js';
+import { buildingGives, buildingCosts, supplyRow, siteClock, tickSites } from './cellbuild.js';
+import { hasMarket, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError, siteDone } from './economy.js';
 import { nm } from './translit.js';
 
 const good = (code) => t(`eco.r.${code}`), bld = (code) => t(`eco.b.${code}`);
@@ -49,14 +48,16 @@ export function economyPage({ s, root, render, signal }) {
     clearTimeout(timer);
     if (!eco?.mine) return;
     const cart = eco.carts.length ? (new Date(eco.carts[0].arrives_at) - Date.now()) / 1000 : Infinity;
-    timer = setTimeout(tick, Math.min(Math.max(Math.min(eco.next, cart), 0) + 2, 86400) * 1000);
+    const site = Math.min(Infinity, ...eco.sites.map((x) => (x.ends - Date.now()) / 1000));
+    timer = setTimeout(tick, Math.min(Math.max(Math.min(eco.next, cart, site), 0) + 2, 86400) * 1000);
   }
   async function tick() {
     if (signal?.aborted) return;
     if (busy || root.contains(document.activeElement) && document.activeElement.matches('input, select')) { timer = setTimeout(tick, 15000); return; }
     try { await fresh(); market = null; render(); } catch { timer = setTimeout(tick, 60000); }
   }
-  signal?.addEventListener('abort', () => clearTimeout(timer));
+  const ticking = setInterval(() => { if (document.visibilityState !== 'hidden') tickSites(root); }, 1000);
+  signal?.addEventListener('abort', () => { clearTimeout(timer); clearInterval(ticking); });
 
   // ---------- разметка ----------
   const wait = () => (state === 'offline' ? `<p class="stl-empty">${t('eco.offline')} <button type="button" class="eco-btn" data-eco="retry">${t('eco.retry')}</button></p>` : `<p class="stl-note">${t('eco.loading')}</p>`);
@@ -96,13 +97,13 @@ export function economyPage({ s, root, render, signal }) {
   }
 
   const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${{ field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠',
-    wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', food: '🍽' }[code] || ''}</span>`;
+    wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌', screws: '🔩', hut: '🛖', yard: '🪵', barn: '🌾', food: '🍽' }[code.replace(/\d+$/, '')] || ''}</span>`;
   const hexLink = (x, y) => `<a href="${fieldPath(x, y)}">${formatCode(x, y)}</a>`;
   /** Готовые постройки: строки списка после площади (рыночная площадь — она сама, перестроенная). Сносит лорд на месте: js/cell.js. */
   function works() {
     return cat.buildings.filter((b) => eco.works[b.code] && b.code !== 'market').map((b) => {
       const [count, crew] = eco.works[b.code], max = count * b.workers, made = eco.last?.made?.[b.code]?.[1];
-      const about = b.housing ? t('eco.lives', { n: count * b.housing }) : made ? t('eco.made', { n: `${good(b.out).toLowerCase()} ${coins(made * 1000, 1)}` }) : eco.mine && eco.last ? t('eco.made.none') : '';
+      const about = b.housing || b.store ? buildingGives({ ...b, housing: count * b.housing, store: count * b.store }) : made ? t('eco.made', { n: `${good(b.out).toLowerCase()} ${coins(made * 1000, 1)}` }) : eco.mine && eco.last ? t('eco.made.none') : '';
       const at = (eco.places ?? []).filter(([, , type, site]) => type === b.code && site == null);
       const tools = `${eco.mine && b.workers ? `<p class="eco-tools">${t('eco.crew')}: <button type="button" class="eco-btn" data-eco="crew" data-type="${b.code}" data-n="${crew - 1}" aria-label="${t('eco.less')}" ${crew ? '' : 'disabled'}>−</button>
         <b>${t('eco.crew.v', { n: crew, max })}</b> <button type="button" class="eco-btn" data-eco="crew" data-type="${b.code}" data-n="${crew + 1}" aria-label="${t('eco.more')}" ${crew < max ? '' : 'disabled'}>+</button></p>` : ''}
@@ -113,20 +114,20 @@ export function economyPage({ s, root, render, signal }) {
   function sites() {
     if (!eco.mine) return '';
     const list = eco.sites.map((x) => {
-      const b = cat.buildings.find((v) => v.code === x.type), at = (eco.places ?? []).find((p) => p[3] === x.id);
-      return `<li class="stl-item">${icon(x.type)}<div><b>${bld(x.type)}</b><p>${t('eco.sites.done', { n: Math.floor((100 * x.done) / b.labour) })}${at ? `, ${hexLink(at[0], at[1])}` : ''}</p><progress max="${b.labour}" value="${x.done}"></progress>
+      const done = siteDone(x) ?? 0, at = (eco.places ?? []).find((p) => p[3] === x.id);
+      return `<li class="stl-item">${icon(x.type)}<div><b>${bld(x.type)}</b><p>${t('eco.sites.done', { n: Math.floor(100 * done) })}${at ? `, ${hexLink(at[0], at[1])}` : ''}</p><progress max="1" value="${done.toFixed(3)}"></progress>${x.ends ? siteClock(x.ends) : ''}
         <p class="eco-tools"><button type="button" class="eco-btn quiet" data-eco="cancel_build" data-n="${x.id}">${t('eco.sites.cancel')}</button></p></div></li>`;
     }).join('');
-    return `<h2 class="eco-h">${t('eco.sites')}</h2>${list ? `<ul class="stl-list">${list}</ul>` : `<p class="stl-note">${t('eco.sites.none')}</p>`}${card('', setter('builders', t('eco.builders'), eco.builders, 1000, '', t('eco.builders.note')))}`;
+    return `<h2 class="eco-h">${t('eco.sites')}</h2>${list ? `<ul class="stl-list">${list}</ul>` : `<p class="stl-note">${t('eco.sites.none')}</p>`}`;
   }
   /** Что можно построить и где: сама стройка — на гексе, где стоит лорд (js/cellbuild.js). */
   function build() {
     if (!eco.mine) return foreign();
     return `${says()}<p class="stl-note">${t('eco.new.how')}</p><ul class="stl-list">${cat.buildings.map((b) => {
       const block = buildBlock(cat, eco, b), spot = eco.spots?.[b.code], have = b.code === 'market' && (eco.places ?? []).some((p) => p[2] === 'market');
-      return `<li class="stl-item">${b.code === 'market' ? '<span class="stl-thumb stl-swatch square" aria-hidden="true"></span>' : `<span class="stl-thumb eco-ico" aria-hidden="true">${buildingIcon(b.code)}</span>`}<div><b>${bld(b.code)}</b>
-        <p>${buildingGives(b)}</p><p class="dim">${buildingCosts(cat, eco, b)}</p>
-        <p>${have ? t('eco.new.standing') : block === 'no_land' ? t('eco.err.no_land') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t('eco.new.nospot')}</p>${block && block !== 'no_land' && !have ? `<p class="dim small">${t(`eco.err.${block}`)}</p>` : ''}</div></li>`;
+      return `<li class="stl-item">${b.code === 'market' ? '<span class="stl-thumb stl-swatch square" aria-hidden="true"></span>' : icon(b.code)}<div><b>${bld(b.code)}</b>
+        <p>${buildingGives(b)}${b.base ? `. ${t('eco.from', { name: bld(b.base) })}` : ''}</p>${buildingCosts(cat, eco, b)}
+        <p>${have ? t('eco.new.standing') : block === 'no_land' ? t('eco.err.no_land') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t(b.base ? 'eco.new.nobase' : 'eco.new.nospot')}</p>${have ? '' : block === 'no_goods' ? supplyRow(cat, eco, b, `data-eco="supply" data-type="${b.code}"`, 'eco-btn') : block && block !== 'no_land' ? `<p class="dim small">${t(`eco.err.${block}`)}</p>` : ''}</div></li>`;
     }).join('')}</ul>`;
   }
 
@@ -182,7 +183,7 @@ export function economyPage({ s, root, render, signal }) {
   function finances() {
     if (!eco.mine) return foreign();
     const l = eco.last, k = eco.books, sum = (keys) => keys.filter((r) => k[r]).map((r) => [t(`eco.m.${r}`), `${k[r] > 0 ? '+' : '−'}${coins(Math.abs(k[r]))}`]);
-    const log = eco.ledger.map((e) => `<li><span>${t(`eco.l.${e.reason}`)}${e.resource && e.reason !== 'grant' ? `: ${good(e.resource).toLowerCase()}${e.qty ? ` ${amount(e.qty)}` : ''}` : ''}<br><time class="dim" datetime="${esc(e.at)}">${logTime(e.at)}</time></span><b class="${e.delta > 0 ? 'pos' : ''}">${e.delta > 0 ? '+' : '−'}${coins(Math.abs(e.delta))}</b></li>`).join('');
+    const log = eco.ledger.map((e) => `<li><span>${t(e.reason === 'merchant' && e.delta < 0 ? 'eco.l.bought' : `eco.l.${e.reason}`)}${e.resource && e.reason !== 'grant' ? `: ${good(e.resource).toLowerCase()}${e.qty ? ` ${amount(e.qty)}` : ''}` : ''}<br><time class="dim" datetime="${esc(e.at)}">${logTime(e.at)}</time></span><b class="${e.delta > 0 ? 'pos' : ''}">${e.delta > 0 ? '+' : '−'}${coins(Math.abs(e.delta))}</b></li>`).join('');
     const poor = l && l.due > 0 && l.wages < l.due ? `<p class="eco-says bad">${t('eco.wages.short', { n: Math.floor((100 * l.wages) / l.due) })}</p>` : '';
     return `${says()}${poor}${card('', facts([[t('eco.cash'), money(eco.cash)], [t('eco.wealth'), money(eco.wealth)]]))}
       ${card(t('eco.month'), `<h3>${t('stl.fin.income')}</h3>${facts(sum(['food', 'tax']))}<h3>${t('stl.fin.spend')}</h3>${facts(sum(['wages', 'upkeep']))}`)}
@@ -225,6 +226,7 @@ export function economyPage({ s, root, render, signal }) {
     const kind = b.dataset.eco, n = Number(b.dataset.n), type = b.dataset.type;
     if (kind === 'retry') { load(); render(); } else if (kind === 'again') render();
     else if (kind === 'crew') act('crew', { type, n }).then(() => root.querySelector(`[data-eco="crew"][data-type="${type}"]:not(:disabled)`)?.focus());
+    else if (kind === 'supply') act('supply', { type });
     else act(kind, { n });
   }, { signal });
   root.addEventListener('input', (e) => {
@@ -242,7 +244,6 @@ export function economyPage({ s, root, render, signal }) {
     const bad = (code) => { note = { bad: true, text: t(`eco.err.${code}`) }; draft[kind] = d; render(); };
     draft[kind] = d;
     if (kind === 'tax' || kind === 'ration') { if (n == null || n > (kind === 'tax' ? 50 : 125) || (kind === 'ration' && n < 50)) bad('bad_request'); else act(kind, { n: n * 100 }); return; }
-    if (kind === 'builders') { if (n == null) bad('bad_request'); else act(kind, { n }); return; }
     if (!n) { bad('bad_request'); return; }
     if (kind === 'merchant') { act('merchant', { resource: d.resource, n }); return; }
     if (kind === 'ship') {

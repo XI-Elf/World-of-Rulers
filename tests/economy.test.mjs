@@ -9,7 +9,7 @@ import { migration } from './sqlfile.mjs';
 const cat = {
   purse: 60e6,
   resources: [{ code: 'wheat', price: 250000 }, { code: 'flour', price: 350000 }, { code: 'bread', price: 400000, food: true }, { code: 'timber', price: 600000 }, { code: 'stone', price: 800000 }],
-  buildings: [{ code: 'field', land: 'arable', cells: 40, workers: 3, in: {}, timber: 10000, stone: 0 }, { code: 'mill', land: null, cells: 0, workers: 2, in: { wheat: 100000 }, timber: 60000, stone: 40000 }],
+  buildings: [{ code: 'field', land: 'arable', cells: 40, workers: 3, in: {}, jobs: [{ job: 'carpentry', n: 1, need: { timber: 10000 } }] }, { code: 'mill', land: null, cells: 0, workers: 2, in: { wheat: 100000 }, jobs: [{ job: 'masonry', n: 1, need: { timber: 60000, stone: 40000 } }] }],
 };
 const eco = (over = {}) => ({ persons: 100000, ration_bp: 10000, purse: 60e6, land: { arable: 130 }, works: { field: [2, 6], mill: [1, 1] }, sites: [], stocks: { wheat: 100000, bread: 500000, timber: 15000 }, ...over });
 

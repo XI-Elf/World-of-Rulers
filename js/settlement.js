@@ -95,27 +95,27 @@ const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buil
 // обзор по образцу автора (26.12.2026): щит, тип и название, дата, государство и материк, площадь, население,
 // ключевые фигуры; ниже — члены, вассальное дерево, мирные специалисты, постройки и ресурсы. Военных видит только владелец
 // (автор, 26.12.2026; войск в игре пока нет, сервер их никому не отдаёт); чужому — только то, чем домен торгует, владельцу — все запасы.
-const ECO_ICON = { market: '⚖️', builders: '⚒', // постройки: из придуманных Claude осталась только рыночная площадь (автор, 30.12.2026)
-  wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨' };
+const ECO_ICON = { market: '⚖️', hut: '🛖', yard: '🪵', barn: '🌾', // постройки: по документу автора о строительстве (30.12.2026), hut1–hut6 и barn1–barn4 — стадии
+  wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌', screws: '🔩' };
 const tile = (ico, name, n, href = null) => { const inner = `<span class="stl-swatch stl-ico" aria-hidden="true">${ECO_ICON[ico] || ''}</span><b title="${esc(name)}">${esc(name)}</b><small>${n}</small>`;
   return href ? `<a class="stl-tile" href="${href}">${inner}</a>` : `<div class="stl-tile">${inner}</div>`; };
-const ECO_ORDER = ['market'];
+const ECO_ORDER = ['market', 'hut', 'yard', 'barn'], kindOf = (code) => code.replace(/\d+$/, '');
 function staffRow() {
   const e = eco.ready ? eco.eco : null;
   if (!e) return row(t('stl.staff'), `<p class="stl-note">${eco.ready ? '—' : '…'}</p>`);
-  const staff = e.staff || {}, tiles = [...ECO_ORDER, 'builders'].filter((k) => staff[k] > 0)
-    .map((k) => tile(k, k === 'builders' ? t('eco.builders') : t(`stl.job.${k}`), fmt(staff[k]), settlementPath(s.id, 'residents'))).join('');
+  const staff = e.staff || {}, tiles = Object.keys(staff).filter((k) => staff[k] > 0)
+    .map((k) => tile(k, t(`stl.job.${k}`), fmt(staff[k]), settlementPath(s.id, 'residents'))).join('');
   return row(t('stl.staff'), tiles);
 }
 function worksRow() {
   const e = eco.ready ? eco.eco : null, works = e?.works || {};
-  const tiles = ECO_ORDER.filter((k) => k !== 'market' && works[k]?.[0] > 0).map((k) => tile(k, t(`eco.b.${k}`), fmt(works[k][0]), settlementPath(s.id, 'buildings'))).join('');
+  const tiles = Object.keys(works).filter((k) => k !== 'market').sort((a, b) => ECO_ORDER.indexOf(kindOf(a)) - ECO_ORDER.indexOf(kindOf(b)) || (a < b ? -1 : 1)).map((k) => tile(kindOf(k), t(`eco.b.${k}`), fmt(works[k][0]), settlementPath(s.id, 'buildings'))).join('');
   return row(t('stl.nav.buildings'), squareTile() + tiles);
 }
 function goodsRow() {
   const e = eco.ready ? eco.eco : null;
   if (!e) return row(t('stl.trade'), `<p class="stl-note">${eco.ready ? '—' : '…'}</p>`);
-  const selling = new Set(e.selling || []), codes = Object.keys(ECO_ICON).filter((k) => !ECO_ORDER.includes(k) && k !== 'builders');
+  const selling = new Set(e.selling || []), codes = Object.keys(ECO_ICON).filter((k) => !ECO_ORDER.includes(k));
   if (!e.mine) return row(t('stl.trade'), codes.filter((k) => selling.has(k)).map((k) => tile(k, t(`eco.r.${k}`), '')).join(''));
   const tiles = codes.filter((k) => (e.stocks?.[k] ?? 0) >= 1000).map((k) => tile(k, t(`eco.r.${k}`), `${amount(e.stocks[k])}${selling.has(k) ? ` · ${t('stl.onSale')}` : ''}`, settlementPath(s.id, 'resources'))).join('');
   return row(t('stl.nav.resources'), tiles);

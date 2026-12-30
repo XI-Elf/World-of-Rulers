@@ -4,27 +4,29 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DICT, setLang } from '../js/i18n.js';
 import { loadEconomy, loadHex, placeAt, hasMarket } from '../js/economy.js';
-import { buildPanel, placeSection, buildingCosts } from '../js/cellbuild.js';
+import { buildPanel, placeSection } from '../js/cellbuild.js';
 import { buildingArt, buildingIcon, DRAWN } from '../js/buildingart.js';
 import { logHtml } from '../js/cellactions.js';
 import { landCells, countLand, makeLanduse, LAND } from '../supabase/functions/_shared/landuse.js';
 import { migration } from './sqlfile.mjs';
 
-const cat = { buildings: [
-  { code: 'mill', land: null, cells: 0, workers: 2, housing: 0, in: { wheat: 100000 }, out: 'flour', out_qty: 80000, timber: 60000, stone: 40000, labour: 20000 },
-  { code: 'house', land: null, cells: 0, workers: 0, housing: 40, in: {}, out: null, out_qty: 0, timber: 60000, stone: 0, labour: 12000 },
-  { code: 'market', land: null, cells: 0, workers: 0, housing: 0, in: {}, out: null, out_qty: 0, timber: 20000, stone: 60000, labour: 12000 }] };
-const eco = (over = {}) => ({ open: true, mine: true, ground: true, land: {}, works: { house: [1, 0] }, stocks: { timber: 70000, stone: 0 }, sites: [{ id: 5, type: 'mill', done: 5000 }],
+const cat = { supply_bp: 12500, resources: [{ code: 'timber', price: 600000 }, { code: 'stone', price: 800000 }], buildings: [
+  { code: 'mill', land: null, cells: 0, workers: 2, housing: 0, in: { wheat: 100000 }, out: 'flour', out_qty: 80000, jobs: [{ job: 'carpentry', n: 1, need: { timber: 60000, stone: 40000 } }], labour: 20000 },
+  { code: 'house', land: null, cells: 0, workers: 0, housing: 40, in: {}, out: null, out_qty: 0, jobs: [{ job: 'carpentry', n: 1, need: { timber: 60000, stone: 0 } }], labour: 12000 },
+  { code: 'market', land: null, cells: 0, workers: 0, housing: 0, in: {}, out: null, out_qty: 0, jobs: [{ job: 'carpentry', n: 1, need: { timber: 20000, stone: 60000 } }], labour: 12000 }] };
+const NOW = Date.now(), quarter = { starts_at: new Date(NOW - 3600e3).toISOString(), ends_at: new Date(NOW + 3 * 3600e3).toISOString(), ends: NOW + 3 * 3600e3 };
+const eco = (over = {}) => ({ open: true, mine: true, ground: true, land: {}, works: { house: [1, 0] }, stocks: { timber: 70000, stone: 0 }, cash: 0, sites: [{ id: 5, type: 'mill', lord: null, ...quarter }],
   places: [[10, 20, 'house', null], [11, 20, 'mill', 5]], fits: ['mill', 'house'], ...over });
 const dom = { id: 3, name: '<b>Reed', mine: true, lord_id: 7 };
 const panel = (x, over = {}, e = eco()) => buildPanel({ hex: { state: 'ready', cat, eco: e }, dom, x, y: 20, lord: 7, ...over });
 
 test('что стоит на гексе: готовое, стройка с долей, пусто; чужой доли не видит', () => {
-  assert.deepEqual(placeAt(cat, eco(), 10, 20), { type: 'house', site: null, done: null });
-  assert.deepEqual(placeAt(cat, eco(), 11, 20), { type: 'mill', site: 5, done: 0.25 });
+  assert.deepEqual(placeAt(cat, eco(), 10, 20), { type: 'house', site: null, was: null, ends: null, done: null });
+  const m = placeAt(cat, eco(), 11, 20);
+  assert.ok(m.type === 'mill' && m.site === 5 && Math.abs(m.done - 0.25) < 0.001);
   assert.equal(placeAt(cat, eco(), 12, 20), null);
   assert.equal(placeAt(null, null, 1, 1), null);
-  assert.deepEqual(placeAt(cat, eco({ sites: undefined }), 11, 20), { type: 'mill', site: 5, done: null });
+  assert.deepEqual(placeAt(cat, eco({ sites: undefined }), 11, 20), { type: 'mill', site: 5, was: null, ends: null, done: null });
   assert.equal(hasMarket(eco()), false);
   assert.match(placeSection(cat, eco(), 11, 20), /25 %/);
   assert.equal(placeSection(cat, eco(), 12, 20), '');
@@ -39,7 +41,7 @@ test('вкладка: строит только лорд поселения; з�
   assert.match(free, /data-type="house">/, 'на дома материалов хватает');
   assert.match(free, /data-type="mill" disabled/, 'на мельницу камня нет');
   assert.ok(!free.includes('data-type="market"'), 'рыночная площадь — только в центре');
-  assert.ok(!panel(10, {}, eco({ places: [[10, 20, 'market', null]] })).includes('data-bld'), 'площадь не сносят');
+  assert.ok(!panel(10, {}, eco({ places: [[10, 20, 'market', null]], fits: [] })).includes('data-bld'), 'площадь не сносят');
   assert.match(panel(12, { busy: true }), /data-type="house" disabled/);
   assert.match(buildPanel({ hex: { state: 'offline' }, dom, x: 1, y: 1, lord: 7 }), /data-bld="retry"/);
 });
@@ -79,13 +81,6 @@ test('из построек остались площадь и рыночная 
   assert.equal(buildingArt('market', { building: true }) + buildingIcon('market'), '', 'рыночная площадь не рисуется');
   const html = logHtml([{ at: '2026-12-25T10:00:00Z', kind: 'build', lord: 7, name: 'Ada', settlement: 3, title: 'Reed', building: 'market' }]);
   assert.ok(html.includes(DICT.en['eco.b.market'].toLowerCase()) && html.includes('/lord/7'), html);
-});
-
-test('цена постройки: дни работы склоняются', () => {
-  const days = (labour) => /(\d+) (\S+) (?:of work|работы)/.exec(buildingCosts(cat, eco(), { ...cat.buildings[1], labour }))?.[2];
-  setLang('ru');
-  try { assert.deepEqual([1, 4, 6, 12, 21].map((n) => days(n * 1000)), ['день', 'дня', 'дней', 'дней', 'день']); } finally { setLang('en'); }
-  assert.deepEqual([1, 4].map((n) => days(n * 1000)), ['day', 'days']);
 });
 
 test('названия поселений и лордов на страницах — только через nm(): в списках рынка, заголовке вкладки, меню', () => {
