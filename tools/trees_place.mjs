@@ -31,7 +31,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rasterizeCells, decodeElevation, HexStore, SURFACES, cellSurf, cellWater, cellShore, SHORE } from '../js/terrain/hexstore.js';
 import { FieldGrid } from '../js/land.js';
-import { TREES } from '../js/trees.js';
+import { TREES, TIGHT, treeCode, treeSprites, groupFoot } from '../js/trees.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const D = (f) => path.join(ROOT, 'data', f);
@@ -295,6 +295,39 @@ for (let i = 0; i < N; i++) {
   }
 }
 
+// ---------- стволы у воды, побережья, скалы и глины ----------
+// Обычно крайние стволы широкой группы могут заходить на соседний гекс, чтобы группа стояла в любом месте гекса
+// (js/trees.js, FOOT_MAX). Но не на воду, побережье, берег, скалу или глину: там деревья не растут. Такой группе
+// ставится отметка TIGHT, и все её стволы остаются внутри своего гекса (аудит регрессий 29.12.2026).
+const SQ3H = Math.sqrt(3) / 2;
+/** Клетка, в которой точка (px, py) — от центра клетки (xx, yy), инь, py к северу. */
+function ownerOf(xx, yy, px, py) {
+  const X0 = xx + 0.5 * (yy & 1) + px, Y0 = yy * SQ3H + py;
+  let best = -1, bd = Infinity;
+  for (let ry = Math.round(Y0 / SQ3H) - 1; ry <= Math.round(Y0 / SQ3H) + 1; ry++) {
+    if (ry < 0 || ry >= h) continue;
+    const off = 0.5 * (ry & 1), cx = Math.round(X0 - off);
+    for (let rx = cx - 1; rx <= cx + 1; rx++) {
+      if (rx < 0 || rx >= w) continue;
+      const d = (rx + off - X0) ** 2 + (ry * SQ3H - Y0) ** 2;
+      if (d < bd) { bd = d; best = ry * w + rx; }
+    }
+  }
+  return best;
+}
+const noTrunk = (j) => j < 0 || !LAND[j] || SHORE[SH[j]] || BARE.has(SURF[j]);
+let tight = 0;
+for (let i = 0; i < N; i++) {
+  if (!spOut[i]) continue;
+  const yy = (i / w) | 0, xx = i - yy * w, t = treeCode(SPECIES[spOut[i] - 1], scOut[i]);
+  const [p] = treeSprites(xx, yy, t), [fw, fd] = groupFoot(t.species, p.row, p.col), W = fw * p.size, Dd = fd * p.size;
+  for (const [px, py] of [[p.dx - W, p.dy], [p.dx + W, p.dy], [p.dx - W, p.dy + Dd], [p.dx + W, p.dy + Dd]]) {
+    const j = ownerOf(xx, yy, px, py);
+    if (j !== i && noTrunk(j)) { scOut[i] |= TIGHT; tight++; break; }
+  }
+}
+stat.tight = tight;
+
 // ---------- запись ----------
 // Два слоя по w×h байт: породы (0 — нет дерева, иначе номер в SPECIES + 1) и стадия/густота
 // ((строка атласа−1)·4 + (число деревьев−1); строки 1–6 — живые стадии, 7–12 — мёртвые). Каждый ряд записан как XOR с рядом ниже — так сжимается лучше.
@@ -309,7 +342,7 @@ const pct = (n, d) => Math.round((1000 * n) / d) / 10;
 const out = {
   file: 'trees.bin.gz', encoding: 'gzip; два слоя w×h байт (породы, затем (строка атласа−1)·4+(густота−1), строки 7–12 — мёртвые); ряд y хранится как XOR с рядом y−1; ряд 0 — юг',
   w, h, species: SPECIES, available: AVAIL, target_share: TARGET,
-  forest_share: pct(stat.forest, landN), forest_hexes: stat.forest, land_hexes: landN, lone_trees: stat.lone,
+  forest_share: pct(stat.forest, landN), forest_hexes: stat.forest, land_hexes: landN, lone_trees: stat.lone, tight_groups: stat.tight,
   share_by_surface: Object.fromEntries(Object.entries(stat.landBySurf).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, pct(stat.bySurf[k] || 0, v)])),
   species_share: Object.fromEntries(Object.entries(stat.bySp).map(([k, v]) => [k, pct(v, stat.forest)])),
   stage_share: stat.byStage.slice(1).map((v) => pct(v, stat.forest)),

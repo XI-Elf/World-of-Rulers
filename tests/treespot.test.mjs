@@ -90,3 +90,20 @@ test('сдвиг к северу растёт вместе с rnd(x, y, SPOT_SEE
   const same = list.filter(([, , s]) => Math.abs(s - list[0][2]) < 0.02).sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < same.length; i++) assert.ok(same[i][1] >= same[i - 1][1] - 0.02);
 });
+
+test('прижатая группа (TIGHT, у воды и скал): все стволы внутри гекса, даже у широких групп', () => {
+  let moved = 0;
+  for (const k of TREE_KEYS) for (let row = 1; row <= 12; row++) for (let col = 0; col < 4; col++) {
+    const [fw, fd] = groupFoot(k, row, col);
+    for (let i = 0; i < 300; i++) {
+      const x = i * 23 + row, y = i * 19 + col, size = GROUP_SIZE * (1 + GROUP_GROW * rnd(x, y, 12));
+      const [dx, dy] = treeSpot(x, y, k, row, col, size, true), w = fw * size, d = fd * size;
+      for (const [px, py] of [[dx - w, dy], [dx + w, dy], [dx - w, dy + d], [dx + w, dy + d]]) {
+        assert.ok(inHex(px, py), `${k} ${row} ${col}: (${px.toFixed(3)}, ${py.toFixed(3)})`);
+      }
+      const [ux, uy] = treeSpot(x, y, k, row, col, size);
+      if (Math.hypot(ux - dx, uy - dy) > 1e-9) moved++;
+    }
+  }
+  assert.ok(moved > 0, 'у обычной группы место шире, чем у прижатой');
+});

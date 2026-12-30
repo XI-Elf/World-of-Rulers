@@ -15,7 +15,7 @@
 // Раньше издали был отдельный слой-пятно, а группы рисовал 2D-холст: тысячи drawImage за раз останавливали
 // страницу на полсекунды и дольше.
 import { ROW_H } from '../coords.js';
-import { TREE_KEYS, STAGE_H, GROWTH, GROUP_ASPECT, GROUP_SIZE, GROUP_GROW, GROUP_BASE, SPOT_MARGIN, FOOT_MAX, SPOT_SEED, groupFoot, rnd } from '../trees.js';
+import { TREE_KEYS, STAGE_H, GROWTH, TIGHT, GROUP_ASPECT, GROUP_SIZE, GROUP_GROW, GROUP_BASE, SPOT_MARGIN, FOOT_MAX, SPOT_SEED, groupFoot, rnd } from '../trees.js';
 import { COLS, ROWS } from './pixels.js';
 import { buildPrograms } from './glterrain.js';
 
@@ -30,7 +30,7 @@ const BAND = 64;                     // рядов клеток в части с
 
 /**
  * Деревья карты списком по рядам, по два числа на клетку: место — x (13 бит), y (12); вид — порода (8 бит),
- * строка атласа − 1 (4: живые стадии и мёртвые, js/trees.js), число деревьев − 1 (2).
+ * строка атласа − 1 (4: живые стадии и мёртвые, js/trees.js), число деревьев − 1 (2), отметка TIGHT (1).
  */
 export class TreeIndex {
   constructor(layer, store) {
@@ -48,7 +48,7 @@ export class TreeIndex {
         if (!s) continue;
         const c = cells[i], k = known[s - 1];
         // 0 в поле типа — нет суши; любой из старших битов — вода, побережье или берег
-        if (k >= 0 && (c & 15) && !(c >> 4)) { list[2 * n] = x | (y << 13); list[2 * n + 1] = k | (((sc[i] >> 2) & 15) << 8) | ((sc[i] & 3) << 12); n++; }
+        if (k >= 0 && (c & 15) && !(c >> 4)) { list[2 * n] = x | (y << 13); list[2 * n + 1] = k | (((sc[i] >> 2) & 15) << 8) | ((sc[i] & 3) << 12) | (sc[i] & TIGHT ? 1 << 14 : 0); n++; }
       }
       this.start[y + 1] = n;
     }
@@ -94,10 +94,10 @@ float rnd(int x, int y, int s) { // то же, что rnd в js/trees.js
   h = (h ^ (h >> 15)) * 0x2c1b3c6du; h = (h ^ (h >> 12)) * 0x297a2d39u;
   return float(h ^ (h >> 15)) / 4294967296.0;
 }
-vec2 spot(int x, int y, int sp, int row, int col, float S) { // то же, что treeSpot в js/trees.js
+vec2 spot(int x, int y, int sp, int row, int col, float S, bool tight) { // то же, что treeSpot в js/trees.js
   int i = ((sp * ${ROWS} + row) * ${COLS} + col) * 2;
   float a = ${f(0.5 - SPOT_MARGIN)}, R = a * ${f(2 / Math.sqrt(3))};
-  float w = min(FOOT[i] * S, ${f(FOOT_MAX[0])}), d = min(FOOT[i + 1] * S, ${f(FOOT_MAX[1])});
+  float w = tight ? FOOT[i] * S : min(FOOT[i] * S, ${f(FOOT_MAX[0])}), d = tight ? FOOT[i + 1] * S : min(FOOT[i + 1] * S, ${f(FOOT_MAX[1])});
   float A = a - w, h = (R - d) * 0.5, L = A / ${f(Math.sqrt(3))};
   float s = rnd(x, y, ${SPOT_SEED[1]}), r = abs(2.0 * s - 1.0) * A * (h + L * 0.5);
   float t = r <= A * h ? r / A : h + L * (1.0 - sqrt(max(0.0, 1.0 - 2.0 * (r - A * h) / (A * L))));
@@ -114,7 +114,7 @@ void main() {
   if (uPass == 0) { p = c + vUv * 0.85; vAlpha = 0.12 + 0.07 * float(col + 1); }
   else {
     float S = ${f(GROUP_SIZE)} * (1.0 + ${f(GROUP_GROW)} * rnd(x, y, 12));
-    c += spot(x, y, sp, row, col, S);
+    c += spot(x, y, sp, row, col, S, ((aTree.y >> 14) & 1u) == 1u);
     if (uPass == 1) {
       float w = S * H[row] * (0.6 + 0.22 * float(col)), hg = S * H[row] * 0.32;
       p = c + vec2(w * 0.18, -hg * 0.2) + vUv * 0.5 * vec2(w, hg);
