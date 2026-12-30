@@ -67,6 +67,9 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
 .st-counts dd { margin:0; }
 .st-pill { display:inline-block; min-width:34px; padding:1px 8px; border-radius:10px; background:#4a86d4; color:#fff; text-align:center; font-weight:600; font-size:13px; font-variant-numeric:tabular-nums; }
 .st-pill-on { background:#4f8a46; }
+.st-pill-wait { opacity:.55; animation:st-pill-wait 1.2s ease-in-out infinite alternate; }
+@keyframes st-pill-wait { to { opacity:.9; } }
+@media (prefers-reduced-motion: reduce) { .st-pill-wait { animation:none; } }
 .st-topics-h { margin:8px 0 0; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,.18); color:#f3eee2; font:600 20px/1.2 Georgia, 'Times New Roman', serif; letter-spacing:0; }
 .st-topics { display:flex; flex-direction:column; gap:10px; }
 .st-topic { display:flex; flex-direction:column; gap:2px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.12); font-size:13px; }
