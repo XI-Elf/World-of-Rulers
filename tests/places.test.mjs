@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DICT, setLang } from '../js/i18n.js';
 import { loadEconomy, loadHex, placeAt, hasMarket } from '../js/economy.js';
 import { buildPanel, placeSection, buildingCosts } from '../js/cellbuild.js';
-import { buildingArt, buildingIcon, DRAWN, DOT } from '../js/buildingart.js';
+import { buildingArt, buildingIcon, DRAWN } from '../js/buildingart.js';
 import { logHtml } from '../js/cellactions.js';
 import { landCells, countLand, makeLanduse, LAND } from '../supabase/functions/_shared/landuse.js';
 import { migration } from './sqlfile.mjs';
@@ -62,18 +62,23 @@ test('угодья по гексам сходятся со счётом доме
   assert.equal([...all].filter((c) => c === '7').length, n.water);
 });
 
-test('у каждой постройки сервера, кроме рыночной площади, есть рисунок, знак на карте и запись в журнале', () => {
+test('из построек остались площадь и рыночная площадь; у каждой есть название, рисунки — только у оставшихся', () => {
   const sql = ['0015_economy', '0016_places'].map(migration).join('\n');
   const codes = [...sql.matchAll(/insert into economy\.building_types\([^)]*\) values([^;]+);/g)].flatMap((m) => [...m[1].matchAll(/\('(\w+)',\s+\d+,/g)].map((v) => v[1]));
   assert.equal(codes.length, 12);
-  assert.deepEqual([...DRAWN].sort(), codes.filter((c) => c !== 'market').sort(), 'рыночная площадь не рисуется');
-  assert.equal(buildingArt('market', { building: true }) + buildingIcon('market'), '');
-  for (const c of codes.filter((v) => v !== 'market')) {
-    assert.ok(buildingIcon(c).startsWith('<svg') && !/NaN|undefined/.test(buildingArt(c, { building: true })), c);
-    assert.ok(DOT[c], c);
+  const only = migration('only_squares');
+  assert.match(only, /delete from economy\.building_types where code <> 'market';/, 'автор, 30.12.2026: остаётся только рыночная площадь');
+  assert.match(only, /delete from economy\.places where type <> 'market';/);
+  assert.match(only, /update economy\.building_types set sort = 1 where code = 'market';/, 'sort без пропусков с 1');
+  assert.ok(!/building_types/.test(only.slice(only.indexOf('create or replace function public.economy_open'))), 'economy_open не ищет убранных типов');
+  for (const lang of ['en', 'uk', 'ru']) {
+    assert.ok(DICT[lang]['eco.b.market'], lang);
+    for (const c of codes.filter((v) => v !== 'market')) assert.equal(DICT[lang][`eco.b.${c}`], undefined, `${lang}: ${c}`);
   }
-  const html = logHtml([{ at: '2026-12-25T10:00:00Z', kind: 'build', lord: 7, name: 'Ada', settlement: 3, title: 'Reed', building: 'mill' }]);
-  assert.ok(html.includes(DICT.en['eco.b.mill'].toLowerCase()) && html.includes('/lord/7'), html);
+  assert.ok(DRAWN.every((c) => c === 'market'), 'рисунков убранных построек нет');
+  assert.equal(buildingArt('market', { building: true }) + buildingIcon('market'), '', 'рыночная площадь не рисуется');
+  const html = logHtml([{ at: '2026-12-25T10:00:00Z', kind: 'build', lord: 7, name: 'Ada', settlement: 3, title: 'Reed', building: 'market' }]);
+  assert.ok(html.includes(DICT.en['eco.b.market'].toLowerCase()) && html.includes('/lord/7'), html);
 });
 
 test('цена постройки: дни работы склоняются', () => {

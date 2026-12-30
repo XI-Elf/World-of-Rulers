@@ -1,6 +1,19 @@
 -- Checks for 0016_places.sql (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
+-- The engine is checked on the types removed from the game on 30.12.2026 (migration only_squares): test fixtures, not the game.
+insert into economy.building_types(code, sort, land, cells, workers, housing, in1, in1_qty, in2, in2_qty, out, out_qty, timber, stone, labour, upkeep) values
+  ('fishery',     2, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
+  ('hunter',      3, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),
+  ('pasture',     4, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,   4000, 30000),
+  ('field',       5, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,   6000, 30000),
+  ('mill',        6, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000,  20000, 30000),
+  ('bakery',      7, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  16000, 30000),
+  ('woodcutter',  8, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,   4000, 30000),
+  ('quarry',      9, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,   8000, 30000),
+  ('mine',       10, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  12000, 30000),
+  ('forge',      11, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
+  ('house',      12, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000051', 'p1@test'), ('00000000-0000-0000-0000-000000000052', 'p2@test');
 insert into public.characters(user_id, name, house, sex, look) values
   ('00000000-0000-0000-0000-000000000051', 'Ada', 'Reed', 'f', '2aa'), ('00000000-0000-0000-0000-000000000052', 'Bor', 'Oak', 'm', '2cc');

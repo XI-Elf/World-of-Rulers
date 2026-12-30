@@ -90,7 +90,8 @@ test('тексты: три языка, все ошибки, постройки �
   const part = (a, b) => sql.slice(sql.indexOf(a), sql.indexOf(b, sql.indexOf(a)));
   for (const m of part('insert into economy.resources(', ';').matchAll(/\(\d+, '(\w+)'/g)) assert.ok(STRINGS.en[`eco.r.${m[1]}`], m[1]);
   assert.ok(STRINGS.en['eco.b.market']);
-  for (const m of part('insert into economy.building_types(', ';').matchAll(/\('(\w+)',\s+\d+, (?:'(\w+)')?/g)) { assert.ok(STRINGS.en[`eco.b.${m[1]}`], m[1]); if (m[2]) assert.ok(STRINGS.en[`eco.land.${m[2]}`], m[2]); }
+  // из построек остаётся только рыночная площадь (миграция only_squares, автор, 30.12.2026); угодья названы все
+  for (const m of part('insert into economy.building_types(', ';').matchAll(/\('(\w+)',\s+\d+, (?:'(\w+)')?/g)) { assert.ok(!STRINGS.en[`eco.b.${m[1]}`], m[1]); if (m[2]) assert.ok(STRINGS.en[`eco.land.${m[2]}`], m[2]); }
   assert.equal(economyError('offline'), null);
   assert.equal(economyError('eco_whatever'), STRINGS.en['eco.err.other']);
   for (const l of ['uk', 'ru']) assert.ok(!/(^|[^а-яіїє])(ты|тебе|твой|твій|клетк|клітин)/i.test(JSON.stringify(STRINGS[l])), 'на «вы», «гекс»');
