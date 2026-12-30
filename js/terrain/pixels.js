@@ -47,6 +47,10 @@ export const MAKE = { ground: groundPixels, atlas: atlasPixels };
 const loadImage = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
 const nextTask = () => new Promise((ok) => setTimeout(ok, 0));
 
+/** Сколько потоков готовят картинки: на слабых телефонах один, на компьютере до трёх — иначе карта ждёт их очередь. */
+export const poolSize = (jobs, { hardwareConcurrency: cores = 2, deviceMemory: gb = 8 } = {}) =>
+  Math.max(1, Math.min(3, jobs, gb <= 4 ? 1 : Math.floor(cores / 3)));
+
 /**
  * Готовит картинки jobs [{ kind: 'ground' | 'atlas', url, size }] и отдаёт каждую в onReady(i, { px, mean }), как только
  * она готова (порядок любой). Обещание исполняется, когда отданы все.
@@ -56,17 +60,24 @@ export function loadPixels(jobs, onReady) {
   const all = jobs.map((_, i) => i);
   if (typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') return onPage(all);
   return new Promise((resolve, reject) => {
-    let worker;
-    const left = new Set(all);
-    const finish = (rest) => { worker?.terminate(); (rest ? onPage([...left]) : Promise.resolve()).then(resolve, reject); };
-    try { worker = new Worker(new URL('./texworker.js', import.meta.url), { type: 'module' }); } catch { finish(true); return; }
-    worker.onerror = () => finish(true); // нет модульных потоков или 2D-холста в них — доделываем на странице
-    worker.onmessage = ({ data }) => {
-      if (data.error) { finish(true); return; }
-      try { onReady(data.i, data); } catch (e) { worker.terminate(); reject(e); return; }
-      left.delete(data.i);
-      if (left.size) worker.postMessage({ next: true }); else finish(false);
-    };
-    worker.postMessage({ jobs: jobs.map((j) => ({ ...j, url: new URL(j.url, location.href).href })) });
+    const left = new Set(all), workers = [];
+    let over = false;
+    const stop = () => { over = true; for (const w of workers) w.terminate(); };
+    const finish = (rest) => { if (over) return; stop(); (rest ? onPage([...left]) : Promise.resolve()).then(resolve, reject); };
+    const n = poolSize(jobs.length, navigator);
+    for (let k = 0; k < n && !over; k++) {
+      let worker;
+      try { worker = new Worker(new URL('./texworker.js', import.meta.url), { type: 'module' }); } catch { finish(true); return; }
+      workers.push(worker);
+      worker.onerror = () => finish(true); // нет модульных потоков или 2D-холста в них — доделываем на странице
+      worker.onmessage = ({ data }) => {
+        if (over) return;
+        if (data.error) { finish(true); return; }
+        try { onReady(data.i, data); } catch (e) { stop(); reject(e); return; }
+        left.delete(data.i);
+        if (left.size) worker.postMessage({ next: true }); else finish(false);
+      };
+      worker.postMessage({ jobs: all.filter((i) => i % n === k).map((i) => ({ ...jobs[i], i, url: new URL(jobs[i].url, location.href).href })) });
+    }
   });
 }
