@@ -1,5 +1,6 @@
 // Скорость карты на телефоне: чёткость под устройство, снимок леса, подготовка картинок, отчёт замера.
 import test from 'node:test';
+import { poolSize } from '../js/terrain/pixels.js';
 import assert from 'node:assert/strict';
 import { Pace } from '../js/terrain/glterrain.js';
 import { covers, shotStale, atlasCell } from '../js/terrain/gltrees.js';
@@ -56,4 +57,13 @@ test('отчёт замера: худший ответ сравнивается 
   assert.match(report(base), /худший: 250 мс — дольше цели/);
   assert.match(report({ ...base, steps: [{ ...step, zoom: 90 }] }), /худший: 90 мс — цель выполнена/);
   assert.match(report({ ...base, inp: null }), /не измерены/);
+});
+
+test('потоки картинок: слабый телефон — один, компьютер — до трёх, не больше числа картинок', () => {
+  assert.equal(poolSize(17, { hardwareConcurrency: 8, deviceMemory: 4 }), 1);
+  assert.equal(poolSize(17, { hardwareConcurrency: 8, deviceMemory: 8 }), 2);
+  assert.equal(poolSize(17, { hardwareConcurrency: 16, deviceMemory: 8 }), 3);
+  assert.equal(poolSize(17, { hardwareConcurrency: 2 }), 1);
+  assert.equal(poolSize(17), 1);
+  assert.equal(poolSize(1, { hardwareConcurrency: 16 }), 1);
 });
