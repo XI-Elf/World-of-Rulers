@@ -144,3 +144,28 @@ test('Latin-only name errors and the forum sign-in note exist in three languages
     assert.ok(STRINGS[lang]['start.needLogin.forum'] && STRINGS[lang]['start.needLogin']);
   }
 });
+
+test('правила хозяйства спрашиваются раз в 10 минут, после ошибки — сразу снова', async () => {
+  let time = 1e12, asked = 0, broken = true;
+  const store = { getItem: () => JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 9e12, user: { id: 'u' } }), setItem() {}, removeItem() {} };
+  const acc = createAccount({ url: 'https://s', key: 'k', storage: store, now: () => time, fetch: async () => { asked++; if (broken) throw new Error('offline'); return new Response('{"buildings":[]}'); } });
+  await assert.rejects(acc.economy.catalog());
+  broken = false;
+  await Promise.all([acc.economy.catalog(), acc.economy.catalog()]);
+  assert.equal(asked, 2);
+  time += 600_001;
+  await acc.economy.catalog();
+  assert.equal(asked, 3);
+});
+
+test('серверную функцию будят простым GET без ключей, не чаще раза в минуту и только для вошедшего', () => {
+  let time = 1e12; const asked = [];
+  const make = (s) => createAccount({ url: 'https://s', key: 'k', now: () => time, storage: { getItem: () => s, setItem() {}, removeItem() {} }, fetch: async (...a) => { asked.push(a); return new Response('{}'); } });
+  make(null).pawns.warm();
+  assert.equal(asked.length, 0);
+  const acc = make(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 9e12, user: { id: 'u' } }));
+  acc.pawns.warm(); acc.pawns.warm(); acc.settlements.warm();
+  assert.deepEqual(asked, [['https://s/functions/v1/march'], ['https://s/functions/v1/settle']]);
+  time += 60_001; acc.pawns.warm();
+  assert.equal(asked.length, 3);
+});

@@ -63,12 +63,13 @@ if (new URLSearchParams(location.search).has('next') && !signedIn()) message($('
 
 let renderLife = () => {};
 async function showMe() {
+  const asked = myLord(); // вместе с именем игрока, а не после него
   const me = await whoAmI();
   if (!me) { if (!$('screen-me').hidden) show('login'); return; }
   const el = $('me-name');
   el.dataset.name = me.name;
   el.textContent = me.name ? t('acc.me.as', { name: me.name }) : '';
-  meLord = await myLord();
+  meLord = await asked;
   renderMyLord();
   renderLife = mountWorldLife($('life'), () => account.worldLife()); // «Жизнь мира» (js/worldlife.js)
   await loadRename();

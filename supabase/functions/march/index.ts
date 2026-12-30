@@ -24,6 +24,7 @@ const loadGround = () => loading ??= (async () => {
   const bytes = new Uint8Array(await new Response(b.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   return makeGround(bytes, w, h);
 })().catch((e) => { loading = null; throw e; });
+loadGround().catch(() => {}); // at once, while the player's token is checked: a new copy of the function answers sooner
 
 const STATUS: Record<string, number> = { rate: 429, moved: 409, walking: 409 };
 // A walk has no limit of length: this only keeps junk out (the longest roads of the continent are about ten thousand steps).

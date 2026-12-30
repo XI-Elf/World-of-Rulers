@@ -131,13 +131,14 @@ function draw() {
 
 async function fetchView(v) {
   const f = account.forum;
-  me = (account.session && await f.me().catch(() => null)) || { moderator: false, has_lord: false };
+  const asked = account.session ? f.me().catch(() => null) : null; // вместе со страницей, а не перед ней
   if (v.view === 'home') v.lists = await Promise.all(SECTIONS.map((s) => f.list(s, null, 1, 5)));
   if (v.view === 'section') v.rows = await f.list(v.section, topicLang || null, v.page, PAGE_SIZE);
   if (v.view === 'topic') {
     [v.topic, v.posts] = await Promise.all([f.topic(v.id), f.posts(v.id, v.page)]);
     if (!v.topic) return { view: 'none', missing: true };
   }
+  me = (await asked) || { moderator: false, has_lord: false };
   return v;
 }
 

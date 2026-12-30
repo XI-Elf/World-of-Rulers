@@ -21,17 +21,17 @@ const num = (id, name, value, max, extra = '') => `<input id="${id}" name="${nam
 const days = (n) => (n >= 100 ? '100+' : String(Math.floor(n)));
 
 /**
- * Хозяйство одной страницы. s — поселение, render — перерисовать страницу. Поля: state 'load' | 'offline' | 'ready', eco, cat.
+ * Хозяйство одной страницы. s — поселение, render — перерисовать страницу, first — запрос economy.get, посланный вместе с запросом поселения. Поля: state 'load' | 'offline' | 'ready', eco, cat.
  */
-export function economyPage({ s, root, render, signal }) {
+export function economyPage({ s, root, render, signal, first }) {
   let state = 'load', eco = null, cat = null, market = null, note = null, busy = false, timer = null;
   const draft = {}; // что игрок ввёл в формах: перерисовка этого не стирает
 
   // ---------- загрузка ----------
-  const fresh = async () => { eco = await loadEconomy(account.economy, s.id); clock(); };
-  async function load() {
+  const fresh = async (asked) => { eco = await loadEconomy(account.economy, s.id, asked); clock(); };
+  async function load(asked) {
     state = 'load';
-    try { cat = await account.economy.catalog(); await fresh(); state = 'ready'; } catch { state = 'offline'; }
+    try { [cat] = await Promise.all([account.economy.catalog(), fresh(asked)]); state = 'ready'; } catch { state = 'offline'; }
     if (!signal?.aborted) render();
   }
   async function loadMarket() {
@@ -266,7 +266,7 @@ export function economyPage({ s, root, render, signal }) {
     } catch (e) { note = { bad: true, text: economyError(e.code) || accountError(e.code) }; render(); }
   }
 
-  load();
+  load(first);
   const guard = (fn) => () => (state === 'ready' ? fn() : wait());
   return {
     get ready() { return state === 'ready'; }, get eco() { return eco; },
