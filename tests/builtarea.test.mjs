@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { setBuilt, mergeBuilt, setCleared, builtAt, builtList, treesGone, treelessCells, hexCorners, paintBuilt, miniBuilt, fieldBuilt, maskGLTrees, withoutTrees } from '../js/builtarea.js';
 import { hexCenter, hexAt } from '../js/coords.js';
-import { buildingArt } from '../js/buildingart.js';
 import { FIELD_W, FIELD_H } from '../js/fieldslots.js';
 
 const reset = () => { setBuilt([]); setCleared([]); };
@@ -97,14 +96,6 @@ test('мини-карта и поле клетки: шестиугольник �
   const field = fieldBuilt({ type: 'house', site: false }, FIELD_W, FIELD_H);
   assert.match(field, new RegExp(`x="${-FIELD_W / 2}" y="${-FIELD_H / 2}" width="${FIELD_W}" height="${FIELD_H}"`), 'заливает всё поле (оно обрезано по клетке)');
   assert.ok(!/circle|ellipse|<image/.test(field));
-});
-
-test('постройка на поле — без двора-овала и теней, в списке построек значок прежний', () => {
-  const onField = buildingArt('house', { yard: false }), icon = buildingArt('house');
-  assert.ok(!onField.includes('tree-blur'), 'двора-овала нет');
-  assert.ok(!onField.includes('#1d1710'), 'теней нет');
-  assert.ok(icon.includes('tree-blur'));
-  assert.ok(buildingArt('house').includes('tree-blur'), 'флаг не прилипает к следующему рисунку');
 });
 
 test('деревья WebGL: застроенные клетки на время пересборки обнулены, слой лесов не меняется', () => {

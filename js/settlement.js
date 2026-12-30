@@ -95,11 +95,11 @@ const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buil
 // обзор по образцу автора (26.12.2026): щит, тип и название, дата, государство и материк, площадь, население,
 // ключевые фигуры; ниже — члены, вассальное дерево, мирные специалисты, постройки и ресурсы. Военных видит только владелец
 // (автор, 26.12.2026; войск в игре пока нет, сервер их никому не отдаёт); чужому — только то, чем домен торгует, владельцу — все запасы.
-const ECO_ICON = { field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠', market: '⚖️', builders: '⚒',
+const ECO_ICON = { market: '⚖️', builders: '⚒', // постройки: из придуманных Claude осталась только рыночная площадь (автор, 30.12.2026)
   wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨' };
 const tile = (ico, name, n, href = null) => { const inner = `<span class="stl-swatch stl-ico" aria-hidden="true">${ECO_ICON[ico] || ''}</span><b title="${esc(name)}">${esc(name)}</b><small>${n}</small>`;
   return href ? `<a class="stl-tile" href="${href}">${inner}</a>` : `<div class="stl-tile">${inner}</div>`; };
-const ECO_ORDER = ['field', 'fishery', 'hunter', 'pasture', 'woodcutter', 'quarry', 'mine', 'mill', 'bakery', 'forge', 'house', 'market'];
+const ECO_ORDER = ['market'];
 function staffRow() {
   const e = eco.ready ? eco.eco : null;
   if (!e) return row(t('stl.staff'), `<p class="stl-note">${eco.ready ? '—' : '…'}</p>`);
