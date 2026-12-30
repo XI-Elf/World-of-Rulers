@@ -191,7 +191,7 @@ export async function decodeTrees(meta, bytes) {
  */
 export function treeSprites(x, y, t) {
   const size = GROUP_SIZE * (1 + GROUP_GROW * rnd(x, y, 12)), col = t.count - 1, row = t.row ?? atlasRow(t.stage, t.dead);
-  const [dx, dy] = treeSpot(x, y, t.species, row, col, size);
+  const [dx, dy] = treeSpot(x, y, t.species, row, col, size, t.tight);
   return [{ dx, dy, size, flip: rnd(x, y, 13) < 0.5, stage: t.stage, row, col, base: GROUP_BASE }];
 }
 
@@ -205,6 +205,11 @@ export const SPOT_MARGIN = 0.03;
  * (автор: «їх можна вниз гекса, по боках, в центрі. Щоб воно було неоднаково», 27.12.2026).
  */
 export const FOOT_MAX = [0.06, 0];
+/**
+ * Отметка в байте стадии/густоты слоя: рядом вода, побережье, берег, скала или глина, и крайний ствол группы встал бы
+ * там. У такой группы все стволы — внутри своего гекса, FOOT_MAX не действует (tools/trees_place.mjs, аудит 29.12.2026).
+ */
+export const TIGHT = 64;
 /** Номера случайных чисел клетки для места группы: x и y (по y сортирует js/terrain/gltrees.js). */
 export const SPOT_SEED = [14, 15];
 const SQ3 = Math.sqrt(3);
@@ -220,10 +225,10 @@ export function groupFoot(species, row, col) {
  * Та часть — гекс, суженный на ширину стволов: середина постоянной ширины и скосы к верхней и нижней
  * вершинам. Шейдер деревьев (js/terrain/gltrees.js) считает то же самое.
  */
-export function treeSpot(x, y, species, row, col, size) {
+export function treeSpot(x, y, species, row, col, size, tight = false) {
   const [fw, fd] = groupFoot(species, row, col);
   const a = 0.5 - SPOT_MARGIN, R = (2 * a) / SQ3;                   // гекс с отступом: полуширина, до вершины
-  const w = Math.min(fw * size, FOOT_MAX[0]), d = Math.min(fd * size, FOOT_MAX[1]);
+  const w = tight ? fw * size : Math.min(fw * size, FOOT_MAX[0]), d = tight ? fd * size : Math.min(fd * size, FOOT_MAX[1]);
   const A = a - w, h = (R - d) / 2, L = A / SQ3;                       // полуширина, полвысоты середины, скос
   const s = rnd(x, y, SPOT_SEED[1]), u = Math.abs(2 * s - 1), r = u * A * (h + L / 2);
   const t = r <= A * h ? r / A : h + L * (1 - Math.sqrt(Math.max(0, 1 - (2 * (r - A * h)) / (A * L))));
@@ -264,8 +269,8 @@ export function treeAt(x, y, surface, water = null, shore = null) {
   return treeCode(species, c);
 }
 
-/** Байт стадии/густоты слоя ((строка атласа − 1)·4 + (число деревьев − 1)) → описание деревьев клетки. */
+/** Байт стадии/густоты слоя ((строка атласа − 1)·4 + (число деревьев − 1), отметка TIGHT) → описание деревьев клетки. */
 export function treeCode(species, c) {
   const row = ((c >> 2) & 15) + 1, dead = row > GROWTH;
-  return { species, stage: dead ? row - GROWTH : row, dead, row, count: (c & 3) + 1 };
+  return { species, stage: dead ? row - GROWTH : row, dead, row, count: (c & 3) + 1, tight: !!(c & TIGHT) };
 }

@@ -1,0 +1,397 @@
+{
+ "id": "maple",
+ "group": "deciduous",
+ "names": {
+  "en": "Maple",
+  "uk": "Клен",
+  "ru": "Клён"
+ },
+ "description": {
+  "en": "A broadleaf tree with a round crown of five-lobed leaves. Its fine-grained wood is used for furniture and instruments, and its spring sap can be boiled into syrup.",
+  "uk": "Листяне дерево з округлою кроною з пʼятилопатевого листя. Його щільну деревину використовують для меблів та інструментів, а весняний сік уварюють на сироп.",
+  "ru": "Лиственное дерево с округлой кроной из пятилопастных листьев. Его плотную древесину используют для мебели и инструментов, а весенний сок уваривают в сироп."
+ },
+ "description_status": "черновик WoR, написан заново (не текст Lands of Lords)",
+ "source": {
+  "name": "Lands of Lords",
+  "url": "https://www.landsoflords.com/help/bld/tree:maple",
+  "lol_name": "Maples",
+  "checked": "2026-12-22"
+ },
+ "climate": {
+  "min_c": -40,
+  "max_c": 34,
+  "optimal_c": null,
+  "note": "Оптимальная температура в Lands of Lords не указана."
+ },
+ "growth": {
+  "in_game": false,
+  "lifespan": 1050,
+  "biome_modifiers_pct": {
+   "mixed forests": 0,
+   "taiga": -10,
+   "coniferous forests": -10,
+   "grasslands": -10,
+   "chaparral": -30,
+   "tundra": -30,
+   "tropical coniferous forests": -40,
+   "tropical dry forests": -40,
+   "other": -50
+  },
+  "note": "Скорость роста в Lands of Lords задана поправками по биомам; биомов в WoR пока нет. Lifespan — как на странице, единица (дни/годы) там не названа."
+ },
+ "terrain": {
+  "wor_surfaces": [
+   "clay",
+   "meadow",
+   "plain"
+  ],
+  "lol_ground_types": [
+   "Bushland",
+   "Chalky Soil",
+   "Clayey Soil",
+   "Coal Deposit",
+   "Copper Deposit",
+   "Emerald Deposit",
+   "Gold Deposit",
+   "Meadow",
+   "Plain",
+   "Sapphire Deposit",
+   "Silt",
+   "Silver Deposit",
+   "Tundra"
+  ],
+  "unmapped": {
+   "Bushland": "кустарник: в WoR есть запасная текстура scrub, на карте её нет",
+   "Chalky Soil": "возможно limestone, но в WoR известняк — горы, а не почва",
+   "Silt": "возможно bank (речной ил у берега)",
+   "Tundra": "в WoR нет"
+  },
+  "lol_deposits": [
+   "Coal Deposit",
+   "Copper Deposit",
+   "Emerald Deposit",
+   "Gold Deposit",
+   "Sapphire Deposit",
+   "Silver Deposit"
+  ],
+  "note": "В WoR руда — слой поверх поверхности, а не тип почвы, поэтому месторождения из списка LoL не переносятся."
+ },
+ "planting": {
+  "in_game": false,
+  "built_from": "Plantation",
+  "skill": {
+   "key": "plantation",
+   "amount": 20
+  },
+  "resources": [
+   {
+    "key": "maple_wood",
+    "lol": "Maple",
+    "names": {
+     "en": "Maple wood",
+     "uk": "Кленова деревина",
+     "ru": "Кленовая древесина"
+    },
+    "in_game": false,
+    "amount": 20,
+    "unit": "m3",
+    "role": "primary"
+   },
+   {
+    "key": "peat",
+    "lol": "Peat",
+    "names": {
+     "en": "Peat",
+     "uk": "Торф",
+     "ru": "Торф"
+    },
+    "in_game": true,
+    "amount": 1000,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "manure",
+    "lol": "Manure",
+    "names": {
+     "en": "Manure",
+     "uk": "Гній",
+     "ru": "Навоз"
+    },
+    "in_game": false,
+    "amount": 2000,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "guano",
+    "lol": "Guano",
+    "names": {
+     "en": "Guano",
+     "uk": "Гуано",
+     "ru": "Гуано"
+    },
+    "in_game": true,
+    "amount": 150,
+    "unit": "kg",
+    "role": "optional"
+   },
+   {
+    "key": "drinking_water",
+    "lol": "Drinking Water",
+    "names": {
+     "en": "Drinking water",
+     "uk": "Питна вода",
+     "ru": "Питьевая вода"
+    },
+    "in_game": false,
+    "amount": 200,
+    "unit": "l",
+    "role": "required"
+   }
+  ]
+ },
+ "production": {
+  "in_game": false,
+  "resources": [
+   {
+    "key": "boar_meat",
+    "lol": "Boar Meat",
+    "names": {
+     "en": "Boar meat",
+     "uk": "Кабанятина",
+     "ru": "Кабанятина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "deer_meat",
+    "lol": "Deer Meat",
+    "names": {
+     "en": "Venison",
+     "uk": "Оленина",
+     "ru": "Оленина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "elk_meat",
+    "lol": "Elk Meat",
+    "names": {
+     "en": "Elk meat",
+     "uk": "Лосятина",
+     "ru": "Лосятина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "maple_wood",
+    "lol": "Maple",
+    "names": {
+     "en": "Maple wood",
+     "uk": "Кленова деревина",
+     "ru": "Кленовая древесина"
+    },
+    "in_game": false
+   },
+   {
+    "key": "maple_syrup",
+    "lol": "Maple Syrup",
+    "names": {
+     "en": "Maple syrup",
+     "uk": "Кленовий сироп",
+     "ru": "Кленовый сироп"
+    },
+    "in_game": false
+   },
+   {
+    "key": "paintings",
+    "lol": "Paintings",
+    "names": {
+     "en": "Paintings",
+     "uk": "Картини",
+     "ru": "Картины"
+    },
+    "in_game": false
+   }
+  ]
+ },
+ "training": {
+  "in_game": false,
+  "lol_units": [
+   "Foresters",
+   "Fruit Growers",
+   "Hunters",
+   "Monks Foresters",
+   "Woodcutters"
+  ]
+ },
+ "compatibility": {
+  "in_game": false,
+  "lol": {
+   "full": [
+    "Rurality"
+   ],
+   "partial": {
+    "Low Nobility": 75,
+    "Commandery": 75,
+    "Town": 50,
+    "Urbanity": 25
+   }
+  }
+ },
+ "stages": [
+  {
+   "n": 1,
+   "key": "sapling",
+   "names": {
+    "en": "Seedlings",
+    "uk": "Паростки",
+    "ru": "Ростки"
+   },
+   "lol_stage": "Maple Saplings",
+   "resistance": 80,
+   "defense": null,
+   "skills": {},
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 2,
+   "key": "young",
+   "names": {
+    "en": "Young",
+    "uk": "Молоді",
+    "ru": "Молодые"
+   },
+   "lol_stage": "Young Maples",
+   "resistance": 200,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 5,
+    "explosions": 5,
+    "from_outside": 5
+   },
+   "skills": {
+    "felling": 20,
+    "tapping": 20,
+    "hunting": 5
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 3,
+   "key": "medium",
+   "names": {
+    "en": "Medium",
+    "uk": "Середні",
+    "ru": "Средние"
+   },
+   "lol_stage": "Medium Maples",
+   "resistance": 240,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 5,
+    "explosions": 5,
+    "from_outside": 10
+   },
+   "skills": {
+    "felling": 30,
+    "tapping": 30,
+    "hunting": 5
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 4,
+   "key": "mature",
+   "names": {
+    "en": "Mature",
+    "uk": "Зрілі",
+    "ru": "Зрелые"
+   },
+   "lol_stage": "Mature Maples",
+   "resistance": 280,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 10,
+    "explosions": 10,
+    "from_outside": 15
+   },
+   "skills": {
+    "felling": 40,
+    "tapping": 40,
+    "hunting": 10
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 5,
+   "key": "tall",
+   "names": {
+    "en": "Tall",
+    "uk": "Високі",
+    "ru": "Высокие"
+   },
+   "lol_stage": "High Maples",
+   "resistance": 320,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 10,
+    "explosions": 10,
+    "from_outside": 20
+   },
+   "skills": {
+    "tapping": 50,
+    "felling": 45,
+    "hunting": 10
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 6,
+   "key": "ancient",
+   "names": {
+    "en": "Ancient",
+    "uk": "Стародавні",
+    "ru": "Древние"
+   },
+   "lol_stage": "Ancient Maples",
+   "resistance": 360,
+   "defense": {
+    "melee": 0,
+    "polearms": 0,
+    "missiles": 10,
+    "explosions": 10,
+    "from_outside": 25
+   },
+   "skills": {
+    "felling": 50,
+    "tapping": 45,
+    "hunting": 5
+   },
+   "simultaneous_actions": 1
+  },
+  {
+   "n": 7,
+   "key": "dead",
+   "names": {
+    "en": "Dead",
+    "uk": "Мертві",
+    "ru": "Мёртвые"
+   },
+   "lol_stage": null,
+   "resistance": null,
+   "defense": null,
+   "skills": null,
+   "simultaneous_actions": null
+  }
+ ],
+ "open_questions": [
+  "Мёртвая стадия (7) — решение WoR, в Lands of Lords её нет: прочность, защита и бонусы не заданы."
+ ]
+}
