@@ -69,7 +69,11 @@ export function parsePath(pathname) {
   if (!sub) return r;
   r.sub = sub; r.path += `/${sub.key}`;
   const item = sub.items.find((i) => i.key === parts[2]);
-  if (!item) return r;
+  if (!item) {
+    // статья справочника (js/encdata.js): есть ли она, видно только после загрузки списка
+    if (sub.data && /^[a-z0-9-]+$/.test(parts[2] || '')) { r.slug = parts[2]; r.path += `/${parts[2]}`; }
+    return r;
+  }
   r.item = item; r.path += `/${item.key}`;
   return r;
 }

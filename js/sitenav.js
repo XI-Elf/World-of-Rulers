@@ -86,7 +86,7 @@ function mountSearch(nav) {
   const open = async () => {
     pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
     input.focus(); draw();
-    if (!mod) { mod = await import('./sitesearch.js'); draw(); }
+    if (!mod) { mod = await import('./sitesearch.js'); draw(); mod.onReady?.(draw); }
   };
   const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
   btn.addEventListener('click', (e) => { e.stopPropagation(); if (pop.hidden) open(); else close(); });
@@ -100,7 +100,7 @@ function mountSearch(nav) {
     } else if (e.key === 'Escape') { close(); btn.focus(); }
   });
   document.addEventListener('click', (e) => { if (!pop.hidden && !nav.querySelector('.sn-search').contains(e.target)) close(); });
-  onLangChange(() => { if (!pop.hidden) draw(); });
+  onLangChange(() => { if (!pop.hidden) { draw(); mod?.onReady?.(draw); } });
 }
 
 /**
