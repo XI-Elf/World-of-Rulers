@@ -694,13 +694,13 @@ if (cell) {
     if (signal?.aborted || !mergeBuilt(list, { x, y }, 3)) return;
     drawMini(world, x, y, w); drawPawnDots(world, x, y); field();
   }).catch(() => { /* сервер недоступен — без построек */ });
-  field();
+  field(); readBuilt();
   people.then(([map, me]) => {
     Object.assign(world, { settlements: map.settlements, total: map.total, me });
     ({ terrain, a } = terrainAt(world, x, y));
     render(); renderActs();
     if (a?.revealed) field(); // в домене руда открыта, в центре — площадь
-    readHex(); readBuilt();
+    readHex();
   }).catch(() => { world.offline = true; render(); });
   // основание поселения: сервер бросает форму домена, после успеха страница открывается заново
   $('info').addEventListener('input', (e) => { if (e.target.id === 'found-name') world.draft = e.target.value; });
