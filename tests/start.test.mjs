@@ -111,3 +111,21 @@ test('карта и клетки только для вошедших: гост�
   assert.equal(run('{broken'), '/?next=%2Fmap%3Fat%3D1');
   assert.equal(run('{"refresh_token":"r"}'), null);
 });
+
+test('player counts: fresh saved numbers are shown at once, stale or broken ones are not', async () => {
+  const { savedCounts, saveCounts, COUNTS_FRESH_MS } = await import('../js/lobby.js');
+  const mem = new Map(), s = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.equal(savedCounts(1000, s), null);
+  saveCounts({ players: 5, online: 2 }, 1000, s);
+  assert.deepEqual(savedCounts(1000 + 60_000, s), { players: 5, online: 2 });
+  assert.equal(savedCounts(1000 + COUNTS_FRESH_MS, s), null);
+  mem.set('wor.lobbyCounts', '{bad');
+  assert.equal(savedCounts(1000, s), null);
+  assert.equal(savedCounts(1000, null), null);
+});
+
+test('start page does not show 0 players before the server answers', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  for (const id of ['players', 'online']) assert.doesNotMatch(html, new RegExp(`id="${id}"[^>]*>0<`));
+});
