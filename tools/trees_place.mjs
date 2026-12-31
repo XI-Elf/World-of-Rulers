@@ -22,8 +22,8 @@
 //  * Берёза — пионер открытых мест, быстро заселяет вырубки и пустоши; пушистая — от болот до сухих песков
 //    (EUFORGEN, Betula pendula, Betula pubescens).
 //  * Луг в описании игры — «родючий ґрунт без дерев / fertile treeless soil»: но автор 24.12.2026 поставил 12 % леса на луга.
-//    На болоте леса нет (автор, 23.12.2026).
-//    Степь — безлесна, кроме берегов рек. Мраморный карьер, сухое русло — без деревьев.
+//    На болоте леса не было (автор, 23.12.2026), с 31.12.2026 он есть в пустых областях.
+//    Степь — безлесна, кроме берегов рек и рощ в пустых областях (автор, 31.12.2026). Мраморный карьер, сухое русло — без деревьев.
 //
 // Ничего, кроме деревьев: ни поселений, ни дорог, ни границ.
 import fs from 'node:fs';
@@ -45,6 +45,12 @@ const MEADOW_SHARE = 0.12;
 // и ещё 20 % леса (от всего леса) убрано с равнин без переноса (автор, 24.12.2026: «Ещё минус 20 процентов
 // леса с равнин убери. Без переноса. Просто убрать»); всего леса становится меньше
 const PLAIN_CUT = 0.2;
+// и ещё лес на 4,5 % суши — в области, где его не было совсем (автор, 31.12.2026: «где области совсем без деревьев
+// добавь ещё 9 процентов леса», затем «Меньше на 4.5 процента»). Прежний лес остаётся на своих клетках. Пустая область — место, где до ближайшего
+// леса не меньше EMPTY_R гексов, вместе с её краем. Лес в ней стоит и на болоте (автор, 31.12.2026: «Добавить лес
+// и на болота»); скалы и глина остаются без деревьев.
+const EMPTY_SHARE = 0.045;
+const EMPTY_R = 25;
 const MIN_FOREST = 6;  // гексов: меньше — не лес (FAO: от 0,5 га)
 const SEED = 20261222;
 
@@ -178,10 +184,10 @@ for (let i = 0; i < N; i++) {
     k = s === 'clay' || fert > 0.62 ? C.dubrava : fert > 0.36 ? C.sugrudok : C.subor;
   } else if (s === 'meadow') { u = 0.9; k = fert > 0.5 ? C.sugrudok : C.subor; }
   else if (s === 'sand') { u = 0.9; k = C.bor; }
-  // на болоте деревьев нет (автор, 23.12.2026: «на болоте не должно быть деревьев»)
+  // на болоте лес только в пустых областях (ниже)
   else if (STONE.has(s)) { u = 0.45; k = C.rockpine; cap[i] = 2; }
   else if (s === 'steppe') { if (dRiver[i] <= 3) { u = 0.75 - dRiver[i] * 0.12; k = C.ravine; cap[i] = 3; } }
-  // marsh, marble, drybed — без леса
+  // marble, drybed — без леса
   // на береге и побережье деревьев нет (автор, 23.12.2026: «деревья на воде не должны быть, ровно как на
   // берегу и побережье»); пойменный лес — со второго гекса от реки или озера
   if (sh) { u = 0; k = -1; }
@@ -200,17 +206,16 @@ for (let i = 0; i < N; i++) {
 
 // ---------- лесные массивы ----------
 const score = new Float32Array(N).fill(-9);
-for (let i = 0; i < N; i++) {
-  if (!suit[i]) continue;
-  const x = X(i), y = Y(i);
+/** Рисунок лесных пятен: чем больше, тем вероятнее лес. */
+function patches(x, y) {
   // искажение координат: края рваные, языками, без сетки
   const wx = x + 40 * fbm(x, y, 200, 3, SEED + 11) + 10 * fbm(x, y, 30, 2, SEED + 13);
   const wy = y + 40 * fbm(x, y, 200, 3, SEED + 12) + 10 * fbm(x, y, 30, 2, SEED + 14);
   // крупные массивы + поляны и языки (десятки гексов) + мелкая рвань края (несколько гексов),
   // как лес на карте Lands of Lords, который автор прислал образцом (23.12.2026)
-  const f = 0.15 * fbm(wx, wy, 320, 3, SEED + 1) + 0.65 * fbm(wx, wy, 22, 3, SEED + 2) + 0.2 * fbm(x, y, 7, 2, SEED + 3);
-  score[i] = f + 0.3 * (suit[i] - 1);
+  return 0.15 * fbm(wx, wy, 320, 3, SEED + 1) + 0.65 * fbm(wx, wy, 22, 3, SEED + 2) + 0.2 * fbm(x, y, 7, 2, SEED + 3);
 }
+for (let i = 0; i < N; i++) if (suit[i]) score[i] = patches(X(i), Y(i)) + 0.3 * (suit[i] - 1);
 // два порога: луга отдельно (12 % леса) и прочая земля (88 %), чтобы доли были ровно такими
 let landN = 0;
 for (let i = 0; i < N; i++) landN += LAND[i];
@@ -231,11 +236,12 @@ const Tm = threshold(isMeadow, goal * MEADOW_SHARE), To = threshold((i) => !isMe
 let plainN = 0;
 for (let i = 0; i < N; i++) if (isPlain(i) && score[i] > To) plainN++;
 const Tp = threshold(isPlain, plainN - PLAIN_CUT * goal);
-const Tof = (i) => (isMeadow(i) ? Tm : isPlain(i) ? Tp : To);
+const empty = new Uint8Array(N); // 1 — клетка пустой области, где лес добавлен отдельно (ниже)
+const Tof = (i) => (empty[i] ? Te : isMeadow(i) ? Tm : isPlain(i) ? Tp : To);
 const forest = new Uint8Array(N);
 for (let i = 0; i < N; i++) if (score[i] > Tof(i)) forest[i] = 1;
-// клочки меньше 0,5 га — не лес; уберём, затем подберём порог ещё раз не нужно: доля проверяется ниже
-{
+// клочки меньше 0,5 га — не лес; уберём, подбирать порог ещё раз не нужно: доля проверяется в tests/trees.test.mjs
+function dropScraps() {
   const seen = new Uint8Array(N), q = new Int32Array(N), nb = new Int32Array(6);
   for (let i = 0; i < N; i++) {
     if (!forest[i] || seen[i]) continue;
@@ -244,8 +250,32 @@ for (let i = 0; i < N; i++) if (score[i] > Tof(i)) forest[i] = 1;
     if (qt < MIN_FOREST) for (let k = 0; k < qt; k++) forest[q[k]] = 0;
   }
 }
+dropScraps();
+const dForest = bfs((i) => forest[i], 6); // шагов до прежнего леса (для деревьев за опушкой)
+
+// ---------- лес в пустых областях ----------
+const Te = (() => {
+  const dOld = bfs((i) => forest[i], EMPTY_R);
+  const dCore = bfs((i) => LAND[i] && dOld[i] >= EMPTY_R, EMPTY_R);
+  for (let i = 0; i < N; i++) {
+    const s = SURF[i];
+    if (!LAND[i] || SH[i] || dCore[i] > EMPTY_R - 3 || !['steppe', 'marsh', 'meadow', 'plain', 'sand'].includes(s)) continue;
+    const x = X(i), y = Y(i);
+    if (s === 'steppe') {
+      // лесостепь: на богатой почве дубовые рощи, на бедной — сосна, дуб и берёза
+      const fert = 0.5 + fbm(x, y, 180, 3, SEED + 5) * 1.1;
+      comm[i] = dRiver[i] <= 3 || fert > 0.55 ? C.ravine : fert > 0.4 ? C.sugrudok : C.subor;
+    }
+    if (s === 'marsh') comm[i] = C.bogwood; // заболоченный сосняк-березняк
+    if (comm[i] < 0) continue;
+    empty[i] = 1; cap[i] = 4;
+    score[i] = patches(x, y) - (s === 'meadow' ? 0.06 : 0); // на лугах, как и везде, леса меньше
+  }
+  return threshold((i) => empty[i], EMPTY_SHARE * landN);
+})();
+for (let i = 0; i < N; i++) if (empty[i] && score[i] > Te) forest[i] = 1;
+dropScraps();
 const dEdge = bfs((i) => !forest[i], 5); // шагов до опушки
-const dForest = bfs((i) => forest[i], 6); // шагов до леса (для деревьев за опушкой)
 
 // ---------- породы, стадии, густота ----------
 const spOut = new Uint8Array(N), scOut = new Uint8Array(N);

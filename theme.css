@@ -1,0 +1,100 @@
+/* Оформление игры по образцу автора (31.12.2026): тёмная бронза, тонкие золотые линии, шрифт с засечками.
+   Здесь — цвета и шрифт для всех страниц (остальные стили берут их через var) и общий вид карты: виньетка,
+   роза ветров, подсказки снизу (js/mapui.js). Описание — docs/look.md. */
+@font-face { font-family:Alegreya; src:url(/assets/fonts/alegreya-cyrillic.woff2) format('woff2'); font-weight:400 900; font-display:swap; size-adjust:108%;
+  unicode-range:U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family:Alegreya; src:url(/assets/fonts/alegreya-latin-ext.woff2) format('woff2'); font-weight:400 900; font-display:swap; size-adjust:108%;
+  unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family:Alegreya; src:url(/assets/fonts/alegreya-latin.woff2) format('woff2'); font-weight:400 900; font-display:swap; size-adjust:108%;
+  unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+:root {
+  --font:Alegreya, Georgia, 'Times New Roman', serif; --font-h:Alegreya, Georgia, 'Times New Roman', serif;
+  --bg:#17110b; --panel:#211911; --panel-hi:#2f2316; --edge:#4d3d27; --edge-hi:#96733a;
+  --gold:#d6a64f; --link:#e3bd7c; --act:#7d5a22; --act-hi:#926a2a;
+  --bar:linear-gradient(#20170e, #15100a); --btn:linear-gradient(#6b4d1f, #4a3415); --btn-hi:linear-gradient(#80602a, #5a4019);
+  /* фон страниц: тёплое пятно света сверху и тонкие круги, как в образце */
+  --page:#17110b radial-gradient(900px 420px at 50% 0, rgba(150,92,30,.20), transparent 70%) no-repeat;
+}
+html { background:var(--bg); }
+*, ::before, ::after { font-feature-settings:'lnum' !important; } /* цифры в рост букв, а не старинные; !important — запись font: в других правилах сбрасывает это свойство */
+.brand a { color:inherit !important; }
+:is(button, input, select, textarea) { font-family:inherit; }
+
+/* ---------- полоса вкладок (компьютер): подписи, золотая черта под открытой ---------- */
+@media (min-width:761px) {
+  .sitenav { background:linear-gradient(rgba(18,13,8,.97), rgba(18,13,8,.92)); border-bottom:0; box-shadow:none; gap:14px; }
+  .sitenav::after { content:''; position:absolute; left:0; right:0; bottom:0; height:1px; pointer-events:none;
+    background:linear-gradient(90deg, transparent, rgba(214,166,79,.55) 25%, rgba(214,166,79,.55) 75%, transparent); }
+  .sitenav .sn-brand { font-size:21px; color:#f3e7cc; }
+  .sn-tabs { align-items:stretch; gap:0; padding:0; }
+  .sitenav a.sn-tab { width:auto; padding:4px 13px 0; border:0; border-radius:0; background:none; color:#cbbfa6; font-size:16px; }
+  .sitenav a.sn-tab:hover { background:none; color:#fff3d6; }
+  .sitenav a.sn-tab:focus-visible { background:none; color:#fff3d6; outline:1px solid var(--gold); outline-offset:-6px; }
+  .sitenav a.sn-tab[aria-current="page"] { color:#fff6e0; font-weight:700; background:radial-gradient(60% 75% at 50% 100%, rgba(224,150,50,.38), transparent); }
+  .sitenav a.sn-tab[aria-current="page"]::before { content:''; position:absolute; left:4px; right:4px; bottom:0; height:2px; z-index:1; background:#e9b453; box-shadow:0 0 8px rgba(233,180,83,.8); }
+  /* новое — золотой ромб над вкладкой */
+  .sitenav a.sn-tab.sn-new::after { top:7px; right:auto; left:50%; width:8px; height:8px; margin-left:-4px; border-radius:1px; transform:rotate(45deg); background:#efb83e; box-shadow:0 0 6px rgba(239,184,62,.7); }
+  .sn-clock { margin-left:auto; align-items:flex-end; }
+  .sn-date { color:#a8997c; } .sn-time { font-size:17px; font-weight:500; color:#e9dcc0; }
+  .sitenav > .um { margin-left:4px; }
+}
+@media (min-width:761px) and (max-width:1120px) { .sitenav a.sn-tab { padding:4px 9px 0; font-size:15px; } .sitenav .sn-clock { display:none; } .sitenav > .um { margin-left:auto; } }
+@media (min-width:761px) and (max-width:900px) { .sitenav .sn-brand { display:none; } }
+/* широкий экран: вкладки посередине, как в образце */
+@media (min-width:1240px) { .sn-tabs { position:absolute; left:50%; transform:translateX(-50%); } .sitenav .sn-search { margin-left:0; } }
+
+/* ---------- узкая полоса телефона: значки линиями вместо цветных ---------- */
+.topbar { box-shadow:0 1px 0 rgba(214,166,79,.45), 0 2px 10px rgba(0,0,0,.5) !important; }
+.topbar .tb-btn, .tile-page .topbar .tb-btn { position:relative; background:none !important; border:0 !important; color:#d5c8ab !important; }
+.topbar a.tb-btn:is([href="/map"], [href="/forum"], [href="/encyclopedia"]):not(.tb-back) { font-size:0; }
+.topbar a.tb-btn:is([href="/map"], [href="/forum"], [href="/encyclopedia"]):not(.tb-back)::before { content:''; width:25px; height:25px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat; }
+.topbar a[href="/map"] { --ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M3 6l6-2.5 6 2.5 6-2.5v14.500L15 20.500 9 18l-6 2.500zM9 3.500V18M15 6v14.500'/%3E%3C/svg%3E"); }
+.topbar a[href="/forum"] { --ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 5h16v10H10l-5 4v-4H4zM8 9h8M8 12h5'/%3E%3C/svg%3E"); }
+.topbar a[href="/encyclopedia"] { --ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 6c-2-1.500-5-2-8-1.500v14c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500v-14c-3-.5-6 0-8 1.500zM12 6v14'/%3E%3C/svg%3E"); }
+.topbar .tb-btn[aria-current="page"], .topbar .gm-btn.gm-here { color:#ffe7b0 !important; background:radial-gradient(60% 70% at 50% 100%, rgba(224,150,50,.42), transparent) !important; }
+.topbar .tb-btn[aria-current="page"]::after, .topbar .gm-btn.gm-here::after { content:''; position:absolute; left:3px; right:3px; bottom:-5px; height:2px; background:#e9b453; box-shadow:0 0 8px rgba(233,180,83,.8); }
+.um-pop { background:rgba(24,18,12,.97) !important; border:1px solid var(--edge-hi) !important; }
+
+/* заголовки страниц: тонкая черта с ромбом, как под заголовками образца */
+.enc-h { padding-bottom:14px; background:linear-gradient(90deg, transparent, rgba(214,166,79,.6), transparent) center bottom 4px / min(420px, 100%) 1px no-repeat; position:relative; }
+.enc-h::after { content:''; position:absolute; left:50%; bottom:1px; width:7px; height:7px; margin-left:-4px; background:#d6a64f; transform:rotate(45deg); }
+:is(.enc-btn, .btn, .st-btn, .eco-btn, .fs-btn) { border:1px solid var(--edge-hi) !important; }
+
+/* ---------- общая карта ---------- */
+/* виньетка и тёплый тон: простая полупрозрачная заливка, без смешивания и фильтров — карта на телефоне не медленнее */
+.mapui-shade { position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:linear-gradient(90deg, rgba(16,11,6,.72), transparent 24%), linear-gradient(0deg, rgba(16,11,6,.66), transparent 20%), linear-gradient(180deg, rgba(16,11,6,.45), transparent 14%),
+    radial-gradient(120% 110% at 50% 50%, transparent 52%, rgba(16,11,6,.5)), rgba(86,62,32,.27); }
+body:not(.tile-page) .hover { left:22px; bottom:16px; z-index:3; padding:0; background:none; color:#d9ccb0; font-size:14px; text-shadow:0 1px 3px #000; }
+.zoom { z-index:4; top:132px; right:22px; gap:0; border:1px solid var(--edge-hi); background:rgba(24,18,12,.82); }
+.zoom button { border:0; border-radius:0; background:none; color:#e6d9bc; font-size:19px; }
+.zoom button + button { border-top:1px solid rgba(150,115,58,.45); }
+.zoom button:hover { background:rgba(214,166,79,.2); color:#fff3d6; }
+.zoom button.on { background:rgba(214,166,79,.32); color:#fff3d6; }
+.zoom button:focus-visible { outline:1px solid var(--gold); outline-offset:-3px; }
+body:not(.tile-page) .hud-code { background:none; color:#eadfc6; font-weight:600; text-shadow:0 1px 4px #000, 0 0 2px #000; }
+.pawn-bar { background:rgba(24,18,12,.93); border-color:var(--edge-hi); box-shadow:0 6px 24px rgba(0,0,0,.55); }
+.pawn-bar button.pb-go { background:var(--btn); border-color:var(--gold); color:#fff3d6; }
+
+.mapui-rose { position:absolute; z-index:4; top:18px; right:18px; width:96px; height:96px; padding:0; border:0; background:none; color:#e4d4ae; filter:drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
+.mapui-rose svg { display:block; width:100%; height:100%; }
+.mapui-rose:hover { color:#ffe9b8; } .mapui-rose:focus-visible { outline:1px solid var(--gold); outline-offset:2px; }
+
+body:not(.tile-page) .map-arms { left:22px; z-index:4; border:1px solid var(--edge-hi); }
+
+.mapui-key { display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:22px; padding:0 6px; border:1px solid #b8a883; border-radius:11px; background:rgba(20,14,8,.7); color:#eadfc6; font:600 12px/1 var(--font); }
+.mapui-key svg { width:13px; height:16px; }
+
+.mapui-hints { position:absolute; z-index:3; right:22px; bottom:14px; display:flex; gap:24px; color:#eadfc6; font-size:15px; text-shadow:0 1px 3px #000; pointer-events:none; }
+.mapui-hints span { display:flex; align-items:center; gap:7px; } .mapui-hints [hidden] { display:none; }
+@media (max-width:1000px), (hover:none) { .mapui-hints { display:none; } }
+.pawn-bar:not([hidden]) ~ .mapui-hints { display:none; }
+.fs-box, .fs-pill { background:rgba(24,18,12,.95) !important; border:1px solid var(--edge-hi) !important; }
+
+@media (max-width:760px) {
+  .mapui-shade { background:linear-gradient(0deg, rgba(16,11,6,.4), transparent 14%), linear-gradient(180deg, rgba(16,11,6,.45), transparent 14%), radial-gradient(130% 110% at 50% 50%, transparent 55%, rgba(16,11,6,.42)), rgba(86,62,32,.27); }
+  .mapui-rose { top:8px; right:6px; width:62px; height:62px; }
+  .zoom { top:78px; right:12px; } .zoom button { width:44px; height:44px; border-radius:0; box-shadow:none; }
+  .hud-weather, .hud-code { background:rgba(24,18,12,.72); border:1px solid rgba(150,115,58,.6); }
+  body:not(.tile-page) .map-arms { left:8px; }
+}

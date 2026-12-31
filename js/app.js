@@ -24,6 +24,8 @@ import { mountFirstSteps } from './firststeps.js';
 import { nm } from './translit.js';
 import { setBuilt, maskGLTrees } from './builtarea.js';
 import { breath } from './breath.js';
+import { mountMapUi } from './mapui.js';
+import { mountGeoMode } from './geomode.js';
 
 // Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
 /** hidden — собрать карту в фоне, не показывая; возвращает { show(url), hide() } для js/router.js. */
@@ -178,8 +180,8 @@ view.onPick = (f, pt) => {
 };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
 document.querySelector('[data-fit]').addEventListener('click', () => view.fit());
-const geoBtn = document.querySelector('[data-geology]');
-geoBtn.addEventListener('click', () => { const on = !view.showGeology; view.setGeology(on); geoBtn.classList.toggle('on', on); });
+mountGeoMode({ view, button: document.querySelector('[data-geology]'), account }); // слой геологии — только администратору
+mountMapUi({ view, toLord: goLord }); // виньетка, роза ветров и подсказки снизу
 
 // возврат со страницы клетки: /map?at=<код>
 const atOf = (search) => { try { const a = new URLSearchParams(search).get('at'); return a ? parseCode(a) : null; } catch { return null; /* неверный код — просто общая карта */ } };
