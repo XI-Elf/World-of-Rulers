@@ -16,6 +16,8 @@ import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i1
 import { navigate } from './router.js';
 import { newsBlockHtml } from './newspage.js';
 import { nm } from './translit.js';
+import './legalstrings.js'; // галочка «мне 18, принимаю документы игры»
+import { TERMS_VERSION } from './legaltext.js';
 import { mountWorldLife } from './worldlife.js';
 import { fieldPath } from './coords.js';
 
@@ -247,6 +249,7 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       const bad = checkRegistration(v);
       if (bad) return message(form, bad);
     }
+    if (kind === 'register' && v.terms !== TERMS_VERSION) return message(form, 'acc.err.terms');
     if (kind === 'register' && TURNSTILE_SITE_KEY && !captchaToken) return message(form, 'acc.err.captcha');
     const btn = form.querySelector('button[type="submit"]');
     form.dataset.busy = '1';
@@ -257,7 +260,7 @@ for (const form of document.querySelectorAll('form[data-form]')) {
       if (kind === 'login') res = await login(v);
       else if (kind === 'forgot') res = await forgot(v);
       else if (kind === 'newpass') res = await newPassword(v);
-      else res = await register({ email: v.email, password: v.password, captcha: captchaToken,
+      else res = await register({ email: v.email, password: v.password, captcha: captchaToken, terms: v.terms,
         character: { name: cleanName(v.charName), house: cleanName(v.house), sex: v.sex, look: looks[v.sex] } });
     } finally {
       delete form.dataset.busy;

@@ -9,7 +9,7 @@ import { buildId, stamp } from '../tools/stamp_build.mjs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const PATHS = ['/', '/register', '/forgot', '/index.html', '/map', '/map/', '/map.html', '/map/02900E01193N', '/cell.html',
   '/encyclopedia', '/encyclopedia/geology/plains', '/forum', '/forum/t/5', '/forum/new/world', '/rating', '/armorial', '/armorial/',
-  '/section.html', '/mapx', '/data/terrain.json', '/js/app.js', '/sw.js', '/forumx'];
+  '/section.html', '/terms', '/rules', '/privacy', '/mapx', '/data/terrain.json', '/js/app.js', '/sw.js', '/forumx'];
 
 test('адрес → страница: как rewrites в vercel.json', () => {
   const rw = JSON.parse(read('vercel.json')).rewrites;

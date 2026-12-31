@@ -34,8 +34,8 @@ test('sign-up sends the form to the signup function, then signs in through signi
   const st = store();
   const a = createAccount({ url: 'https://s.test', key: 'pk', fetch: s.fetch, storage: st });
   const ch = { name: 'Ann', house: 'Oak', sex: 'f' };
-  await a.signUp({ email: 'p@x.io', password: 'secret-123', name: 'Player', character: ch });
-  assert.deepEqual(s.calls[0].body, { email: 'p@x.io', password: 'secret-123', name: 'Player', character: ch, captcha: '', website: '' });
+  await a.signUp({ email: 'p@x.io', password: 'secret-123', name: 'Player', character: ch, terms: '1.0' });
+  assert.deepEqual(s.calls[0].body, { email: 'p@x.io', password: 'secret-123', name: 'Player', character: ch, captcha: '', website: '', terms: '1.0' });
   assert.equal(s.calls[0].headers.apikey, 'pk');
   assert.equal(s.calls[0].headers.Authorization, undefined, 'no bearer without a player token');
   assert.deepEqual(s.calls[1].body, { login: 'p@x.io', password: 'secret-123' });

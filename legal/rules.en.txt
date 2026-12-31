@@ -1,0 +1,823 @@
+WORLD OF RULERS GAME AND FORUM RULES
+
+Version: 1.0
+Effective date: 31.12.2026
+Official website: https://world-of-rulers.vercel.app/
+
+1. General provisions
+
+1.1. These Rules set out how World of Rulers is used, the requirements for Users' conduct, how violations are reviewed and how disciplinary penalties are applied.
+
+1.2. The Rules are an integral part of the World of Rulers User Agreement.
+
+1.3. The Rules apply to:
+
+- the game world;
+- the official forum;
+- public and private game chats;
+- in-game mail;
+- diplomatic correspondence;
+- announcements;
+- descriptions of characters, domains, states and organizations;
+- means of designing game objects;
+- other features and means of communication of the Game.
+
+1.4. All Users are subject to the same Rules regardless of their game status, title, office, political affiliation or use of paid features.
+
+1.5. Not knowing the published Rules does not release the User from the obligation to follow them.
+
+1.6. The terms used in these Rules have the meanings defined in the User Agreement.
+
+2. Rights of Users
+
+2.1. The User has the right to:
+
+- use the available game mechanics;
+- create topics and publish posts;
+- take part in discussions;
+- express their own opinion;
+- criticize game mechanics and decisions of the Administration;
+- publish suggestions for the development of the Game;
+- conduct diplomatic negotiations;
+- take part in political, economic and military interaction;
+- report violations;
+- receive information about the reasons for restrictions applied to them;
+- appeal decisions of the Administration.
+
+2.2. Disagreeing with another User's opinion or a decision of the Administration is not in itself a violation of the Rules.
+
+3. Publishing materials
+
+3.1. Topics must be created in the appropriate forum sections.
+
+3.2. The title of a topic must reflect its content.
+
+3.3. It is forbidden to intentionally create duplicate topics or repeatedly publish identical posts without good reason.
+
+3.4. The Administration may move, merge, close and archive topics to keep the forum properly organized.
+
+3.5. The User is responsible for the materials they publish.
+
+3.6. A User editing or deleting their own post after a violation does not rule out its review by the Administration if there is sufficient evidence.
+
+4. Language of communication
+
+4.1. The main language of official Administration messages is Ukrainian.
+
+4.2. Users may use other languages unless the rules of the relevant section set other requirements.
+
+4.3. Using a particular language is not in itself grounds for sanctions.
+
+5. Prohibited materials and actions
+
+5.1. Violations of the order of communication
+
+It is forbidden:
+
+5.1.1. Spam — mass or systematic distribution of unwanted messages.
+
+5.1.2. Flood — excessive posting that gets in the way of normal communication.
+
+5.1.3. Intentional duplication of posts, topics and announcements.
+
+5.1.4. Systematic off-topic posting that gets in the way of the normal course of a discussion.
+
+5.1.5. Intentionally creating topics in the wrong sections.
+
+5.1.6. Mass sending of unwanted private messages.
+
+5.1.7. Intentionally making posts hard to read by abusing formatting, special characters or other means.
+
+5.1.8. Intentionally obstructing the normal operation of the forum and other means of communication.
+
+5.1.9. Re-publishing materials removed for violating the Rules if the reasons for their removal have not been fixed.
+
+5.2. Violations against other Users
+
+It is forbidden:
+
+5.2.1. Personal insults and humiliation of natural persons outside role-play.
+
+5.2.2. Systematic harassment.
+
+5.2.3. Targeted bullying.
+
+5.2.4. Organizing collective harassment of other Users.
+
+5.2.5. Real threats to the life, health, property or safety of natural persons.
+
+5.2.6. Blackmail and out-of-game coercion.
+
+5.2.7. Sexual harassment.
+
+5.2.8. Discrimination on grounds of race, nationality, ethnic origin, citizenship, sex, age, language, religion, disability, sexual orientation or other grounds protected by law.
+
+5.2.9. Spreading knowingly false information about real persons in order to harm them.
+
+5.2.10. Calls to harass or cause real harm to other persons.
+
+5.2.11. Using in-game conflicts as grounds for out-of-game harassment.
+
+5.3. Prohibited content
+
+It is forbidden to publish, distribute or give access to:
+
+5.3.1. Pornographic materials.
+
+5.3.2. Materials of sexual exploitation of minors.
+
+5.3.3. Materials promoting sexual violence.
+
+5.3.4. Materials showing real violence or cruelty in order to shock, intimidate or promote it.
+
+5.3.5. Calls to commit real violent or other unlawful acts.
+
+5.3.6. Materials aimed at promoting terrorism.
+
+5.3.7. Materials promoting genocide or racial, national or religious hatred.
+
+5.3.8. Materials whose distribution is prohibited by the law of Ukraine or other applicable law.
+
+5.3.9. Materials that infringe the intellectual property rights of third parties.
+
+5.3.10. Materials encouraging suicide or physical self-harm.
+
+5.3.11. Materials facilitating illegal trade in weapons, drugs or other prohibited goods.
+
+5.3.12. Other materials whose distribution violates the rights and lawful interests of others.
+
+5.4. Breaches of confidentiality
+
+It is forbidden to:
+
+5.4.1. Unlawfully collect, publish or distribute the personal data of others.
+
+5.4.2. Disclose, without a proper legal basis, real names, home addresses, phone numbers, email addresses, places of work and other information about natural persons.
+
+5.4.3. Distribute other people's credentials, passwords, access keys and other confidential information without proper permission.
+
+5.4.4. Threaten unlawful disclosure of personal data.
+
+5.4.5. Use personal data for harassment, blackmail or intimidation.
+
+5.4.6. Unlawfully distribute private out-of-game correspondence.
+
+5.4.7. Try to establish or reveal the identity of a User or an Administration representative in order to harass, intimidate or harm them.
+
+5.5. Fraud and deception
+
+It is forbidden to:
+
+5.5.1. Pose as a representative of the Administration.
+
+5.5.2. Imitate official Administration accounts.
+
+5.5.3. Falsify official messages, decisions and documents of the Administration.
+
+5.5.4. Spread false messages about the technical state of the Game, its shutdown or official decisions on behalf of the Administration.
+
+5.5.5. Create fake sign-in or support pages to mislead Users.
+
+5.5.6. Trick other Users into giving up their credentials.
+
+5.5.7. Use fraudulent schemes to obtain real money, property or personal data.
+
+5.5.8. Falsify evidence of violations.
+
+5.5.9. Intentionally mislead the Administration during a review of violations.
+
+5.6. Advertising and commercial activity
+
+It is forbidden:
+
+5.6.1. Unauthorized commercial advertising.
+
+5.6.2. Mass distribution of advertising and referral links.
+
+5.6.3. Advertising fraudulent or illegal services.
+
+5.6.4. Selling, buying or transferring accounts.
+
+5.6.5. Selling, buying or exchanging game assets for real money outside officially permitted mechanisms.
+
+5.6.6. Offering paid services in violation of the User Agreement.
+
+5.6.7. Advertising automation tools intended to gain unfair game advantages.
+
+5.6.8. Using means of communication to organize prohibited commercial transactions.
+
+5.7. Breaches of technical security
+
+It is forbidden to:
+
+5.7.1. Distribute malicious software.
+
+5.7.2. Distribute phishing links.
+
+5.7.3. Gain unauthorized access to accounts.
+
+5.7.4. Gain unauthorized access to the server infrastructure.
+
+5.7.5. Bypass authentication and authorization mechanisms.
+
+5.7.6. Manipulate network requests to bypass established limits.
+
+5.7.7. Substitute, falsify or unlawfully change system data.
+
+5.7.8. Intentionally create excessive load on the software infrastructure.
+
+5.7.9. Take actions aimed at disrupting the availability of the Game.
+
+5.7.10. Use software bugs to gain unfair advantages.
+
+5.7.11. Spread information about unfixed vulnerabilities if this threatens the security of the Game or helps their misuse.
+
+5.7.12. Organize or coordinate actions aimed at damaging, destroying or unlawfully changing game data.
+
+5.8. Violations of game mechanics
+
+It is forbidden to:
+
+5.8.1. Create or use several accounts as one natural person.
+
+5.8.2. Transfer an account to another person.
+
+5.8.3. Share one account among several persons.
+
+5.8.4. Use unauthorized bots, macros, scripts and other means of automating game actions.
+
+5.8.5. Use software bugs to duplicate resources, currencies, items or other game assets.
+
+5.8.6. Artificially manipulate the game economy with additional accounts or technical violations.
+
+5.8.7. Obtain information not available by ordinary game means by bypassing technical limits.
+
+5.8.8. Carry out automated data collection in violation of established limits.
+
+5.8.9. Organize or coordinate the use of exploits.
+
+5.8.10. Knowingly help other Users violate game mechanics.
+
+5.8.11. Knowingly use game assets obtained through technical violations to gain an unfair advantage.
+
+5.9. Abuse of moderation mechanisms
+
+It is forbidden to:
+
+5.9.1. File knowingly false complaints.
+
+5.9.2. Falsify screenshots, messages and other evidence.
+
+5.9.3. Intentionally hide material circumstances in order to mislead the Administration.
+
+5.9.4. Organize the mass filing of knowingly unfounded complaints.
+
+5.9.5. Use the complaint mechanism to harass other Users.
+
+5.9.6. Intentionally obstruct a review by falsifying, unlawfully destroying or hiding evidence.
+
+5.9.7. Threaten complainants or other participants in a review in order to influence its results.
+
+5.9.8. Bribe or blackmail Administration representatives.
+
+5.9.9. Abuse the request and appeal mechanism in order to intentionally obstruct the work of the Administration.
+
+5.10. Evasion of disciplinary restrictions
+
+It is forbidden to:
+
+5.10.1. Create new accounts to evade a block.
+
+5.10.2. Use other people's accounts to evade a block.
+
+5.10.3. Use third parties to continue activity restricted by an applied penalty.
+
+5.10.4. Use technical means to bypass imposed restrictions.
+
+5.10.5. Continue prohibited activity through other means of communication of the Game in order to evade sanctions.
+
+5.10.6. Knowingly help other Users evade disciplinary restrictions.
+
+5.11. Violations of naming and design rules
+
+It is forbidden to use in names of characters, dynasties, domains, states and organizations, in signatures, avatars, coats of arms, flags and other available design elements:
+
+5.11.1. Personal insults and discriminatory statements about real persons or groups.
+
+5.11.2. Pornographic materials.
+
+5.11.3. Personal data of others without a proper legal basis.
+
+5.11.4. Symbols whose use is prohibited by applicable law.
+
+5.11.5. Designations that mislead Users about belonging to the Administration.
+
+5.11.6. Unauthorized advertising materials.
+
+5.11.7. Materials that infringe the intellectual property rights of third parties.
+
+5.11.8. Other materials prohibited by these Rules or the User Agreement.
+
+5.12. General provisions on prohibited actions
+
+5.12.1. It is forbidden to knowingly organize, coordinate, encourage or facilitate the violations provided for by these Rules and the User Agreement.
+
+5.12.2. Using private means of communication does not release the User from the obligation to follow the Rules.
+
+5.12.3. Deleting or editing materials after a violation does not rule out a penalty if there is sufficient evidence.
+
+5.12.4. Using another language, code words, altered spelling, images or other ways of conveying information does not release anyone from liability for a violation.
+
+5.12.5. Actions taken outside the official World of Rulers services may be reviewed by the Administration if they are directly related to the Game and threaten its security or the rights of other Users.
+
+5.12.6. Lawful military, political, economic, diplomatic and intelligence actions provided for by game mechanics are not violations in themselves.
+
+5.12.7. Reporting software bugs, vulnerabilities and possible violations in good faith is not grounds for a penalty.
+
+5.12.8. Criticism of the Game, the Administration and its decisions is not a violation unless it is accompanied by other prohibited actions.
+
+5.12.9. When establishing a violation, the content, context, intent, actual circumstances and consequences of the actions are taken into account.
+
+5.12.10. For established violations, one of four levels of disciplinary penalty is applied:
+
+- Level I — official warning;
+- Level II — 3-day block;
+- Level III — 3-month block;
+- Level IV — permanent block.
+
+5.12.11. How the penalty level is determined, applied and appealed is set out in sections 10–12 of these Rules.
+
+6. Game conflicts and role-play
+
+6.1. World of Rulers involves political, military, economic and diplomatic competition between Users.
+
+6.2. Within the game mechanics provided, the following are allowed:
+
+- political propaganda;
+- diplomatic ultimatums;
+- declarations of war;
+- capture of game territories;
+- sieges and blockades;
+- threats to capture game territories;
+- demands to pay tribute;
+- political satire;
+- game provocations;
+- spreading false in-game information;
+- diplomatic intrigue;
+- espionage and reconnaissance;
+- economic competition;
+- trade restrictions;
+- forming political and military alliances;
+- breaking alliances;
+- criticism of game rulers, states and organizations;
+- role-play of conflicts;
+- disclosure of in-game political and diplomatic arrangements.
+
+6.3. These actions are allowed if they concern the game world and do not turn into real threats, harassment or other violations of the Rules.
+
+6.4. A negative attitude towards a game character must not automatically be treated as a negative attitude towards the natural person who controls it.
+
+6.5. When assessing messages, the Administration takes into account their content, context, direction and the nature of the interaction between Users.
+
+6.6. The Administration is not obliged to act as a mediator in in-game political, diplomatic or personal conflicts unless they involve violations of the Rules.
+
+6.7. In-game betrayal, failure to keep diplomatic arrangements, breaking alliances and other political actions provided for by the mechanics are not in themselves grounds for administrative sanctions.
+
+6.8. Losing territories, resources, titles, buildings, units or political standing as a result of other Users' lawful game actions is not in itself grounds for penalizing them.
+
+6.9. A game office, title or political status does not give the User administrative powers beyond the relevant game mechanics.
+
+7. Criticism of the Administration and the Game
+
+7.1. Users are allowed to publicly criticize:
+
+- game balance;
+- the technical state of the Game;
+- game mechanics;
+- decisions of the Administration;
+- the moderation procedure;
+- the direction of the project's development.
+
+7.2. A negative assessment of the Game or disagreement with decisions of the Administration is not in itself grounds for removing materials or blocking an account.
+
+7.3. Criticism does not release the User from the obligation to follow the other provisions of the Rules.
+
+8. Private correspondence
+
+8.1. Private correspondence is subject to the general Rules of communication.
+
+8.2. A User may give the Administration materials from private correspondence to confirm a possible violation.
+
+8.3. The Administration may review private correspondence when there is a complaint, a reasonable suspicion of a violation, a security threat or another lawful ground in accordance with the Privacy Policy.
+
+8.4. Publishing in-game diplomatic correspondence is allowed if it does not violate the law, disclose protected personal data or contain other prohibited materials.
+
+8.5. Disclosing in-game diplomatic arrangements is not in itself a violation of the Rules.
+
+9. Powers of the Administration
+
+9.1. To ensure compliance with the Rules, the Administration has the right to:
+
+- edit or remove materials that violate the Rules;
+- move and merge topics;
+- close discussions;
+- restrict the ability to publish posts;
+- apply sanctions provided for by the Rules and the User Agreement;
+- review the circumstances of possible violations;
+- request additional materials from the parties to a conflict;
+- apply necessary precautionary restrictions during a review;
+- require changes to names that violate the Rules, or change them forcibly, giving the reason;
+- restore the correct state of game data in accordance with the User Agreement.
+
+9.2. The Administration must not use moderation powers to gain game, political or economic advantages.
+
+9.3. Decisions on sanctions are made taking into account the nature, severity, consequences, intent and repetition of the violation.
+
+9.4. The Administration does not guarantee continuous monitoring of all messages, materials and game actions.
+
+9.5. The Administration considers Users' requests within its available staff, technical and organizational capabilities. The time taken depends on the nature of the request, its complexity, priority and the Administration's current workload, unless the law provides otherwise.
+
+9.6. Restoring the correct state of game data, removing resources obtained by mistake and eliminating the consequences of technical violations are not in themselves separate levels of disciplinary penalty.
+
+10. Disciplinary measures and penalty periods
+
+10.1. Levels of disciplinary penalties
+
+10.1.1. World of Rulers has four levels of disciplinary penalties.
+
+Level| Penalty| Period
+I| Official warning| No block
+II| Temporary block| 3 days
+III| Long block| 3 months
+IV| Permanent block| Indefinite
+
+10.1.2. No other disciplinary block periods are applied.
+
+10.1.3. Removing prohibited materials, moving topics, correcting game data and other organizational actions of the Administration are not separate levels of disciplinary penalty.
+
+10.2. Order of applying penalties
+
+10.2.1. As a general rule, disciplinary penalties are applied in sequence:
+
+- first violation — official warning;
+- second violation — 3-day block;
+- third violation — 3-month block;
+- fourth violation — permanent block.
+
+10.2.2. Depending on the severity of the violation, the Administration may apply any of the four levels without going through the previous levels.
+
+10.2.3. For especially serious violations, a permanent block may be applied for the first violation.
+
+10.2.4. If several violations are established at once, the Administration sets the penalty level based on their combined severity.
+
+10.2.5. The same violation cannot be grounds for several separate disciplinary penalties. The original decision may be reviewed if there are new material circumstances.
+
+10.2.6. Applying a penalty does not release the User from liability for further violations.
+
+10.3. Scope of a block
+
+10.3.1. Depending on the nature of the violation, a block may cover:
+
+- individual means of communication;
+- the ability to publish posts;
+- access to the forum;
+- individual game features;
+- the account as a whole.
+
+10.3.2. A violation of the rules of communication does not automatically mean blocking the whole account.
+
+10.3.3. A full account block may be applied for serious violations, systematic non-compliance with the Rules, security threats, evasion of imposed sanctions or other violations of the User Agreement.
+
+10.4. Classification of violations by severity
+
+10.4.1. Minor violations may include:
+
+- creating topics in the wrong sections;
+- duplicating posts;
+- flood;
+- breaking the rules for formatting posts;
+- other organizational violations that have not caused significant negative consequences.
+
+10.4.2. Serious violations may include:
+
+- systematic spam;
+- unauthorized commercial advertising;
+- personal insults outside role-play;
+- harassment of Users;
+- discriminatory statements;
+- sexual harassment;
+- knowingly false complaints;
+- falsification of evidence;
+- imitating an Administration representative;
+- distributing prohibited materials;
+- using unauthorized automation tools;
+- multi-accounting;
+- transferring or sharing accounts;
+- prohibited commercial transactions;
+- knowingly using software bugs to gain an unfair advantage.
+
+10.4.3. Especially serious violations may include:
+
+- real threats to life or health;
+- blackmail and out-of-game coercion;
+- unlawful disclosure of personal data;
+- calls for real violence;
+- distributing materials of sexual exploitation of minors;
+- promoting terrorism;
+- phishing;
+- distributing malicious software;
+- unauthorized access to accounts or the server infrastructure;
+- intentionally creating threats to the security of the Game;
+- large-scale use of exploits;
+- organized violation of game mechanics;
+- intentional damage to or falsification of system data;
+- spreading information about vulnerabilities for their misuse;
+- systematic or intentional evasion of imposed restrictions.
+
+10.4.4. This classification is not exhaustive. The severity of each violation is determined taking into account its actual circumstances, nature and consequences.
+
+10.4.5. Classifying a violation by severity does not set additional penalty periods. Only the levels set in clause 10.1.1 apply.
+
+10.5. Mitigating and aggravating circumstances
+
+10.5.1. Mitigating circumstances may include:
+
+- voluntarily stopping the violation;
+- helping establish the circumstances;
+- voluntarily eliminating the consequences of the violation;
+- absence of intent;
+- absence of significant negative consequences.
+
+10.5.2. Aggravating circumstances may include:
+
+- a repeated violation;
+- the systematic nature of the prohibited activity;
+- coordinated actions of several persons to violate the Rules;
+- intentionally hiding the violation;
+- falsification of evidence;
+- continuing the violation after a warning;
+- evading applied restrictions;
+- significant negative consequences for the Game or other persons.
+
+10.5.3. Taking these circumstances into account, the Administration may apply a lower or higher level of penalty from those set by these Rules.
+
+10.6. Calculating and carrying out penalties
+
+10.6.1. The penalty period is counted from the moment the relevant restriction is actually applied.
+
+10.6.2. A 3-day block lasts 72 hours.
+
+10.6.3. A 3-month block is counted in calendar months and ends on the corresponding day of the third month. If there is no such day, the period ends on the last day of that month at the same time of day.
+
+10.6.4. A permanent block has no set end date.
+
+10.6.5. The User is informed of:
+
+- the ground for the penalty;
+- the provision of the Rules that was violated;
+- the penalty level;
+- the scope of the restrictions imposed;
+- the start and end dates of the block, if it is temporary;
+- the appeal procedure.
+
+10.6.6. The Administration records the disciplinary measures applied and the grounds for them.
+
+10.6.7. Temporary restrictions end when the set period expires.
+
+10.6.8. The end of a penalty period does not mean that the record of the violation is deleted automatically or that disciplinary liability returns to the first level.
+
+10.6.9. Retention periods for records of violations are set by the Privacy Policy and the law.
+
+10.6.10. Blocking an account does not pause game processes unless the game mechanics provide otherwise.
+
+10.6.11. The Administration is not obliged to compensate game losses caused by a lawfully applied penalty, unless the law provides otherwise.
+
+10.6.12. A permanent block may be lifted by decision of the Administration or on other lawful grounds.
+
+11. Filing and reviewing complaints
+
+11.1. How to file a complaint
+
+11.1.1. Complaints are sent to the official email address of the Administration: elfambers3@gmail.com.
+
+11.1.2. Recommended email subject: «World of Rulers — Complaint».
+
+11.1.3. Where possible, a complaint should contain:
+
+- the complainant's game name;
+- the game name of the User the complaint is about;
+- a description of the possible violation;
+- the date and approximate time of the violation;
+- links to the relevant posts or materials;
+- screenshots or other available evidence.
+
+11.1.4. The complainant is not required to provide information not directly related to the circumstances of the violation, except as provided for by law.
+
+11.1.5. The recommended period for filing a complaint is 30 calendar days from when the violation was discovered.
+
+11.1.6. The end of this period does not prevent a complaint from being reviewed if there are material circumstances, or the Administration from discovering a violation on its own.
+
+11.2. Preliminary review
+
+11.2.1. After receiving a complaint, the Administration makes a preliminary assessment of its content.
+
+11.2.2. The preliminary assessment determines:
+
+- whether the matter is within the Administration's competence;
+- whether there are signs of a violation;
+- whether the information provided is sufficient;
+- whether a review can be carried out;
+- the priority of the request.
+
+11.2.3. If necessary, the Administration may request additional materials.
+
+11.2.4. The recommended period for providing additional materials is 7 calendar days from when the request was sent.
+
+11.2.5. Failure to provide additional materials may be grounds for closing the review of the complaint if the circumstances of the violation cannot be established without them.
+
+11.3. Review of circumstances
+
+11.3.1. When reviewing a complaint, the Administration may check:
+
+- published posts;
+- materials of private correspondence in accordance with the Privacy Policy;
+- server logs;
+- history of game operations;
+- technical data;
+- materials provided by the complainant;
+- explanations of other parties to the conflict;
+- other lawfully obtained information.
+
+11.3.2. Screenshots and other materials provided by Users are assessed taking into account that they may have been edited, falsified or be incomplete.
+
+11.3.3. The mere fact that a complaint has been filed is not proof of a violation and is not sufficient grounds for a disciplinary penalty.
+
+11.3.4. A User not responding to a request from the Administration is not in itself proof of their guilt.
+
+11.3.5. The use of a shared network, IP address or device by several persons is not in itself sufficient grounds to establish multi-accounting.
+
+11.3.6. The decision is made on the basis of all available information taken together.
+
+11.4. Precautionary restrictions
+
+11.4.1. When there is a justified need, the Administration may temporarily restrict access to individual features or the account during a review.
+
+11.4.2. A precautionary restriction is applied to:
+
+- stop a possible violation;
+- prevent further harm;
+- protect other Users;
+- ensure the security of the Game;
+- preserve data needed for the review.
+
+11.4.3. A precautionary restriction is not a disciplinary penalty and does not mean that a violation has been established.
+
+11.4.4. A precautionary restriction lasts only as long as needed to achieve its purpose and is reviewed if the relevant circumstances change.
+
+11.4.5. If the violation is confirmed, the time of the actual precautionary restriction counts towards the period of the corresponding temporary disciplinary block to the extent the restrictions overlap.
+
+11.4.6. If the violation is not confirmed or the precautionary restriction is no longer needed, it is lifted.
+
+11.5. Review times and priority
+
+11.5.1. Complaints are reviewed within the Administration's available staff, technical and organizational capabilities.
+
+11.5.2. No fixed periods for preliminary review, investigation and decision are set, unless the law provides otherwise.
+
+11.5.3. Priority may be given to requests concerning:
+
+- threats to life or health;
+- unauthorized access to accounts;
+- threats to the security of the Game;
+- exploitation of software vulnerabilities;
+- unlawful distribution of personal data;
+- other especially serious violations.
+
+11.5.4. The order in which requests are reviewed may change depending on their priority and the Administration's current workload.
+
+11.6. Closing a review
+
+11.6.1. Following the review of a complaint, the Administration may:
+
+- establish a violation and apply the corresponding penalty level;
+- establish that there was no violation;
+- close the review due to insufficient evidence;
+- leave the complaint without further review on justified grounds.
+
+11.6.2. Grounds for leaving a complaint without further review may include:
+
+- the matter being outside the Administration's competence;
+- insufficient information to carry out a review;
+- re-filing an already reviewed complaint without new material circumstances;
+- an established falsification of evidence, if the other available materials give no grounds to continue the review.
+
+11.6.3. The complainant is informed of the general result of the review.
+
+11.6.4. The Administration is not obliged to disclose internal technical data, review methods, confidential information or information whose disclosure may violate the rights of others or threaten security.
+
+11.6.5. A previously reviewed complaint may be reconsidered if there are new material circumstances.
+
+11.7. Abuse of the complaint mechanism
+
+11.7.1. Abuse of the complaint mechanism is a violation under clause 5.9 of these Rules.
+
+11.7.2. Disciplinary penalties under section 10 of these Rules apply to such violations.
+
+11.7.3. Filing a complaint in good faith, even if the violation is not confirmed, is not grounds for a penalty.
+
+12. Appealing decisions of the Administration
+
+12.1. Filing an appeal
+
+12.1.1. The User has the right to appeal a disciplinary penalty applied to them.
+
+12.1.2. An appeal is sent to the official email address of the Administration: elfambers3@gmail.com.
+
+12.1.3. Recommended email subject: «World of Rulers — Appeal».
+
+12.1.4. Where possible, an appeal should contain:
+
+- the User's game name;
+- the date the penalty was applied;
+- information about the restriction applied;
+- the grounds for disagreeing with the decision;
+- additional explanations and evidence.
+
+12.1.5. The period for filing an initial appeal is 14 calendar days from when the User was informed of the penalty.
+
+12.1.6. The Administration may accept an appeal after this period if there are material circumstances.
+
+12.2. Reviewing an appeal
+
+12.2.1. When reviewing an appeal, the Administration reassesses the circumstances of the violation, the grounds for the penalty and whether it matches the established level of severity.
+
+12.2.2. Where possible, the review is carried out by a person who did not make the original decision.
+
+12.2.3. Appeals are reviewed within the Administration's available staff, technical and organizational capabilities.
+
+12.2.4. No fixed period for reviewing an appeal is set, unless the law provides otherwise.
+
+12.2.5. Filing an appeal does not suspend the penalty applied, unless the Administration decides otherwise.
+
+12.2.6. The end of a temporary block does not prevent the review of an appeal from being completed.
+
+12.3. Results of an appeal
+
+12.3.1. Following the review of an appeal, the Administration may:
+
+- uphold the original decision;
+- lower the penalty level;
+- change the scope of the restrictions imposed;
+- cancel the penalty completely.
+
+12.3.2. If a penalty is cancelled, the related restrictions end and the record of the violation is corrected according to the results of the review.
+
+12.3.3. If the penalty level is lowered, the part of the block already served counts towards the new period.
+
+12.3.4. The User is informed of the result of the appeal.
+
+12.3.5. Repeated appeals against the same decision may be left without review if there are no new material circumstances, except as provided for in clause 12.4.
+
+12.4. Review of a permanent block
+
+12.4.1. A User who has been permanently blocked has the right to file an initial appeal in the general manner.
+
+12.4.2. A repeated request to review a permanent block may be filed no earlier than 90 calendar days after the last decision on its review.
+
+12.4.3. If there is new material evidence that the original decision was wrong, the request may be reviewed earlier.
+
+12.4.4. The end of the 90-day period is not grounds for automatically lifting a permanent block.
+
+12.4.5. A permanent block is lifted by decision of the Administration or on other lawful grounds.
+
+12.4.6. Restoring access does not guarantee the restoration of lost territories, resources, titles or other game progress.
+
+12.5. Guarantees of appeal
+
+12.5.1. Filing an appeal in good faith is not in itself grounds for applying a new penalty or making the current one stricter.
+
+12.5.2. The internal procedure for reviewing complaints and appeals does not limit the User's right to apply to the competent state authorities or a court.
+
+12.5.3. The internal periods set do not limit the rights of Users and the obligations of the Administration provided for by law.
+
+13. Final provisions
+
+13.1. Matters not covered by these Rules are governed by the World of Rulers User Agreement and current law.
+
+13.2. Each version of the Rules has a version number and an effective date.
+
+13.3. Changes to the Rules are published on the official website of the Game.
+
+13.4. How Users are notified of significant changes and how they confirm a new version is set out in the User Agreement.
+
+13.5. New disciplinary provisions do not apply retroactively to actions that were not violations when they were committed.
+
+13.6. The main language of the Rules is Ukrainian.
+
+13.7. The invalidity of an individual provision of the Rules does not automatically make the whole document invalid.
+
+13.8. Official contact information:
+
+- Project: World of Rulers.
+- Email for requests: elfambers3@gmail.com.
+- Official website: https://world-of-rulers.vercel.app/.

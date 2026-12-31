@@ -9,6 +9,8 @@ import { lordMiniature } from './lordart.js';
 import { t, plural, LANGS, getLang, locale, initPage, onLangChange } from './i18n.js';
 import { nm } from './translit.js';
 import { badLinks, hideBadLinks } from './forumlinks.js';
+import './legalstrings.js';
+import { RULES_VERSION } from './legaltext.js';
 import { OWN_HOSTS, inlineParts, textBlocks, withoutQuotes, quoteOf, detectLang, relWhen, emphasis, applyFormat } from './forumtext.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
@@ -152,6 +154,23 @@ function topicHtml(v) {
     <div class="fo-posts" lang="${x.lang}">${v.posts.map((p) => postHtml(p, x)).join('')}</div>${pager(topicPath(x.id), v.page, pages)}${reply}`;
 }
 
+// Перед первым открытием форума — уведомление о Правилах гри та форуму (docs/legal.md). Гость принимает их в этом браузере,
+// вошедший игрок — на сервере (forum_accept_rules), если там включены правила (rules_version).
+const RULES_KEY = 'wor.forumRules';
+function rulesSeen() {
+  if (account.session && me.rules_version) return !!me.rules_ok;
+  try { return Number(localStorage.getItem(RULES_KEY)) >= RULES_VERSION; } catch { return false; }
+}
+const rulesGate = () => `<section class="lg-gate"><h1 class="enc-h">${t('legal.forum.h')}</h1><p>${t('legal.forum.p')}</p>
+  <div class="fo-tools" data-rules><a class="fo-btn" href="/rules" target="_blank" rel="noopener">${t('legal.forum.read')}</a><button class="fo-btn" type="button" data-act="rules-ok">${t('legal.forum.ok')}</button>${message}</div></section>`;
+async function acceptRules(btn) {
+  await run(btn.closest('[data-rules]'), async () => {
+    if (account.session && me.rules_version && !me.rules_ok) { await account.forum.acceptRules(me.rules_version); me.rules_ok = true; }
+    try { localStorage.setItem(RULES_KEY, String(RULES_VERSION)); } catch { /* приватный режим: спросим снова в следующий раз */ }
+  });
+  if (rulesSeen() || !account.session) draw();
+}
+
 const HTML = { home: homeHtml, section: sectionHtml, new: newHtml, topic: topicHtml };
 const TITLE = { home: () => t('nav.forum'), section: (v) => t(`forum.${v.section}`), new: () => t('forum.new'), topic: (v) => clean(v.topic.title) };
 
@@ -163,6 +182,7 @@ function draw() {
     document.title = `${t('nav.forum')} — World of Rulers`;
     return;
   }
+  if (!rulesSeen()) { root.innerHTML = rulesGate(); document.title = `${t('nav.forum')} — World of Rulers`; return; }
   root.innerHTML = HTML[view.view](view);
   document.title = `${TITLE[view.view](view)} — World of Rulers`;
   encTitles();
@@ -373,6 +393,7 @@ root.addEventListener('click', (e) => {
   const fmt = e.target.closest('button[data-fmt]');
   if (fmt) { format(fmt); return; }
   const btn = e.target.closest('button[data-act]');
+  if (btn?.dataset.act === 'rules-ok') { acceptRules(btn); return; }
   if (btn) { act(btn); return; }
   const a = e.target.closest('a[data-nav]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;

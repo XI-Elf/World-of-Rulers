@@ -1,0 +1,17 @@
+/* Страницы документов игры (/terms, /rules, /privacy) и уведомление перед форумом. */
+.lg-docs { margin: 0 0 1rem; font-size: .95em; opacity: .9; }
+.lg-docs a { color: inherit; }
+.lg-note { padding: .6rem .8rem; border: 1px solid var(--edge-hi, rgba(200, 170, 110, .35)); border-radius: 6px; font-size: .95em; }
+.lg-link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.lg-doc h1 { margin-bottom: .6rem; }
+.lg-doc h2 { margin: 1.6rem 0 .6rem; font-size: 1.2em; }
+.lg-doc h3 { margin: 1.2rem 0 .5rem; font-size: 1.05em; }
+.lg-doc p, .lg-doc li { line-height: 1.55; }
+.lg-doc ul { margin: .3rem 0 .8rem 1.2rem; }
+.lg-doc table { border-collapse: collapse; margin: .6rem 0 1rem; }
+.lg-doc th, .lg-doc td { border: 1px solid var(--edge-hi, rgba(200, 170, 110, .35)); padding: .35rem .6rem; text-align: left; }
+.lg-gate { max-width: 40rem; margin: 2rem auto; padding: 1.2rem 1.4rem; border: 1px solid var(--edge-hi, rgba(200, 170, 110, .35)); border-radius: 8px; }
+.lg-gate .fo-tools { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
+.st-terms { display: flex; gap: .5rem; align-items: flex-start; margin: .6rem 0; line-height: 1.45; }
+.st-terms input { margin-top: .25rem; flex: none; }
+.st-terms a { color: inherit; text-decoration: underline; }
