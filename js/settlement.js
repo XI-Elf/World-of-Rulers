@@ -308,10 +308,13 @@ onLangChange(render, signal);
 if (!route) { failed = t('stl.notFound'); render(); return; }
 render();
 world().catch(() => {}); // данные карты — заранее, пока идёт ответ сервера
+// поселение, его хозяйство и правила спрашиваются сразу, а не друг за другом
+const first = account.economy.get(route.id);
+for (const p of [first, account.economy.catalog()]) p.catch(() => { /* разбирает js/economypage.js */ });
 try {
   s = await account.settlements.get(route.id);
   if (!s) failed = t('stl.notFound');
-  else eco = economyPage({ s, root, signal, render: () => { if (route.view !== 'edit') render(); } });
+  else eco = economyPage({ s, root, signal, first, render: () => { if (route.view !== 'edit') render(); } });
 } catch (ex) {
   failed = ex.code === 'signed_out' ? accountError(ex.code) : t('settle.offline');
 }

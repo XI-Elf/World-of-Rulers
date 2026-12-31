@@ -35,6 +35,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
   let session = null;
   try { session = JSON.parse(store.getItem(SESSION_KEY) || 'null'); } catch { session = null; }
   let refreshing = null;
+  let rules = null; // { at, answer } — правила хозяйства, одни на всех: спрашиваются раз в 10 минут, а не на каждом гексе
+  const warmed = new Map(); // серверная функция → когда её будили
 
   const configured = () => !!(base && key);
   const need = () => { if (!configured()) throw new AccountError('not_configured'); };
@@ -119,6 +121,13 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (!t) throw new AccountError('signed_out');
     const { ok, status, j } = await call('/functions/v1/economy', { token: t, body });
     if (!ok) throw new AccountError(j?.code ? `eco_${j.code}` : 'server', status);
+  }
+
+  /** Разбудить серверную функцию заранее: первый ответ заснувшей ждут на полсекунды дольше. Простой GET без предварительного запроса; не чаще раза в минуту. */
+  function warm(name) {
+    if (!configured() || !session || now() - (warmed.get(name) ?? -Infinity) < 60_000) return;
+    warmed.set(name, now());
+    f(`${base}/functions/v1/${name}`).catch(() => { /* приказ пойдёт и без этого */ });
   }
 
   return {
@@ -227,6 +236,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async get(id) { return rpc('settlement_get', { p_id: id }, { auth: true }); },
       /** Название и девиз своего поселения; ошибки — коды edit: gone, bad_name, bad_motto. */
       async edit(id, name, motto = '', shield = null) { await rpc('settlement_edit', { p_id: id, p_name: name, p_motto: motto, p_shield: shield }, { auth: true }); },
+      warm: () => warm('settle'),
       /** Основать поселение; возвращает его номер. */
       async found(x, y, name) {
         const t = await token();
@@ -247,6 +257,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async stop(id) { return rpc('pawn_stop', { p_character: id }, { auth: true }); },
       /** Журнал клетки, новое сверху: [{ at, kind: 'arrive' | 'found', lord, name, settlement, title }]; null — на ней нет своего персонажа (миграция 0014). */
       async log(x, y) { return rpc('cell_log', { p_x: x, p_y: y }, { auth: true }); },
+      warm: () => warm('march'),
       /** Первое появление на карте в клетке [x, y] (один раз). */
       async appear(id, cell) { await march({ pawn: id, appear: cell }); },
       /** Идти из клетки from по направлениям dirs (цифры 0–5). */
@@ -259,7 +270,12 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       /** Правила: товары, постройки, числа. */
       /** То же для гекса и что на нём можно построить (миграция 0016); null — гекс ничей. */
       async hex(x, y) { return rpc('economy_hex', { p_x: x, p_y: y }, { auth: true }); },
-      async catalog() { return rpc('economy_catalog', {}, { auth: true }); },
+      catalog() {
+        if (rules && now() - rules.at < 600_000) return rules.answer;
+        const asked = rules = { at: now(), answer: rpc('economy_catalog', {}, { auth: true }) };
+        asked.answer.catch(() => { if (rules === asked) rules = null; });
+        return asked.answer;
+      },
       /** Рынок поселения: { goods, near, own }. */
       async market(id) { return rpc('market_view', { p_id: id }, { auth: true }); },
       /** Действие лорда; key — номер команды (uuid): повтор с тем же номером ничего не меняет. Возвращает хозяйство после действия. */
