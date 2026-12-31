@@ -170,17 +170,18 @@ async function planTo(p, f) {
 }
 view.onPick = (f, pt) => {
   const hit = pt ? view.pawnAt(pt[0], pt[1]) : null;
-  if (hit) { ui.close(); selectPawn(selectedPawn() === hit ? null : hit); return; }
+  if (hit) { selectPawn(selectedPawn() === hit ? null : hit); return; }
   const p = selMine();
   // с выбранной пешкой касание только намечает цель: карта остаётся на месте (автор, 25.12.2026), отправить —
   // кнопкой на панели снизу или со страницы клетки
-  if (p && !p.walk) { ui.close(); setPendingMove(f); planTo(p, f); return; }
-  ui.pick(f); // карточка гекса; второе касание того же гекса открывает его страницу
+  if (p && !p.walk) { setPendingMove(f); planTo(p, f); return; }
+  try { open(fieldPath(f.x, f.y)); } catch { /* вне формата */ }
 };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => view.zoomBy(Number(b.dataset.zoom))));
 document.querySelector('[data-fit]').addEventListener('click', () => view.fit());
-// фильтр слоёв, роза ветров, карточка гекса и подсказки снизу (js/mapui.js)
-const ui = mountMapUi({ view, world, open, toLord: goLord, settlements: () => view.settlements || [], back: () => { if (!selectedPawn()) return false; selectPawn(null); return true; }, isShown: () => shown });
+const geoBtn = document.querySelector('[data-geology]');
+geoBtn.addEventListener('click', () => { const on = !view.showGeology; view.setGeology(on); geoBtn.classList.toggle('on', on); });
+mountMapUi({ view, toLord: goLord }); // виньетка, роза ветров и подсказки снизу
 
 // возврат со страницы клетки: /map?at=<код>
 const atOf = (search) => { try { const a = new URLSearchParams(search).get('at'); return a ? parseCode(a) : null; } catch { return null; /* неверный код — просто общая карта */ } };
@@ -232,10 +233,10 @@ const domainUnder = (X, Y) => {
   const h = hexAt(X, Y);
   return (view.settlements || []).find((d) => d.box[0] <= X && X <= d.box[2] && d.box[1] <= Y && Y <= d.box[3] && d.runs.some(([y, a, b]) => y === h.y && h.x >= a && h.x <= b));
 };
-// стоит ниже координат и погоды (автор, 26.12.2026): сразу под блоком #hud, какой бы высоты он ни был; на компьютере — под фильтром слоёв (js/mapui.js)
+// стоит ниже координат и погоды (автор, 26.12.2026): сразу под блоком #hud, какой бы высоты он ни был
 const ARMS_GAP = 8, ARMS_TOP = 12;
 const placeArms = (el) => {
-  const hud = $(matchMedia('(max-width:760px)').matches ? 'hud' : 'map-filter'), r = hud?.offsetParent ? hud.getBoundingClientRect() : null, box = el.parentElement.getBoundingClientRect();
+  const hud = $('hud'), r = hud?.offsetParent ? hud.getBoundingClientRect() : null, box = el.parentElement.getBoundingClientRect();
   const top = `${Math.round(r && r.height ? r.bottom - box.top + ARMS_GAP : ARMS_TOP)}px`;
   if (el.style.top !== top) el.style.top = top;
 };
@@ -282,6 +283,6 @@ return {
     syncPlan(); renderBar();
     loadSettlements(); loadBuilt(); // за время в других разделах могли основать поселения, построить или снести
   },
-  hide() { shown = false; ui.close(); view.onHover(null); renderBar(); stepsUpdate(); },
+  hide() { shown = false; view.onHover(null); renderBar(); stepsUpdate(); },
 };
 }

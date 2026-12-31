@@ -5,7 +5,8 @@ import { cleanName, latinNameOk, nameBanned } from './namerule.js';
 import { parseCode, formatCode, fieldPath, neighbor, neighbors, hexCenter, stepDistance, straightDistance, CoordError, YIN_IN_METERS } from './coords.js';
 import { $, esc, fmt, loadWorld } from './common.js';
 import { TERRAIN, terrainOf, quality, bonuses, weather, hexArea, hash01 } from './cellinfo.js';
-import { terrainAt } from './terrainat.js';
+import { shoreKind, NO_SHORE } from './shore.js';
+import { visibleDeposits, oreOf } from './hidden.js';
 import { fieldPhotoUrl, paintField, orePhotoUrl } from './fieldart.js';
 import { textureOf, miniTextureUrl, ORE_ALPHA, hasOwnArt } from './textures.js';
 import { fieldSlots, slotCorners, outlineOf, FIELD_W, FIELD_H } from './fieldslots.js';
@@ -69,6 +70,27 @@ try {
 
 const stars = (q) => `<div class="stars" style="--q:${q}" title="${t('stars', { q })}">${'<span>★</span>'.repeat(5)}</div>`;
 const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</span>`;
+
+function terrainAt(world, x, y) {
+  if (world.grid.kind(x, y) === 'outside') return { terrain: 'outside', a: null };
+  const a = world.surface.cell(x, y);
+  // руды и уголь скрыты, пока клетка не вошла в домен (js/hidden.js): до тех пор видна только поверхность
+  // рисунок руды (без названия) виден всегда — по нему руду и ищут; фото руды — только в домене
+  a.ore = a.deposits.map(oreOf).find(Boolean) || null;
+  a.revealed = !!ownerOf(world.settlements, x, y);
+  a.deposits = visibleDeposits(a.deposits, a.revealed);
+  // побережье и берег — по воде шести соседей (то же правило, что на карте: js/shore.js)
+  let shore = null;
+  if (a.surface && !a.water && !NO_SHORE.has(a.surface)) {
+    const around = neighbors(x, y).map((n) => {
+      if (world.grid.kind(n.x, n.y) === 'outside') return 'sea';
+      return world.surface.cell(n.x, n.y).water;
+    });
+    shore = shoreKind(a, around);
+  }
+  a.tree = treeAt(x, y, a.surface, a.water, shore); // деревья — объекты поверх поверхности (js/trees.js)
+  return { terrain: shore || terrainOf(a), a };
+}
 
 function drawMini(world, x, y, w) {
   const r = 1 / Math.sqrt(3); // радиус гекса (вершиной на север), центры соседей — 1 инь
