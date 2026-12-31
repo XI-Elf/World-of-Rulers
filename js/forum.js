@@ -8,6 +8,7 @@ import { accountError } from './accountstrings.js';
 import { lordMiniature } from './lordart.js';
 import { t, plural, LANGS, getLang, locale, initPage, onLangChange } from './i18n.js';
 import { nm } from './translit.js';
+import { badLinks, hideBadLinks } from './forumlinks.js';
 import { OWN_HOSTS, inlineParts, textBlocks, withoutQuotes, quoteOf, detectLang, relWhen, emphasis, applyFormat } from './forumtext.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
@@ -67,7 +68,7 @@ const signIn = () => `<a class="fo-btn" href="/?next=${encodeURIComponent(locati
 
 const topicRow = (x) => `<li class="fo-row">
   <span class="fo-face">${face(x)}</span>
-  <div class="fo-row-t">${link(topicPath(x.id), 'fo-title', esc(x.title))}
+  <div class="fo-row-t">${link(topicPath(x.id), 'fo-title', esc(clean(x.title)))}
     <span class="fo-meta">${x.pinned ? `<i class="fo-tag">${t('forum.pinned')}</i>` : ''}${x.closed ? `<i class="fo-tag">${t('forum.closed')}</i>` : ''}${who(x)} · <span title="${esc(langName(x.lang))}">${x.lang.toUpperCase()}</span></span></div>
   <div class="fo-row-n"><span>${x.replies} ${plural(x.replies, 'pl.reply')}</span>${x.replies ? `<span>${t('forum.last', { when: when(x.last_post_at) })}</span>` : when(x.created_at)}</div>
 </li>`;
@@ -116,7 +117,9 @@ function newHtml(v) {
 }
 
 // Текст записи: цитаты («> …») — блоками, ссылки на наш сайт и коды клеток — живые, ссылки на энциклопедию — названием статьи (encTitles).
-const inline = (text) => inlineParts(text, HOSTS).map((p) => (!p.href ? emphasis(esc(p.text))
+// Ссылки на сайты для взрослых, казино и ставки — без адреса (forumlinks.js).
+const clean = (text) => hideBadLinks(text, t('forum.linkHidden'));
+const inline = (text) => inlineParts(clean(text), HOSTS).map((p) => (!p.href ? emphasis(esc(p.text))
   : p.enc ? `<a href="${esc(p.href)}" data-enc="${esc(p.enc)}">${esc(p.text)}</a>` : `<a href="${esc(p.href)}">${esc(p.text)}</a>`)).join('');
 const textHtml = (body) => textBlocks(body).map((b) => (b.quote
   ? `<blockquote class="fo-quote">${b.cite ? `<cite>${esc(t('forum.wrote', { name: b.cite.name }))}</cite>` : ''}${inline(b.text)}</blockquote>`
@@ -144,13 +147,13 @@ function topicHtml(v) {
     : !account.session ? `<p class="fo-center">${signIn()}</p>`
       : !me.has_lord ? `<p class="enc-empty">${t('forum.err.no_lord')}</p>`
         : `<form class="fo-form" data-form="reply" data-draft="reply:${x.id}"><div class="fo-field"><span>${t('forum.reply')}</span>${bodyField(draft.get(`reply:${x.id}`).body ?? '', t('forum.reply'))}</div>${message}<button class="fo-btn" type="submit">${t('forum.send')}</button></form>`;
-  return `${crumbs([toForum(), toSection(x.section), [null, x.title]])}<h1 class="enc-h fo-h" lang="${x.lang}">${esc(x.title)}</h1>
+  return `${crumbs([toForum(), toSection(x.section), [null, clean(x.title)]])}<h1 class="enc-h fo-h" lang="${x.lang}">${esc(clean(x.title))}</h1>
     ${x.pinned || x.closed ? `<p class="fo-center">${x.pinned ? `<i class="fo-tag">${t('forum.pinned')}</i>` : ''}${x.closed ? `<i class="fo-tag">${t(x.closed_by === 'author' ? 'forum.closed.author' : 'forum.closed')}</i>` : ''}</p>` : ''}${mod}
     <div class="fo-posts" lang="${x.lang}">${v.posts.map((p) => postHtml(p, x)).join('')}</div>${pager(topicPath(x.id), v.page, pages)}${reply}`;
 }
 
 const HTML = { home: homeHtml, section: sectionHtml, new: newHtml, topic: topicHtml };
-const TITLE = { home: () => t('nav.forum'), section: (v) => t(`forum.${v.section}`), new: () => t('forum.new'), topic: (v) => v.topic.title };
+const TITLE = { home: () => t('nav.forum'), section: (v) => t(`forum.${v.section}`), new: () => t('forum.new'), topic: (v) => clean(v.topic.title) };
 
 function draw() {
   if (!view) return;
@@ -251,6 +254,7 @@ root.addEventListener('submit', (e) => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(form)), v = view;
   run(form, async () => {
+    if (badLinks(`${d.title ?? ''}\n${d.body ?? ''}`).length) throw Object.assign(new Error('link'), { code: 'link' }); // сервер тоже не примет
     if (form.dataset.form === 'new') {
       const id = await account.forum.start(v.section, d.lang, d.title, d.body);
       draft.drop(form.dataset.draft);
