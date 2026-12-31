@@ -84,4 +84,4 @@
 .fo-history section { display:flex; flex-direction:column; gap:2px; }
 .fo-history .fo-text { font-size:15px; color:#cfc8b8; }
 .fo-history > .fo-link { align-self:flex-start; color:#a59e8f; font-size:13px; }
-.fo-reason { flex-basis:100%; box-sizing:border-box; padding:6px 9px; border-radius:6px; border:1px solid #5b5244; background:#1f1c18; color:#f3eee2; font:14px/1.4 system-ui, sans-serif; }
+.fo-reason { flex-basis:100%; box-sizing:border-box; padding:6px 9px; border-radius:2px; border:1px solid #5b5244; background:#1f1c18; color:#f3eee2; font:14px/1.4 var(--font); }
