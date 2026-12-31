@@ -13,14 +13,12 @@ body.start-page { display:block; height:auto; min-height:100%; padding-top:48px;
 body.start-page main { position:static; flex:none; height:auto; min-width:0; }
 body.start-page aside { position:static; width:auto; max-height:none; padding:0; overflow:visible; background:none; border:0; box-shadow:none; transform:none; display:flex; flex-direction:column; gap:14px; }
 
-.start { display:grid; grid-template-columns:200px minmax(0, 1fr) 240px; gap:20px; max-width:1180px; margin:0 auto; padding:20px 16px 32px; align-items:start; }
-.st-title { margin:0; color:#f3eee2; font:600 26px/1.15 Georgia, 'Times New Roman', serif; }
-.st-links { display:flex; flex-direction:column; }
-.st-links a { padding:7px 2px; border-bottom:1px solid rgba(255,255,255,.14); color:#e8e2d4; text-decoration:none; }
-.st-links a:hover { color:#fff; }
-.st-langs { display:flex; flex-direction:column; padding:4px; border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.18); border-radius:4px; }
-.st-langs button { display:block; width:100%; padding:6px 8px; border:0; border-radius:3px; background:none; color:#e8e2d4; text-align:left; font:14px/1.3 system-ui, sans-serif; }
-.st-langs button b { display:inline-block; width:28px; color:#a59e8f; font-weight:600; }
+.start { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); gap:24px; max-width:1180px; margin:0 auto; padding:20px 16px 32px; align-items:start; }
+.st-title { display:none; margin:0; color:#f3eee2; font:600 26px/1.15 Georgia, 'Times New Roman', serif; }
+.st-foot { display:flex; justify-content:center; padding:4px 12px 24px; }
+.st-langs { display:flex; gap:4px; padding:3px; border:1px solid rgba(255,255,255,.14); background:rgba(0,0,0,.15); border-radius:4px; }
+.st-langs button { padding:4px 10px; border:0; border-radius:3px; background:none; color:#cfc8b8; font:13px/1.3 system-ui, sans-serif; cursor:pointer; }
+.st-langs button b { margin-right:4px; color:#a59e8f; font-weight:600; }
 .st-langs button:hover { background:rgba(255,255,255,.08); }
 .st-langs button[aria-pressed="true"] { background:rgba(255,255,255,.14); color:#fff; font-weight:600; }
 
@@ -30,7 +28,7 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
 .st-card[hidden] { display:none; }
 .st-card h2 { margin:0 0 2px; text-align:center; color:#f3eee2; font:600 24px/1.2 Georgia, 'Times New Roman', serif; letter-spacing:0; }
 .st-form { display:flex; flex-direction:column; gap:10px; }
-.st-form [hidden] { display:none; }
+.st-form[hidden], .st-form [hidden] { display:none; } /* форма переименования не видна, когда переименовывать нечего */
 .st-form fieldset { display:flex; flex-direction:column; gap:10px; margin:0; padding:10px 12px 12px; border:1px solid rgba(255,255,255,.16); border-radius:4px; }
 .st-form legend { padding:0 6px; color:#cfc8b8; font:600 15px/1.2 Georgia, 'Times New Roman', serif; }
 .st-form label { display:flex; flex-direction:column; gap:4px; margin:0; color:#b9b2a3; font-size:13px; }
@@ -88,8 +86,14 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
 .st-me-lord { display:flex; flex-direction:column; align-items:center; gap:2px; }
 .st-me-lord[hidden] { display:none; }
 .st-me-lord svg { width:230px; margin-bottom:6px; border:1px solid rgba(255,255,255,.22); border-radius:5px; }
-.st-me-lord b { color:#f3eee2; font:600 20px/1.2 Georgia, 'Times New Roman', serif; }
-.st-me-lord span { color:#cfc8b8; font-size:14px; }
+.st-titles { margin:0; padding:0; list-style:none; text-align:center; color:#cfc8b8; font-size:14px; }
+.st-titles[hidden] { display:none; }
+/* газета справа (31.12.2026): две трети экрана, колонки «Что нового» и «Популярные темы» с «Жизнью мира» */
+.st-paper { gap:16px !important; padding:18px 22px 22px !important; border:1px solid rgba(255,255,255,.14) !important; border-radius:6px; background:rgba(0,0,0,.18) !important; }
+.st-paper .st-counts { justify-self:end; align-self:flex-end; }
+.st-paper-cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:0 28px; }
+.st-paper-col { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.st-paper-col + .st-paper-col { padding-left:28px; border-left:1px solid rgba(255,255,255,.12); }
 /* «Жизнь мира» (js/worldlife.js): новые лорды и домены под кнопками экрана игрока */
 .st-life { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
 .st-life[hidden] { display:none; }
@@ -102,15 +106,12 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
 .st-life-row time { flex:none; color:#a59e8f; }
 
 @media (max-width:1000px) {
-  .start { grid-template-columns:minmax(0, 1fr) 230px; }
-  .st-left { grid-column:1 / -1; flex-direction:row !important; flex-wrap:wrap; align-items:center; gap:10px 20px !important; }
-  .st-links { flex-direction:row; gap:14px; } .st-links a { border:0; }
-  .st-langs { flex-direction:row; }
+  .start { grid-template-columns:minmax(0, 1fr) minmax(0, 1.4fr); }
+  .st-paper-cols { grid-template-columns:minmax(0, 1fr); gap:16px; }
+  .st-paper-col + .st-paper-col { padding-left:0; border-left:0; }
 }
 @media (max-width:760px) {
   .start { display:flex; flex-direction:column; align-items:stretch; gap:16px; padding:14px 12px 28px; }
-  .st-left .st-title, .st-left .st-links { display:none; } /* название и ссылки уже в полосе сверху */
-  .st-left { order:3; }
   .st-center { order:1; } .st-right { order:2; }
   .st-card { padding:16px 14px 18px; }
   .st-lord { grid-template-columns:minmax(0, 1fr); }
@@ -128,7 +129,7 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
 
 /* широкие экраны (24.12.2026): страница растягивается вместе с экраном, а не стоит узкой полосой посередине */
 @media (min-width:1200px) {
-  .start { max-width:min(1680px, 94vw); grid-template-columns:clamp(220px, 16vw, 300px) minmax(0, 1fr) clamp(260px, 21vw, 380px);
+  .start { max-width:min(1680px, 94vw); grid-template-columns:minmax(0, 1fr) minmax(0, 2fr);
     gap:clamp(20px, 2.6vw, 48px); padding:clamp(20px, 3vh, 40px) 0 48px; min-height:calc(100vh - var(--sn-h, 48px)); }
   .st-card, .st-day { max-width:clamp(420px, 32vw, 600px); }
   .st-card { padding:clamp(20px, 1.8vw, 32px); gap:12px; }
@@ -137,8 +138,6 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
   .st-form label { font-size:clamp(13px, .8vw, 15px); }
   .st-btn { padding:clamp(10px, .75vw, 14px) 12px; font-size:clamp(15px, .95vw, 18px); }
   .st-primary { font-size:clamp(17px, 1.1vw, 20px); }
-  .st-links a { padding:clamp(7px, .6vw, 11px) 2px; font-size:clamp(15px, .95vw, 18px); }
-  .st-langs button { padding:clamp(6px, .5vw, 9px) 10px; font-size:clamp(14px, .85vw, 16px); }
   .st-cal { width:clamp(84px, 6vw, 110px); }
   .st-cal-d { font-size:clamp(38px, 2.8vw, 52px); }
   .st-day-t b { font-size:clamp(22px, 1.6vw, 30px); }
