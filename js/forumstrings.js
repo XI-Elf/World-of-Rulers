@@ -62,6 +62,10 @@ export const FORUM_STRINGS = {
     'forum.err.bad': 'Invalid request.', 'forum.err.rate': 'You are writing too often. Wait a little and try again.',
     'forum.newIn': 'New topic in “{section}”', 'forum.crumbs': 'Forum path', 'forum.justNow': 'just now', 'forum.today': 'today at {time}', 'forum.yesterday': 'yesterday at {time}',
     'forum.quote': 'Quote', 'forum.quote.tip': 'Select part of the post to quote only that part.', 'forum.wrote': '{name} wrote:',
+    'forum.history': 'History of edits', 'forum.history.ver': 'Version of {date}', 'forum.history.now': 'Now, since {date}', 'forum.history.hide': 'Hide history',
+    'forum.removed.author': 'Removed by the author.', 'forum.removed.mod': 'Removed by moderation.', 'forum.removed.why': 'Removed by moderation: {reason}',
+    'forum.reason': 'Reason for removal (everyone will see it)', 'forum.lordPage': 'Lord’s page',
+    'forum.err.late': 'A post can be corrected only within {min} minutes after it is written.', 'forum.err.rules': 'Accept the forum rules first.',
     'pl.reply': { one: 'reply', other: 'replies' },
   },
   uk: {
@@ -84,6 +88,10 @@ export const FORUM_STRINGS = {
     'forum.err.bad': 'Некоректний запит.', 'forum.err.rate': 'Ви пишете надто часто. Зачекайте трохи та спробуйте ще раз.',
     'forum.newIn': 'Нова тема в розділі «{section}»', 'forum.crumbs': 'Шлях форумом', 'forum.justNow': 'щойно', 'forum.today': 'сьогодні о {time}', 'forum.yesterday': 'вчора о {time}',
     'forum.quote': 'Цитувати', 'forum.quote.tip': 'Виділіть частину запису, щоб процитувати лише її.', 'forum.wrote': '{name} пише:',
+    'forum.history': 'Історія правок', 'forum.history.ver': 'Версія від {date}', 'forum.history.now': 'Зараз, з {date}', 'forum.history.hide': 'Сховати історію',
+    'forum.removed.author': 'Видалено автором.', 'forum.removed.mod': 'Видалено модерацією.', 'forum.removed.why': 'Видалено модерацією: {reason}',
+    'forum.reason': 'Причина видалення (її побачать усі)', 'forum.lordPage': 'Сторінка лорда',
+    'forum.err.late': 'Запис можна виправити лише протягом {min} хв після написання.', 'forum.err.rules': 'Спершу прийміть правила форуму.',
     'pl.reply': { one: 'відповідь', few: 'відповіді', many: 'відповідей', other: 'відповіді' },
   },
   ru: {
@@ -106,6 +114,10 @@ export const FORUM_STRINGS = {
     'forum.err.bad': 'Некорректный запрос.', 'forum.err.rate': 'Вы пишете слишком часто. Подождите немного и попробуйте ещё раз.',
     'forum.newIn': 'Новая тема в разделе «{section}»', 'forum.crumbs': 'Путь по форуму', 'forum.justNow': 'только что', 'forum.today': 'сегодня в {time}', 'forum.yesterday': 'вчера в {time}',
     'forum.quote': 'Цитировать', 'forum.quote.tip': 'Выделите часть записи, чтобы процитировать только её.', 'forum.wrote': '{name} пишет:',
+    'forum.history': 'История правок', 'forum.history.ver': 'Версия от {date}', 'forum.history.now': 'Сейчас, с {date}', 'forum.history.hide': 'Скрыть историю',
+    'forum.removed.author': 'Удалено автором.', 'forum.removed.mod': 'Удалено модерацией.', 'forum.removed.why': 'Удалено модерацией: {reason}',
+    'forum.reason': 'Причина удаления (её увидят все)', 'forum.lordPage': 'Страница лорда',
+    'forum.err.late': 'Запись можно исправить только в течение {min} мин. после написания.', 'forum.err.rules': 'Сначала примите правила форума.',
     'pl.reply': { one: 'ответ', few: 'ответа', many: 'ответов', other: 'ответа' },
   },
 };

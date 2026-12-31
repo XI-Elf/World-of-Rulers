@@ -40,7 +40,7 @@ const toForum = () => ['/forum', t('forum.toForum')];
 const toSection = (s) => [`/forum/${s}`, t(`forum.${s}`)];
 const HOSTS = [...new Set([...OWN_HOSTS, location.hostname])]; // ссылки на тестовую версию сайта тоже живые
 const langName = (code) => LANGS.find((l) => l.code === code)?.name ?? code;
-const failText = (e) => { const k = `forum.err.${e?.code}`; return FORUM_STRINGS.en[k] ? t(k) : accountError(e?.code); };
+const failText = (e) => { const k = `forum.err.${e?.code}`; return FORUM_STRINGS.en[k] ? t(k, { min: me.edit_minutes ?? 10 }) : accountError(e?.code); };
 
 // Фильтр по языку тем помнится между заходами; '' — все языки.
 const LANG_KEY = 'wor-forum-lang';
@@ -54,13 +54,15 @@ const draft = {
   drop: (k) => { try { sessionStorage.removeItem(`wor-draft:${k}`); } catch { /* нечего удалять */ } },
 };
 
-let me = { moderator: false, has_lord: false };
+let me = { moderator: false, has_lord: false }; // + rules_version, rules_ok, edit_minutes (миграция forum_history)
 let view = null;   // открытая страница: parseForum + загруженные данные
 let shown = '';    // адрес открытой страницы, без #
 let ticket = 0;    // ответ для уже покинутой страницы не показывается
 
-const face = (x) => (x.author && x.look && lordMiniature(x.look, x.sex)) || '<span class="fo-noface"></span>';
-const who = (x) => (x.author ? `<b>${esc(nm(x.author))}</b> <span class="fo-house">${esc(t('forum.house', { house: nm(x.house) }))}</span>` : `<b>${t('forum.nobody')}</b>`);
+// Портрет и имя автора записи ведут на страницу лорда (x.lord есть у записей, у строк списка тем — нет).
+const toLord = (x, html) => (x.lord ? `<a class="fo-lord" href="/lord/${Number(x.lord)}" title="${esc(t('forum.lordPage'))}">${html}</a>` : html);
+const face = (x) => toLord(x, (x.author && x.look && lordMiniature(x.look, x.sex)) || '<span class="fo-noface"></span>');
+const who = (x) => (x.author ? `${toLord(x, `<b>${esc(nm(x.author))}</b>`)} <span class="fo-house">${esc(t('forum.house', { house: nm(x.house) }))}</span>` : `<b>${t('forum.nobody')}</b>`);
 const signIn = () => `<a class="fo-btn" href="/?next=${encodeURIComponent(location.pathname + location.search)}">${t('forum.signin')}</a>`;
 
 const topicRow = (x) => `<li class="fo-row">
@@ -118,12 +120,15 @@ const textHtml = (body) => textBlocks(body).map((b) => (b.quote
   : inline(b.text))).join('').replace(/\n?(<blockquote)/g, '$1').replace(/(<\/blockquote>)\n/g, '$1');
 const canReply = (topic) => !!account.session && me.has_lord && !topic.closed;
 
+const removedText = (p) => (p.removed_by === 'author' ? t('forum.removed.author')
+  : p.removed_by === 'mod' ? (p.removed_reason ? t('forum.removed.why', { reason: p.removed_reason }) : t('forum.removed.mod')) : t('forum.removed'));
+
 function postHtml(p, topic) {
-  const write = p.mine && !p.removed && !topic.closed;
+  const write = p.can_edit ?? (p.mine && !p.removed && !topic.closed); // can_edit — с окном правки (сервер)
   const tools = p.removed ? '' : `${canReply(topic) ? `<button type="button" data-act="quote" title="${esc(t('forum.quote.tip'))}">${t('forum.quote')}</button>` : ''}${write ? `<button type="button" data-act="edit">${t('forum.edit')}</button>` : ''}${p.mine || me.moderator ? `<button type="button" data-act="remove">${t('forum.remove')}</button>` : ''}`;
   return `<article class="fo-post" id="p${p.id}" data-post="${p.id}"><span class="fo-face">${face(p)}</span><div class="fo-post-b">
-    <header>${who(p)}${p.staff ? `<i class="fo-tag fo-staff">${t('forum.staff')}</i>` : ''}<span class="fo-when">${when(p.created_at)}${p.edited_at && !p.removed ? ` · ${t('forum.edited')}` : ''}</span></header>
-    ${p.removed ? `<p class="fo-removed">${t('forum.removed')}</p>` : `<div class="fo-text">${textHtml(p.body)}</div>`}
+    <header>${who(p)}${p.staff ? `<i class="fo-tag fo-staff">${t('forum.staff')}</i>` : ''}<span class="fo-when">${when(p.created_at)}${p.edited_at && !p.removed ? ` · ${p.edits ? `<button type="button" class="fo-link" data-act="history" title="${esc(t('forum.history'))}">${t('forum.edited')}</button>` : t('forum.edited')}` : ''}</span></header>
+    ${p.removed ? `<p class="fo-removed">${esc(removedText(p))}</p>` : `<div class="fo-text">${textHtml(p.body)}</div>`}
     ${tools ? `<div class="fo-tools">${tools}</div>` : ''}${message}</div></article>`;
 }
 
@@ -259,11 +264,12 @@ root.addEventListener('submit', (e) => {
 });
 
 /** Вопрос «Удалить навсегда?» на месте кнопок: без окна браузера. */
-function askRemove(tools, job) {
+function askRemove(tools, job, withReason = false) {
   const kept = tools.innerHTML;
-  tools.innerHTML = `<span>${t('forum.sure')}</span><button type="button" class="fo-danger" data-yes>${t('forum.yes')}</button><button type="button" data-no>${t('forum.no')}</button>${message}`;
+  const reason = withReason ? `<input class="fo-reason" name="reason" maxlength="300" autocomplete="off" placeholder="${esc(t('forum.reason'))}" aria-label="${esc(t('forum.reason'))}">` : '';
+  tools.innerHTML = `${reason}<span>${t('forum.sure')}</span><button type="button" class="fo-danger" data-yes>${t('forum.yes')}</button><button type="button" data-no>${t('forum.no')}</button>${message}`;
   tools.querySelector('[data-no]').onclick = (e) => { e.stopPropagation(); tools.innerHTML = kept; };
-  tools.querySelector('[data-yes]').onclick = (e) => { e.stopPropagation(); run(tools, job); };
+  tools.querySelector('[data-yes]').onclick = (e) => { e.stopPropagation(); run(tools, () => job(tools.querySelector('.fo-reason')?.value.trim() || null)); };
   tools.querySelector('[data-no]').focus();
 }
 
@@ -276,8 +282,11 @@ function act(btn) {
   }
   const el = btn.closest('[data-post]'), id = Number(el.dataset.post);
   if (name === 'quote') { quote(id); return; }
+  if (name === 'history') { history(el, id); return; }
   if (name === 'remove') {
-    askRemove(tools, async () => { if (await f.remove(id)) await go(`/forum/${v.topic.section}`); else await load({ quiet: true }); });
+    const post = v.posts.find((p) => p.id === id);
+    // модератор удаляет чужую запись — с причиной, её увидят все
+    askRemove(tools, async (reason) => { if (await f.remove(id, post?.mine ? null : reason)) await go(`/forum/${v.topic.section}`); else await load({ quiet: true }); }, !post?.mine);
   } else if (name === 'edit') {
     const form = document.createElement('form');
     form.className = 'fo-form';
@@ -299,6 +308,21 @@ document.addEventListener('selectionchange', () => {
   const a = box(sel.anchorNode), b = box(sel.focusNode);
   picked = a && a === b ? { post: Number(a.closest('[data-post]').dataset.post), text: s } : null;
 }, { signal });
+
+/** История правок под текстом записи: прежние версии с датами, последняя — нынешний текст. Повторное нажатие прячет. */
+async function history(el, id) {
+  const open = el.querySelector('.fo-history');
+  if (open) { open.remove(); return; }
+  const box = document.createElement('div');
+  box.className = 'fo-history';
+  box.innerHTML = `<p class="fo-when">${t('forum.loading')}</p>`;
+  el.querySelector('.fo-text')?.after(box);
+  try {
+    const rows = await account.forum.history(id);
+    box.innerHTML = `<b>${t('forum.history')}</b>${rows.map((r) => `<section><span class="fo-when">${esc(t(r.is_current ? 'forum.history.now' : 'forum.history.ver', { date: fullDate(r.written_at) }))}</span>
+      <div class="fo-text">${textHtml(r.body)}</div></section>`).join('')}<button type="button" class="fo-link" data-act="history">${t('forum.history.hide')}</button>`;
+  } catch (error) { box.innerHTML = `<p class="fo-msg">${esc(failText(error))}</p>`; }
+}
 
 /** Цитата в форму ответа: выделенный кусок записи или вся запись (без её цитат). */
 function quote(id) {
