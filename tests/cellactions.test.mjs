@@ -40,3 +40,15 @@ test('журнал: события, пустой, недоступный; име
   assert.match(logHtml([]), /ничего не произошло/);
   assert.match(logHtml('away'), /пока на нём стоит ваш персонаж/);
 });
+
+test('журнал: отбытие и законченная постройка, на трёх языках; пустой — за неделю', () => {
+  const at = '2026-12-31T07:06:13Z', ev = [{ at, kind: 'depart', lord: 7, name: 'Ada' }, { at, kind: 'built', lord: 7, name: 'Ada', settlement: 3, title: 'Reed', building: 'market' }];
+  for (const [lang, depart, built] of [['ru', /Отбытие: /, /Здание построено: /], ['uk', /Відбуття: /, /Споруду збудовано: /], ['en', /Departure of /, /Building completed: /]]) {
+    setLang(lang);
+    const html = logHtml(ev);
+    assert.match(html, depart); assert.match(html, built);
+    assert.equal(html.match(/<li>/g).length, 2);
+  }
+  setLang('ru');
+  assert.match(logHtml([]), /За последнюю неделю/);
+});

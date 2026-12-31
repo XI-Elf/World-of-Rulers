@@ -120,7 +120,8 @@ begin
   perform pg_temp.stand(110, 84); n := (j->'works'->'hunter'->>0)::int; a := (j->'works'->'field'->>0)::int;
   j := pg_temp.act('Home', 'raze', pg_temp.at('field', 110, 84));
   assert coalesce((j->'works'->'hunter'->>0)::int, 0) = n - 1 and (j->'works'->'field'->>0)::int = a and pg_temp.err('Home', 'raze', '{"x":110,"y":84}') = 'gone'; perform pg_temp.sound();
-  assert (select string_agg(kind || ' ' || coalesce(building, '-'), ',' order by id) from public.cell_events where x = 110 and y = 84 and kind <> 'arrive') = 'build hunter,raze hunter';
+  assert (select string_agg(kind || ' ' || coalesce(building, '-'), ',' order by id) from public.cell_events where x = 110 and y = 84 and kind in ('build', 'raze')) = 'build hunter,raze hunter';
+  assert exists (select 1 from public.cell_events where x = 110 and y = 84 and kind = 'built' and building = 'hunter'), 'the finish is in the log';
   assert public.cell_log(110, 84)->0 @> '{"kind":"raze","building":"hunter","name":"Ada","title":"Home"}';
   -- cancelling from afar frees the hex and does not leave a building
   perform pg_temp.stand(110, 85); j := pg_temp.act('Home', 'build', pg_temp.at('quarry', 110, 85));
