@@ -4,11 +4,14 @@
 // Anti-bot: allowed sites only, a hidden honeypot field, limits per IP and in total (public.signup_rate),
 // and the Cloudflare Turnstile check when TURNSTILE_SECRET_KEY is set.
 // Answers carry an error code (`code`); the site shows the text in the player's language.
+// The player must accept the game documents (User Agreement, Game and Forum Rules, Privacy Policy) and confirm being 18+:
+// body.terms is the accepted version; it is kept in the account's app_metadata (terms, terms_at).
 // GET answers which parts are configured (true/false only, never values).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { cleanName, clientIp, EMAIL_RE, jsonFor, latinNameOk, LOOK_RE, nameBanned, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL, cors } from "../_shared/http.ts";
 
 const TURNSTILE_SECRET = Deno.env.get("TURNSTILE_SECRET_KEY") ?? "";
+const TERMS_VERSION = "1.0"; // js/legaltext.js TERMS_VERSION
 const READY = !!(SUPABASE_URL && SERVICE_ROLE_KEY);
 if (!READY) console.error("[config] signup is disabled: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY missing");
 if (!TURNSTILE_SECRET) console.warn("[config] TURNSTILE_SECRET_KEY not set: signup works without a captcha");
@@ -32,7 +35,7 @@ async function turnstileOk(token: string, ip: string) {
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 7, ready: READY, captcha: !!TURNSTILE_SECRET });
+  if (req.method === "GET") return json({ version: 8, ready: READY, captcha: !!TURNSTILE_SECRET, terms: TERMS_VERSION });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "closed" }, 503);
   const origin = req.headers.get("origin");
@@ -44,6 +47,8 @@ Deno.serve(async (req) => {
 
   // Honeypot: a hidden field real people never fill in.
   if (String(body.website ?? "") !== "") return json({ code: "failed" }, 400);
+
+  if (String(body.terms ?? "") !== TERMS_VERSION) return json({ code: "terms" }, 400);
 
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
@@ -83,7 +88,10 @@ Deno.serve(async (req) => {
   if (rateErr) { console.error("signup_rate", rateErr); return json({ code: "server" }, 500); }
   if (!allowed) return json({ code: "rate" }, 429);
 
-  const { data: made, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  const { data: made, error } = await admin.auth.admin.createUser({
+    email, password, email_confirm: true,
+    app_metadata: { terms: TERMS_VERSION, terms_at: new Date().toISOString() },
+  });
   if (error || !made?.user) {
     if (error && /already/i.test(error.message)) return json({ code: "email_taken" }, 400);
     console.error("createUser", error);

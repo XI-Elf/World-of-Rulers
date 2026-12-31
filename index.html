@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/sitenav.css">
 <link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="/start.css">
+<link rel="stylesheet" href="/legal.css">
 </head>
 <body class="start-page" data-open>
 <nav class="topbar">
@@ -59,6 +60,7 @@
           <label><span data-i18n="start.reg.charName">Name</span><input name="charName" required maxlength="40"></label>
           <label><span data-i18n="start.reg.house">House</span><input name="house" required maxlength="40"></label>
         </fieldset>
+        <label class="st-terms"><input type="checkbox" name="terms" value="1.0" required> <span data-i18n-html="legal.reg.accept">I am 18 or older and I accept the <a href="/terms" target="_blank" rel="noopener">User Agreement</a>, the <a href="/rules" target="_blank" rel="noopener">Game and Forum Rules</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
         <div class="st-captcha" id="captcha" hidden></div>
         <p class="st-msg" role="status" hidden></p>
         <button class="st-btn st-green" type="submit" data-i18n="start.reg.btn">Create account</button>

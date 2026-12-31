@@ -1,0 +1,439 @@
+WORLD OF RULERS PRIVACY POLICY
+
+Version: 1.0
+Effective date: 31.12.2026
+Official website: https://world-of-rulers.vercel.app/
+
+1. General provisions
+
+1.1. This Policy sets out how the personal data of World of Rulers Users is collected, processed, used, stored, protected and deleted.
+
+1.2. The Policy applies to the official website, the game world, the forum and other World of Rulers services.
+
+1.3. Personal data is processed in accordance with the law of Ukraine and other applicable law.
+
+1.4. The Administration processes personal data to the extent needed to ensure the operation, security, maintenance and development of the Game.
+
+1.5. World of Rulers is intended for persons who have reached the age of 18.
+
+1.6. Controller of personal data: [mandatory information about the Operator in accordance with applicable law]; email: elfambers3@gmail.com.
+
+2. Categories of data
+
+Depending on the features available in the Game, the following categories of data may be processed.
+
+2.1. Registration data
+
+- email address;
+- game name;
+- unique account identifier;
+- authentication data;
+- account creation date;
+- information about acceptance of the User Agreement;
+- account settings.
+
+2.2. Technical data
+
+- IP address;
+- browser type and version;
+- device type;
+- operating system;
+- language settings;
+- session identifiers;
+- date and time of sign-in;
+- technical error logs;
+- network request logs;
+- information about authentication attempts;
+- technical information needed to ensure security.
+
+2.3. Game data
+
+- information about characters;
+- game progress;
+- territories and domains;
+- resources and game assets;
+- history of game operations;
+- economic activity;
+- military activity;
+- diplomatic relations;
+- membership in game organizations;
+- history of interaction with other Users;
+- other data needed for the operation of the game world.
+
+2.4. Communication data
+
+- forum posts;
+- messages in game chats;
+- in-game mail;
+- diplomatic correspondence;
+- descriptions of game objects;
+- requests to the Administration;
+- complaints and appeals;
+- materials provided voluntarily by the User.
+
+2.5. Moderation data
+
+- history of established violations;
+- warnings issued;
+- information about blocks;
+- review materials;
+- results of complaint reviews;
+- results of appeal reviews;
+- technical information related to rule violations.
+
+2.6. Payment data
+
+If paid features are introduced, the following may be processed:
+
+- payment transaction identifier;
+- date and amount of payment;
+- service purchased;
+- payment transaction status;
+- information about refunds;
+- other data needed to meet financial and legal obligations.
+
+The procedure for processing payment data will be specified before the relevant features are introduced.
+
+3. Data not required for ordinary use of the Game
+
+3.1. Ordinary registration and use of the Game do not require providing:
+
+- passport details;
+- taxpayer identification number;
+- home address;
+- phone number;
+- information about place of work;
+- biometric data;
+- medical information;
+- information about religious beliefs;
+- information about political beliefs outside the game world;
+- exact geographic location.
+
+3.2. The Administration may request additional information only when there is a reasonable need and a proper legal basis.
+
+3.3. Users are advised not to publish their own confidential information in open sections of the Game.
+
+4. Purposes of processing
+
+4.1. Personal data may be used to:
+
+- create and maintain accounts;
+- authenticate Users;
+- keep game progress;
+- ensure the operation of game mechanics;
+- maintain the integrity of the game world;
+- restore access to an account;
+- detect and fix technical errors;
+- ensure the security of the software infrastructure;
+- detect multi-accounting;
+- detect unauthorized automation;
+- prevent fraud;
+- detect exploits;
+- check compliance with the Rules;
+- review complaints and appeals;
+- apply disciplinary penalties;
+- analyse the technical performance of the Game;
+- improve game mechanics;
+- meet obligations provided for by law.
+
+4.2. Data must not be used for purposes incompatible with those set out in this Policy without a proper legal basis.
+
+5. Legal grounds for processing
+
+5.1. Depending on the nature and purpose of processing, personal data may be processed on the following grounds:
+
+- performance of the User Agreement;
+- compliance with obligations established by law;
+- the legitimate interests of the Operator and Users, taking their rights into account;
+- the User's consent, where required by law;
+- other grounds provided for by law.
+
+5.2. Where processing is based on consent, the User may withdraw it in the established manner.
+
+5.3. Withdrawal of consent does not affect the lawfulness of processing carried out before it was withdrawn.
+
+6. Public and non-public data
+
+6.1. Public game data
+
+Depending on the game mechanics, the following may be available to other Users:
+
+- game name;
+- character appearance;
+- coat of arms and other design elements;
+- titles and offices;
+- membership in states, dynasties and organizations;
+- information about territories and domains;
+- public diplomatic relations;
+- public economic indicators;
+- history of game events;
+- posts in open sections;
+- other information defined as public by the game mechanics.
+
+6.2. Non-public data
+
+Non-public data includes:
+
+- email address;
+- authentication data;
+- IP address;
+- technical identifiers;
+- private correspondence;
+- non-public game information;
+- materials of requests to the Administration;
+- internal review materials;
+- payment information.
+
+6.3. Non-public data must not be available to other Users, except as provided for by game mechanics, the law or the lawful actions of the User themselves.
+
+6.4. Game mechanics of reconnaissance and espionage may give access to certain in-game information but must not give access to the personal registration or technical data of other Users.
+
+7. Private correspondence
+
+7.1. Private correspondence is stored and processed to the extent needed for the relevant means of communication to work.
+
+7.2. The Administration may access private correspondence when there is:
+
+- a User's complaint;
+- a reasonable suspicion of a rule violation;
+- a threat to the security of the Game;
+- a suspicion of fraud;
+- a need to investigate a technical violation;
+- another proper legal ground.
+
+7.3. A review of private correspondence must be limited to what is needed to establish the relevant circumstances.
+
+7.4. The Administration must not use information obtained during a review to gain game, political, military or economic advantages.
+
+7.5. The Administration does not guarantee that diplomatic arrangements will stay confidential if participants in the correspondence voluntarily disclose them.
+
+7.6. Disclosure of in-game correspondence must not be accompanied by unlawful distribution of personal data.
+
+8. Detection of violations and multi-accounting
+
+8.1. To ensure compliance with the User Agreement and the Rules, the Administration may analyse lawfully obtained technical and game data.
+
+8.2. A review may take into account:
+
+- account sign-in history;
+- IP addresses;
+- available technical characteristics of devices;
+- session information;
+- history of game operations;
+- movement of game assets;
+- the nature of interaction between accounts;
+- signs of unauthorized automation;
+- other reasonable technical indicators.
+
+8.3. The use of a shared IP address, network or device by several persons is not in itself sufficient grounds to establish multi-accounting.
+
+8.4. A match of individual technical characteristics is not in itself proof of a violation.
+
+8.5. Automated means of detecting violations may be used for preliminary analysis and to form grounds for a review.
+
+8.6. The User has the right to appeal an applied penalty in accordance with the Game and Forum Rules.
+
+8.7. The Administration may limit disclosure of internal methods of detecting violations if their publication would threaten security or help bypass established limits, taking into account the requirements of the law.
+
+9. Cookies and local storage
+
+9.1. Cookies, browser local storage and other similar technologies may be used for the Game to work.
+
+9.2. These technologies may be used to:
+
+- keep the authentication session;
+- ensure security;
+- save settings;
+- save language settings;
+- customize the interface;
+- cache game data;
+- keep individual features working.
+
+9.3. Optional analytics and other technologies are used in compliance with consent requirements, where such consent is required.
+
+9.4. The User can manage the storage of such data through browser settings.
+
+9.5. Deleting or blocking technically necessary cookies and local data may limit the operation of individual features of the Game.
+
+10. Transfer of data to third parties
+
+10.1. Personal data may be transferred to service providers involved in ensuring the operation of the Game, in particular:
+
+- hosting providers;
+- server infrastructure providers;
+- database providers;
+- authentication services;
+- email services;
+- technical monitoring services;
+- payment services, if paid features are introduced.
+
+10.2. Data is transferred to the extent needed to provide the relevant services and when there is a proper legal basis.
+
+10.3. The list of service providers actually involved and information about the related processing are to be published to the extent required by law.
+
+10.4. The Administration does not sell Users' personal data to third parties.
+
+10.5. Personal data may be transferred to competent state authorities when there are lawful grounds.
+
+10.6. Data may be transferred to protect the lawful rights and interests of the Operator, Users or other persons in accordance with the law.
+
+11. International transfer of data
+
+11.1. Because third-party server infrastructure is used, personal data may be processed outside Ukraine.
+
+11.2. International transfer of personal data is carried out in accordance with the applicable requirements of the law.
+
+11.3. Where necessary, appropriate legal and organizational safeguards for personal data are applied.
+
+12. Data retention
+
+12.1. Personal data is stored for as long as needed to achieve the purpose of its processing.
+
+12.2. When setting retention periods, the following are taken into account:
+
+- how long the account is used;
+- the need to ensure the integrity of the game world;
+- technical security needs;
+- the need to review complaints and appeals;
+- the need to prevent evasion of blocks;
+- deadlines for meeting legal and financial obligations;
+- the requirements of the law.
+
+12.3. Data that no longer needs to be processed is deleted or properly anonymized, unless the law provides otherwise.
+
+12.4. The end of a disciplinary penalty does not mean that information about the related violation is deleted automatically.
+
+12.5. Information about a permanent block may be stored to the extent and for as long as needed to prevent evasion of the established restrictions.
+
+12.6. The need for further storage of personal data must be reviewed periodically.
+
+12.7. Specific retention periods for individual categories of data are set in accordance with the actual technical implementation and the requirements of the law.
+
+13. Backups
+
+13.1. Backups may be created to ensure the integrity of game data and restore the operation of the Game.
+
+13.2. Backups may contain personal, technical and game data.
+
+13.3. Deleting data from the main system does not necessarily mean it is physically deleted from all backups at the same time.
+
+13.4. Data in backups is deleted in accordance with the established backup retention cycle and the requirements of the law.
+
+13.5. If the system is restored from a backup, lawful deletion requests carried out earlier must be applied again.
+
+14. Account deletion
+
+14.1. The User may submit a request to delete their account.
+
+14.2. The request is submitted through the available features of the Game or to the official email address of the Administration.
+
+14.3. To prevent unauthorized deletion, the Administration may require confirmation that the account belongs to the applicant.
+
+14.4. Deleting an account may lead to the irreversible loss of:
+
+- characters;
+- territories;
+- resources;
+- buildings;
+- units;
+- titles;
+- game assets;
+- other parts of game progress.
+
+14.5. Deleting an account does not necessarily mean deleting all historical events related to the game world.
+
+14.6. Historical information about wars, states, dynasties, diplomatic arrangements, economic operations and other game events may be kept when there is a proper legal basis or after anonymization.
+
+14.7. Information needed to meet legal obligations, resolve disputes or prevent evasion of lawfully applied blocks may be kept to the necessary extent when there is a proper legal basis.
+
+14.8. Deleting an account is not a way to cancel a disciplinary penalty.
+
+15. Protection of personal data
+
+15.1. The Administration applies organizational and technical measures to protect personal data in line with the nature of its processing and the existing risks.
+
+15.2. Protection measures may include:
+
+- separation of access rights;
+- secure authentication;
+- protection of network connections;
+- logging of administrative operations;
+- backups;
+- monitoring of technical threats;
+- restricting access to confidential information;
+- updating software components;
+- fixing discovered vulnerabilities.
+
+15.3. Access to non-public personal data is given only to authorized persons within their official duties.
+
+15.4. The Administration must not ask the User to disclose their current password.
+
+15.5. No information system can guarantee the complete absence of risks of unauthorized access.
+
+15.6. If a personal data security breach is discovered, the Administration takes the necessary measures to limit its consequences and meets the notification obligations provided for by law.
+
+16. Rights of the User regarding personal data
+
+16.1. The User has the rights regarding personal data provided for by applicable law.
+
+16.2. Depending on the applicable legal rules, the User may make requests regarding:
+
+- information about the processing of their data;
+- access to personal data;
+- correction of inaccurate information;
+- deletion of data;
+- restriction of processing;
+- objection to processing;
+- withdrawal of consent;
+- other matters provided for by law.
+
+16.3. To consider such a request, the Administration may require confirmation of the applicant's identity to the extent needed to prevent unauthorized access to personal data.
+
+16.4. Requests are considered within the Administration's available capabilities, always meeting the deadlines established by law.
+
+16.5. The User has the right to apply to the competent state authorities or a court on matters of personal data protection.
+
+17. Processing of minors' data
+
+17.1. World of Rulers is intended for persons who have reached the age of 18.
+
+17.2. The Administration does not knowingly collect personal data of minors for them to create and use accounts.
+
+17.3. If it is established that a minor is using the Game, the Administration may restrict access to the account.
+
+17.4. Further processing or deletion of the related data is carried out in accordance with the law.
+
+18. Changes to the Privacy Policy
+
+18.1. The Administration may update this Policy due to:
+
+- changes in the features of the Game;
+- changes in the technical infrastructure;
+- the introduction of new services;
+- changes in the procedure for processing personal data;
+- changes in the law;
+- the need to improve security measures.
+
+18.2. Each version of the Policy has a version number and an effective date.
+
+18.3. The current version of the Policy is published on the official website of the Game.
+
+18.4. Users are notified of significant changes in the processing of personal data in accordance with the requirements of the law.
+
+18.5. If a change in processing requires new consent from the User, such consent is obtained separately.
+
+19. Final provisions
+
+19.1. This Policy applies together with the User Agreement and the World of Rulers Game and Forum Rules.
+
+19.2. The invalidity of an individual provision of the Policy does not automatically make the whole document invalid.
+
+19.3. The main language of the Policy is Ukrainian.
+
+19.4. Requests regarding the processing and protection of personal data are sent to the official email address of the Administration.
+
+19.5. Official contact information:
+
+- Project: World of Rulers.
+- Email for requests: elfambers3@gmail.com.
+- Official website: https://world-of-rulers.vercel.app/.

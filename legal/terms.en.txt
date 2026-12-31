@@ -1,0 +1,324 @@
+WORLD OF RULERS USER AGREEMENT
+
+Version: 1.0
+Effective date: 31.12.2026
+Official website: https://world-of-rulers.vercel.app/
+
+1. General provisions
+
+1.1. This Agreement sets out the terms of access to World of Rulers, the procedure for using its features, and the rights, obligations and liability of the parties.
+
+1.2. The Agreement is concluded between the Operator of the Game and a natural person by confirming the terms of this Agreement when registering an account.
+
+1.3. An account is registered after the User has read the terms of the Agreement and explicitly confirmed them in electronic form.
+
+1.4. A User may be a person who has reached the age of 18 and has the legal capacity required to conclude this Agreement.
+
+1.5. The Forum Rules and other duly published rules for using the Game are integral parts of this Agreement.
+
+1.6. The Privacy Policy is a separate document that sets out how personal data is processed.
+
+1.7. Not knowing the published rules does not release the User from the obligation to follow them.
+
+2. Terms and definitions
+
+2.1. Game — the World of Rulers software system, including the game world, web interface, server infrastructure, forum, in-game mail, databases and supporting services.
+
+2.2. Operator — the natural or legal person who ensures the operation of the Game and is a party to this Agreement.
+
+2.3. Administration — the Operator and persons authorized by the Operator who manage, maintain and moderate the Game.
+
+2.4. User — a natural person who uses the Game in accordance with this Agreement.
+
+2.5. Account — the set of electronic data needed to identify the User and keep their game progress.
+
+2.6. Lord — a game character controlled by the User.
+
+2.7. Game world — the virtual environment in which game processes take place.
+
+2.8. Game assets — territories, domains, buildings, resources, currencies, items, titles, units, rights and other virtual objects.
+
+2.9. Game mechanics — the set of software rules, algorithms and limits that determine how the game world works.
+
+2.10. Exploit — using a software bug, flaw or unintended system behaviour to gain an unfair advantage.
+
+2.11. Multi-accounting — the creation, use or actual control by one person of several accounts contrary to the established rules.
+
+2.12. Game cycle — a period, set by the program logic, in which game processes are run, updated or calculated.
+
+3. Account
+
+3.1. One natural person may create and use only one account.
+
+3.2. It is forbidden to transfer, sell, buy, rent out or share an account.
+
+3.3. The User must keep their authentication data confidential.
+
+3.4. If unauthorized access is suspected, the User must notify the Administration and take available measures to protect the account.
+
+3.5. Liability for actions taken from an account is determined taking into account the circumstances, the User's fault and the results of the review.
+
+3.6. The use of a shared network, IP address or device by several persons is not in itself sufficient grounds to establish multi-accounting.
+
+3.7. The Administration may review suspicious activity using lawfully obtained technical data.
+
+3.8. The User may submit a request to delete their account.
+
+3.9. Deleting an account may lead to the irreversible loss of game progress. The procedure for deleting personal data is set out in the Privacy Policy and the law.
+
+4. Names
+
+4.1. Names of characters, dynasties, domains, states, organizations and other game entities must meet the established naming format requirements.
+
+4.2. Unless the naming rules provide otherwise, Latin letters are used.
+
+4.3. Names are forbidden if they:
+
+- contain insulting or obscene expressions;
+- promote discrimination or violence against real persons or groups;
+- contain personal data of third parties;
+- imitate official Administration accounts;
+- are used to mislead other Users about the status of an Administration representative;
+- violate the law or the rights of third parties.
+
+4.4. The Administration may require a name to be changed or change it forcibly, giving the reason.
+
+5. Features of the game world
+
+5.1. World of Rulers is a multiplayer strategy game in which the actions of one User may affect the game state of other Users.
+
+5.2. Game processes may continue regardless of whether the User is present in the Game.
+
+5.3. Signing out of an account does not guarantee that production, resource consumption, economic processes, military actions or other mechanics are paused.
+
+5.4. The User may lose game assets as a result of:
+
+- military actions;
+- economic processes;
+- political decisions;
+- actions of other Users;
+- natural and system game events;
+- inactivity;
+- other circumstances provided for by the mechanics.
+
+5.5. The Administration does not guarantee that territories, titles, political standing, resources or other game progress will be preserved.
+
+5.6. Game wars, capture of territories, sieges, diplomatic intrigue, espionage, betrayal, economic competition and other conflict actions provided for by the rules and mechanics of the Game are not in themselves violations of this Agreement.
+
+5.7. In-game arrangements between Users do not create real civil-law obligations between them.
+
+5.8. The Administration does not guarantee that Users will fulfil in-game treaties, promises, alliance or vassal obligations.
+
+5.9. A game status, title or office does not give the User administrative powers beyond the relevant game mechanics.
+
+6. Rights of the User
+
+6.1. The User has the right to:
+
+- use the available features of the Game;
+- receive information about the current rules;
+- take part in the development of the game world;
+- contact the Administration;
+- report technical errors;
+- receive information about the reasons for restrictions applied;
+- appeal moderation decisions;
+- stop using the Game.
+
+7. Obligations of the User
+
+7.1. The User must comply with this Agreement and the current rules of the Game.
+
+7.2. The User must not intentionally disrupt the normal operation of the software infrastructure.
+
+7.3. If the User discovers a bug or vulnerability that allows an unfair advantage, the User must stop using it and notify the Administration.
+
+7.4. The User must not use the Game's means of communication to violate the law or the rights of others.
+
+8. Prohibited actions
+
+8.1. The use of unauthorized bots, macros, scripts and other means of automating game actions is forbidden.
+
+8.2. Automated data collection is forbidden if it violates published access limits, creates excessive load or yields information not available by ordinary means.
+
+8.3. It is forbidden to:
+
+- manipulate network requests to bypass game limits;
+- substitute or falsify data;
+- gain unauthorized access to servers and accounts;
+- bypass authentication and authorization mechanisms;
+- use software bugs to duplicate resources or other assets;
+- intentionally create excessive load on the infrastructure;
+- distribute malicious software;
+- engage in phishing or data theft;
+- evade imposed sanctions by creating other accounts.
+
+8.4. It is forbidden to use additional accounts to artificially accumulate resources, scout, manipulate the economy or votes, or gain other advantages.
+
+8.5. Buying, selling and exchanging accounts or game assets for real money outside officially permitted mechanisms is forbidden.
+
+8.6. Real threats, harassment, blackmail, discrimination, disclosure of personal data and other forms of out-of-game pressure are forbidden.
+
+8.7. Knowingly helping other persons violate this Agreement is forbidden.
+
+8.8. Using ordinary browser features, accessibility aids, calculators and external reference materials is allowed if it does not violate other provisions of this Agreement.
+
+9. Rights and obligations of the Administration
+
+9.1. The Administration ensures the operation, maintenance and development of the Game within the available technical capabilities.
+
+9.2. The Administration has the right to:
+
+- change game mechanics;
+- adjust the balance;
+- add, change or remove features;
+- carry out technical work;
+- temporarily restrict access;
+- correct an incorrect state of game data;
+- review violations;
+- apply the sanctions provided for by the Agreement;
+- stop the operation of individual services or of the Game as a whole in compliance with the law.
+
+9.3. The Administration must keep administrative powers separate from ordinary game activity.
+
+9.4. Using official powers to give unjustified game advantages to individual Users is not allowed.
+
+9.5. The Administration considers Users' requests within its available staff, technical and organizational capabilities. The time taken depends on the nature of the request, its complexity, priority and the Administration's current workload, unless the law provides otherwise.
+
+9.6. The Administration is not obliged to intervene in ordinary in-game conflicts unless they involve rule violations.
+
+10. Technical errors and data recovery
+
+10.1. The Game may contain software bugs, flaws and unfinished features.
+
+10.2. In the event of a technical failure, the Administration may:
+
+- restore data from a backup;
+- roll back individual operations;
+- recalculate the results of game processes;
+- remove assets obtained by mistake;
+- restore damaged game objects;
+- temporarily block the related features.
+
+10.3. Removing assets obtained as a result of a technical error restores the correct state of the system and is not in itself a disciplinary sanction.
+
+10.4. Game progress is restored when there is enough technical data and the previous state can be reliably established.
+
+10.5. During testing, the Administration may fully or partially reset the game world, giving notice in advance when technically possible.
+
+10.6. The provisions of this section do not limit the User's mandatory rights established by law.
+
+11. Game assets and intellectual property
+
+11.1. The User is granted a limited, non-exclusive and non-transferable right to use the Game in accordance with this Agreement.
+
+11.2. The exclusive property rights to the program code, graphics, texts, interfaces and other components belong to their respective right holders.
+
+11.3. Third-party materials are used in accordance with the applicable licences and other lawful grounds.
+
+11.4. Game assets are elements of the software environment. Obtaining them does not mean acquiring ownership of the program code, server data or other intellectual property.
+
+11.5. Game assets are not legal tender and cannot be exchanged for real money unless separate lawful terms expressly provide otherwise.
+
+11.6. The User retains their rights to original materials they create.
+
+11.7. By publishing materials in the Game, the User grants the Operator a non-exclusive, royalty-free right to store, reproduce and display them to the extent needed for the operation of the Game.
+
+11.8. The User may not publish materials they do not have the necessary rights to use.
+
+12. Paid features
+
+12.1. If paid features are introduced, their price, payment procedure, terms of provision and refunds are set out in separate terms available before payment.
+
+12.2. Buying a paid feature does not give the User the right to break the rules of the Game or demand special treatment from the Administration.
+
+12.3. The provisions of this Agreement do not cancel consumer rights provided for by law.
+
+13. Personal data and confidentiality
+
+13.1. Personal data is processed in accordance with the law and the Privacy Policy.
+
+13.2. To ensure the operation, security and moderation of the Game, the necessary registration, game and technical data may be processed.
+
+13.3. Access to non-public game information is given only to authorized persons within their official duties.
+
+13.4. Non-public messages may be reviewed when there is a complaint, a reasonable suspicion of a violation, a security threat or another lawful ground in accordance with the Privacy Policy.
+
+13.5. Users are forbidden to collect and distribute the personal data of others without a proper legal basis.
+
+14. Measures in response to violations
+
+14.1. Depending on the nature, severity, consequences and repetition of a violation, the following may be applied:
+
+- an official warning;
+- removal of materials or restriction of access to them;
+- restriction of communication features;
+- temporary restriction of individual game features;
+- temporary blocking of the account;
+- indefinite blocking of the account.
+
+14.2. Measures are applied in proportion to the established violation.
+
+14.3. In the case of a serious violation, the Administration may block an account without prior warning.
+
+14.4. During a review, the Administration may temporarily restrict access to prevent further violations or damage to data.
+
+14.5. The User is informed of the ground for the measure, its scope, duration and the appeal procedure, except for information whose disclosure would threaten security or violate the rights of others.
+
+14.6. The Administration records the measures applied and the grounds for them.
+
+14.7. The mere fact that a complaint has been filed against another User is not proof of that User's guilt.
+
+15. Appealing decisions
+
+15.1. The User has the right to appeal an applied restriction through the official support channel.
+
+15.2. Following the review, the decision may be upheld, changed or cancelled.
+
+15.3. Where possible, the review is carried out by a person who did not make the original decision.
+
+15.4. Filing a reasoned complaint or appeal is not in itself a violation of the rules.
+
+15.5. The internal appeal procedure does not limit the User's right to apply to the competent state authorities or a court.
+
+16. Limitation of liability
+
+16.1. During testing, the Game is provided in its current technical condition.
+
+16.2. The Administration does not guarantee absolutely uninterrupted operation, the absence of software bugs or compatibility with all devices and software.
+
+16.3. The Administration is not liable for the ordinary negative consequences of lawful game actions of other Users.
+
+16.4. The parties' liability for technical failures, data loss and other damage is determined in accordance with the law.
+
+16.5. No provision of this Agreement excludes liability that cannot be limited or excluded by law.
+
+17. Changes to the Agreement
+
+17.1. Each version of the Agreement has a unique version number and effective date.
+
+17.2. A new version is published on the official website of the Game.
+
+17.3. Users are notified of significant changes in advance, except when immediate changes are required by law or for security reasons.
+
+17.4. To continue using the Game, the User must explicitly confirm the new version of the Agreement.
+
+17.5. Refusing to accept a new version limits further access to game features but does not deprive the User of the ability to contact support, exercise their personal data rights or terminate the Agreement.
+
+17.6. New disciplinary rules do not apply retroactively to actions that were not violations when they were committed.
+
+18. Final provisions
+
+18.1. This Agreement is governed by the law of Ukraine, taking into account the mandatory rules protecting the User's rights that may apply at their place of residence.
+
+18.2. The invalidity of an individual provision does not automatically make the whole Agreement invalid.
+
+18.3. The main language of the Agreement is Ukrainian. Translations are provided for the convenience of Users, taking into account the requirements of applicable law.
+
+18.4. Information about the Operator:
+
+- Name or full name: [to be filled in].
+- Legal status: [to be filled in].
+- Registration details: [where applicable and in accordance with the law].
+- Contact email: elfambers3@gmail.com.
+- Address for official requests: [to be filled in].
+- Official website: https://world-of-rulers.vercel.app/.

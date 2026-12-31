@@ -34,6 +34,7 @@ export function docOf(pathname) {
   if (p === '/encyclopedia' || p.startsWith('/encyclopedia/') || p === '/encyclopedia.html') return 'encyclopedia';
   if (p === '/forum' || p.startsWith('/forum/') || p === '/forum.html') return 'forum';
   if (p === '/rating' || p === '/armorial' || p.startsWith('/armorial/') || p === '/news' || p === '/section.html') return 'section';
+  if (p === '/terms' || p === '/rules' || p === '/privacy') return 'section'; // документы игры (js/legal.js)
   if (p === '/lord' || p === '/lord/unit' || p === '/lord.html') return 'lord';
   if (p.startsWith('/lord/')) return 'anylord';
   if (p === '/account' || p === '/account.html') return 'account';

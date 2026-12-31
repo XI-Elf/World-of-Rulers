@@ -59,8 +59,8 @@ test('the screens talk to the account server: fields, errors as text keys, passw
   assert.deepEqual(await login({ login: 'a@b.cd', password: 'b' }), { ok: false, error: 'bad_login', message: 'acc.err.bad_login' });
   assert.deepEqual(sent[0], { path: '/functions/v1/signin', body: { login: 'a@b.cd', password: 'b' } });
   const character = { name: 'Ann', house: 'Oak', sex: 'f' };
-  assert.deepEqual(await register({ email: 'a@b.cd', password: '12345678', character }), { ok: false, error: 'name_taken', message: 'acc.err.name_taken' });
-  assert.deepEqual(sent[1].body, { email: 'a@b.cd', password: '12345678', character, captcha: '', website: '' });
+  assert.deepEqual(await register({ email: 'a@b.cd', password: '12345678', character, terms: '1.0' }), { ok: false, error: 'name_taken', message: 'acc.err.name_taken' });
+  assert.deepEqual(sent[1].body, { email: 'a@b.cd', password: '12345678', character, captcha: '', website: '', terms: '1.0' });
   assert.deepEqual(await forgot({ email: 'a@b.cd' }), { ok: true, message: 'acc.reset.sent' });
   assert.equal(sent[2].path, '/auth/v1/recover');
 });

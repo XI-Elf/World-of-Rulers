@@ -5,6 +5,8 @@ import { t, initPage, onLangChange } from './i18n.js';
 import { renderRating } from './rating.js';
 import { renderNews, resetNewsPage } from './newspage.js';
 import { renderArmorial } from './armorial.js';
+import { legalDoc } from './legaltext.js';
+import { renderLegal } from './legal.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -16,6 +18,8 @@ initPage();
 const root = document.getElementById('page');
 
 function render() {
+  const legal = legalDoc(location.pathname); // /terms, /rules, /privacy
+  if (legal) return renderLegal(root, legal);
   const page = pageFromPath(location.pathname) ?? 'rating';
   document.title = `${t(`nav.${page}`)} — World of Rulers`;
   if (page === 'rating') return renderRating(root);
