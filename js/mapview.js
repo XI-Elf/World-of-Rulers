@@ -135,6 +135,7 @@ export class MapView {
     this.onPick = () => {};
     this.pawns = [];        // пешки игроков (js/pawns.js): рисуются каждый кадр поверх снимка
     this.pawnSel = null;    // выбранная своя пешка — синяя подсветка
+    this.hidden = new Set(); // скрытые слои (setHidden)
     this.pawnTarget = null; // клетка, куда игрок собирается её отправить
     this.#prepare(surface, objects);
     this.tiles = {}; // рисунки поверхности; пока их нет — сплошные цвета STYLE
@@ -307,6 +308,7 @@ export class MapView {
 
   /** Своя пешка под точкой экрана (касание шире самой точки), иначе null. */
   pawnAt(sx, sy) {
+    if (this.hidden.has('lords')) return null;
     let best = null, bd = Infinity;
     for (const p of this.pawns) {
       if (!p.mine) continue;
@@ -355,6 +357,7 @@ export class MapView {
     const ctx = c.getContext('2d'), dpr = pixelRatio(), W = this.W, H = this.H;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
+    if (this.hidden.has('lords')) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const hex = (sx, sy, r) => { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 3; ctx[k ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); } ctx.closePath(); };
     const sel = this.pawns.find((p) => p.id === this.pawnSel && p.mine && p.x != null);
@@ -474,7 +477,7 @@ export class MapView {
       const moving = this.#step(now) || this.#inertia();
       this.#paint(moving || this.pointers.size > 0);
       if (moving || this.job) this.draw(); // перерисовка снимка идёт частями, по кадру на часть
-      else if (this.terrain?.busy) this.#finishTrees();
+      else if (this.terrain?.busy && !this.hidden.has('forest')) this.#finishTrees();
     });
   }
 
@@ -526,7 +529,7 @@ export class MapView {
       const now = performance.now();
       if (moving && this.lastPaint && now - this.lastPaint < 200) this.terrain.adapt(now - this.lastPaint);
       this.lastPaint = now;
-      this.terrain.render(cam, W, H, !(c && c.trees), moving); // деревья — WebGL, если их нет на снимке
+      this.terrain.render(cam, W, H, !(c && c.trees) && !this.hidden.has('forest'), moving); // деревья — WebGL, если их нет на снимке
       ctx.clearRect(0, 0, W, H);
     } else { ctx.fillStyle = SEA; ctx.fillRect(0, 0, W, H); }
     if (c) ctx.drawImage(c.canvas, pl.ox, pl.oy, c.w * pl.k, c.h * pl.k);
@@ -798,6 +801,7 @@ export class MapView {
    *  деревьев, строка — стадия), сдвиг и зеркало из treeSprites. Видны с того же приближения, что и руды. */
   #paintTrees(ctx) {
     this.treesOnCanvas = false;
+    if (this.hidden.has('forest')) return;
     // деревья рисует WebGL (js/terrain/gltrees.js); здесь — только без него или когда на слабом устройстве
     // его картинки мелки для такого приближения. Пока он готовится (пара секунд), деревьев нет: рисовать их
     // холстом ради этого — остановить страницу
@@ -893,6 +897,13 @@ export class MapView {
 
   setGeology(on) { this.showGeology = on; this.invalidate(true); }
 
+  /** Слои, которые игрок скрыл фильтром карты (js/mapui.js): domains, buildings, lords, forest. */
+  setHidden(layer, hidden) {
+    if (this.hidden.has(layer) === hidden) return;
+    if (hidden) this.hidden.add(layer); else this.hidden.delete(layer);
+    if (layer === 'lords') this.#paintPawns(); else this.invalidate(true);
+  }
+
   #visible(pad = 0) {
     const st = this._strip;
     // в полосе снимка — с большим запасом: дерево или подпись, стоящие ниже полосы, могут в неё заходить
@@ -930,6 +941,7 @@ export class MapView {
    * Рисуются в снимок сцены, а не каждый кадр.
    */
   #paintDomains(s) {
+    if (this.hidden.has('domains')) return;
     const { ctx } = this, px = 1 / s;
     const [ax, ay, bx, by] = this.#visible(50);
     const seen = (this.settlements || []).filter((d) => d.box[0] < bx && d.box[2] > ax && d.box[1] < by && d.box[3] > ay);
@@ -957,7 +969,7 @@ export class MapView {
   builtChanged() { this.invalidate(true); }
 
   /** Застроенные гексы — шестиугольник ровно по гексу (автор, 30.12.2026), в снимок сцены под границами доменов. */
-  #paintBuilt(s) { paintBuilt(this.ctx, this.#visible(1), 1 / s, hexCenter); }
+  #paintBuilt(s) { if (!this.hidden.has('buildings')) paintBuilt(this.ctx, this.#visible(1), 1 / s, hexCenter); }
 
   #hexPath(ctx, x, y) {
     const { X, Y } = hexCenter(x, y);
