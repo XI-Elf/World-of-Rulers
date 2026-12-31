@@ -3,7 +3,7 @@
 // без перезагрузки (history), кнопка «назад» браузера работает.
 // Справа — число игроков в игре и в сети, последние изменения («Что нового», js/newspage.js) и популярные темы игроков, внизу — день недели.
 import { SCREENS, screenFromPath, dayParts, nextPath } from './startstrings.js';
-import { loadLobby, validTopic } from './lobby.js';
+import { loadLobby, validTopic, savedCounts, saveCounts } from './lobby.js';
 import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
 import { rollLook, FACES, OUTFITS } from './lordlook.js';
 import { cleanName, latinNameOk, nameBanned, LATIN_NAME_RE } from './namerule.js';
@@ -286,10 +286,21 @@ function scheduleMidnight() {
 
 // ---------- игроки и темы ----------
 let lobby = null;
+// Числа: свежие сохранённые сразу, иначе «…» до ответа сервера; сервер недоступен и чисел нет — «—».
+// Ноль до ответа сервера не показывается: его легко принять за пустую игру.
+let counts = savedCounts();
+let countsDown = false;
+function renderCounts() {
+  for (const k of ['players', 'online']) {
+    const el = $(k);
+    el.textContent = counts ? fmt(counts[k]) : countsDown ? '—' : '…';
+    el.classList.toggle('st-pill-wait', !counts && !countsDown);
+    el.setAttribute('aria-busy', String(!counts && !countsDown));
+  }
+}
 function renderLobby() {
+  renderCounts();
   if (!lobby) return;
-  $('players').textContent = fmt(lobby.players);
-  $('online').textContent = fmt(lobby.online);
   const topics = lobby.topics.filter(validTopic);
   $('topics').innerHTML = topics.length
     ? topics.map((x) => `<article class="st-topic">
@@ -314,5 +325,8 @@ function rerender() {
 onLangChange(rerender, signal);
 rerender();
 scheduleMidnight();
-loadLobby().then((d) => { lobby = d; renderLobby(); });
+// числа показываются, как только сервер их дал, не дожидаясь тем форума
+const stats = account.stats();
+stats.then((c) => { counts = c; saveCounts(c); renderCounts(); }, () => { countsDown = true; renderCounts(); });
+loadLobby({ stats: () => stats, forum: account.forum }).then((d) => { lobby = d; renderLobby(); });
 }

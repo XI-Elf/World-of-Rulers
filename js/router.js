@@ -209,6 +209,13 @@ function registerWorker() {
   // новый воркер — вышла новая выкладка; но сама страница может быть уже из неё (sw.js, dropIfStale), поэтому сверяем номера
   sw.addEventListener('controllerchange', async () => { if (had && (await checkUpdate(true)) === null) newBuild = true; });
   sw.register('/sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('Кеш файлов на устройстве не включился:', e));
+  // первый заход: файлы этой страницы загрузились до воркера — пусть он сложит их на устройство (sw.js, keep)
+  if (!had) {
+    sw.ready.then((reg) => {
+      const urls = [location.href, ...performance.getEntriesByType('resource').map((r) => r.name)];
+      reg.active?.postMessage({ type: 'keep', urls });
+    }).catch(() => {});
+  }
 }
 
 // ---------- запуск ----------

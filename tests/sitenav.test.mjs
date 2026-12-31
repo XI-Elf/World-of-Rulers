@@ -59,3 +59,17 @@ test('гербовник: адреса дома, раздел и подписи 
     assert.ok(DICT[code][`arm.${k}`], `${code} arm.${k}`);
   }
 });
+
+test('a guest on a phone reaches every open section: buttons in the narrow bar or the guest menu', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { visibleTabs } = await import('../js/navstrings.js');
+  const { GUEST_MENU } = await import('../js/guestmenu.js');
+  for (const page of ['index.html', 'forum.html', 'encyclopedia.html', 'section.html']) {
+    const html = await readFile(new URL(`../${page}`, import.meta.url), 'utf8');
+    const bar = /<nav class="topbar">([\s\S]*?)<\/nav>/.exec(html)[1];
+    for (const { key, href } of visibleTabs(false)) {
+      const inBar = new RegExp(`<a(?![^>]*data-players)[^>]*href="${href}"`).test(bar);
+      assert.ok(inBar || GUEST_MENU.includes(key), `${page}: ${key}`);
+    }
+  }
+});
