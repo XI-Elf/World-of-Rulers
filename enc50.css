@@ -4,11 +4,11 @@
 .e50 .e50-sub { margin-left:14px; }
 .e50 a { color:#d9b978; text-decoration:none; }
 .e50 a:hover { text-decoration:underline; }
-.e50-h, .e50-h2 { margin:12px 0 4px; color:#f3eee2; font:600 16px/1.3 Georgia, 'Times New Roman', serif; }
+.e50-h, .e50-h2 { margin:12px 0 4px; color:#f3eee2; font:600 16px/1.3 var(--font-h); }
 .e50-h2 { margin-top:0; font-size:18px; }
 .e50-ul { margin:4px 0 8px; padding-left:20px; }
 .e50-ul li { margin:3px 0; }
 .e50-t { width:100%; border-collapse:collapse; margin:8px 0; font-size:14px; }
-.e50-t th, .e50-t td { padding:6px 8px; border:1px solid #4a4136; text-align:left; vertical-align:top; }
+.e50-t th, .e50-t td { padding:6px 8px; border:1px solid var(--edge); text-align:left; vertical-align:top; }
 .e50-t th { color:#f3eee2; background:#332b23; }
 div.enc-text { overflow-wrap:anywhere; }

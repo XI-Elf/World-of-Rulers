@@ -1,6 +1,6 @@
-// Полоса вкладок для компьютера (шире 760 px): название игры, вкладки разделов значками
-// без подписей (карта, форум, энциклопедия, рейтинг, гербовник; название — в подсказке
-// при наведении мыши или долгом нажатии пальцем, mountTips), поиск (лупа), дата и время. На телефоне она
+// Полоса вкладок для компьютера (шире 760 px): название игры, вкладки разделов подписями посередине
+// (открытая — с золотой чертой; вид — по образцу автора от 31.12.2026, theme.css, docs/look.md),
+// поиск (лупа), дата и время. На телефоне она
 // скрыта стилями (sitenav.css) — там остаётся прежняя узкая полоса кнопок.
 // Подключается отдельным <script type="module"> перед скриптом страницы (название «World of Rulers» — ссылка на начальную страницу,
 // выбора языка на нём больше нет).
@@ -15,25 +15,19 @@ import { mountGuestMenu } from './guestmenu.js';
 import { navigate } from './router.js';
 
 const ICON = {
-  map: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/><path d="M12 6.5l1.2 4.3L17.5 12l-4.3 1.2L12 17.5l-1.2-4.3L6.5 12l4.3-1.2z" fill="currentColor" stroke="none" opacity=".55"/>',
-  forum: '<path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
-  encyclopedia: '<path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/>',
-  rating: '<path d="M8 20c-3.5-2-5.5-5.5-5-10M16 20c3.5-2 5.5-5.5 5-10"/><path d="M4.2 14.5c1.4-.2 2.4.3 3 1.3M3.1 10.8c1.4.2 2.2 1 2.4 2.2M5.6 17.6c1.2-.6 2.3-.5 3.1.3M19.8 14.5c-1.4-.2-2.4.3-3 1.3M20.9 10.8c-1.4.2-2.2 1-2.4 2.2M18.4 17.6c-1.2-.6-2.3-.5-3.1.3"/><path d="M12 5.5l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z"/>',
-  armorial: '<path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z"/>',
-  news: '<path d="M7 4h10.5A1.5 1.5 0 0119 5.5V18a2 2 0 01-2 2H7"/><path d="M7 4a2 2 0 00-2 2v1.5h4V6a2 2 0 00-2-2zM7 20a2 2 0 01-2-2v-1.5h4V18a2 2 0 01-2 2z"/><path d="M11 9h5M11 12h5M11 15h3"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5" stroke-width="2.4"/>',
 };
 const svg = (key) => `<svg class="sn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICON[key]}</svg>`;
 
 /** Вкладки, которые видит этот посетитель (here — открытая). */
-const tabsHtml = (here) => visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''} data-tip data-i18n-aria-label="nav.${key}" aria-label="${t(`nav.${key}`)}">${svg(key)}</a>`).join('');
+const tabsHtml = (here) => visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''}><span data-i18n="nav.${key}">${t(`nav.${key}`)}</span></a>`).join('');
 /** Точка на вкладке «Что нового», пока есть изменения, которых игрок не видел (js/news.js). */
 function markNews(nav) {
   const a = nav.querySelector('.sn-tab[href="/news"]');
   if (!a) return;
   const fresh = hasUnseen();
   a.classList.toggle('sn-new', fresh);
-  a.setAttribute('aria-label', fresh ? `${t('nav.news')}. ${t('news.new')}` : t('nav.news'));
+  if (fresh) a.setAttribute('aria-label', `${t('nav.news')}. ${t('news.new')}`); else a.removeAttribute('aria-label');
 }
 
 function build() {
