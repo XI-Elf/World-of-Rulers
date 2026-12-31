@@ -65,3 +65,13 @@
   .fo-post .fo-face { width:40px; }
   .fo-when { margin-left:0; flex-basis:100%; }
 }
+
+/* Хлебные крошки, цитаты и ссылки на энциклопедию (js/forumtext.js, docs/forumtext.md) */
+.fo-crumbs { align-self:flex-start; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; font-size:15px; color:#8f887a; }
+.fo-crumbs a { color:#cfc8b8; text-decoration:none; }
+.fo-crumbs a:hover { color:#fff; text-decoration:underline; }
+.fo-crumbs b { color:#a59e8f; font-weight:400; overflow-wrap:anywhere; }
+.fo-quote { margin:4px 0; padding:6px 12px; border-left:3px solid #8a7a52; border-radius:4px; background:rgba(255,255,255,.05); color:#cfc8b8; font-size:15px; }
+.fo-quote cite { display:block; margin-bottom:2px; color:#d9b978; font:600 13px/1.4 system-ui, sans-serif; }
+.fo-quote .fo-quote { margin:4px 0 0; }
+.fo-text a.fo-enc { text-decoration-style:dotted; }

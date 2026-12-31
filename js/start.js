@@ -4,7 +4,7 @@
 // Справа — число игроков в игре и в сети, последние изменения («Что нового», js/newspage.js) и популярные темы игроков, внизу — день недели.
 import { SCREENS, screenFromPath, dayParts, nextPath } from './startstrings.js';
 import { loadLobby, validTopic, savedCounts, saveCounts } from './lobby.js';
-import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, signOut, checkRegistration } from './auth.js';
+import { login, register, forgot, newPassword, readEmailLink, signedIn, whoAmI, myLord, checkRegistration } from './auth.js';
 import { rollLook, FACES, OUTFITS } from './lordlook.js';
 import { cleanName, latinNameOk, nameBanned, LATIN_NAME_RE } from './namerule.js';
 import { account } from './account.js';
@@ -17,6 +17,7 @@ import { navigate } from './router.js';
 import { newsBlockHtml } from './newspage.js';
 import { nm } from './translit.js';
 import { mountWorldLife } from './worldlife.js';
+import { fieldPath } from './coords.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -56,8 +57,18 @@ else {
 }
 
 // гость пришёл с карты или клетки: объяснить и запомнить, куда вернуть после входа
+const hasNext = new URLSearchParams(location.search).has('next');
 const next = nextPath(location.search);
-$('screen-me').querySelector('a.st-primary').href = next;
+// «Войти в игру» (просьба автора, 31.12.2026): сразу на клетку, где стоит лорд, а не на общую карту;
+// гостя, который шёл на определённую страницу, — туда. Лорд без фигуры на карте — карта.
+let gameHref = next;
+const playBtn = () => $('screen-me').querySelector('a.st-primary');
+playBtn().href = gameHref;
+async function gamePath() {
+  if (hasNext) return next;
+  try { const l = await account.lord.me(); if (l && Number.isFinite(l.x) && Number.isFinite(l.y)) return fieldPath(l.x, l.y); } catch { /* сервер недоступен — карта */ }
+  return '/map';
+}
 // сообщение по тому, куда гость шёл: на форум (писать) или на карту и клетки
 if (new URLSearchParams(location.search).has('next') && !signedIn()) message($('screen-login').querySelector('form'), next.startsWith('/forum') ? 'start.needLogin.forum' : 'start.needLogin', 'info');
 
@@ -71,6 +82,8 @@ async function showMe() {
   el.textContent = me.name ? t('acc.me.as', { name: me.name }) : '';
   meLord = await asked;
   renderMyLord();
+  gamePath().then((href) => { gameHref = href; playBtn().href = href; });
+  account.lord.me().then((l) => { myHeld = l?.settlements ?? []; renderMyLord(); }, () => {});
   renderLife = mountWorldLife($('life'), () => account.worldLife()); // «Жизнь мира» (js/worldlife.js)
   await loadRename();
 }
@@ -150,20 +163,20 @@ $('rename').addEventListener('submit', async (e) => {
   setRenamed(!renameList.length);
 });
 let meLord = null;
+let myHeld = []; // поселения, которые лорд держит: его титулы («глава поселения …»), ничего не придумывается
+// Вошедший игрок (просьба автора, 31.12.2026): вместо «Вы вошли» — «[Имя] из дома [Дом]», под портретом — титулы.
+// «Выйти» — в меню портрета в верхней полосе (js/usermenu.js).
 function renderMyLord() {
   const face = meLord?.look ? lordPortrait(meLord.look, meLord.sex, { label: t('lord.portrait') }) : '';
+  $('me-h').textContent = meLord ? t('start.me.of', { name: nm(meLord.name), house: nm(meLord.house) }) : '';
   $('me-lord').hidden = !face;
-  $('me-lord').innerHTML = face && `${face}<b>${esc(nm(meLord.name))}</b><span>${esc(t('lord.house', { house: nm(meLord.house) }))}</span>`;
+  $('me-lord').innerHTML = face;
+  const titles = meLord ? myHeld.map((d) => `<li>${t('start.me.head', { place: `<a href="/settlement/${Number(d.id)}">${esc(nm(d.name))}</a>` })}</li>`) : [];
+  $('me-titles').innerHTML = titles.join('');
+  $('me-titles').hidden = !titles.length;
 }
 if (signedIn()) showMe();
-$('sign-out').addEventListener('click', async (e) => {
-  e.currentTarget.disabled = true;
-  await signOut();
-  e.currentTarget.disabled = false;
-  meLord = null;
-  renderMyLord();
-  show('login', true);
-});
+addEventListener('wor:lord', () => { if (signedIn()) myLord().then((l) => { meLord = l; renderMyLord(); }); }, { signal });
 
 // ---------- внешность лорда: игрок выбирает пол, остальное бросок ----------
 const regForm = $('screen-register').querySelector('form');
@@ -256,11 +269,11 @@ for (const form of document.querySelectorAll('form[data-form]')) {
     if (kind === 'forgot') return message(form, res.message, 'info');
     if (kind === 'newpass') { form.reset(); show('me', true); showMe(); return; }
     if (kind === 'login') { meLord = await myLord(); if (await loadRename()) { show('me', true); showMe(); return; } }
-    navigate(next); // вошёл (или зарегистрировался и вошёл): в игру
+    navigate(await gamePath()); // вошёл (или зарегистрировался и вошёл): в игру, на клетку лорда
   });
 }
 
-// ---------- языки слева ----------
+// ---------- языки: внизу страницы (просьба автора, 31.12.2026; у вошедшего игрока язык есть и в настройках аккаунта) ----------
 function langs() {
   document.querySelector('.st-langs').innerHTML = LANGS.map((l) =>
     `<button type="button" data-lang="${l.code}" aria-pressed="${l.code === getLang()}"><b>${l.code.toUpperCase()}</b> ${esc(l.name)}</button>`).join('');
