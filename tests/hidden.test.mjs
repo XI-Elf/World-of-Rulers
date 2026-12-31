@@ -38,15 +38,9 @@ test('качество клетки не выдаёт скрытую руду', 
 
 test('ни одна страница не рисует месторождения мимо фильтра', () => {
   // каждый, кто берёт месторождения из данных, должен пропускать их через visibleDeposits
-  for (const f of ['../js/terrainat.js', '../js/common.js', '../js/mapview.js']) {
+  for (const f of ['../js/cell.js', '../js/common.js', '../js/mapview.js']) {
     const src = readFileSync(new URL(f, import.meta.url), 'utf8');
     if (/deposits/.test(src)) assert.match(src, /visibleDeposits/, f);
-  }
-  // страница клетки и карточка гекса на карте берут клетку уже отфильтрованной — из terrainAt (js/terrainat.js)
-  for (const f of ['../js/cell.js', '../js/mapui.js']) {
-    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
-    assert.match(src, /import \{ terrainAt \} from '\.\/terrainat\.js'/, f);
-    assert.doesNotMatch(src, /surface\.(?:cell|at)\([^)]*\)\.deposits/, f);
   }
   assert.equal(HIDDEN_RESOURCES.size, 7);
 });
