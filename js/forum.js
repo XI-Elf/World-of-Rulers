@@ -282,7 +282,7 @@ function act(btn) {
   }
   const el = btn.closest('[data-post]'), id = Number(el.dataset.post);
   if (name === 'quote') { quote(id); return; }
-  if (name === 'history') { history(el, id); return; }
+  if (name === 'history') { showHistory(el, id); return; }
   if (name === 'remove') {
     const post = v.posts.find((p) => p.id === id);
     // модератор удаляет чужую запись — с причиной, её увидят все
@@ -310,7 +310,7 @@ document.addEventListener('selectionchange', () => {
 }, { signal });
 
 /** История правок под текстом записи: прежние версии с датами, последняя — нынешний текст. Повторное нажатие прячет. */
-async function history(el, id) {
+async function showHistory(el, id) {
   const open = el.querySelector('.fo-history');
   if (open) { open.remove(); return; }
   const box = document.createElement('div');
