@@ -98,3 +98,34 @@ export function relWhen(iso, now = Date.now()) {
   if (days === 1) return { kind: 'yesterday', time };
   return { kind: 'date' };
 }
+
+/** **жирный** и *курсив* в уже экранированном HTML одной строки текста (без переносов внутри). */
+export function emphasis(html) {
+  return html
+    .replace(/\*\*([^\s*](?:[^\n*]*[^\s*])?)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*\p{L}\p{N}])\*([^\s*](?:[^\n*]*[^\s*])?)\*(?![*\p{L}\p{N}])/gu, '$1<i>$2</i>');
+}
+
+/**
+ * Кнопка панели над полем текста: { value, start, end } -> новые { value, start, end }.
+ * kind: 'b' — **…**, 'i' — *…*, 'q' — строки выделения с «> », 'link' — адрес сайта игры в место курсора.
+ */
+export function applyFormat(kind, value, start, end, site = `https://${OWN_HOSTS[0]}/`) {
+  const sel = value.slice(start, end), before = value.slice(0, start), after = value.slice(end);
+  if (kind === 'b' || kind === 'i') {
+    const m = kind === 'b' ? '**' : '*';
+    const inner = sel.trim() ? sel : '';
+    return { value: before + m + inner + m + after, start: start + m.length, end: start + m.length + inner.length };
+  }
+  if (kind === 'q') {
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    const head = value.slice(0, lineStart), body = value.slice(lineStart, end), tail = value.slice(end);
+    const quoted = body.split('\n').map((l) => (/^>\s?/.test(l) ? l : `> ${l}`)).join('\n');
+    return { value: head + quoted + tail, start: lineStart, end: lineStart + quoted.length };
+  }
+  if (kind === 'link') {
+    const text = sel.startsWith('http') ? sel : site + sel.replace(/^\/+/, '');
+    return { value: before + text + after, start: start + text.length, end: start + text.length };
+  }
+  return { value, start, end };
+}

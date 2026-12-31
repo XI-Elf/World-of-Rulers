@@ -222,6 +222,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async remove(post, reason = null) { return !!(await rpc('forum_remove', reason ? { p_post: post, p_reason: reason } : { p_post: post }, { auth: true })); },
       async history(post) { return (await rpc('forum_post_history', { p_post: post }, { auth: 'maybe' })) ?? []; },
       async acceptRules(version) { await rpc('forum_accept_rules', { p_version: version }, { auth: true }); },
+      async close(id, close) { await rpc('forum_close', { p_topic: id, p_close: close }, { auth: true }); },
       async moderate(id, action) { await rpc('forum_moderate', { p_topic: id, p_action: action }, { auth: true }); },
     },
     /** Поселения (миграция 0006, функция settle); коды ошибок основания — settle.err.* в settlestrings.js. */
