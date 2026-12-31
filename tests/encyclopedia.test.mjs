@@ -72,3 +72,17 @@ test('энциклопедия: ссылки «[…]» со страницы к�
   assert.ok(encUrl('square'));
   for (const { code } of LANGS) for (const key of ['enc.more', 'enc.close']) assert.ok(DICT[code][key], `${code} ${key}`);
 });
+
+test('энциклопедия: у каждой статьи с кодом картинки есть значок в enc-img', async () => {
+  const { readFileSync, readdirSync, existsSync } = await import('node:fs');
+  const dir = new URL('../enc/ru/', import.meta.url);
+  let n = 0;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json') && x !== 'meta.json')) {
+    for (const x of JSON.parse(readFileSync(new URL(f, dir)))) if (x.c) {
+      n++;
+      assert.ok(existsSync(new URL(`../enc-img/icon/${x.c}.webp`, import.meta.url)), x.c);
+      if (x.p) assert.ok(existsSync(new URL(`../enc-img/photo/${x.c}.${x.p}`, import.meta.url)), x.c);
+    }
+  }
+  assert.ok(n > 1300, `значков в списках: ${n}`);
+});

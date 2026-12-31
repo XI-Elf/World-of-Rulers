@@ -12,7 +12,15 @@ from groups import regroup
 
 ROOT = os.path.dirname(os.path.dirname(E.HERE))
 OUT = os.path.join(ROOT, 'enc')
+IMG = os.path.join(ROOT, 'enc-img')  # картинки автора к статьям: icon/<код>.webp, photo/<код>.<расширение> (tools/enc50/images.py)
 LANGS = ('en', 'uk', 'ru')
+
+
+def have(kind):
+    d = os.path.join(IMG, kind)
+    # код -> расширение файла (картинки автора лежат как есть: значки .webp, фото .png/.webp/.jpg)
+    return {os.path.splitext(f)[0]: os.path.splitext(f)[1][1:] for f in os.listdir(d)
+            if f.lower().endswith(('.webp', '.png', '.jpg'))} if os.path.isdir(d) else {}
 
 # Фэнтези (автор 29.12.2026: «всё фентези из справочника и игры убрать, кроме культов»)
 FANTASY = {'r940', 'r953', 'r618', 'r803', 'r549', 'r591', 'r244', 'r443', 'r356',
@@ -136,6 +144,13 @@ def main():
     url['tableSkills'] = '/encyclopedia/skills/skills'
 
     stat_title = {st['id']: st for st in extra['stats']}
+    # код статьи справочника (rN, statXX) -> адрес: по нему tools/enc50/images.py берёт картинки автора
+    json.dump(dict(sorted(url.items())), open(os.path.join(E.HERE, 'codes.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    icons, photos = have('icon'), have('photo')
+
+    def pics(code):  # c — код статьи, если у неё есть значок; p — расширение полного фото, если оно есть
+        if code not in icons: return {}
+        return {'c': code, 'p': photos[code]} if code in photos else {'c': code}
 
     def title_of(rid, lang):
         if rid in stat_title: return tr_name(stat_title[rid]['title'], lang)
@@ -280,11 +295,11 @@ def main():
             h = body(a['blocks'], lang, a)
             if at:
                 key = at.replace('/', '~')
-                json.dump({'at': at, 'h': h}, open(f'{OUT}/{lang}/a/{key}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+                json.dump({'at': at, 'h': h, **pics(a['id'])}, open(f'{OUT}/{lang}/a/{key}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
                 continue
             t = art_title(a, lang)
-            json.dump({'t': t, 'h': h}, open(f'{OUT}/{lang}/a/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-            lists.setdefault(sec, []).append({'k': slug, 's': sub, 't': t, 'd': short(a, lang)})
+            json.dump({'t': t, 'h': h, **pics(a['id'])}, open(f'{OUT}/{lang}/a/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            lists.setdefault(sec, []).append({'k': slug, 's': sub, 't': t, 'd': short(a, lang), **pics(a['id'])})
         for st in extra['stats']:
             slug = 'attr-' + st['code'].lower()
             t = f"{tr_name(st['title'], lang)} ({st['code']})"
@@ -293,10 +308,10 @@ def main():
                         f'<h3 class="e50-h">{md(b["v"])}</h3>' if b['t'] == 'h' else
                         f'<li>{md(b["v"])}</li>' for b in bl)
             h = re.sub(r'((?:<li>.*?</li>)+)', r'<ul class="e50-ul">\1</ul>', h)
-            json.dump({'t': t, 'h': h}, open(f'{OUT}/{lang}/a/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            json.dump({'t': t, 'h': h, **pics(st['id'])}, open(f'{OUT}/{lang}/a/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
             first = text(st['lines'][0], lang, False) if st['lines'] else ''
             lists.setdefault('skills', []).insert(len([x for x in lists.get('skills', []) if x['s'] == 'attributes']),
-                                                  {'k': slug, 's': 'attributes', 't': t, 'd': re.sub(r'\[([^\]]*)\]\(#\w+\)', r'\1', first)})
+                                                  {'k': slug, 's': 'attributes', 't': t, 'd': re.sub(r'\[([^\]]*)\]\(#\w+\)', r'\1', first), **pics(st['id'])})
         # условные обозначения — в альманахе
         for i, blk in enumerate(b for b in extra['legend'] if b['h'] in ('Числа и игровые параметры', 'Меры и единицы', 'Как читать спрос и температуру')):
             slug = ['notation-numbers', 'notation-units', 'notation-demand'][i]
@@ -318,6 +333,10 @@ def main():
             if sec.startswith('_'): continue
             json.dump(items, open(f'{OUT}/{lang}/{sec}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
             counts.setdefault(sec, len(items))
+        # картинки автора к уже написанным статьям (площадь, рынок…): адрес раздел/подраздел/ключ -> код
+        if lang == LANGS[0]:
+            json.dump({at: pics(a['id']) for a, _, _, _, at in entries if at and pics(a['id'])},
+                      open(f'{OUT}/written.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         json.dump({'skillsIntro': lists['_skills_intro']}, open(f'{OUT}/{lang}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False)
     print('статьи по разделам:', counts, 'дополняют написанные:', sum(1 for e in entries if e[4]))
     print('повторов названия убрано (в описаниях и строках списков, на трёх языках):', echo[0])
