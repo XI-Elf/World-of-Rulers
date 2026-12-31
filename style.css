@@ -503,5 +503,5 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .map-arms .ma-hex { fill:rgba(255,255,255,.12); stroke:rgba(255,255,255,.85); stroke-width:1; stroke-dasharray:2 1.6; }
 .map-arms:hover { background:hsla(var(--arms-hue, 30), 45%, 42%, .6); }
 @media (max-width:760px) { .map-arms { left:8px; top:8px; width:72px; height:72px; } .map-arms svg { width:60px; height:60px; } }
-/* значок автора к статье энциклопедии, пока нет полного фото (enc-img/icon, 96×96) */
-.enc-icon { display:block; width:128px; height:128px; margin:0 auto; border-radius:10px; border:1px solid rgba(255,255,255,.15); object-fit:cover; }
+/* значок автора к статье энциклопедии, пока нет полного фото (enc-img/icon, 96×96): в родном размере, без растяжения */
+.enc-icon { display:block; width:96px; height:96px; margin:0 auto; border-radius:10px; border:1px solid rgba(255,255,255,.15); object-fit:cover; }

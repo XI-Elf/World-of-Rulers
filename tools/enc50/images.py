@@ -4,14 +4,14 @@
 Папка — как у автора: World-of-Rulers-Image-Mapping.csv (UTF-8 BOM, ';'), icons/<код>.webp (96×96),
 photos/<код>.png|webp (полные, 346×346; могут появиться позже). Связь — только по коду статьи (rN, statXX),
 не по названию; новых статей по картинкам не создаётся. Берутся только «Основная карточка» и только для
-статей, что есть в игре (tools/enc50/codes.json пишет build.py). Значки и фото
-пережимаются в WebP (значки q80, ~3 КБ). После — снова python3 -I tools/enc50/build.py, чтобы статьи узнали о картинках."""
-import csv, json, os, sys
+статей, что есть в игре (tools/enc50/codes.json пишет build.py). Значки копируются
+как есть, фото пережимаются в WebP. После — снова python3 -I tools/enc50/build.py, чтобы статьи узнали о картинках."""
+import csv, json, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'enc-img')
 PHOTO_Q = 80
-ICON_Q = 80  # значки 96×96: с 10 КБ до ~3 КБ без видимой разницы (автор разрешил сжимать)
+# значки 96×96 копируются как есть: пережатие (q80) заметно портило их (автор, 31.12.2026)
 
 
 def main(src):
@@ -25,9 +25,7 @@ def main(src):
         if code not in codes: unmatched.append(r); continue
         matched.append(code)
         ic = os.path.join(src, r['Миниатюра']) if r['Миниатюра'] else ''
-        if ic and os.path.exists(ic):
-            from PIL import Image
-            Image.open(ic).convert('RGB').save(f'{OUT}/icon/{code}.webp', 'WEBP', quality=ICON_Q, method=6)
+        if ic and os.path.exists(ic): shutil.copyfile(ic, f'{OUT}/icon/{code}.webp')
         else: no_icon.append(code)
         for ext in ('webp', 'png', 'jpg'):
             ph = os.path.join(src, 'photos', f'{code}.{ext}')
