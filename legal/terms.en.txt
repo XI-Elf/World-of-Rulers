@@ -316,9 +316,5 @@ Official website: https://world-of-rulers.vercel.app/
 
 18.4. Information about the Operator:
 
-- Name or full name: [to be filled in].
-- Legal status: [to be filled in].
-- Registration details: [where applicable and in accordance with the law].
 - Contact email: elfambers3@gmail.com.
-- Address for official requests: [to be filled in].
 - Official website: https://world-of-rulers.vercel.app/.
