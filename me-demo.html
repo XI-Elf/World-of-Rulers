@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World of Rulers</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/sitenav.css">
+<link rel="stylesheet" href="/start.css">
+</head>
+<body class="start-page" data-open>
+<nav class="topbar">
+  <span class="tb-brand brand"><a href="/">World of Rulers</a></span>
+  <a data-players class="tb-btn" href="/map" data-i18n-title="start.toMap" title="Map">🗺</a>
+  <a class="tb-btn" href="/forum" data-i18n-title="nav.forum" title="Forum">💬</a>
+  <a class="tb-btn" href="/encyclopedia" data-i18n-title="start.toEnc" title="Encyclopedia">📖</a>
+</nav>
+<main class="start">
+  <section class="st-center">
+    <div class="st-card" id="screen-login" hidden>
+      <h2 data-i18n="start.login.h">Sign in</h2>
+      <form class="st-form" data-form="login" novalidate>
+        <label><span data-i18n="start.login.name">Email</span><input name="login" type="email" autocomplete="email" required spellcheck="false"></label>
+        <label><span data-i18n="start.login.pass">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-primary" type="submit" data-i18n="start.login.btn">Sign in</button>
+      </form>
+      <a class="st-btn st-green" href="/register" data-screen="register" data-i18n="start.register">Register</a>
+      <a class="st-btn st-blue" href="/forgot" data-screen="forgot" data-i18n="start.forgot">Forgot your password?</a>
+    </div>
+
+    <div class="st-card" id="screen-register" hidden>
+      <a class="st-back" href="/" data-screen="login" data-i18n="start.back">← Back to sign in</a>
+      <h2 data-i18n="start.reg.h">Registration</h2>
+      <form class="st-form" data-form="register" novalidate>
+        <fieldset>
+          <legend data-i18n="start.reg.account">Account</legend>
+          <label><span data-i18n="start.reg.email">Email</span><input name="email" type="email" autocomplete="email" required spellcheck="false"></label>
+          <label><span data-i18n="start.reg.pass">Password</span><input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+          <label><span data-i18n="start.reg.pass2">Repeat password</span><input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
+        </fieldset>
+        <fieldset>
+          <legend data-i18n="start.reg.char">Your lord</legend>
+          <div class="st-sex" role="radiogroup" data-i18n-aria-label="start.reg.sex" aria-label="Sex">
+            <span data-i18n="start.reg.sex">Sex</span>
+            <label class="st-radio"><input type="radio" name="sex" value="m" required> ♂ <span data-i18n="start.reg.male">Male</span></label>
+            <label class="st-radio"><input type="radio" name="sex" value="f"> ♀ <span data-i18n="start.reg.female">Female</span></label>
+          </div>
+          <div class="st-lord">
+            <div class="st-lord-face" id="lord-face"><p data-i18n="lord.pickSex">Choose the sex, and the lord’s looks will be random.</p></div>
+            <div class="st-lord-side">
+              <div class="st-lord-mini" id="lord-mini"></div>
+              <button class="st-btn st-blue" type="button" id="lord-roll" disabled data-i18n="lord.roll">Roll again</button>
+              <p class="st-lord-hint" data-i18n="lord.hint">Only the sex is up to you. Roll as many times as you like.</p>
+            </div>
+          </div>
+          <label><span data-i18n="start.reg.charName">Name</span><input name="charName" required maxlength="40"></label>
+          <label><span data-i18n="start.reg.house">House</span><input name="house" required maxlength="40"></label>
+        </fieldset>
+        <div class="st-captcha" id="captcha" hidden></div>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-green" type="submit" data-i18n="start.reg.btn">Create account</button>
+      </form>
+    </div>
+
+    <div class="st-card" id="screen-forgot" hidden>
+      <a class="st-back" href="/" data-screen="login" data-i18n="start.back">← Back to sign in</a>
+      <h2 data-i18n="start.forgot.h">Password recovery</h2>
+      <p class="st-note" data-i18n="start.forgot.p">Enter the email you registered with.</p>
+      <form class="st-form" data-form="forgot" novalidate>
+        <label><span data-i18n="start.reg.email">Email</span><input name="email" type="email" autocomplete="email" required spellcheck="false"></label>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-blue" type="submit" data-i18n="start.forgot.btn">Send link</button>
+      </form>
+    </div>
+
+    <div class="st-card" id="screen-newpass" hidden>
+      <h2 data-i18n="acc.newpass.h">New password</h2>
+      <p class="st-note" data-i18n="acc.newpass.p">Choose a new password for your account.</p>
+      <form class="st-form" data-form="newpass" novalidate>
+        <label><span data-i18n="start.reg.pass">Password</span><input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+        <label><span data-i18n="start.reg.pass2">Repeat password</span><input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-primary" type="submit" data-i18n="acc.newpass.btn">Save password</button>
+      </form>
+    </div>
+
+    <div class="st-card" id="screen-me" hidden>
+      <h2 id="me-h"></h2>
+      <div class="st-me-lord" id="me-lord" hidden></div>
+      <ul class="st-titles" id="me-titles" hidden></ul>
+      <p class="st-note" id="me-name"></p>
+      <form class="st-form" id="rename" hidden novalidate autocomplete="off">
+        <fieldset>
+          <legend data-i18n="acc.rename.h">Rename in Latin letters</legend>
+          <p class="st-note" data-i18n="acc.rename.why">Why: players from different countries meet in the game, so names are stored in one script for everyone, in Latin letters. Pages will show them in the site's language. Until the names are fixed, the game is closed.</p>
+          <p class="st-note" data-i18n="acc.rename.p">Names in the game are now written in Latin letters only (A–Z, spaces and apostrophes). Give new names to:</p>
+          <div class="st-form" id="rename-fields"></div>
+        </fieldset>
+        <p class="st-msg" role="status" hidden></p>
+        <button class="st-btn st-green" type="submit" data-i18n="acc.rename.btn">Save names</button>
+      </form>
+      <a class="st-btn st-primary" href="/map" data-i18n="acc.me.play">Enter the game</a>
+    </div>
+
+    <div class="st-day" id="day"></div>
+  </section>
+
+  <aside class="st-right st-paper">
+    <dl class="st-counts">
+      <dt data-i18n="start.players">Players in the game</dt><dd><span class="st-pill st-pill-wait" id="players" aria-busy="true">…</span></dd>
+      <dt data-i18n="start.online">Online now</dt><dd><span class="st-pill st-pill-on st-pill-wait" id="online" aria-busy="true">…</span></dd>
+    </dl>
+    <div class="st-paper-cols">
+      <section class="st-paper-col">
+        <h2 class="st-topics-h" data-i18n="news.h">What’s new</h2>
+        <div class="st-topics st-news" id="news"></div>
+      </section>
+      <section class="st-paper-col">
+        <h2 class="st-topics-h" data-i18n="start.topics">Popular player topics</h2>
+        <div class="st-topics" id="topics"></div>
+        <section class="st-life" id="life" hidden></section>
+      </section>
+    </div>
+  </aside>
+</main>
+<footer class="st-foot">
+  <div class="st-langs" role="group" data-i18n-aria-label="start.lang" aria-label="Language"></div>
+</footer>
+<script type="module" src="/js/sitenav.js"></script>
+<script type="module">
+// ВРЕМЕННАЯ страница для показа автору: экран вошедшего игрока на примере (лорд Edric из дома Arvel), без входа.
+import mount from '/js/start.js';
+import { t, onLangChange } from '/js/i18n.js';
+import { rollLook } from '/js/lordlook.js';
+import { lordPortrait } from '/js/lordart.js';
+import { mountWorldLife } from '/js/worldlife.js';
+import { account } from '/js/account.js';
+await mount({});
+const $ = (id) => document.getElementById(id);
+for (const el of document.querySelectorAll('.st-card')) el.hidden = el.id !== 'screen-me';
+const look = rollLook('m');
+const draw = () => {
+  $('me-h').textContent = t('start.me.of', { name: 'Edric', house: 'Arvel' });
+  $('me-lord').hidden = false; $('me-lord').innerHTML = lordPortrait(look, 'm', { label: t('lord.portrait') });
+  $('me-titles').hidden = false; $('me-titles').innerHTML = `<li>${t('start.me.head', { place: '<a href="#">Arvelstead</a>' })}</li>`;
+  $('me-name').textContent = t('acc.me.as', { name: 'player@example.com' });
+};
+draw(); onLangChange(draw);
+mountWorldLife($('life'), () => account.worldLife());
+</script>
+</body>
+</html>
