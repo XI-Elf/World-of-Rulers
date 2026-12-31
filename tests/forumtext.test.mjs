@@ -52,3 +52,9 @@ test('форум: новые подписи на трёх языках и исп
   }
   assert.ok(js.includes('forum.${r.kind}'));
 });
+
+test('форум: в forum.js нет своих имён, закрывающих window.history и location', async () => {
+  const js = await readFile(new URL('../js/forum.js', import.meta.url), 'utf8');
+  for (const name of ['history', 'location', 'navigator'])
+    assert.ok(!new RegExp(`(?:function|const|let|var)\\s+${name}\\b`).test(js), name);
+});
