@@ -95,3 +95,94 @@ test('sw.js: в кеш файлов ложится только файл, сов
   assert.deepEqual(other.kept, {});
   assert.equal(other.stale, true);
 });
+
+test('отпечатки: код, стили и списки энциклопедии тоже, но не страницы, не номер выкладки и не статьи', () => {
+  const files = fileHashes();
+  for (const p of ['/js/app.js', '/js/terrain/worker.js', '/style.css', '/enc/ru/meta.json']) assert.match(files[p] ?? '', /^[0-9a-f]{12}$/, p);
+  for (const p of ['/js/buildinfo.js', '/sw.js', '/version.json', '/map.html', '/index.html']) assert.equal(files[p], undefined, p);
+  assert.ok(!Object.keys(files).some((p) => /^\/enc\/[^/]+\/a\//.test(p)), 'статьи энциклопедии — без отпечатков');
+  assert.ok(JSON.stringify(files).length < 40_000, 'список остаётся маленьким: он в sw.js и /version.json');
+});
+
+/**
+ * Воркер выкладки «a» со списком mine; в кеше файлов уже лежат файлы под их отпечатками. Сервер объявляет выкладку «b»
+ * со списком theirs. Открываем страницу (переход) и просим файлы paths. Возвращает, что получила страница и что ходило в сеть.
+ */
+async function afterDeploy(mine, theirs, kept, server, paths) {
+  const on = {}, stores = new Map(), net = [];
+  const store = (n) => { if (!stores.has(n)) stores.set(n, new Map()); return stores.get(n); };
+  const keyOf = (r) => (typeof r === 'string' ? r : r.url);
+  const cacheOf = (n) => ({
+    match: async (k) => { const v = store(n).get(new URL(keyOf(k), 'https://x').href); return v == null ? undefined : new Response(v); },
+    put: async (k, r) => { store(n).set(new URL(keyOf(k), 'https://x').href, Buffer.from(await r.arrayBuffer()).toString()); },
+  });
+  for (const [p, body] of Object.entries(kept)) store('worfiles').set(`https://x${p}?v=${mine[p]}`, body);
+  const ok = (body) => Object.defineProperty(new Response(body, { status: 200 }), 'type', { value: 'basic' });
+  const ctx = {
+    self: { addEventListener: (n, f) => { on[n] = f; }, location: { origin: 'https://x' } },
+    caches: { open: async (n) => cacheOf(n), has: async (n) => stores.has(n), delete: async (n) => stores.delete(n) },
+    fetch: async (r) => {
+      const p = new URL(keyOf(r), 'https://x').pathname;
+      if (p === '/version.json') return ok(JSON.stringify({ build: 'b', files: theirs }));
+      net.push(p);
+      return ok(server[p]);
+    },
+    crypto: globalThis.crypto, Response, URL, AbortSignal,
+    Request: class extends Request { constructor(u, o) { super(new URL(u, 'https://x'), o); } }, // в воркере адрес считается от его сайта
+  };
+  vm.runInNewContext(stampFiles(read('sw.js'), mine).replace("VERSION = 'dev'", "VERSION = 'a'"), ctx);
+  const ask = async (url, mode) => {
+    let answer; const waits = [];
+    on.fetch({ request: { url, method: 'GET', mode, headers: new Map() }, respondWith: (p) => { answer = p; }, waitUntil: (p) => waits.push(p) });
+    const text = await (await answer).text();
+    await Promise.all(waits);
+    return text;
+  };
+  const got = { page: await ask('https://x/map', 'navigate') };
+  for (const p of paths) got[p] = await ask(`https://x${p}`, 'cors');
+  return { got, net };
+}
+
+test('sw.js: после выкладки неизменившиеся файлы — из кеша, изменившиеся — с сервера', async () => {
+  const h = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
+  const mine = { '/map.html': h('карта'), '/js/app.js': h('код1'), '/data/trees.bin.gz': h('деревья') };
+  const theirs = { '/map.html': h('карта'), '/js/app.js': h('код2'), '/data/trees.bin.gz': h('деревья') };
+  const kept = { '/map.html': 'карта', '/js/app.js': 'код1', '/data/trees.bin.gz': 'деревья' };
+  const server = { '/map.html': 'карта', '/js/app.js': 'код2', '/data/trees.bin.gz': 'деревья' };
+  const { got, net } = await afterDeploy(mine, theirs, kept, server, ['/js/app.js', '/data/trees.bin.gz']);
+  assert.deepEqual(got, { page: 'карта', '/js/app.js': 'код2', '/data/trees.bin.gz': 'деревья' }, 'всё — новой выкладки');
+  assert.deepEqual(net, ['/js/app.js'], 'с сервера — только изменившийся файл');
+});
+
+test('sw.js: первый заход — воркер складывает файлы, загруженные до него, только по отпечаткам', async () => {
+  const h = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
+  const on = {}, store = new Map(), net = [];
+  const cache = {
+    match: async (k) => (store.has(k) ? new Response(store.get(k)) : undefined),
+    put: async (k, r) => { store.set(k, Buffer.from(await r.arrayBuffer()).toString()); },
+  };
+  const server = { '/map.html': 'карта', '/js/app.js': 'код', '/data/trees.bin.gz': 'деревья', '/js/buildinfo.js': 'номер' };
+  const ctx = {
+    self: { addEventListener: (n, f) => { on[n] = f; }, location: { origin: 'https://x' } },
+    caches: { open: async () => cache, has: async () => false, delete: async () => true },
+    fetch: async (r) => { const p = new URL(r.url).pathname; net.push(p); return Object.defineProperty(new Response(server[p], { status: 200 }), 'type', { value: 'basic' }); },
+    crypto: globalThis.crypto, Response, URL, AbortSignal,
+    Request: class extends Request { constructor(u, o) { super(new URL(u, 'https://x'), o); } },
+  };
+  const files = { '/map.html': h('карта'), '/js/app.js': h('код'), '/data/trees.bin.gz': h('деревья') };
+  vm.runInNewContext(stampFiles(read('sw.js'), files).replace("VERSION = 'dev'", "VERSION = 'a'"), ctx);
+  const urls = ['https://x/map?debug', 'https://x/js/app.js', 'https://x/js/app.js', 'https://x/data/trees.bin.gz', 'https://x/js/buildinfo.js', 'https://x/js/app.js?x=1', 'https://other/js/app.js'];
+  let job;
+  on.message({ data: { type: 'keep', urls }, waitUntil: (p) => { job = p; } });
+  await job;
+  assert.deepEqual(Object.fromEntries(store), {
+    [`https://x/map.html?v=${files['/map.html']}`]: 'карта',
+    [`https://x/js/app.js?v=${files['/js/app.js']}`]: 'код',
+    [`https://x/data/trees.bin.gz?v=${files['/data/trees.bin.gz']}`]: 'деревья',
+  });
+  assert.deepEqual(net.sort(), ['/data/trees.bin.gz', '/js/app.js', '/map.html'], 'каждый файл — один раз, без лишних');
+  net.length = 0;
+  on.message({ data: { type: 'keep', urls }, waitUntil: (p) => { job = p; } });
+  await job;
+  assert.deepEqual(net, [], 'уже лежащее не запрашивается снова');
+});

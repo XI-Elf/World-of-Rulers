@@ -11,6 +11,7 @@ import { hasUnseen } from './news.js';
 document.documentElement.classList.toggle('wor-guest', !signedInNow());
 import { t, getLang, locale, onLangChange } from './i18n.js';
 import { mountUserMenu } from './usermenu.js';
+import { mountGuestMenu } from './guestmenu.js';
 import { navigate } from './router.js';
 
 const ICON = {
@@ -183,3 +184,4 @@ tick(nav);
 setTimeout(function loop() { tick(nav); setTimeout(loop, 1000 - (Date.now() % 1000)); }, 1000 - (Date.now() % 1000));
 onLangChange(() => { tick(nav); markNews(nav); });
 mountUserMenu(nav); // миниатюра лорда справа: на компьютере и на телефоне
+mountGuestMenu(); // гость на телефоне: рейтинг, гербовник, «Что нового» — в меню справа (js/guestmenu.js)

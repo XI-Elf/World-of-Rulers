@@ -22,21 +22,32 @@ export function buildId(env = process.env) {
 
 const hashOf = (...bufs) => { const h = createHash('sha256'); for (const b of bufs) h.update(b); return h.digest('hex').slice(0, 12); };
 
-/** Папки, файлы которых sw.js хранит между выкладками. */
-export const FILE_DIRS = ['data', 'textures', 'field-photos', 'assets'];
+/** Папки, файлы которых sw.js хранит между выкладками (с подпапками). */
+export const FILE_DIRS = ['data', 'textures', 'field-photos', 'assets', 'js', 'supabase/functions/_shared']; // последнее — общий код игры и сервера
+/**
+ * Код и стили тоже хранятся между выкладками: после выкладки заново скачивается только то, что в ней
+ * изменилось. Кроме js/buildinfo.js — его эта же сборка меняет после подсчёта отпечатков. Статьи энциклопедии
+ * (enc/<язык>/a/, тысячи файлов) в список не входят, чтобы он оставался маленьким: они хранятся до выкладки, как прежде.
+ */
+const SKIP = new Set(['/js/buildinfo.js']);
+// Страницы (*.html) — без отпечатков: на тестовых выкладках Vercel дописывает в них свою панель, и содержимое
+// не совпало бы с отпечатком. Они маленькие и хранятся до выкладки, как прежде.
+const ROOT_FILE = /\.css$/;
 
-/** { '/data/terrain.bin.gz': 'отпечаток', … } — все файлы папок FILE_DIRS (скрытые и README пропускаются). */
+/** { '/data/terrain.bin.gz': 'отпечаток', … } — файлы FILE_DIRS, стили сайта, списки энциклопедии (скрытые и README пропускаются). */
 export function fileHashes(dir = root) {
   const out = {};
-  const walk = (rel) => {
+  const add = (r) => { if (!SKIP.has(r)) out[r] = hashOf(readFileSync(dir + r)); };
+  const walk = (rel, deep = true) => {
     for (const name of readdirSync(dir + rel).sort()) {
       if (name.startsWith('.') || /^readme/i.test(name)) continue;
       const r = `${rel}/${name}`, st = statSync(dir + r);
-      if (st.isDirectory()) walk(r);
-      else if (st.isFile()) out[r] = hashOf(readFileSync(dir + r));
+      if (st.isDirectory()) { if (deep) walk(r); } else if (st.isFile()) add(r);
     }
   };
   for (const d of FILE_DIRS) { try { walk(`/${d}`); } catch { /* папки нет */ } }
+  for (const name of readdirSync(dir).sort()) if (ROOT_FILE.test(name) && statSync(`${dir}/${name}`).isFile()) add(`/${name}`);
+  try { for (const lang of readdirSync(`${dir}/enc`).sort()) if (statSync(`${dir}/enc/${lang}`).isDirectory()) walk(`/enc/${lang}`, false); } catch { /* нет энциклопедии */ }
   return out;
 }
 
@@ -84,6 +95,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const files = fileHashes(), p = root + 'sw.js';
     writeFileSync(p, stampFiles(readFileSync(p, 'utf8'), files));
+    // тот же список — в version.json: воркер прежней выкладки по нему берёт из кеша всё, что не изменилось
+    const v = JSON.parse(readFileSync(root + 'version.json', 'utf8'));
+    if (v.build !== 'dev') writeFileSync(root + 'version.json', `${JSON.stringify({ build: v.build, files })}\n`);
     console.log(`файлов с отпечатками: ${Object.keys(files).length}`);
   } catch (e) { console.warn('отпечатки файлов не поставлены:', e.message); }
   try {
