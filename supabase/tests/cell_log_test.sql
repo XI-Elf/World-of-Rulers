@@ -1,4 +1,4 @@
--- Checks for 0014_cell_log.sql and 20261231170628_cell_log_week.sql (test database with the auth stub, see README «Аккаунты»).
+-- Checks for 0014_cell_log.sql and 20261231201837_cell_log_week.sql (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000031', 'l1@test'), ('00000000-0000-0000-0000-000000000032', 'l2@test');
