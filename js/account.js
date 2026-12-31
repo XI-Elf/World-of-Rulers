@@ -219,7 +219,9 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async reply(id, body) { return Number(await rpc('forum_reply', { p_topic: id, p_body: body }, { auth: true })); },
       async edit(post, body) { await rpc('forum_edit', { p_post: post, p_body: body }, { auth: true }); },
       /** true — вместе с записью исчезла вся тема. */
-      async remove(post) { return !!(await rpc('forum_remove', { p_post: post }, { auth: true })); },
+      async remove(post, reason = null) { return !!(await rpc('forum_remove', reason ? { p_post: post, p_reason: reason } : { p_post: post }, { auth: true })); },
+      async history(post) { return (await rpc('forum_post_history', { p_post: post }, { auth: 'maybe' })) ?? []; },
+      async acceptRules(version) { await rpc('forum_accept_rules', { p_version: version }, { auth: true }); },
       async moderate(id, action) { await rpc('forum_moderate', { p_topic: id, p_action: action }, { auth: true }); },
     },
     /** Поселения (миграция 0006, функция settle); коды ошибок основания — settle.err.* в settlestrings.js. */
