@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DICT, setLang } from '../js/i18n.js';
-import { needs, missing, supplyCost, buildBlock, stamp, placeAt } from '../js/economy.js';
+import { needs, missing, supplyCost, buildBlock, stamp, placeAt, freeLand } from '../js/economy.js';
 import { buildPanel, buildingCosts, buildingGives, tickSites } from '../js/cellbuild.js';
 import { pawnError } from '../js/pawnstrings.js';
 import { migration } from './sqlfile.mjs';
@@ -70,4 +70,36 @@ test('работы и что даёт постройка — по-русски, 
     assert.match(buildingCosts(cat, eco(), cat.buildings[0]), /Землемерные работы ×5<span>без материалов/);
     assert.equal(buildingGives(cat.buildings[1]), 'Жильё на 10, хранилище 5 м³');
   } finally { setLang('en'); }
+});
+
+test('repair displays server quote, condition and separate action; partial stock can be bought', () => {
+  const e = eco({ place_details: { '10,20': { quality_bp: 5000, condition_bp: 8000 } },
+    repair: { minutes: 120, reserved: { timber: 2400, nails: 5000, screws: 600 } }, stocks: { timber: 2000, nails: 5000, screws: 1000 } });
+  const html = panel(e);
+  assert.match(html, /Condition 80%/);
+  assert.match(html, /data-bld="repair" disabled/);
+  assert.match(html, /data-bld="supply_repair"/);
+  assert.match(panel({ ...e, stocks: { timber: 2400, nails: 5000, screws: 600 } }), /data-bld="repair">/);
+  assert.doesNotMatch(panel({ ...e, repair: null }), /data-bld="repair"/);
+});
+test('repair in progress is cancellable, not a new building or another repair', () => {
+  const now = Date.now(), e = stamp(eco({ fits: [], places: [[10,20,'hut1',9]], sites: [{
+    id:9, type:'hut1', was:'hut1', operation:'repair', lord:7, left:60,
+    starts_at:new Date(now-60000).toISOString(), ends_at:new Date(now+60000).toISOString()
+  }], repair: null }), now);
+  assert.match(panel(e), /Repairing/);
+  assert.match(panel(e), /data-bld="cancel_build" data-n="9"/);
+  assert.doesNotMatch(panel(e), /data-bld="repair"|data-bld="build"|data-bld="raze"/);
+});
+
+test('upgrades reserve incremental land, repairs reserve none', () => {
+  const old = { code:'old', land:'arable', cells:10 };
+  const next = { code:'new', base:'old', land:'arable', cells:15 };
+  const localCat = { buildings:[old,next] };
+  const e = { works:{ old:[1,0] }, sites:[], land:{ arable:15 }, stocks:{} };
+  assert.equal(buildBlock(localCat,e,next),null);
+  assert.equal(buildBlock(localCat,{ ...e,land:{ arable:14 } },next),'no_land');
+  // In-progress upgrade uses 10 already occupied + 5 incremental cells.
+  assert.equal(freeLand(localCat,{ ...e,sites:[{ type:'new',was:'old' }] },'arable'),0);
+  assert.equal(freeLand(localCat,{ ...e,sites:[{ type:'old',was:'old' }] },'arable'),5);
 });

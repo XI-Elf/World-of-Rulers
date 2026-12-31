@@ -55,7 +55,10 @@ export function newcomers(cat, eco) {
 export function freeLand(cat, eco, land) {
   let used = 0;
   for (const [code, [count]] of Object.entries(eco.works)) if (typeOf(cat, code).land === land) used += count * typeOf(cat, code).cells;
-  for (const s of eco.sites) if (typeOf(cat, s.type).land === land) used += typeOf(cat, s.type).cells;
+  for (const s of eco.sites) {
+    const b = typeOf(cat, s.type), old = typeOf(cat, s.was);
+    if (b.land === land) used += Math.max(0, b.cells - (old?.land === land ? old.cells : 0));
+  }
   return (eco.land[land] || 0) - used;
 }
 
@@ -73,7 +76,8 @@ export const supplyCost = (cat, eco, b) => missing(eco, b).reduce((sum, [r, n]) 
 /** Почему нельзя построить: null, 'busy', 'no_land' или 'no_goods'. Решает всё равно сервер. */
 export function buildBlock(cat, eco, b) {
   if (eco.sites.some((s) => s.lord != null)) return 'busy';
-  if (b.land && freeLand(cat, eco, b.land) < b.cells) return 'no_land';
+  const base = typeOf(cat, b.base);
+  if (b.land && freeLand(cat, eco, b.land) < Math.max(0, b.cells - (base?.land === b.land ? base.cells : 0))) return 'no_land';
   if (missing(eco, b).length) return 'no_goods';
   return null;
 }
@@ -100,7 +104,7 @@ export function placeAt(cat, eco, x, y) {
   const p = eco?.places?.find((q) => q[0] === x && q[1] === y);
   if (!p) return null;
   const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]);
-  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, ends: site?.ends ?? null, done: siteDone(site) };
+  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, ends: site?.ends ?? null, done: siteDone(site), ...(site?.operation ? { operation: site.operation } : {}) };
 }
 
 /** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */
