@@ -45,8 +45,12 @@ const subPage = (sec, sub, extra) => {
 };
 
 const refBlock = (h) => (h ? `<div class="enc-text e50"><h2 class="e50-h2">${t('enc.ref')}</h2>${h}</div>` : '');
-const itemPage = (item, extra) => `${pic(item, true)}<p class="enc-text">${t(item.text)}</p>${refBlock(extra)}`;
-const dataPage = (a) => `<div class="enc-text e50">${a.html}</div>`;
+// картинка статьи справочника: полное фото, а пока его нет — значок автора (96×96) по центру
+const art = (a) => (a?.img ? `<img class="enc-pic" src="${a.img}" alt="" loading="lazy">`
+  : a?.icon ? `<img class="enc-icon" src="${a.icon}" alt="" width="96" height="96">` : '');
+// у написанной статьи своя картинка; если её нет — картинка автора из справочника
+const itemPage = (item, ref) => `${item.img || !(ref?.img || ref?.icon) ? pic(item, true) : art(ref)}<p class="enc-text">${t(item.text)}</p>${refBlock(ref?.html)}`;
+const dataPage = (a) => `${art(a)}<div class="enc-text e50">${a.html}</div>`;
 
 let seq = 0;
 async function render() {
