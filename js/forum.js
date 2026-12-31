@@ -8,7 +8,7 @@ import { accountError } from './accountstrings.js';
 import { lordMiniature } from './lordart.js';
 import { t, plural, LANGS, getLang, locale, initPage, onLangChange } from './i18n.js';
 import { nm } from './translit.js';
-import { OWN_HOSTS, inlineParts, textBlocks, withoutQuotes, quoteOf, detectLang, relWhen } from './forumtext.js';
+import { OWN_HOSTS, inlineParts, textBlocks, withoutQuotes, quoteOf, detectLang, relWhen, emphasis, applyFormat } from './forumtext.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -97,7 +97,10 @@ function sectionHtml(v) {
     ${topicList(v.rows)}${pager(`/forum/${v.section}`, v.page, pagesOf(v.rows[0]?.total ?? 0))}`;
 }
 
-const bodyField = (value) => `<textarea name="body" required maxlength="${BODY_MAX}" rows="7">${esc(value)}</textarea>`;
+// Поле текста с панелью: жирный, курсив, цитата, ссылка на сайт игры, предпросмотр (docs/forumtext.md).
+const fmtBtn = (kind, label, tip) => `<button type="button" data-fmt="${kind}" title="${esc(t(tip))}" aria-label="${esc(t(tip))}">${label}</button>`;
+const bodyField = (value, name = t('forum.text')) => `<div class="fo-editor"><div class="fo-fmt" role="toolbar" aria-label="${esc(t('forum.fmt'))}">${fmtBtn('b', '<b>B</b>', 'forum.fmt.bold')}${fmtBtn('i', '<i>I</i>', 'forum.fmt.italic')}${fmtBtn('q', '❝', 'forum.fmt.quote')}${fmtBtn('link', esc(t('forum.fmt.linkShort')), 'forum.fmt.link')}<button type="button" data-fmt="preview" class="fo-fmt-pv">${t('forum.fmt.preview')}</button></div>
+  <textarea name="body" required maxlength="${BODY_MAX}" rows="7" aria-label="${esc(name)}">${esc(value)}</textarea><div class="fo-text fo-preview" hidden></div></div>`;
 const message = '<p class="fo-msg" role="alert" hidden></p>';
 
 function newHtml(v) {
@@ -108,12 +111,12 @@ function newHtml(v) {
   return `${head}<form class="fo-form" data-form="new" data-draft="new:${v.section}"><input type="hidden" name="langSet" value="${d.langSet ? 1 : ''}">
     <label><span>${t('forum.title')}</span><input name="title" required minlength="3" maxlength="${TITLE_MAX}" autocomplete="off" value="${esc(d.title ?? '')}"></label>
     <label><span>${t('forum.lang')}</span><select name="lang">${LANGS.map((l) => `<option value="${l.code}"${l.code === lang ? ' selected' : ''}>${l.name}</option>`).join('')}</select></label>
-    <label><span>${t('forum.text')}</span>${bodyField(d.body ?? '')}</label><p class="fo-hint">${t('forum.text.hint')}</p>
+    <div class="fo-field"><span>${t('forum.text')}</span>${bodyField(d.body ?? '', t('forum.text'))}</div><p class="fo-hint">${t('forum.text.hint')}</p>
     ${message}<button class="fo-btn" type="submit">${t('forum.publish')}</button></form>`;
 }
 
 // Текст записи: цитаты («> …») — блоками, ссылки на наш сайт и коды клеток — живые, ссылки на энциклопедию — названием статьи (encTitles).
-const inline = (text) => inlineParts(text, HOSTS).map((p) => (!p.href ? esc(p.text)
+const inline = (text) => inlineParts(text, HOSTS).map((p) => (!p.href ? emphasis(esc(p.text))
   : p.enc ? `<a href="${esc(p.href)}" data-enc="${esc(p.enc)}">${esc(p.text)}</a>` : `<a href="${esc(p.href)}">${esc(p.text)}</a>`)).join('');
 const textHtml = (body) => textBlocks(body).map((b) => (b.quote
   ? `<blockquote class="fo-quote">${b.cite ? `<cite>${esc(t('forum.wrote', { name: b.cite.name }))}</cite>` : ''}${inline(b.text)}</blockquote>`
@@ -134,13 +137,15 @@ function postHtml(p, topic) {
 
 function topicHtml(v) {
   const x = v.topic, pages = pagesOf(x.posts);
-  const mod = me.moderator ? `<div class="fo-tools fo-mod" data-mod><button type="button" data-act="${x.pinned ? 'unpin' : 'pin'}">${t(x.pinned ? 'forum.unpin' : 'forum.pin')}</button><button type="button" data-act="${x.closed ? 'open' : 'close'}">${t(x.closed ? 'forum.open' : 'forum.close')}</button><button type="button" data-act="hide">${t('forum.hide')}</button>${message}</div>` : '';
+  // автор темы закрывает её сам и открывает снова, если закрыл он, а не модератор (миграция forum_close_own)
+  const own = !me.moderator && x.mine && x.can_close ? `<div class="fo-tools fo-mod" data-mod><button type="button" data-act="${x.closed ? 'reopen' : 'shut'}">${t(x.closed ? 'forum.open' : 'forum.close')}</button>${message}</div>` : '';
+  const mod = !me.moderator ? own : `<div class="fo-tools fo-mod" data-mod><button type="button" data-act="${x.pinned ? 'unpin' : 'pin'}">${t(x.pinned ? 'forum.unpin' : 'forum.pin')}</button><button type="button" data-act="${x.closed ? 'open' : 'close'}">${t(x.closed ? 'forum.open' : 'forum.close')}</button><button type="button" data-act="hide">${t('forum.hide')}</button>${message}</div>`;
   const reply = x.closed ? `<p class="enc-empty">${t('forum.closed.p')}</p>`
     : !account.session ? `<p class="fo-center">${signIn()}</p>`
       : !me.has_lord ? `<p class="enc-empty">${t('forum.err.no_lord')}</p>`
-        : `<form class="fo-form" data-form="reply" data-draft="reply:${x.id}"><label><span>${t('forum.reply')}</span>${bodyField(draft.get(`reply:${x.id}`).body ?? '')}</label>${message}<button class="fo-btn" type="submit">${t('forum.send')}</button></form>`;
+        : `<form class="fo-form" data-form="reply" data-draft="reply:${x.id}"><div class="fo-field"><span>${t('forum.reply')}</span>${bodyField(draft.get(`reply:${x.id}`).body ?? '', t('forum.reply'))}</div>${message}<button class="fo-btn" type="submit">${t('forum.send')}</button></form>`;
   return `${crumbs([toForum(), toSection(x.section), [null, x.title]])}<h1 class="enc-h fo-h" lang="${x.lang}">${esc(x.title)}</h1>
-    ${x.pinned || x.closed ? `<p class="fo-center">${x.pinned ? `<i class="fo-tag">${t('forum.pinned')}</i>` : ''}${x.closed ? `<i class="fo-tag">${t('forum.closed')}</i>` : ''}</p>` : ''}${mod}
+    ${x.pinned || x.closed ? `<p class="fo-center">${x.pinned ? `<i class="fo-tag">${t('forum.pinned')}</i>` : ''}${x.closed ? `<i class="fo-tag">${t(x.closed_by === 'author' ? 'forum.closed.author' : 'forum.closed')}</i>` : ''}</p>` : ''}${mod}
     <div class="fo-posts" lang="${x.lang}">${v.posts.map((p) => postHtml(p, x)).join('')}</div>${pager(topicPath(x.id), v.page, pages)}${reply}`;
 }
 
@@ -277,6 +282,7 @@ function act(btn) {
   const name = btn.dataset.act, tools = btn.closest('.fo-tools'), v = view, f = account.forum;
   if (btn.closest('[data-mod]')) {
     if (name === 'hide') askRemove(tools, async () => { await f.moderate(v.id, 'hide'); await go(`/forum/${v.topic.section}`); });
+    else if (name === 'shut' || name === 'reopen') run(tools, async () => { await f.close(v.id, name === 'shut'); await load({ quiet: true }); });
     else run(tools, async () => { await f.moderate(v.id, name); await load({ quiet: true }); });
     return;
   }
@@ -339,8 +345,29 @@ function quote(id) {
   form.scrollIntoView({ block: 'center' });
 }
 
+/** Кнопка панели над полем текста. Предпросмотр показывает запись так, как её увидят все. */
+function format(btn) {
+  const ed = btn.closest('.fo-editor'), box = ed.querySelector('textarea'), pv = ed.querySelector('.fo-preview'), kind = btn.dataset.fmt;
+  if (kind === 'preview') {
+    const show = pv.hidden;
+    pv.innerHTML = show ? textHtml(box.value) || `<span class="fo-when">${esc(t('forum.fmt.empty'))}</span>` : '';
+    pv.hidden = !show; box.hidden = show;
+    btn.textContent = t(show ? 'forum.fmt.write' : 'forum.fmt.preview');
+    for (const b of ed.querySelectorAll('[data-fmt]:not([data-fmt="preview"])')) b.disabled = show;
+    if (show) encTitles(); else box.focus();
+    return;
+  }
+  const r = applyFormat(kind, box.value, box.selectionStart, box.selectionEnd);
+  box.value = r.value.slice(0, BODY_MAX);
+  box.focus();
+  box.setSelectionRange(r.start, r.end);
+  box.dispatchEvent(new Event('input', { bubbles: true })); // черновик
+}
+
 root.addEventListener('click', (e) => {
   if (e.target.id === 'fo-retry') { load(); return; }
+  const fmt = e.target.closest('button[data-fmt]');
+  if (fmt) { format(fmt); return; }
   const btn = e.target.closest('button[data-act]');
   if (btn) { act(btn); return; }
   const a = e.target.closest('a[data-nav]');
