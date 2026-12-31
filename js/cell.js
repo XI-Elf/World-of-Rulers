@@ -21,7 +21,6 @@ import { forecast, FORECAST_KINDS } from './forecast.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
 import { navigate } from './router.js';
-import { mountEncPopup } from './encpopup.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, stageLabel, tr as trl, groupUrl, GROUP_ASPECT, ATLAS_ROWS, fieldTreeUrl } from './trees.js';
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
@@ -42,7 +41,7 @@ import { inParts } from './breath.js';
 export default async function mount({ signal } = {}) {
 
 initPage(); // язык: статичные строки и переключатель на слове «World»
-mountEncPopup($('info')); mountEncPopup($('cell-log')); // «[…]» у описаний — окно со статьёй энциклопедии, а не переход
+// «[…]» у описаний ведёт прямо в статью энциклопедии (автор, 24.12.2026)
 
 const open = (path) => navigate(path); // другая клетка: без перезагрузки (js/router.js)
 const MINI_COLOR = { coast: '#d8c690', bank: '#a3ad78', drybed: '#b99a6a', plain: '#9aa25a', meadow: '#7f9a4c', steppe: '#c2ae68', marsh: '#5e6d4b', sand: '#dcc68f', rock: '#8c877e', granite: '#977f76', basalt: '#3d3c3d', limestone: '#dbc2a2', sandstone: '#c27647', marble: '#e7e7ea', clay: '#b6552f', river: '#4f8fb0', lake: '#4a87a6', sea: '#2f6585', outside: '#1d3546' };
@@ -171,7 +170,7 @@ const builtTitle = (b, code = '') => `${code ? `${code} · ` : ''}${t(`eco.b.${b
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
-function drawField(terrain, x, y, bank, photo = null, area = null) {
+function drawField(terrain, x, y, bank, photo = null, area = null, ore = null) {
   // поле — 19 одинаковых гексов: внутренний гекс из 7 (центр и кольцо) и внешнее кольцо из 12.
   // Поверхность одна картинкой на всё поле, внешнее кольцо чуть темнее. Видны только два
   // контура — внутреннего гекса и всего поля; границ между отдельными гексами нет.
@@ -189,6 +188,7 @@ function drawField(terrain, x, y, bank, photo = null, area = null) {
     <defs><filter id="tree-blur"><feGaussianBlur stdDeviation="0.06"/></filter><clipPath id="field-clip">${slots.map((sl) => `<polygon points="${pts(sl)}"/>`).join('')}</clipPath></defs>
     <g clip-path="url(#field-clip)">
       <image href="${art}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice"/>
+      ${ore ? `<image class="field-ore" href="${miniTextureUrl(`ore_${ore}`)}" x="${-W2}" y="${-H2}" width="${FIELD_W}" height="${FIELD_H}" preserveAspectRatio="xMidYMid slice" opacity="${ORE_ALPHA}"/>` : ''}
       ${area ? fieldBuilt(area, FIELD_W, FIELD_H, esc(area.type === 'market' && !area.site ? t('bld.square') : builtTitle(area))) : ''}${area ? buildingArt(area.type, { building: area.site, title: esc(t(`eco.b.${area.type}`)), yard: false }) : ''}
       <path class="outer-ring" d="${slots.filter((sl) => sl.ring === 2).map(ring).join('')}"/>
       ${cells}
@@ -334,7 +334,8 @@ if (cell) {
   $('tb-back').href = `/map?at=${code}`;
   // поселения и то, что может лорд игрока, — с сервера; страница показывается, не дожидаясь их
   const people = Promise.all([account.settlements.map({ x, y, r: 100 }), account.settlements.me()]);
-  people.catch(() => { /* разбирается ниже */ });
+  let firstHex = account.economy.hex(x, y); // постройки спрашиваются сразу: чей гекс, сервер знает и сам (ничей — пустой ответ)
+  for (const p of [people, firstHex, account.economy.catalog()]) p.catch(() => { /* разбирается ниже */ });
   const [world] = await Promise.all([
     loadWorld(),
     loadTrees(), // слой лесов (js/trees.js); без него клетка показывается без деревьев
@@ -488,11 +489,12 @@ if (cell) {
     if (standsHere) html = `${t('pawn.act.here', { name })} ${t('pawn.act.drag')}`;
     else if (at?.walking) html = t('pawn.act.walks', { name, code: link(p) });
     else if (isWater()) html = `${at ? t('pawn.act.away', { name, code: link(p) }) : ''}<br><span class="dim">${t('pawn.water')}</span>`;
-    else if (!at) html = `${t('pawn.act.off', { name })}<br><button type="button" class="btn pawn-go" id="pawn-here"${busy ? ' disabled' : ''}>${t(busy ? 'pawn.busy' : 'pawn.act.appear')}</button>`;
+    else if (!at) { account.pawns.warm(); html = `${t('pawn.act.off', { name })}<br><button type="button" class="btn pawn-go" id="pawn-here"${busy ? ' disabled' : ''}>${t(busy ? 'pawn.busy' : 'pawn.act.appear')}</button>`; }
     else if (!road) html = t('pawn.move.search');
     else if (road.code) html = `${t('pawn.act.away', { name, code: link(p) })}<p class="neg">${esc(pawnError(road.code))}</p>`;
     else {
       panel.classList.add('has-move');
+      account.pawns.warm(); // пока игрок смотрит на время в пути, серверная функция просыпается
       html = moveCard(p, road.sec, `<button type="button" class="move-go" id="move-go" title="${t('pawn.move.go')}" aria-label="${t('pawn.move.go')}"${busy ? ' disabled' : ''}>▶</button><kbd aria-hidden="true">G</kbd>`);
     }
     panel.innerHTML = html + err;
@@ -534,13 +536,18 @@ if (cell) {
     return ok;
   };
   // ---------- постройки на гексе (js/cellbuild.js) ----------
+  let hexAsk = 0; // ответ, который старше последнего действия, не показывается
   async function readHex() {
     if (!ownerOf(world.settlements, x, y)) return;
+    const mine = ++hexAsk, asked = firstHex ?? undefined;
+    firstHex = null;
+    let hex;
     try {
-      const [cat, eco] = await Promise.all([world.hex.cat ?? account.economy.catalog(), loadHex(account.economy, x, y)]);
-      world.hex = { state: 'ready', cat, eco };
-    } catch { world.hex = { ...world.hex, state: 'offline' }; }
-    if (signal?.aborted) return;
+      const [cat, eco] = await Promise.all([world.hex.cat ?? account.economy.catalog(), loadHex(account.economy, x, y, asked)]);
+      hex = { state: 'ready', cat, eco };
+    } catch { hex = { ...world.hex, state: 'offline' }; }
+    if (signal?.aborted || mine !== hexAsk) return;
+    world.hex = hex;
     world.redraw(); field();
   }
   async function construct(kind, { type, n }) {
@@ -548,10 +555,15 @@ if (cell) {
     if (kind === 'retry') { world.hex = { ...world.hex, state: 'load' }; renderActs(); readHex(); return; }
     if (kind === 'raze' && !razeAsk) { razeAsk = true; renderActs(); document.querySelector('[data-bld="raze"]')?.focus(); return; }
     busy = true; actMsg = ''; razeAsk = false; renderActs();
-    try { await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
+    let now = null; // хозяйство после действия — ответ сервера
+    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
-    await readHex(); // и после отказа: показать, как на самом деле
-    await readBuilt(); // построенное или снесённое — сразу на поле и мини-карте
+    if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
+      hexAsk++;
+      world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [] } : {}) } }; // на занятом гексе больше ничего не начать
+      if (kind === 'build') readBuilt();
+      busy = false; world.redraw(); field();
+    } else await Promise.all([readHex(), readBuilt()]); // снос, отмена, отказ: показать, как на самом деле
     busy = false;
     if (signal?.aborted) return;
     logKey = null; readLog(); renderActs();
@@ -600,6 +612,7 @@ if (cell) {
       e.preventDefault();
       try { $('field').setPointerCapture(e.pointerId); } catch { /* указатель уже ушёл */ }
       const id = Number(g.dataset.pawn), tr = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform'));
+      account.pawns.warm(); // за грань — это уже переход
       drag = { id, g, pointer: e.pointerId, start: pt, from: { x: +tr[1], y: +tr[2] }, moved: false };
     });
     // Подсказка у грани: стрелка и адрес соседнего гекса, куда уйдёт пешка; красная — туда не встать (вода).
@@ -681,16 +694,18 @@ if (cell) {
   }
   onSelect(() => { drawPawns(); renderUnits(); drawPawnDots(world, x, y); renderActs(); }, signal);
   watchPawns(refreshPawns, signal);
-  // клетка в домене с рудой — фото руды вместо поверхности (без домена фото выдало бы руду)
-  // клетка с деревьями — фото её породы и возраста (автор, 23.12.2026); руда в домене важнее,
+  // руда — прозрачным рисунком поверх фото поверхности, как на картах; название скрыто до домена (автор, 22.12.2026).
+  // Кроме железа: в домене у него фото руды вместо поверхности, вне домена его не видно
+  // клетка с деревьями — фото её породы и возраста (автор, 23.12.2026); руда важнее,
   // а в центре поселения стоит площадь, под ней остаётся фото почвы
   // застроенная клетка — площадь шестиугольником во всё поле (автор, 30.12.2026; js/builtarea.js): под ней фото почвы,
   // без деревьев. Площадь в центре поселения стоит всегда, даже пока список построек не пришёл.
   const field = () => {
     const square = world.settlements.some((s) => s.x === x && s.y === y), place = placeAt(world.hex.cat, world.hex.eco, x, y);
     const area = builtAt(x, y) ?? (place ? { type: place.type, site: place.site != null } : square ? { type: 'market', site: false } : null);
-    const photo = a?.revealed && a.ore ? orePhotoUrl(a.ore) : a?.tree && !area ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
-    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, area);
+    const iron = a?.revealed && a.ore === 'iron', ore = a?.ore && a.ore !== 'iron' && !area ? a.ore : null;
+    const photo = iron ? orePhotoUrl(a.ore) : a?.tree && !area && !ore ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
+    drawField(looksAs(terrain, a), x, y, a && a.surface, photo, area, ore);
     drawPawns();
   };
   // постройки вокруг клетки (её и двух колец мини-карты): после стройки и сноса — заново
@@ -704,6 +719,7 @@ if (cell) {
     ({ terrain, a } = terrainAt(world, x, y));
     render(); renderActs();
     if (a?.revealed) field(); // в домене руда открыта, в центре — площадь
+    if ($('found')) account.settlements.warm();
     readHex();
   }).catch(() => { world.offline = true; render(); });
   // основание поселения: сервер бросает форму домена, после успеха страница открывается заново

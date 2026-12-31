@@ -53,6 +53,9 @@ test('гексы ещё не посчитаны — просим посчита�
   assert.equal(await loadHex(api, 0, 1), null);
   await loadEconomy(api, 9);
   assert.deepEqual(opened, [9]);
+  const sent = { hex: () => assert.fail('второй запрос'), get: () => assert.fail('второй запрос') };
+  assert.equal((await loadHex(sent, 1, 1, Promise.resolve({ open: true, ground: true, id: 9 }))).id, 9, 'посланный заранее запрос не повторяется');
+  assert.equal((await loadEconomy(sent, 9, Promise.resolve({ open: true, ground: true }))).open, true);
 });
 
 test('угодья по гексам сходятся со счётом домена', () => {

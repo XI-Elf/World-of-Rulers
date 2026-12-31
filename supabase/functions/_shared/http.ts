@@ -10,6 +10,7 @@ export function cors(req: Request) {
     "Access-Control-Allow-Origin": originAllowed(origin) ? origin : "https://world-of-rulers.vercel.app",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Max-Age": "7200", // the browser asks once in two hours, not before every order
     Vary: "Origin",
   };
 }

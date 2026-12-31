@@ -86,9 +86,9 @@ export function stamp(eco, now = Date.now()) {
 /** Доля готового у стройки, 0–1. */
 export const siteDone = (s, now = Date.now()) => (s?.ends ? Math.min(1, Math.max(0, 1 - (s.ends - now) / (new Date(s.ends_at) - new Date(s.starts_at)))) : null);
 
-/** То же для гекса, ответ economy_hex: null — гекс ничей. */
-export async function loadHex(api, x, y) {
-  const eco = stamp(await api.hex(x, y));
+/** То же для гекса, ответ economy_hex: null — гекс ничей. first — этот запрос, если он уже послан. */
+export async function loadHex(api, x, y, first = api.hex(x, y)) {
+  const eco = stamp(await first);
   if (!eco || (eco.open && eco.ground !== false)) return eco;
   await api.open(eco.id);
   return stamp(await api.hex(x, y));
@@ -137,8 +137,8 @@ export async function command(api, id, action, args = {}, key = crypto.randomUUI
 }
 
 /** Хозяйство поселения; ещё не открытое или без гексов — открывает (земля домена считается на сервере один раз). */
-export async function loadEconomy(api, id) {
-  const eco = stamp(await api.get(id));
+export async function loadEconomy(api, id, first = api.get(id)) { // first — первый запрос, если он уже послан
+  const eco = stamp(await first);
   if (eco.open && eco.ground !== false) return eco;
   await api.open(id);
   return stamp(await api.get(id));

@@ -33,7 +33,7 @@ begin
 end $$;
 
 do $$
-declare j jsonb; v_land jsonb := '{"arable":900,"forest":80,"rough":80,"water":40,"stone":33,"iron":33}'; v_home bigint := pg_temp.id('Home'); a numeric[]; m numeric; s text;
+declare v_spots_of bigint; j jsonb; v_land jsonb := '{"arable":900,"forest":80,"rough":80,"water":40,"stone":33,"iron":33}'; v_home bigint := pg_temp.id('Home'); a numeric[]; m numeric; s text;
 begin
   perform pg_temp.login(1);
   insert into public.domain_cells(x, y, settlement_id) select gx, gy, v_home from generate_series(84, 116) gx, generate_series(84, 116) gy;
@@ -101,6 +101,11 @@ begin
   assert not has_function_privilege('authenticated', 'private.pawn_works(bigint)', 'execute') and not has_table_privilege('authenticated', 'economy.sites', 'select') and has_function_privilege('authenticated', 'public.economy_do(bigint,text,jsonb,uuid)', 'execute');
   insert into economy.works(settlement_id, type, count) values (pg_temp.id('Away'), 'hut6', 5); perform pg_temp.hours(24); perform public.economy_settlement(pg_temp.id('Away'));
   assert (select level from public.settlements where name = 'Away') = 2, 'a village';
+  -- the quick `spots` of the page are those of economy.spot
+  for v_spots_of in select t.settlement_id from economy.towns t loop
+    assert economy.spots(v_spots_of) = (select coalesce(jsonb_object_agg(b.code, jsonb_build_array((v.g).x, (v.g).y)), '{}') from economy.building_types b
+      cross join lateral (select economy.spot(v_spots_of, b) g offset 0) v where (v.g).x is not null), 'spots';
+  end loop;
   delete from public.settlements where id = v_home;
 end $$;
 rollback;

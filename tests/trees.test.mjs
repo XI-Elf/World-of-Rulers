@@ -11,12 +11,12 @@ setTreeLayer(layer);
 const fc = JSON.parse(fs.readFileSync('data/surface.geojson'));
 const cells = rasterizeCells(fc, meta.w, meta.h);
 
-test('лес — около 35 % суши, как в Европе', () => {
-  assert.ok(meta.forest_share >= 33 && meta.forest_share <= 37, `${meta.forest_share} %`);
+test('лес — около 27 % суши (автор, 24.12.2026: ещё минус 20 % леса с равнин)', () => {
+  assert.ok(meta.forest_share >= 25 && meta.forest_share <= 30, `${meta.forest_share} %`);
 });
 
-test('нет деревьев на воде, лугу, мраморе и сухом русле; породы — только известные игре', () => {
-  const bad = new Set(['meadow', 'marble', 'drybed']);
+test('нет деревьев на воде, болоте, мраморе и сухом русле; породы — только известные игре', () => {
+  const bad = new Set(['marsh', 'marble', 'drybed']);
   let n = 0, land = 0;
   for (let i = 0; i < cells.length; i++) {
     const s = SURFACES[cellSurf(cells[i])], water = cellWater(cells[i]);
@@ -30,7 +30,7 @@ test('нет деревьев на воде, лугу, мраморе и сух�
     const c = layer.sc[i];
     assert.ok(((c >> 2) & 15) <= 11 && !(c & 128), 'строка атласа 1–12, старший бит пуст (64 — отметка TIGHT)');
   }
-  assert.ok(n / land > 0.3);
+  assert.ok(n / land > 0.25);
 });
 
 test('на песке (бор) нет дуба; стадии и густота разные', () => {
@@ -114,4 +114,8 @@ test('качество дерева 0–100: у каждого дерева св
   }
   assert.ok(seen.size > 90, 'качество разное');
   assert.equal(treeQuality(10, 20, 1), treeQuality(10, 20, 1));
+});
+
+test('12 % леса — на лугах (автор, 24.12.2026)', () => {
+  assert.ok(meta.meadow_share_of_forest >= 10 && meta.meadow_share_of_forest <= 18, `${meta.meadow_share_of_forest} %`);
 });
