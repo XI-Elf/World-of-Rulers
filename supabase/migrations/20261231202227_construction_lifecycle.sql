@@ -1,0 +1,392 @@
+-- Construction lifecycle v2. Additive migration; existing places, stocks and in-flight jobs are preserved.
+-- See docs/construction-algorithm.md for deterministic rules and scope.
+alter table economy.places
+  add column quality_bp int not null default 5000 check (quality_bp between 0 and 10000),
+  add column condition_bp int not null default 10000 check (condition_bp between 1 and 10000),
+  add column condition_day bigint;
+update economy.places set condition_day = economy.day_at(now());
+alter table economy.places alter column condition_day set default economy.day_at(now());
+alter table economy.places alter column condition_day set not null;
+
+alter table economy.sites
+  add column operation text not null default 'build' check (operation in ('build','upgrade','repair')),
+  add column reserved jsonb not null default '{}' check (jsonb_typeof(reserved) = 'object'),
+  add column work_minutes bigint check (work_minutes > 0);
+
+-- Freeze the existing catalogue recipe for pending projects. Market projects from the predecessor had no material cost.
+create function economy.materials(p_jobs jsonb) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_object_agg(r.code, n.qty), '{}') from economy.needs(p_jobs) n join economy.resources r on r.id=n.resource;
+$$;
+update economy.sites s set operation = case when s.was is null then 'build' else 'upgrade' end,
+  reserved = economy.materials(b.jobs), work_minutes = greatest(1, b.labour)
+  from economy.building_types b where b.code=s.type;
+alter table economy.sites alter column work_minutes set not null;
+
+-- The catalogue is a DAG of stages. Use the accumulated recipe to price a repair; repair 20% of a two-hut complex costs 20%
+-- of two stages, not 20% of one. Integer thousandths, rounded up once per resource.
+create function economy.repair_recipe(p_type text, p_condition int) returns jsonb language sql stable set search_path = '' as $$
+  with recursive stages as (
+    select b.code, b.base, b.labour, b.jobs, array[b.code] path from economy.building_types b where b.code=p_type
+    union all select b.code,b.base,b.labour,b.jobs,s.path||b.code from stages s join economy.building_types b on b.code=s.base where not b.code=any(s.path)
+  ), materials as (
+    select n.resource, ceil(sum(n.qty)::numeric * (10000-p_condition)/10000)::bigint qty
+      from stages s cross join lateral economy.needs(s.jobs) n group by n.resource
+  )
+  select jsonb_build_object('minutes', greatest(1,ceil(coalesce((select sum(labour) from stages),0)::numeric*(10000-p_condition)/10000)),
+    'reserved', (select coalesce(jsonb_object_agg(r.code,m.qty),'{}') from materials m join economy.resources r on r.id=m.resource where m.qty>0));
+$$;
+
+-- Finalized and still-serving buildings only. Stock remains the common settlement inventory; this is its built capacity.
+create function economy.storage_capacity(p_id bigint) returns bigint language sql stable set search_path = '' as $$
+  select coalesce(sum(w.count::bigint*b.store),0) from economy.works w join economy.building_types b on b.code=w.type where w.settlement_id=p_id;
+$$;
+
+-- A stage already serving is counted only once; a repair reserves no additional land.
+create function economy.land_used(p_id bigint, p_land text) returns bigint language sql stable set search_path = '' as $$
+  select coalesce((select sum(w.count::bigint*b.cells) from economy.works w join economy.building_types b on b.code=w.type
+    where w.settlement_id=p_id and b.land=p_land),0) + coalesce((select sum(greatest(0,b.cells-case when old.land=p_land then old.cells else 0 end))
+    from economy.sites s join economy.building_types b on b.code=s.type left join economy.building_types old on old.code=s.was
+    where s.settlement_id=p_id and b.land=p_land),0);
+$$;
+
+create or replace function economy.sync(p_id bigint) returns boolean language plpgsql set search_path = '' as $$
+declare
+  t economy.towns; e economy.events; o economy.orders; b economy.building_types; v_types economy.building_types[]; v_goal bigint := economy.day_at(now());
+  q bigint[]; v_spoil int[]; v_count int[]; v_crew int[]; v_made bigint[]; v_used bigint[]; n int; i int;
+  v_site economy.sites; -- a construction that is over
+  v_wages bigint := 0; v_tax bigint := 0; v_food bigint := 0; v_upkeep bigint := 0; -- of the current month
+  v_left bigint; v_labour bigint; v_wu bigint; v_total bigint; v_out bigint; v_bonus bigint; v_house bigint; v_keep bigint;
+  v_paid bigint; v_levy bigint; v_need bigint; v_eaten bigint; v_bite bigint; v_pay bigint; v_mood bigint; v_ratio bigint; v_grow bigint; v_new bigint;
+  v_eday bigint; v_flow record;
+begin
+  select * into t from economy.towns where settlement_id = p_id for update;
+  if not found then return false; end if;
+  if t.day >= v_goal and not exists (select 1 from economy.events v where v.settlement_id = p_id and v.due_at <= now()) then return true; end if;
+
+  select array_agg(bt order by bt.sort) into v_types from economy.building_types bt;
+  n := array_length(v_types, 1);
+  select array_agg(coalesce(k.qty, 0) order by r.id), array_agg(r.spoil order by r.id) into q, v_spoil
+    from economy.resources r left join economy.stocks k on k.resource = r.id and k.settlement_id = p_id;
+  select array_agg(coalesce(w.count, 0) order by bt.sort), array_agg(coalesce(w.crew, 0) order by bt.sort) into v_count, v_crew
+    from economy.building_types bt left join economy.works w on w.type = bt.code and w.settlement_id = p_id;
+
+  loop
+    select * into e from economy.events v where v.settlement_id = p_id and v.due_at <= now() order by v.due_at, v.id limit 1;
+    v_eday := case when e.id is null then v_goal else least(economy.day_at(e.due_at), v_goal) end;
+
+    while t.day < v_eday loop -- one game day
+      v_labour := t.persons * 45 / 100; v_left := v_labour; v_total := 0; v_keep := 0;
+      v_made := array_fill(0::bigint, array[n]); v_used := v_made;
+      for i in 1..n loop
+        b := v_types[i];
+        v_keep := v_keep + v_count[i] * b.upkeep;
+        if b.workers = 0 or v_count[i] = 0 then continue; end if;
+        v_wu := least(v_crew[i], v_count[i] * b.workers) * 1000::bigint;
+        v_wu := least(v_wu, v_left);
+        if b.in1 is not null then v_wu := least(v_wu, q[b.in1] * b.workers * 1000 / b.in1_qty); end if;
+        if b.in2 is not null then v_wu := least(v_wu, q[b.in2] * b.workers * 1000 / b.in2_qty); end if;
+        if v_wu <= 0 then continue; end if;
+        if b.in1 is not null then q[b.in1] := q[b.in1] - ceil(v_wu::numeric * b.in1_qty / (b.workers * 1000))::bigint; end if;
+        if b.in2 is not null then q[b.in2] := q[b.in2] - ceil(v_wu::numeric * b.in2_qty / (b.workers * 1000))::bigint; end if;
+        v_out := v_wu * b.out_qty / (b.workers * 1000);
+        if b.land is not null then -- work on the land with tools gives a fifth more; 100 worker-days wear out one
+          v_bonus := least(v_wu, q[9] * 100);
+          v_out := v_out + v_bonus * b.out_qty / (b.workers * 5000);
+          q[9] := q[9] - v_bonus / 100;
+        end if;
+        q[b.out] := q[b.out] + v_out;
+        v_made[i] := v_out; v_used[i] := v_wu;
+        v_left := v_left - v_wu; v_total := v_total + v_wu;
+      end loop;
+      -- wages, one coin for a worker-day; an empty treasury pays what it has
+      v_paid := least(t.cash, v_total * 1000); v_levy := v_paid * t.tax_bp / 10000;
+      t.cash := t.cash - v_paid + v_levy; t.wealth := t.wealth + v_paid - v_levy;
+      v_wages := v_wages - v_paid; v_tax := v_tax + v_levy;
+      -- food: what spoils first is eaten first; paid at 0.4 of a coin while the households have money
+      v_need := t.persons * t.ration_bp / 10000; v_eaten := 0;
+      foreach i in array array[5, 4, 3] loop
+        v_bite := least(q[i], v_need - v_eaten); q[i] := q[i] - v_bite; v_eaten := v_eaten + v_bite;
+      end loop;
+      v_pay := least(t.wealth, v_eaten * 400);
+      t.wealth := t.wealth - v_pay; t.cash := t.cash + v_pay; v_food := v_food + v_pay;
+      -- upkeep disappears from the game
+      v_keep := least(t.cash, v_keep); t.cash := t.cash - v_keep; v_upkeep := v_upkeep - v_keep;
+      -- well-being: food, housing, wages against the price of food, order (always full for now)
+      v_house := 0;
+      for i in 1..n loop v_house := v_house + v_count[i] * v_types[i].housing * 1000::bigint; end loop;
+      if t.persons > 0 then
+        v_ratio := least(1250000, v_eaten * 1000000 / t.persons);
+        v_mood := v_ratio * 50 / 100 + least(1000000, v_house * 1000000 / t.persons) * 20 / 100
+          + least(1000000, (v_paid - v_levy) * 1000000 / (t.persons * 400)) * 15 / 100 + 150000;
+        t.mood := t.mood + round((v_mood - t.mood) / 30.0)::int;
+        t.fed := t.fed + round((v_ratio - t.fed) / 30.0)::int;
+        -- births and deaths, ppm a year; hunger below 0.7 of a ration kills
+        v_grow := case when t.mood < 650000 then -(650000 - t.mood) * 12 / 100 when t.mood <= 1000000 then (t.mood - 650000) * 12 / 350
+          else 12000 + (t.mood - 1000000) * 8 / 1000 end - greatest(0, 700000 - t.fed) * 2;
+        v_new := round(t.persons::numeric * v_grow / 365000000)::bigint;
+        -- newcomers: a good life, free housing and food for ten days bring up to 1 % a day
+        if t.mood > 800000 and v_house > t.persons and q[3] + q[4] + q[5] >= 10 * v_need then
+          v_new := v_new + least(v_house - t.persons, round(t.persons::numeric * least(t.mood - 800000, 200000) / 20000000)::bigint);
+        end if;
+        t.persons := greatest(least(t.persons, 10000), t.persons + v_new); -- the last ten stay
+      end if;
+      for i in 1..array_length(q, 1) loop q[i] := q[i] - ceil(q[i]::numeric * v_spoil[i] / 1000000)::bigint; end loop;
+      t.purse := least(60000000, t.purse + 1000000);
+      t.last := null;
+      t.day := t.day + 1;
+      update economy.places p set condition_bp = greatest(1, p.condition_bp - (least(1000, t.day-p.condition_day)*10)::int), condition_day = t.day
+        where p.settlement_id=p_id and p.site_id is null and p.type <> 'market' and p.condition_day < t.day;
+      if t.day % 30 = 0 or t.day = v_eday then
+        for v_flow in select * from (values ('wages', v_wages), ('tax', v_tax), ('food', v_food), ('upkeep', v_upkeep)) f(reason, delta) where delta <> 0 loop
+          insert into economy.books as k(settlement_id, month, reason, delta) values (p_id, (t.day - 1) / 30, v_flow.reason, v_flow.delta)
+            on conflict (settlement_id, month, reason) do update set delta = k.delta + excluded.delta;
+        end loop;
+        v_wages := 0; v_tax := 0; v_food := 0; v_upkeep := 0;
+      end if;
+      if t.day = v_eday then
+        t.last := jsonb_build_object('labour', v_labour, 'busy', v_total, 'need', v_need, 'eaten', v_eaten, 'wages', v_paid, 'due', v_total * 1000, 'tax', v_levy,
+          'food', v_pay, 'upkeep', v_keep, 'people', v_new,
+          'made', (select jsonb_object_agg(v_types[g].code, jsonb_build_array(v_used[g], v_made[g])) from generate_series(1, n) g where v_count[g] > 0));
+      end if;
+    end loop;
+
+    exit when e.id is null;
+    if e.kind = 'goods' then q[e.resource] := q[e.resource] + e.qty;
+    elsif e.kind = 'money' then
+      t.cash := t.cash + e.money;
+      insert into economy.ledger(settlement_id, at, reason, delta, resource, qty) values (p_id, e.due_at, e.reason, e.money, e.resource, nullif(e.qty, 0));
+    elsif e.kind = 'built' then -- the work is over: a new building, or the next stage instead of the one before it
+      select * into v_site from economy.sites x where x.id = e.ref;
+      if found then
+        if v_site.operation <> 'repair' then
+          select bt.sort into i from economy.building_types bt where bt.code = v_site.type;
+          v_count[i] := v_count[i] + 1; v_crew[i] := v_crew[i] + v_types[i].workers;
+          if v_site.was is not null then
+            select bt.sort into i from economy.building_types bt where bt.code = v_site.was;
+            v_count[i] := greatest(0, v_count[i] - 1); v_crew[i] := least(v_crew[i], v_count[i] * v_types[i].workers);
+          end if;
+        end if;
+        update economy.places q set type = v_site.type, site_id = null,
+          condition_bp = 10000, condition_day = greatest(q.condition_day,v_eday),
+          quality_bp = case when v_site.operation='repair' then q.quality_bp when v_site.operation='upgrade' then (q.quality_bp+5000)/2 else 5000 end
+          where q.site_id = v_site.id;
+        delete from economy.sites x where x.id = v_site.id;
+      end if;
+    else -- an order ran out: what is left of it comes back
+      select * into o from economy.orders where id = e.ref and status = 'open' for update;
+      if found then
+        update economy.orders set status = 'expired', escrow = 0 where id = o.id;
+        if o.side = 'sell' then q[o.resource] := q[o.resource] + o.open_units * 1000; end if;
+        t.cash := t.cash + o.escrow;
+        if o.escrow > 0 then insert into economy.ledger(settlement_id, at, reason, delta, resource) values (p_id, e.due_at, 'refund', o.escrow, o.resource); end if;
+      end if;
+    end if;
+    delete from economy.events where id = e.id;
+  end loop;
+
+  update economy.towns set day = t.day, cash = t.cash, wealth = t.wealth, persons = t.persons, mood = t.mood, fed = t.fed, purse = t.purse,
+    last = coalesce(t.last, last) where settlement_id = p_id;
+  insert into economy.stocks(settlement_id, resource, qty) select p_id, g, q[g] from generate_series(1, array_length(q, 1)) g
+    on conflict (settlement_id, resource) do update set qty = excluded.qty;
+  insert into economy.works(settlement_id, type, count, crew) select p_id, v_types[g].code, v_count[g], v_crew[g] from generate_series(1, n) g
+    where v_count[g] > 0 or exists (select 1 from economy.works w where w.settlement_id = p_id and w.type = v_types[g].code)
+    on conflict (settlement_id, type) do update set count = excluded.count, crew = excluded.crew;
+  -- a village has housing for 250, a town for 1500 (numbers of the author, 23.12.2026); a settlement does not go down
+  select coalesce(sum(w.count * bt.housing), 0) into v_house from economy.works w join economy.building_types bt on bt.code = w.type where w.settlement_id = p_id;
+  update public.settlements x set level = case when v_house >= 1500 then 3 else 2 end
+    where x.id = p_id and v_house >= 250 and x.level < case when v_house >= 1500 then 3 else 2 end;
+  return true;
+end $$;
+
+create or replace function economy.page(p_id bigint, p_mine boolean) returns jsonb language sql stable set search_path = '' as $$
+  select economy.view(p_id, p_mine) || jsonb_build_object('ground', exists (select 1 from economy.plots g where g.settlement_id = p_id),
+      'storage_capacity', economy.storage_capacity(p_id),
+      'places', (select coalesce(jsonb_agg(jsonb_build_array(q.x, q.y, q.type, q.site_id) order by q.y, q.x), '[]') from economy.places q where q.settlement_id = p_id),
+      'staff', (select coalesce(jsonb_object_agg(w.type, w.crew), '{}') from economy.works w where w.settlement_id = p_id and w.crew > 0),
+      'selling', (select coalesce(jsonb_agg(distinct r.code), '[]') from economy.orders o join economy.resources r on r.id = o.resource
+                   where o.settlement_id = p_id and o.side = 'sell' and o.status = 'open' and o.open_units > 0 and o.expires_at > now()))
+    || case when p_mine then jsonb_build_object(
+      -- done: minutes of work, as `labour` of the type; lord: who works; was: the stage that is being replaced
+      'place_details', (select coalesce(jsonb_object_agg(p.x::text||','||p.y::text, jsonb_build_object('quality_bp',p.quality_bp,'condition_bp',p.condition_bp)), '{}')
+        from economy.places p where p.settlement_id=p_id),
+      'sites', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'type', x.type, 'was', x.was, 'lord', x.lord_id, 'starts_at', x.starts_at, 'ends_at', x.ends_at, 'left', greatest(0, extract(epoch from x.ends_at - now())),
+          'operation',x.operation,'done', round(x.work_minutes * least(1, extract(epoch from now() - x.starts_at) / extract(epoch from x.ends_at - x.starts_at)))) order by x.id), '[]')
+        from economy.sites x join economy.building_types b on b.code = x.type where x.settlement_id = p_id),
+      'spots', economy.spots(p_id)) else '{}' end;
+$$;
+
+create or replace function public.economy_hex(p_x int, p_y int) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_id bigint; j jsonb;
+begin
+  if auth.uid() is null then raise exception 'not signed in' using errcode = '42501'; end if;
+  select d.settlement_id into v_id from public.domain_cells d where d.x = p_x and d.y = p_y;
+  if v_id is null then return null; end if;
+  j := public.economy_settlement(v_id) || jsonb_build_object('id', v_id);
+  return j || case when (j->>'mine')::boolean then jsonb_build_object('repair', (select economy.repair_recipe(p.type,p.condition_bp)
+    from economy.places p where p.x=p_x and p.y=p_y and p.settlement_id=v_id and p.site_id is null and p.type <> 'market' and p.condition_bp<10000)) else '{}'::jsonb end
+    || jsonb_build_object('fits', (select coalesce(jsonb_agg(b.code order by b.sort), '[]') from economy.building_types b, economy.plots g
+    where g.x = p_x and g.y = p_y and economy.fits(g, b)));
+end $$;
+
+create or replace function public.economy_do(p_id bigint, p_action text, p_args jsonb, p_command uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_user uuid := auth.uid(); v_res jsonb; a jsonb := coalesce(p_args, '{}'); t economy.towns; b economy.building_types; r economy.resources; o economy.orders;
+  v_type text := a->>'type'; v_x int; v_y int; v_lord bigint; v_plot economy.plots; v_n bigint; v_site economy.sites; v_money bigint; v_left numeric; v_to bigint; v_road int; v_was text; v_need record; v_place economy.places; v_recipe jsonb; v_reserved jsonb; v_minutes bigint;
+begin
+  if v_user is null then raise exception 'not signed in' using errcode = '42501'; end if;
+  if p_command is null or jsonb_typeof(a) <> 'object' or pg_column_size(a) > 2000 then perform economy.fail('bad_request'); end if;
+  insert into economy.commands(user_id, id) values (v_user, p_command) on conflict do nothing; -- waits for the same command in another request
+  if not found then return (select c.result from economy.commands c where c.user_id = v_user and c.id = p_command); end if;
+  if not private.rate_hit('economy:' || v_user::text, 60, 120) then raise exception 'too many' using errcode = '54000'; end if;
+  if random() < 0.01 then delete from economy.commands where at < now() - interval '7 days'; end if;
+  if not economy.owned(p_id) then perform economy.fail('not_yours'); end if;
+  if not economy.sync(p_id) then perform economy.fail('closed'); end if;
+  select * into t from economy.towns where settlement_id = p_id;
+
+  if v_type is not null then
+    select * into b from economy.building_types where code = v_type;
+    if not found then perform economy.fail('bad_request'); end if;
+  end if;
+  if a ? 'resource' then
+    select * into r from economy.resources where code = a->>'resource';
+    if not found then perform economy.fail('bad_request'); end if;
+  end if;
+  begin
+    v_n := (a->>'n')::bigint; v_to := (a->>'to')::bigint; v_x := (a->>'x')::int; v_y := (a->>'y')::int;
+  exception when others then perform economy.fail('bad_request');
+  end;
+
+  if p_action in ('build', 'repair', 'raze', 'supply_repair') then -- in person: the lord of the settlement stands on the hex
+    if v_x is null or v_y is null or (p_action = 'build' and b.code is null) then perform economy.fail('bad_request'); end if;
+    select s.character_id into v_lord from public.settlements s where s.id = p_id;
+    perform 1 from public.pawns p where p.character_id = v_lord and p.x = v_x and p.y = v_y and not private.pawn_walks(p) for update; -- one work at a time
+    if not found then perform economy.fail('not_here'); end if;
+    select * into v_plot from economy.plots g where g.x = v_x and g.y = v_y and g.settlement_id = p_id;
+    if not found then perform economy.fail('not_domain'); end if;
+  end if;
+
+  case p_action
+  when 'build' then
+    if private.pawn_works(v_lord) then perform economy.fail('busy'); end if;
+    select q.type, q.site_id into v_was, v_n from economy.places q where q.x = v_x and q.y = v_y;
+    if v_n is not null or (v_was is not null and v_was is distinct from b.base) then perform economy.fail('taken'); end if;
+    if not economy.fits(v_plot, b) then perform economy.fail('bad_hex'); end if;
+    if b.land is not null and coalesce((t.land->>b.land)::bigint,0) < economy.land_used(p_id,b.land)
+      + greatest(0,b.cells-coalesce((select old.cells from economy.building_types old where old.code=v_was and old.land=b.land),0)) then
+      perform economy.fail('no_land');
+    end if;
+    if b.labour <= 0 or exists(select 1 from jsonb_array_elements(b.jobs) j cross join lateral jsonb_each_text(coalesce(j->'need','{}')) n
+      left join economy.resources rr on rr.code=n.key where rr.id is null or n.value::bigint<=0) then perform economy.fail('bad_request'); end if;
+    v_reserved := economy.materials(b.jobs);
+    for v_need in select rr.id as resource,n.value::bigint qty from jsonb_each_text(v_reserved) n join economy.resources rr on rr.code=n.key order by rr.id
+      loop perform economy.take(p_id, v_need.resource, v_need.qty); end loop;
+    insert into economy.sites(settlement_id, type, was, lord_id, ends_at, operation, reserved, work_minutes)
+      values (p_id, b.code, v_was, v_lord, now() + make_interval(secs => b.labour * 60.0), case when v_was is null then 'build' else 'upgrade' end, v_reserved, b.labour) returning * into v_site;
+    insert into economy.places(x, y, settlement_id, type, site_id) values (v_x, v_y, p_id, b.code, v_site.id)
+      on conflict (x, y) do update set site_id = excluded.site_id; -- an old stage stands and serves until the new one is ready
+    insert into economy.events(settlement_id, due_at, kind, reason, ref) values (p_id, v_site.ends_at, 'built', 'build', v_site.id);
+    insert into public.cell_events(x, y, kind, character_id, settlement_id, building) values (v_x, v_y, 'build', v_lord, p_id, b.code);
+  when 'repair' then
+    if private.pawn_works(v_lord) then perform economy.fail('busy'); end if;
+    select * into v_place from economy.places where x=v_x and y=v_y and settlement_id=p_id and site_id is null;
+    if not found or v_place.type='market' or v_place.condition_bp=10000 then perform economy.fail('no_repair'); end if;
+    v_recipe := economy.repair_recipe(v_place.type,v_place.condition_bp);
+    v_reserved := v_recipe->'reserved'; v_minutes := (v_recipe->>'minutes')::bigint;
+    for v_need in select rr.id as resource,n.value::bigint qty from jsonb_each_text(v_reserved) n join economy.resources rr on rr.code=n.key order by rr.id
+      loop perform economy.take(p_id,v_need.resource,v_need.qty); end loop;
+    insert into economy.sites(settlement_id,type,was,lord_id,ends_at,operation,reserved,work_minutes)
+      values (p_id,v_place.type,v_place.type,v_lord,now()+make_interval(secs=>v_minutes*60.0),'repair',v_reserved,v_minutes) returning * into v_site;
+    update economy.places set site_id=v_site.id where x=v_x and y=v_y;
+    insert into economy.events(settlement_id,due_at,kind,reason,ref) values (p_id,v_site.ends_at,'built','repair',v_site.id);
+  when 'cancel_build' then -- the materials not used yet come back; the stage that was being replaced stays
+    select * into v_site from economy.sites where id = v_n and settlement_id = p_id;
+    if not found then perform economy.fail('gone'); end if;
+    if v_site.was is null then delete from economy.places where site_id = v_n; end if; -- first: a place without a site is a finished building
+    update economy.places set condition_day=greatest(condition_day,economy.day_at(now())) where site_id=v_n;
+    delete from economy.sites where id = v_n;
+    delete from economy.events where settlement_id = p_id and kind = 'built' and ref = v_n;
+    update economy.stocks k set qty = k.qty + floor(n.value::numeric * greatest(0, least(1, extract(epoch from v_site.ends_at - now()) / extract(epoch from v_site.ends_at - v_site.starts_at))))::bigint
+      from jsonb_each_text(v_site.reserved) n join economy.resources rr on rr.code=n.key where k.settlement_id = p_id and k.resource = rr.id;
+  when 'supply_repair' then
+    select * into v_place from economy.places where x=v_x and y=v_y and settlement_id=p_id and site_id is null;
+    if not found or v_place.type='market' or v_place.condition_bp=10000 then perform economy.fail('no_repair'); end if;
+    if not economy.has_market(p_id) then perform economy.fail('no_market'); end if;
+    v_reserved := economy.repair_recipe(v_place.type,v_place.condition_bp)->'reserved';
+    for v_need in select rr.id resource,rr.price,ceil((n.value::numeric-coalesce(k.qty,0))/1000)::bigint units
+       from jsonb_each_text(v_reserved) n join economy.resources rr on rr.code=n.key
+       left join economy.stocks k on k.settlement_id=p_id and k.resource=rr.id where n.value::bigint>coalesce(k.qty,0) order by rr.id
+    loop
+      perform economy.spend(p_id,'merchant',v_need.units*v_need.price*5/4,v_need.resource,v_need.units*1000);
+      insert into economy.stocks(settlement_id,resource,qty) values(p_id,v_need.resource,v_need.units*1000)
+        on conflict(settlement_id,resource) do update set qty=economy.stocks.qty+excluded.qty;
+    end loop;
+  when 'supply' then -- the missing materials of a building, from the travelling merchant, in whole units
+    if b.code is null then perform economy.fail('bad_request'); end if;
+    if not economy.has_market(p_id) then perform economy.fail('no_market'); end if;
+    for v_need in select d.resource, x.price, ceil((d.qty - coalesce(k.qty, 0)) / 1000.0)::bigint as units
+      from economy.needs(b.jobs) d join economy.resources x on x.id = d.resource left join economy.stocks k on k.settlement_id = p_id and k.resource = d.resource
+     where d.qty > coalesce(k.qty, 0) order by d.resource
+    loop
+      perform economy.spend(p_id, 'merchant', v_need.units * v_need.price * 5 / 4, v_need.resource, v_need.units * 1000);
+      insert into economy.stocks(settlement_id, resource, qty) values (p_id, v_need.resource, v_need.units * 1000)
+        on conflict (settlement_id, resource) do update set qty = economy.stocks.qty + excluded.qty;
+    end loop;
+  when 'raze' then
+    if v_plot.centre then perform economy.fail('square'); end if;
+    if exists(select 1 from economy.places where x=v_x and y=v_y and settlement_id=p_id and site_id is null)
+      and private.pawn_works(v_lord) then perform economy.fail('busy'); end if;
+    delete from economy.places where x = v_x and y = v_y and settlement_id = p_id and site_id is null returning type into v_type;
+    if v_type is null or not found then perform economy.fail('gone'); end if;
+    select * into b from economy.building_types where code = v_type;
+    update economy.works set count = count - 1, crew = least(crew, (count - 1) * b.workers) where settlement_id = p_id and type = b.code and count > 0;
+    insert into public.cell_events(x, y, kind, character_id, settlement_id, building) values (v_x, v_y, 'raze', v_lord, p_id, b.code);
+  when 'crew' then
+    if v_n is null or v_n < 0 then perform economy.fail('bad_request'); end if;
+    update economy.works set crew = least(v_n, count * b.workers) where settlement_id = p_id and type = b.code;
+    if not found then perform economy.fail('gone'); end if;
+  when 'tax' then
+    if v_n is null or v_n not between 0 and 5000 then perform economy.fail('bad_request'); end if;
+    update economy.towns set tax_bp = v_n where settlement_id = p_id;
+  when 'ration' then
+    if v_n is null or v_n not between 5000 and 12500 then perform economy.fail('bad_request'); end if;
+    update economy.towns set ration_bp = v_n where settlement_id = p_id;
+  when 'merchant' then
+    -- The merchant pays 0.6 of the price and up to 0.4 more while the purse is full. The price falls as the purse empties,
+    -- unit by unit, so selling in parts gives the same: purse(n) = (purse + 1.5 F) e^(−0.4 P n / F) − 1.5 F, F — a full purse.
+    if r.id is null or v_n is null or v_n not between 1 and 1000000 then perform economy.fail('bad_request'); end if;
+    v_left := (t.purse + 90000000) * exp(-0.4 * r.price * v_n / 60000000) - 90000000;
+    if v_left < 0 then perform economy.fail('purse'); end if;
+    v_money := floor(t.purse - v_left);
+    perform economy.take(p_id, r.id, v_n * 1000);
+    update economy.towns set cash = cash + v_money, purse = purse - v_money where settlement_id = p_id;
+    insert into economy.ledger(settlement_id, reason, delta, resource, qty) values (p_id, 'merchant', v_money, r.id, v_n * 1000);
+  when 'order' then
+    if r.id is null or v_to is null then perform economy.fail('bad_order'); end if;
+    if exists (select 1 from economy.towns where settlement_id = v_to) and not economy.has_market(v_to) then perform economy.fail('no_market'); end if;
+    begin perform (a->>'price')::bigint, (a->>'days')::int; exception when others then perform economy.fail('bad_order'); end;
+    perform economy.place(p_id, v_to, r.id, a->>'side', (a->>'price')::bigint, v_n, coalesce((a->>'days')::int, 7));
+    perform economy.sync(p_id);
+  when 'cancel_order' then
+    select * into o from economy.orders where id = v_n and settlement_id = p_id and status = 'open' for update;
+    if not found then perform economy.fail('gone'); end if;
+    update economy.orders set status = 'cancelled', escrow = 0 where id = o.id;
+    delete from economy.events where settlement_id = p_id and kind = 'expire' and ref = o.id;
+    if o.side = 'sell' then update economy.stocks set qty = qty + o.open_units * 1000 where settlement_id = p_id and resource = o.resource; end if;
+    perform economy.pay(p_id, 'refund', o.escrow, o.resource);
+    perform economy.sync(p_id);
+  when 'ship' then -- to another settlement, one's own or a stranger's
+    if r.id is null or v_n is null or v_n not between 1 and 1000000 or v_to is null or v_to = p_id then perform economy.fail('bad_request'); end if;
+    if not exists (select 1 from economy.towns where settlement_id = v_to) then perform economy.fail('closed'); end if;
+    v_road := economy.road(p_id, v_to);
+    v_money := v_n * v_road * 300 * r.bulk;
+    perform economy.take(p_id, r.id, v_n * 1000);
+    perform economy.spend(p_id, 'freight', v_money, r.id, v_n * 1000);
+    perform economy.send(p_id, v_to, r.id, v_n * 1000, v_money, v_road);
+  else perform economy.fail('bad_request');
+  end case;
+
+  v_res := economy.page(p_id, true);
+  update economy.commands set result = v_res where user_id = v_user and id = p_command;
+  return v_res;
+end $$;
+
+revoke all on function economy.materials(jsonb), economy.repair_recipe(text,int), economy.storage_capacity(bigint), economy.land_used(bigint,text) from public, anon, authenticated;

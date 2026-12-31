@@ -34,7 +34,11 @@ export function supplyRow(cat, eco, b, attrs, cls = 'btn pawn-go') {
 }
 
 const percent = (p) => t('eco.sites.done', { n: Math.floor(100 * p.done) });
-const progress = (p) => (p.site == null ? '' : p.done == null ? t('eco.hex.site') : `${t('eco.hex.site')}, ${percent(p)}`);
+const progress = (p) => (p.site == null ? '' : p.done == null ? t('eco.hex.site') : `${t(p.operation === 'repair' ? 'eco.repair.in_progress' : 'eco.hex.site')}, ${percent(p)}`);
+const buildingCondition = (eco, x, y) => {
+  const d = eco.place_details?.[`${x},${y}`];
+  return d ? `<p class="dim">${t('eco.condition', { n: fmt(d.condition_bp / 100) })} · ${t('eco.quality', { n: fmt(d.quality_bp / 100) })}</p>` : '';
+};
 /** Таймер стройки: страница раз в секунду меняет текст [data-ends] (tickSites). */
 export const siteClock = (ends) => `<p>${t('eco.left', { left: `<b data-ends="${Math.round(ends)}">${duration((ends - Date.now()) / 1000)}</b>`, at: arrival((ends - Date.now()) / 1000) })}</p>`;
 /** Обновить таймеры внутри root; true — какая-то стройка закончилась. */
@@ -52,7 +56,7 @@ export function tickSites(root, now = Date.now()) {
 export function placeSection(cat, eco, x, y) {
   const p = placeAt(cat, eco, x, y), b = p && typeOf(cat, p.type);
   if (!b) return '';
-  return `<section class="place"><h2>${bld(p.type)}${p.site == null ? '' : ` <small>(${progress(p)})</small>`}</h2><p class="desc">${buildingGives(b)}.</p>${p.was ? `<p class="desc">${t('eco.was', { name: bld(p.was) })}</p>` : ''}</section>`;
+  return `<section class="place"><h2>${bld(p.type)}${p.site == null ? '' : ` <small>(${progress(p)})</small>`}</h2><p class="desc">${buildingGives(b)}.</p>${p.was ? `<p class="desc">${t('eco.was', { name: bld(p.was) })}</p>` : ''}${p.site == null || p.was ? buildingCondition(eco, x, y) : ''}</section>`;
 }
 
 /**
@@ -74,8 +78,15 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false })
   if (p) {
     const button = (kind, text) => `<button type="button" class="btn pawn-go" data-bld="${kind}"${p.site == null ? '' : ` data-n="${p.site}"`}${off}>${t(text)}</button>`;
     const tools = p.site != null ? button('cancel_build', 'eco.sites.cancel') : p.type === 'market' ? '' : button('raze', raze ? 'eco.raze.sure' : 'eco.raze');
+    const repair = p.site == null && eco.repair && p.type !== 'market' ? (() => {
+      const b = { jobs: [{ job: 'repair', n: 1, need: eco.repair.reserved }], labour: eco.repair.minutes };
+      const block = buildBlock(cat, eco, b);
+      return `<h3 class="act-h">${t('eco.repair')}</h3>${buildingCosts(cat, eco, b)}
+        <button type="button" class="btn pawn-go" data-bld="repair"${block || busy ? ' disabled' : ''}>${t('eco.repair')}</button>
+        ${block === 'no_goods' ? supplyRow(cat, eco, b, `data-bld="supply_repair"${off}`) : block ? `<span class="neg small">${t(`eco.err.${block}`)}</span>` : ''}`;
+    })() : '';
     const work = p.site == null ? '' : `${p.was ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${p.ends ? siteClock(p.ends) : ''}<p class="dim">${t('eco.stay')}</p>`;
-    return `<p><b>${bld(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, () => 'eco.hex.upgrade')}` : ''}${tools}${all}`;
+    return `<p><b>${bld(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${p.site == null || p.was ? buildingCondition(eco, x, y) : ''}${work}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, () => 'eco.hex.upgrade')}` : ''}${repair}${tools}${all}`;
   }
   if (!list.length) return `${t('eco.hex.none')}${all}`;
   return rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.build')) + all;
