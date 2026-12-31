@@ -58,3 +58,14 @@ test('форум: в forum.js нет своих имён, закрывающих
   for (const name of ['history', 'location', 'navigator'])
     assert.ok(!new RegExp(`(?:function|const|let|var)\\s+${name}\\b`).test(js), name);
 });
+
+test('форум: жирный и курсив, кнопки панели', async () => {
+  const { emphasis, applyFormat } = await import('../js/forumtext.js');
+  assert.equal(emphasis('a **b c** d *e* f'), 'a <b>b c</b> d <i>e</i> f');
+  for (const s of ['2*3*4', '** x**', '**', 'a*b']) assert.equal(emphasis(s), s, s);
+  assert.deepEqual(applyFormat('b', 'hello world', 6, 11), { value: 'hello **world**', start: 8, end: 13 });
+  assert.deepEqual(applyFormat('i', 'ab', 1, 1), { value: 'a**b', start: 2, end: 2 });
+  assert.equal(applyFormat('q', 'a\nb\nc', 2, 3).value, 'a\n> b\nc');
+  assert.equal(applyFormat('link', 'see ', 4, 4).value, 'see https://world-of-rulers.vercel.app/');
+  assert.equal(applyFormat('link', 'see /map', 4, 8).value, 'see https://world-of-rulers.vercel.app/map');
+});
