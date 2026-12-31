@@ -82,10 +82,12 @@ test('a password letter link: recovery opens the new-password screen, an expired
 test('the new password, the signed-in screen and the busy button are on the page in three languages', async () => {
   const fs = await import('node:fs');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const id of ['screen-newpass', 'screen-me', 'sign-out', 'me-name']) assert.ok(html.includes(`id="${id}"`), id);
+  for (const id of ['screen-newpass', 'screen-me', 'me-h', 'me-titles', 'me-name']) assert.ok(html.includes(`id="${id}"`), id);
   const { ACCOUNT_STRINGS } = await import('../js/accountstrings.js');
   for (const lang of ['en', 'uk', 'ru']) for (const k of ['acc.newpass.h', 'acc.newpass.btn', 'acc.newpass.done', 'acc.link.bad', 'acc.me.h', 'acc.me.as', 'acc.me.play', 'acc.me.out'])
     assert.ok(ACCOUNT_STRINGS[lang][k], `${lang} ${k}`);
+  const { STRINGS } = await import('../js/startstrings.js');
+  for (const lang of ['en', 'uk', 'ru']) for (const k of ['start.me.of', 'start.me.head']) assert.ok(STRINGS[lang][k], `${lang} ${k}`);
   const js = fs.readFileSync(new URL('../js/start.js', import.meta.url), 'utf8');
   assert.match(js, /form\.dataset\.busy/);
   assert.match(js, /btn\.disabled = true/);
@@ -128,4 +130,17 @@ test('start page does not show 0 players before the server answers', async () =>
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of ['players', 'online']) assert.doesNotMatch(html, new RegExp(`id="${id}"[^>]*>0<`));
+});
+
+test('signed-in start page (author, 31.12.2026): no left column, no sign-out button, newspaper on the right, languages in the footer', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('st-left') && !html.includes('id="sign-out"') && !html.includes('st-links'));
+  assert.match(html, /class="st-right st-paper"/);
+  assert.match(html, /<footer class="st-foot">\s*<div class="st-langs"/);
+  assert.ok(html.indexOf('id="life"') > html.indexOf('st-paper'), 'world life is in the newspaper');
+  const css = fs.readFileSync(new URL('../start.css', import.meta.url), 'utf8');
+  assert.match(css, /\.st-form\[hidden\]/, 'the hidden rename form stays hidden');
+  const js = fs.readFileSync(new URL('../js/start.js', import.meta.url), 'utf8');
+  assert.match(js, /fieldPath\(l\.x, l\.y\)/, 'Enter the game opens the lord\'s own cell');
 });

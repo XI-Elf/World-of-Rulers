@@ -21,6 +21,7 @@ export function nextPath(search) {
 
 export const STRINGS = {
   en: {
+    'start.me.of': '{name} of House {house}', 'start.me.head': 'Head of {place}',
     'start.title': 'World of Rulers',
     'start.toMap': 'Map',
     'start.toEnc': 'Encyclopedia',
@@ -67,6 +68,7 @@ export const STRINGS = {
     'start.day.aria': 'Today: {date}',
   },
   uk: {
+    'start.me.of': '{name} з дому {house}', 'start.me.head': 'Голова поселення {place}',
     'start.title': 'World of Rulers',
     'start.toMap': 'Карта',
     'start.toEnc': 'Енциклопедія',
@@ -113,6 +115,7 @@ export const STRINGS = {
     'start.day.aria': 'Сьогодні: {date}',
   },
   ru: {
+    'start.me.of': '{name} из дома {house}', 'start.me.head': 'Глава поселения {place}',
     'start.title': 'World of Rulers',
     'start.toMap': 'Карта',
     'start.toEnc': 'Энциклопедия',
