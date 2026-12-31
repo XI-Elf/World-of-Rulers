@@ -16,7 +16,7 @@ import { accountError } from './accountstrings.js';
 import { groundCode } from './ground.js';
 import { RESOURCE_NAMES } from './surface.js';
 import { drawTopo } from './topomap.js';
-import { ownerOf, influenceOf, whyNot, INFLUENCE_ON } from './settlements.js';
+import { ownerOf, whyNot } from './settlements.js';
 import { forecast, FORECAST_KINDS } from './forecast.js';
 import { settleText, hasSettleError } from './settlestrings.js';
 import { encUrl, firstSentence } from './enctree.js';
@@ -219,7 +219,7 @@ function settlementSection(world, s, x, y) {
     ${(s.twins ?? []).map((tw) => `<p class="twin twin-${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}">${t(`settle.twin.${tw.kind === 'frenemy' ? 'frenemy' : 'brother'}`, { name: `<a href="${fieldPath(tw.x, tw.y)}">${esc(nm(tw.name))}</a>`, house: esc(nm(tw.house)) })}</p>`).join('')}
     <figure class="domain-map"><div id="domain-map" role="img" aria-label="${esc(t('settle.map', { name: nm(s.name) }))}"></div>
     <figcaption>${esc(t('settle.map', { name: nm(s.name) }))}<br><span class="dim" id="domain-every"></span></figcaption></figure>
-    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${INFLUENCE_ON ? `${t('settle.influence', { r: influenceOf(s) })}<br>` : ''}${t('settle.founded', { date: when(s.founded_at) })}</div>
+    <div class="box">${t('domain.size', { n: fmt(s.land), cells: plural(s.land, 'pl.cell'), area: fmt(s.land * HEX_AREA_QING, 2) })}.<br>${t('settle.founded', { date: when(s.founded_at) })}</div>
     ${here ? '' : `<a href="${fieldPath(s.x, s.y)}">${t('settle.centre')}</a>`}</section>`;
 }
 

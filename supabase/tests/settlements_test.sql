@@ -29,12 +29,12 @@ begin
   r := pg_temp.code(format(f, u1, 100, 100, '[[100,98,102,0],[101,98,101,0],[102,98,99,1]]')); assert r = 'ok', r;
   perform pg_temp.at('Ada', 300, 100);
   assert pg_temp.code(format(f, u1, 300, 100, '[[100,300,300,0]]')) = 'settle: wait', '24 hours';
-  perform pg_temp.at('Bor', 147, 100);
-  assert pg_temp.code(format(f, u2, 147, 100, '[[100,147,147,0]]')) = 'settle: near', '47 yin';
-  perform pg_temp.at('Bor', 148, 100);
-  assert pg_temp.code(format(f, u2, 148, 100, '[[100,102,148,0]]')) = 'settle: busy', 'a cell has one owner';
-  assert jsonb_array_length(public.settlement_site('00000000-0000-0000-0000-000000000012', 100 + 48, 100)) = 0;
-  r := pg_temp.code(format(f, u2, 148, 100, '[[100,140,150,0]]')); assert r = 'ok', '48 yin is enough: ' || r;
+  perform pg_temp.at('Bor', 135, 100);
+  assert pg_temp.code(format(f, u2, 135, 100, '[[100,135,135,0]]')) = 'settle: near', '35 yin';
+  perform pg_temp.at('Bor', 136, 100);
+  assert pg_temp.code(format(f, u2, 136, 100, '[[100,102,136,0]]')) = 'settle: busy', 'a cell has one owner';
+  assert jsonb_array_length(public.settlement_site('00000000-0000-0000-0000-000000000012', 100 + 36, 100)) = 0;
+  r := pg_temp.code(format(f, u2, 136, 100, '[[100,130,140,0]]')); assert r = 'ok', '36 yin is enough: ' || r;
 end $$;
 reset role;
 do $$ begin
@@ -42,7 +42,7 @@ do $$ begin
   assert (select count(*) from public.domain_cells d join public.settlements s on s.id = d.settlement_id where s.x = 100) = 11;
   assert (select land from public.settlements where x = 100) = 9, 'water is not counted';
   assert (select name from public.settlements where x = 100) = 'Reedstead', 'first domain: house + stead (0008)';
-  assert (select name from public.settlements where x = 148) = 'Oakstead';
+  assert (select name from public.settlements where x = 136) = 'Oakstead';
 end $$;
 -- up to 5 settlements
 update public.settlements set founded_at = now() - interval '25 hours';
