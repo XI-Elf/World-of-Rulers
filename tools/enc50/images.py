@@ -2,15 +2,14 @@
 """Картинки автора к статьям энциклопедии: python3 -I tools/enc50/images.py <папка с картинками>
 
 Папка — как у автора: World-of-Rulers-Image-Mapping.csv (UTF-8 BOM, ';'), icons/<код>.webp (96×96),
-photos/<код>.png|webp (полные, 346×346; могут появиться позже). Связь — только по коду статьи (rN, statXX),
+photos/<код>.png|webp|jpg (полные, 346×346; могут появиться позже). Связь — только по коду статьи (rN, statXX),
 не по названию; новых статей по картинкам не создаётся. Берутся только «Основная карточка» и только для
-статей, что есть в игре (tools/enc50/codes.json пишет build.py). Значки копируются
-как есть, фото пережимаются в WebP. После — снова python3 -I tools/enc50/build.py, чтобы статьи узнали о картинках."""
+статей, что есть в игре (tools/enc50/codes.json пишет build.py). Значки и фото
+копируются как есть, в оригинальном качестве (автор, 31.12.2026: «Оставь качество в оригинале»). После — снова python3 -I tools/enc50/build.py, чтобы статьи узнали о картинках."""
 import csv, json, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'enc-img')
-PHOTO_Q = 80
 # значки 96×96 копируются как есть: пережатие (q80) заметно портило их (автор, 31.12.2026)
 
 
@@ -30,8 +29,7 @@ def main(src):
         for ext in ('webp', 'png', 'jpg'):
             ph = os.path.join(src, 'photos', f'{code}.{ext}')
             if os.path.exists(ph):
-                from PIL import Image
-                Image.open(ph).convert('RGB').save(f'{OUT}/photo/{code}.webp', 'WEBP', quality=PHOTO_Q, method=6)
+                shutil.copyfile(ph, f'{OUT}/photo/{code}.{ext}')  # как есть, без пережатия (автор, 31.12.2026)
                 photos += 1
                 break
     print(f'основных карточек: {len(rows)}; совпали со статьями игры: {len(matched)}; без статьи в игре: {len(unmatched)}; '

@@ -12,13 +12,15 @@ from groups import regroup
 
 ROOT = os.path.dirname(os.path.dirname(E.HERE))
 OUT = os.path.join(ROOT, 'enc')
-IMG = os.path.join(ROOT, 'enc-img')  # картинки автора к статьям: icon/<код>.webp, photo/<код>.webp (tools/enc50/images.py)
+IMG = os.path.join(ROOT, 'enc-img')  # картинки автора к статьям: icon/<код>.webp, photo/<код>.<расширение> (tools/enc50/images.py)
 LANGS = ('en', 'uk', 'ru')
 
 
 def have(kind):
     d = os.path.join(IMG, kind)
-    return {f[:-5] for f in os.listdir(d) if f.endswith('.webp')} if os.path.isdir(d) else set()
+    # код -> расширение файла (картинки автора лежат как есть: значки .webp, фото .png/.webp/.jpg)
+    return {os.path.splitext(f)[0]: os.path.splitext(f)[1][1:] for f in os.listdir(d)
+            if f.lower().endswith(('.webp', '.png', '.jpg'))} if os.path.isdir(d) else {}
 
 # Фэнтези (автор 29.12.2026: «всё фентези из справочника и игры убрать, кроме культов»)
 FANTASY = {'r940', 'r953', 'r618', 'r803', 'r549', 'r591', 'r244', 'r443', 'r356',
@@ -146,9 +148,9 @@ def main():
     json.dump(dict(sorted(url.items())), open(os.path.join(E.HERE, 'codes.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
     icons, photos = have('icon'), have('photo')
 
-    def pics(code):  # c — код статьи, если у неё есть значок; p — есть и полное фото
+    def pics(code):  # c — код статьи, если у неё есть значок; p — расширение полного фото, если оно есть
         if code not in icons: return {}
-        return {'c': code, 'p': 1} if code in photos else {'c': code}
+        return {'c': code, 'p': photos[code]} if code in photos else {'c': code}
 
     def title_of(rid, lang):
         if rid in stat_title: return tr_name(stat_title[rid]['title'], lang)

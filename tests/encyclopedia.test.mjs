@@ -81,7 +81,7 @@ test('энциклопедия: у каждой статьи с кодом ка�
     for (const x of JSON.parse(readFileSync(new URL(f, dir)))) if (x.c) {
       n++;
       assert.ok(existsSync(new URL(`../enc-img/icon/${x.c}.webp`, import.meta.url)), x.c);
-      if (x.p) assert.ok(existsSync(new URL(`../enc-img/photo/${x.c}.webp`, import.meta.url)), x.c);
+      if (x.p) assert.ok(existsSync(new URL(`../enc-img/photo/${x.c}.${x.p}`, import.meta.url)), x.c);
     }
   }
   assert.ok(n > 1300, `значков в списках: ${n}`);

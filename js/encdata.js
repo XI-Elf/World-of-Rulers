@@ -35,8 +35,8 @@ const SWATCH = { organizations: '#5b4a6b', units: '#6b4f3a', buildings: '#7a6a55
 
 /** Картинки автора к статьям справочника (tools/enc50/images.py): значок 96×96 и полное фото, по коду статьи. */
 export const iconUrl = (code) => `/enc-img/icon/${code}.webp`;
-export const photoUrl = (code) => `/enc-img/photo/${code}.webp`;
-const picsOf = (x) => (x?.c ? { thumb: iconUrl(x.c), img: x.p ? photoUrl(x.c) : null, icon: iconUrl(x.c) } : { thumb: null, img: null, icon: null });
+export const photoUrl = (code, ext = 'webp') => `/enc-img/photo/${code}.${ext === 1 ? 'webp' : ext}`; // файлы автора как есть
+const picsOf = (x) => (x?.c ? { thumb: iconUrl(x.c), img: x.p ? photoUrl(x.c, x.p) : null, icon: iconUrl(x.c) } : { thumb: null, img: null, icon: null });
 
 const cache = new Map(); // `${lang}/${file}` -> Promise
 function get(file, lang = getLang()) {
