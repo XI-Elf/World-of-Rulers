@@ -23,6 +23,7 @@ const loadGround = () => loading ??= (async () => {
   const bytes = new Uint8Array(await new Response(b.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   return makeGround(bytes, w, h);
 })().catch((e) => { loading = null; throw e; });
+loadGround().catch(() => {}); // at once, while the player's token is checked: a new copy of the function answers sooner
 
 const STATUS: Record<string, number> = { rate: 429, busy: 409 };
 

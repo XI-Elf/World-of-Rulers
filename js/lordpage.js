@@ -122,11 +122,11 @@ onLangChange(render, signal);
 render();
 /** Лорд этой страницы: свой — с местом на карте, чужой — как его видят все. */
 async function load() {
-  let l = other ? await account.lord.page(Number(other)) : await account.lord.me();
-  if (other && l?.mine) l = { ...(await account.lord.me()), mine: true };
+  const own = () => Promise.all([account.lord.me(), account.portraits.list().catch(() => [])]);
+  let l, list = portraits;
+  if (other) { l = await account.lord.page(Number(other)); if (l?.mine) { [l, list] = await own(); l = { ...l, mine: true }; } } else [l, list] = await own();
   got = performance.now();
-  lord = l;
-  if (!other || l?.mine) portraits = await account.portraits.list().catch(() => []);
+  lord = l; portraits = list;
 }
 const refresh = () => load().then(() => { status = other ? 'unit.gone' : 'unit.none'; }, () => { status = 'unit.error'; }).then(() => {
   if (signal?.aborted) return;

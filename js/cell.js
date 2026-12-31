@@ -334,7 +334,8 @@ if (cell) {
   $('tb-back').href = `/map?at=${code}`;
   // поселения и то, что может лорд игрока, — с сервера; страница показывается, не дожидаясь их
   const people = Promise.all([account.settlements.map({ x, y, r: 100 }), account.settlements.me()]);
-  people.catch(() => { /* разбирается ниже */ });
+  let firstHex = account.economy.hex(x, y); // постройки спрашиваются сразу: чей гекс, сервер знает и сам (ничей — пустой ответ)
+  for (const p of [people, firstHex, account.economy.catalog()]) p.catch(() => { /* разбирается ниже */ });
   const [world] = await Promise.all([
     loadWorld(),
     loadTrees(), // слой лесов (js/trees.js); без него клетка показывается без деревьев
@@ -488,11 +489,12 @@ if (cell) {
     if (standsHere) html = `${t('pawn.act.here', { name })} ${t('pawn.act.drag')}`;
     else if (at?.walking) html = t('pawn.act.walks', { name, code: link(p) });
     else if (isWater()) html = `${at ? t('pawn.act.away', { name, code: link(p) }) : ''}<br><span class="dim">${t('pawn.water')}</span>`;
-    else if (!at) html = `${t('pawn.act.off', { name })}<br><button type="button" class="btn pawn-go" id="pawn-here"${busy ? ' disabled' : ''}>${t(busy ? 'pawn.busy' : 'pawn.act.appear')}</button>`;
+    else if (!at) { account.pawns.warm(); html = `${t('pawn.act.off', { name })}<br><button type="button" class="btn pawn-go" id="pawn-here"${busy ? ' disabled' : ''}>${t(busy ? 'pawn.busy' : 'pawn.act.appear')}</button>`; }
     else if (!road) html = t('pawn.move.search');
     else if (road.code) html = `${t('pawn.act.away', { name, code: link(p) })}<p class="neg">${esc(pawnError(road.code))}</p>`;
     else {
       panel.classList.add('has-move');
+      account.pawns.warm(); // пока игрок смотрит на время в пути, серверная функция просыпается
       html = moveCard(p, road.sec, `<button type="button" class="move-go" id="move-go" title="${t('pawn.move.go')}" aria-label="${t('pawn.move.go')}"${busy ? ' disabled' : ''}>▶</button><kbd aria-hidden="true">G</kbd>`);
     }
     panel.innerHTML = html + err;
@@ -534,13 +536,18 @@ if (cell) {
     return ok;
   };
   // ---------- постройки на гексе (js/cellbuild.js) ----------
+  let hexAsk = 0; // ответ, который старше последнего действия, не показывается
   async function readHex() {
     if (!ownerOf(world.settlements, x, y)) return;
+    const mine = ++hexAsk, asked = firstHex ?? undefined;
+    firstHex = null;
+    let hex;
     try {
-      const [cat, eco] = await Promise.all([world.hex.cat ?? account.economy.catalog(), loadHex(account.economy, x, y)]);
-      world.hex = { state: 'ready', cat, eco };
-    } catch { world.hex = { ...world.hex, state: 'offline' }; }
-    if (signal?.aborted) return;
+      const [cat, eco] = await Promise.all([world.hex.cat ?? account.economy.catalog(), loadHex(account.economy, x, y, asked)]);
+      hex = { state: 'ready', cat, eco };
+    } catch { hex = { ...world.hex, state: 'offline' }; }
+    if (signal?.aborted || mine !== hexAsk) return;
+    world.hex = hex;
     world.redraw(); field();
   }
   async function construct(kind, { type, n }) {
@@ -548,10 +555,15 @@ if (cell) {
     if (kind === 'retry') { world.hex = { ...world.hex, state: 'load' }; renderActs(); readHex(); return; }
     if (kind === 'raze' && !razeAsk) { razeAsk = true; renderActs(); document.querySelector('[data-bld="raze"]')?.focus(); return; }
     busy = true; actMsg = ''; razeAsk = false; renderActs();
-    try { await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
+    let now = null; // хозяйство после действия — ответ сервера
+    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
-    await readHex(); // и после отказа: показать, как на самом деле
-    await readBuilt(); // построенное или снесённое — сразу на поле и мини-карте
+    if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
+      hexAsk++;
+      world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [] } : {}) } }; // на занятом гексе больше ничего не начать
+      if (kind === 'build') readBuilt();
+      busy = false; world.redraw(); field();
+    } else await Promise.all([readHex(), readBuilt()]); // снос, отмена, отказ: показать, как на самом деле
     busy = false;
     if (signal?.aborted) return;
     logKey = null; readLog(); renderActs();
@@ -600,6 +612,7 @@ if (cell) {
       e.preventDefault();
       try { $('field').setPointerCapture(e.pointerId); } catch { /* указатель уже ушёл */ }
       const id = Number(g.dataset.pawn), tr = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform'));
+      account.pawns.warm(); // за грань — это уже переход
       drag = { id, g, pointer: e.pointerId, start: pt, from: { x: +tr[1], y: +tr[2] }, moved: false };
     });
     // Подсказка у грани: стрелка и адрес соседнего гекса, куда уйдёт пешка; красная — туда не встать (вода).
@@ -706,6 +719,7 @@ if (cell) {
     ({ terrain, a } = terrainAt(world, x, y));
     render(); renderActs();
     if (a?.revealed) field(); // в домене руда открыта, в центре — площадь
+    if ($('found')) account.settlements.warm();
     readHex();
   }).catch(() => { world.offline = true; render(); });
   // основание поселения: сервер бросает форму домена, после успеха страница открывается заново
