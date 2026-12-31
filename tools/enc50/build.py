@@ -331,6 +331,10 @@ def main():
             if sec.startswith('_'): continue
             json.dump(items, open(f'{OUT}/{lang}/{sec}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
             counts.setdefault(sec, len(items))
+        # картинки автора к уже написанным статьям (площадь, рынок…): адрес раздел/подраздел/ключ -> код
+        if lang == LANGS[0]:
+            json.dump({at: pics(a['id']) for a, _, _, _, at in entries if at and pics(a['id'])},
+                      open(f'{OUT}/written.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         json.dump({'skillsIntro': lists['_skills_intro']}, open(f'{OUT}/{lang}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False)
     print('статьи по разделам:', counts, 'дополняют написанные:', sum(1 for e in entries if e[4]))
     print('повторов названия убрано (в описаниях и строках списков, на трёх языках):', echo[0])

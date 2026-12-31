@@ -74,6 +74,14 @@ export async function dataItems(sec, subKey, lang = getLang()) {
   return (await listOf(sec, lang)).filter((x) => x.sub === subKey);
 }
 
+/** Картинки автора к уже написанным статьям: 'раздел/подраздел/ключ' -> { thumb, img, icon } (enc/written.json). */
+let written = null;
+export async function writtenPics() {
+  written ??= fetch('/enc/written.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+    .then((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, picsOf(v)])));
+  return written;
+}
+
 /** Статья справочника: { title, html, img, icon } или null (img — полное фото, icon — значок; пока фото нет, только значок). */
 export async function article(slug, lang = getLang()) {
   if (!/^[a-z0-9-]+$/.test(slug)) return null;

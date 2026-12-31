@@ -6,7 +6,7 @@ import { ALMANAC, SECTIONS } from './encsections.js';
 import { TREE, parsePath, firstSentence } from './enctree.js';
 import { esc } from './common.js';
 import { t, initPage, onLangChange, DICT, getLang } from './i18n.js';
-import { dataItems, article, extraFor, loadMeta } from './encdata.js';
+import { dataItems, article, extraFor, loadMeta, writtenPics } from './encdata.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -39,8 +39,11 @@ function sectionPage(sec) {
 const row = (sec, sub, i) => link(`/encyclopedia/${sec}/${sub.key}/${i.key}`, 'enc-row', i.data
   ? `${pic(i)}<span class="enc-row-t"><b>${esc(i.title)}</b><span>${esc(i.short || '')}</span></span>`
   : `${pic(i)}<span class="enc-row-t"><b>${t(i.title)}</b><span>${firstSentence(t(i.text), t(i.title))}</span></span>`);
+// у написанной статьи без своей картинки в списке — значок автора из справочника (enc/written.json)
+let pics = {};
+const withPic = (sec, sub, i) => (i.thumb || i.data || !pics[`${sec}/${sub.key}/${i.key}`]?.thumb ? i : { ...i, thumb: pics[`${sec}/${sub.key}/${i.key}`].thumb });
 const subPage = (sec, sub, extra) => {
-  const all = [...sub.items, ...extra];
+  const all = [...sub.items.map((i) => withPic(sec, sub, i)), ...extra];
   return all.length ? `<div class="enc-list">${all.map((i) => row(sec, sub, i)).join('')}</div>` : `<p class="enc-empty">${t('enc.empty')}</p>`;
 };
 
@@ -58,11 +61,13 @@ async function render() {
   let p = parsePath(location.pathname);
   // статья справочника: адрес /encyclopedia/<раздел>/<подраздел>/<адрес статьи>
   const lang = getLang();
-  const [extra, data] = await Promise.all([
+  const [extra, data, , wp] = await Promise.all([
     p.sub?.data ? dataItems(p.section, p.sub.key, lang) : [],
     p.slug ? article(p.slug, lang) : null,
     p.section === 'skills' && !p.sub ? loadMeta(lang) : null,
+    p.sub ? writtenPics() : null,
   ]);
+  pics = wp || {};
   const ref = p.item ? await extraFor(p.section, p.sub.key, p.item.key, lang) : null;
   if (n !== seq) return; // пока грузилось, игрок ушёл на другую страницу
   if (p.slug && (!data || !extra.some((i) => i.key === p.slug))) p = { ...p, slug: null, path: p.path.replace(/\/[^/]+$/, '') };
