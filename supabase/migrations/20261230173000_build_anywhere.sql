@@ -1,7 +1,7 @@
 -- World of Rulers: where one builds does not depend on the distance from the centre of the settlement (author of the game, 30.12.2026).
 -- The old centre for huts and the storage, and the ban on barns next to the square, are gone. What stays: one hex, one building;
 -- the ground suits it; barns of one settlement keep 4 yin apart from each other; the market square is the square rebuilt.
--- Contains DROP FUNCTION and DROP COLUMN of these two rules only, so the SQL editor may ask to confirm. No data of players changes.
+-- Nothing is dropped: economy.ring and the columns `near` and `far` of economy.building_types stay unused. No data of players changes.
 
 -- As in `construction`, without the distance from the centre.
 create or replace function economy.fits(g economy.plots, b economy.building_types) returns boolean language sql stable set search_path = '' as $$
@@ -34,6 +34,3 @@ create or replace function public.economy_catalog() returns jsonb language sql s
         'out', o.code, 'out_qty', b.out_qty, 'timber', b.timber, 'stone', b.stone, 'labour', b.labour, 'jobs', b.jobs, 'base', b.base, 'store', b.store, 'upkeep', b.upkeep, 'apart', b.apart) order by b.sort)
       from economy.building_types b left join economy.resources o on o.id = b.out));
 $$;
-
-drop function economy.ring(economy.building_types, int, double precision);
-alter table economy.building_types drop column near, drop column far;
