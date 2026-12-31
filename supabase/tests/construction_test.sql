@@ -43,12 +43,10 @@ begin
   end loop;
   assert pg_temp.qty('timber,stone,nails,screws') = '{400,100,100,12}', 'opening';
 
-  -- where: the centre, the hexes next to it, the outskirts
-  assert pg_temp.fits(100, 100) = 'market' and pg_temp.fits(101, 100) = 'hut1,yard' and pg_temp.fits(102, 100) = 'barn1' and pg_temp.fits(110, 116) = '', 'places';
-  update public.settlements set level = 2 where id = v_home;
-  assert pg_temp.fits(103, 100) = 'hut1,yard,barn1' and pg_temp.fits(104, 100) = 'barn1', 'a village has a wider centre';
-  update public.settlements set level = 1 where id = v_home;
-  perform pg_temp.stand(104, 100); assert pg_temp.err('Home', 'build', pg_temp.at('hut1', 104, 100)) = 'bad_hex' and pg_temp.err('Home', 'build', pg_temp.at('barn2', 104, 100)) = 'bad_hex' and pg_temp.err('Home', 'build', pg_temp.at('hut1', 101, 100)) = 'not_here';
+  -- where: any suitable hex, near the centre or far from it (`build_anywhere`)
+  assert pg_temp.fits(100, 100) = 'market' and pg_temp.fits(110, 116) = '', 'places';
+  assert (select bool_and(pg_temp.fits(v.x, v.y) = 'hut1,yard,barn1') from (values (101, 100), (102, 100), (104, 100), (116, 100), (86, 113)) v(x, y)), 'the distance from the centre does not matter';
+  perform pg_temp.stand(104, 100); assert pg_temp.err('Home', 'build', pg_temp.at('hut1', 116, 100)) = 'not_here' and pg_temp.err('Home', 'build', pg_temp.at('barn2', 104, 100)) = 'bad_hex' and pg_temp.err('Home', 'build', pg_temp.at('hut1', 101, 100)) = 'not_here';
   assert pg_temp.err('Home', 'builders', '{"n":3}') = 'bad_request' and pg_temp.err('Home', 'supply', '{"type":"hut1"}') = 'no_market';
 
   -- the market square: fifty minutes of surveying, no materials
@@ -77,11 +75,11 @@ begin
 
   -- a storage; cancelling frees the hex
   perform pg_temp.stand(99, 100); j := pg_temp.act('Home', 'build', pg_temp.at('yard', 99, 100)); assert (j->'sites'->0->>'left')::numeric = 6600;
-  j := pg_temp.act('Home', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id')); assert pg_temp.fits(99, 100) = 'hut1,yard'; perform pg_temp.sound();
+  j := pg_temp.act('Home', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id')); assert pg_temp.fits(99, 100) = 'hut1,yard,barn1'; perform pg_temp.sound();
 
   -- barns: four yin apart, four stages, the merchant sells what is missing
   perform pg_temp.stand(106, 100); perform pg_temp.act('Home', 'build', pg_temp.at('barn1', 106, 100));
-  assert pg_temp.fits(109, 100) = '' and pg_temp.fits(110, 100) = 'barn1', 'four yin'; perform pg_temp.hours(10);
+  assert pg_temp.fits(109, 100) = 'hut1,yard' and pg_temp.fits(110, 100) = 'hut1,yard,barn1', 'four yin'; perform pg_temp.hours(10);
   assert pg_temp.fits(106, 100) = 'barn2' and pg_temp.err('Home', 'build', pg_temp.at('barn2', 106, 100)) = 'no_goods', 'nails';
   a := pg_temp.qty('nails,screws'); m := (select cash from economy.towns where settlement_id = v_home);
   j := pg_temp.act('Home', 'supply', '{"type":"barn2"}');
