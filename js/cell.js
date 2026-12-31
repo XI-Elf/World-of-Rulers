@@ -629,15 +629,14 @@ if (cell) {
       landCode(to).then((bad) => { if (side === key && bad === 'water') box.classList.add('bad'); });
       box.classList.remove('bad');
     }
-    /** Пешку вытащили за грань: переход на соседний гекс; его страница открывается сразу, как после ▶. */
+    /** Пешку вытащили за грань: она идёт на соседний гекс, а игрок остаётся на этой странице (автор, 31.12.2026); дорога и «Отменить» — на панели. */
     async function leave(id, key) {
       const to = neighbor(x, y, key);
-      const ok = await command(async () => {
+      await command(async () => {
         const way = await routeTo({ x, y }, to);
         if (way.code) throw Object.assign(new Error(way.code), { code: `pawn_${way.code}` });
         await marchPawn(id, to, way, false);
       });
-      if (ok && !signal?.aborted) open(fieldPath(to.x, to.y));
     }
     $('field').addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.pointer) return;
