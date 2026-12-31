@@ -9,6 +9,84 @@ import { DICT } from './i18n.js';
 
 export const NEWS = [
   {
+    id: '2026-12-30-construction', date: '2026-12-30', important: true,
+    en: {
+      title: 'Construction: huts, barn, storage',
+      text: ['You now build yourself: the lord stands on the hex and works there for real hours. A hut takes about 10 hours, an open storage about 2 hours. Until the work is finished or cancelled, the lord does not leave the hex.',
+        'Huts grow from one to six, the barn has four stages, and there is an open storage. An upgrade goes on the same hex, and the old stage serves until the new one is ready.',
+        'Each job needs its own materials. What is missing can be bought from the travelling merchant if the settlement has a market square.'],
+      why: 'The old building list was not based on the game’s rules, so it was removed together with what had been built. The square in the centre and the market square remain.',
+    },
+    uk: {
+      title: 'Будівництво: хатини, комора, склад',
+      text: ['Тепер ви будуєте самі: лорд стає на гекс і працює там справжні години. Хатина будується близько 10 годин, відкритий склад — близько 2 годин. Доки роботу не завершено чи не скасовано, лорд не йде з гекса.',
+        'Хатини зростають від однієї до шести, комора — у чотири стадії, є відкритий склад. Поліпшення ставиться на тому ж гексі, а попередня стадія служить, доки нова не готова.',
+        'Кожна робота потребує своїх матеріалів. Те, чого бракує, можна купити в мандрівного купця, якщо в поселенні є ринкова площа.'],
+      why: 'Попередній список будівель не спирався на правила гри, тому його прибрано разом із уже збудованим. Лишилися площа в центрі й ринкова площа.',
+    },
+    ru: {
+      title: 'Строительство: хижины, амбар, склад',
+      text: ['Теперь вы строите сами: лорд встаёт на гекс и работает там настоящие часы. Хижина строится около 10 часов, открытый склад — около 2 часов. Пока работа не закончена или не отменена, лорд не уходит с гекса.',
+        'Хижины растут от одной до шести, амбар — в четыре стадии, есть открытый склад. Улучшение ставится на том же гексе, а прежняя стадия служит, пока новая не готова.',
+        'У каждой работы свои материалы. Недостающее можно купить у странствующего купца, если в поселении есть рыночная площадь.'],
+      why: 'Прежний список построек не опирался на правила игры, поэтому он убран вместе с уже построенным. Остались площадь в центре и рыночная площадь.',
+    },
+  },
+  {
+    id: '2026-12-30-built-area', date: '2026-12-30', important: false,
+    en: {
+      title: 'Buildings on the map',
+      text: ['Every building, finished or under construction, is now shown as a hexagon exactly over its hex: on the map, on the minimap and on the cell page. A construction site is translucent with a dashed edge.',
+        'No trees are drawn on a built hex.'],
+    },
+    uk: {
+      title: 'Будівлі видно на мапі',
+      text: ['Кожну будівлю, готову чи в роботі, тепер видно шестикутником точно по гексу: на мапі, на мінімапі та на сторінці клітинки. Будова — напівпрозора, з пунктирним краєм.',
+        'На забудованому гексі дерева не малюються.'],
+    },
+    ru: {
+      title: 'Постройки видны на карте',
+      text: ['Каждая постройка, готовая или в работе, теперь видна шестиугольником ровно по гексу: на карте, на мини-карте и на странице клетки. Стройка — полупрозрачная, с пунктирным краем.',
+        'На застроенном гексе деревья не рисуются.'],
+    },
+  },
+  {
+    id: '2026-12-30-encyclopedia', date: '2026-12-30', important: false,
+    en: {
+      title: 'A fuller encyclopedia',
+      text: ['The encyclopedia now has 1,464 articles from the game’s reference book: organizations, units, buildings, items, resources, geology, skills, actions and the almanac.',
+        'Every section is split into subcategories, and search finds the new articles too.'],
+    },
+    uk: {
+      title: 'Енциклопедія стала повнішою',
+      text: ['В енциклопедії тепер 1 464 статті з довідника гри: організації, юніти, будівлі, предмети, ресурси, геологія, навички, дії та альманах.',
+        'Кожен розділ поділено на підкатегорії, а пошук знаходить і нові статті.'],
+    },
+    ru: {
+      title: 'Энциклопедия стала полнее',
+      text: ['В энциклопедии теперь 1 464 статьи из справочника игры: организации, юниты, постройки, предметы, ресурсы, геология, навыки, действия и альманах.',
+        'Каждый раздел разбит на подкатегории, а поиск находит и новые статьи.'],
+    },
+  },
+  {
+    id: '2026-12-30-faster-map', date: '2026-12-30', important: false,
+    en: {
+      title: 'A faster map, trees in their place',
+      text: ['The map and the cell page no longer freeze because of buildings, and on slow phones the map pauses about half as long when it starts.',
+        'Trees at the edge of a hex no longer stand on the water, shore or rock of the neighbouring hex.'],
+    },
+    uk: {
+      title: 'Мапа швидша, дерева на своїх місцях',
+      text: ['Мапа й сторінка клітинки більше не завмирають через будівлі, а на повільних телефонах мапа під час запуску завмирає приблизно вдвічі коротше.',
+        'Дерева на краю гекса більше не стоять на воді, березі чи скелі сусіднього гекса.'],
+    },
+    ru: {
+      title: 'Карта быстрее, деревья на своих местах',
+      text: ['Карта и страница клетки больше не замирают из-за построек, а на медленных телефонах карта при запуске замирает примерно вдвое короче.',
+        'Деревья на краю гекса больше не стоят на воде, берегу или скале соседнего гекса.'],
+    },
+  },
+  {
     id: '2026-12-25-mail-house', date: '2026-12-25', important: false,
     en: {
       title: 'Find a recipient by house name',

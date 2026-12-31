@@ -33,6 +33,11 @@ for (const [sec, subs] of Object.entries(DATA_SUBS)) {
 const SWATCH = { organizations: '#5b4a6b', units: '#6b4f3a', buildings: '#7a6a55', items: '#6b5d45', resources: '#5b5244',
   geology: '#5f6b4a', skills: '#3f5f86', actions: '#3f5f86', almanac: '#7d5f3a' };
 
+/** Картинки автора к статьям справочника (tools/enc50/images.py): значок 96×96 и полное фото, по коду статьи. */
+export const iconUrl = (code) => `/enc-img/icon/${code}.webp`;
+export const photoUrl = (code, ext = 'webp') => `/enc-img/photo/${code}.${ext === 1 ? 'webp' : ext}`; // файлы автора как есть
+const picsOf = (x) => (x?.c ? { thumb: iconUrl(x.c), img: x.p ? photoUrl(x.c, x.p) : null, icon: iconUrl(x.c) } : { thumb: null, img: null, icon: null });
+
 const cache = new Map(); // `${lang}/${file}` -> Promise
 function get(file, lang = getLang()) {
   const k = `${lang}/${file}`;
@@ -61,7 +66,7 @@ export async function listOf(sec, lang = getLang()) {
     });
     raw.sorted = true;
   }
-  return raw.map((x) => ({ key: x.k, sub: x.s, title: x.t, short: x.d, swatch: SWATCH[sec], data: true }));
+  return raw.map((x) => ({ key: x.k, sub: x.s, title: x.t, short: x.d, swatch: SWATCH[sec], data: true, ...picsOf(x) }));
 }
 
 /** Статьи справочника в подразделе. */
@@ -69,17 +74,25 @@ export async function dataItems(sec, subKey, lang = getLang()) {
   return (await listOf(sec, lang)).filter((x) => x.sub === subKey);
 }
 
-/** Статья справочника: { title, html } или null. */
+/** Картинки автора к уже написанным статьям: 'раздел/подраздел/ключ' -> { thumb, img, icon } (enc/written.json). */
+let written = null;
+export async function writtenPics() {
+  written ??= fetch('/enc/written.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+    .then((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, picsOf(v)])));
+  return written;
+}
+
+/** Статья справочника: { title, html, img, icon } или null (img — полное фото, icon — значок; пока фото нет, только значок). */
 export async function article(slug, lang = getLang()) {
   if (!/^[a-z0-9-]+$/.test(slug)) return null;
   const a = await get(`a/${slug}`, lang);
-  return a && { title: a.t, html: a.h };
+  return a && { title: a.t, html: a.h, ...picsOf(a) };
 }
 
-/** Данные справочника к уже написанной статье (раздел/подраздел/ключ): html или null. */
+/** Данные справочника к уже написанной статье (раздел/подраздел/ключ): { html, img, icon } или null. */
 export async function extraFor(sec, sub, key, lang = getLang()) {
   const a = await get(`a/${sec}~${sub}~${key}`, lang);
-  return a ? a.h : null;
+  return a ? { html: a.h, ...picsOf(a) } : null;
 }
 
 /** Вступление раздела навыков берётся из справочника (meta.json) и кладётся в словарь. */
