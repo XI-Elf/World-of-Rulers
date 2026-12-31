@@ -11,8 +11,8 @@ setTreeLayer(layer);
 const fc = JSON.parse(fs.readFileSync('data/surface.geojson'));
 const cells = rasterizeCells(fc, meta.w, meta.h);
 
-test('лес — около 27 % суши (автор, 24.12.2026: ещё минус 20 % леса с равнин)', () => {
-  assert.ok(meta.forest_share >= 25 && meta.forest_share <= 30, `${meta.forest_share} %`);
+test('лес — около 36 % суши: 27 % и ещё 9 % в пустых областях (автор, 31.12.2026)', () => {
+  assert.ok(meta.forest_share >= 35 && meta.forest_share <= 37.5, `${meta.forest_share} %`);
 });
 
 test('нет деревьев на воде, болоте, мраморе и сухом русле; породы — только известные игре', () => {
@@ -30,7 +30,24 @@ test('нет деревьев на воде, болоте, мраморе и с�
     const c = layer.sc[i];
     assert.ok(((c >> 2) & 15) <= 11 && !(c & 128), 'строка атласа 1–12, старший бит пуст (64 — отметка TIGHT)');
   }
-  assert.ok(n / land > 0.25);
+  assert.ok(n / land > 0.35);
+});
+
+test('больших безлесных областей не осталось, кроме болот, скал и глины (автор, 31.12.2026)', () => {
+  const S = 60; // квадрат 60×60 гексов
+  let checked = 0;
+  for (let y0 = 0; y0 + S <= meta.h; y0 += S) for (let x0 = 0; x0 + S <= meta.w; x0 += S) {
+    let ok = 0, trees = 0;
+    for (let y = y0; y < y0 + S; y++) for (let x = x0; x < x0 + S; x++) {
+      const i = y * meta.w + x, s = SURFACES[cellSurf(cells[i])];
+      if (!cellWater(cells[i]) && ['steppe', 'plain', 'meadow', 'sand'].includes(s)) ok++;
+      if (layer.sp[i] && (layer.sc[i] & 3)) trees++;
+    }
+    if (ok < S * S * 0.9) continue;
+    checked++;
+    assert.ok(trees > 0, `нет леса в квадрате ${x0},${y0}`);
+  }
+  assert.ok(checked > 300, `${checked}`);
 });
 
 test('на песке (бор) нет дуба; стадии и густота разные', () => {
