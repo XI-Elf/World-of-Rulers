@@ -7,6 +7,10 @@ import gzip
 import json
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hexgrid as H
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
@@ -20,7 +24,7 @@ LAND = {
     'Месторождение алмазов': 'diamonds', 'Месторождение изумрудов': 'emeralds', 'Месторождение рубинов': 'rubies', 'Месторождение сапфиров': 'sapphires',
     'Река': 'river', 'Пруд': 'pond', 'Канал': 'canal', 'Плотина': 'dam', 'Море': 'sea', 'Вулкан': 'volcano',
 }
-BASE = {'свободный участок': None, 'Площадь': 'square', 'Хижины': 'hut'}  # на чём стоит; прочее — названием
+BASE = {'свободный гекс': None, 'свободный участок': None, 'Площадь': 'square', 'Хижины': 'hut'}  # на чём стоит; прочее — названием
 # Что в игре уже есть как товар: любая древесина, любой строительный камень, гвозди, инструменты, железная руда.
 HAVE = re.compile(r'древесина|^(Гвозди|Известняк|Гранит|Песчаник|Базальт|Мрамор|Инструменты|Железная руда|Пшеница|Мука)$', re.I)
 MORE = {'Великий Маяк': ('Great lighthouse', 'Великий маяк'), 'Любая древесина': ('Any wood', 'Будь-яка деревина'), 'Места поклонения': ('Places of worship', 'Місця поклоніння'),
@@ -50,8 +54,9 @@ def needed(stage):
 
 
 def main():
-    text = gzip.open(os.path.join(HERE, 'source.md.gz'), 'rt', encoding='utf-8').read().replace('Гвозди / Винты', 'Гвозди').replace('Винты', 'Гвозди')  # винтов в игре нет, как в enc50.no_screws
-    names = json.load(open(os.path.join(HERE, 'tm', 'names.json'), encoding='utf-8'))
+    text = gzip.open(os.path.join(HERE, 'source.md.gz'), 'rt', encoding='utf-8').read().replace('Гвозди / Винты', 'Гвозди').replace('Винты', 'Гвозди')
+    text = H.apply_source(text)  # под гексы, как в build.py; винтов в игре нет, как в enc50.no_screws
+    names = H.names(json.load(open(os.path.join(HERE, 'tm', 'names.json'), encoding='utf-8')))
     codes = json.load(open(os.path.join(HERE, 'codes.json'), encoding='utf-8'))
     text = re.sub(r'\]\(#\w+\)', ']', text)
     rules, unknown = {}, set()
@@ -65,7 +70,7 @@ def main():
         unknown |= {k for k in kinds if k not in LAND}
         one = lambda r: (re.search(r, cond) or [None, None])[1]
         stage = re.search(r'\*\*Вариант 1\b.*?\*\* - (.*)', body)
-        base = (one(r'Основание - ([^.]*)\.') or 'свободный участок').split(' / ')[0]
+        base = (one(r'Основание - ([^.]*)\.') or 'свободный гекс').split(' / ')[0]
         need = []
         for v in needed(stage[1]) if stage else []:
             if not any(HAVE.search(n) for n in v) and v[0] not in need:
@@ -80,7 +85,7 @@ def main():
     for lang in ('ru', 'en', 'uk'):
         dump(os.path.join(ROOT, 'enc', 'sites', f'{lang}.json'), {'land': {k: tr(names, n, lang) for n, k in LAND.items()}, 'list': [
             {'u': codes[c], 't': tr(names, r['title'], lang), 'land': r['land'], **({'base': r['base'] if r['base'] in BASE.values() else tr(names, r['base'], lang)} if r['base'] else {}),
-             **({'road': 1} if r['road'] else {}), **({'asks': [tr(names, n, lang) for n in r['asks']]} if r['asks'] else {}), **({'lacks': [tr(names, n, lang) for n in r['lacks']]} if r['lacks'] else {}), **({} if r['recipe'] else {'bare': 1})}
+             **({'road': 1} if r['road'] else {}), **({'apart': r['apart']} if r['apart'] else {}), **({'asks': [tr(names, n, lang) for n in r['asks']]} if r['asks'] else {}), **({'lacks': [tr(names, n, lang) for n in r['lacks']]} if r['lacks'] else {}), **({} if r['recipe'] else {'bare': 1})}
             for c, r in rules.items()]})
     print(len(rules), 'зданий')
     for lang in ('en', 'uk'):

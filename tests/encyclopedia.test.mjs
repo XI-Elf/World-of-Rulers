@@ -85,3 +85,31 @@ test('энциклопедия: у каждой статьи с кодом ка�
   }
   assert.ok(n > 1300, `значков в списках: ${n}`);
 });
+
+test('энциклопедия: правила под гексы — шесть соседей, без «участка» вместо клетки (tools/enc50/hexgrid.py)', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const words = { ru: [/с севера, востока, юга или запада/, /свободный участок/, /развитие участка/], en: [/north, east, south or west/, /free plot/, /plot development/], uk: [/півночі, сходу, півдня або заходу/, /вільна ділянка/, /розвиток ділянки/] };
+  const road = { ru: 'шести соседних гексов', en: 'six neighbouring hexes', uk: 'шести сусідніх гексів' };
+  for (const lang of ['en', 'uk', 'ru']) {
+    const dir = new URL(`../enc/${lang}/a/`, import.meta.url);
+    let roads = 0;
+    for (const f of readdirSync(dir)) {
+      const s = readFileSync(new URL(f, dir), 'utf8');
+      for (const w of words[lang]) assert.ok(!w.test(s), `${lang}/${f}: ${w}`);
+      if (s.includes(road[lang])) roads++;
+    }
+    assert.ok(roads >= 20, `${lang}: статей с дорогой на соседнем гексе ${roads}`);
+    assert.match(readFileSync(new URL('notation-units.json', dir), 'utf8'), lang === 'en' ? /six neighbours/ : lang === 'uk' ? /Сусідів у гекса шість/ : /Соседей у гекса шесть/);
+  }
+});
+
+test('энциклопедия: статей со сторонами север и юг нет, повёрнутые — на месте (автор, 01.01.2027)', async () => {
+  const { existsSync } = await import('node:fs');
+  const a = (lang, k) => existsSync(new URL(`../enc/${lang}/a/${k}.json`, import.meta.url));
+  for (const lang of ['en', 'uk', 'ru']) {
+    for (const k of ['north-gate', 'north-quarter', 'south-fork', 'north-south-street', 'north-to-southwest-street', 'south-to-northeast-street', 'north-south-boom', 'north-wall', 'south-arcades'])
+      assert.ok(!a(lang, k), `${lang}: ${k}`);
+    for (const k of ['northeast-wall', 'southeast-arcades', 'northeast-arcades-with-passage', 'southwest-arcades-with-passage', 'northeast-to-southeast-street', 'northwest-to-southwest-street', 'northeast-southwest-dormitory', 'northeast-southwest-backyards'])
+      assert.ok(a(lang, k), `${lang}: ${k}`);
+  }
+});
