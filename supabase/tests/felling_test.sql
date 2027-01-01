@@ -42,6 +42,9 @@ begin
   assert not (public.economy_hex(104, 100)->'trees' ? 'n'), 'no count of trees is kept';
   perform public.economy_trees(v_home, '[[104, 100, {"sp":"pine","stage":1,"dead":false,"n":1,"good":"pine_timber","wood":0,"q":0,"work":60}]]');
   assert public.economy_hex(104, 100)->'trees'->>'sp' = 'oak', 'once';
+  -- either a building or trees: the central square's pines are felled at once, with their wood (migration trees_under_buildings)
+  assert (select felled from economy.plots where x = 100 and y = 100) and pg_temp.all_of('pine_timber') = 5
+    and exists (select 1 from economy.batches b where b.settlement_id = v_home and b.resource = 12 and b.source = 'felled' and b.quality = 5000), 'the square: felled, 5 pine wood';
   assert economy.felling((select g from economy.plots g where g.x = 104 and g.y = 100)) = '{"n": 60, "job": "felling", "level": 10}', 'the work: its seconds';
   assert (select count(*) from jsonb_array_elements(economy.recipe('[{"job":"felling","n":60.1,"level":10}]')) e where (e->>'work')::int = 36060 and (e->>'level')::int = 10 and (e->>'min')::int = 0) = 1, 'whole seconds';
 
@@ -67,8 +70,8 @@ begin
   perform pg_temp.hours(10.1); perform economy.sync(v_home);
   assert (select felled from economy.plots where x = 104 and y = 100) and pg_temp.all_of('timber') = v_t0 + 150, 'the wood has come: ' || pg_temp.all_of('timber');
   assert (select sum(b.qty) from economy.batches b where b.settlement_id = v_home and b.resource = 6 and b.source in ('felled', 'outside') and b.quality = 4550) = 150000
-    and exists (select 1 from economy.batches b where b.settlement_id = v_home and b.source = 'felled' and b.qty = 100000), 'of the quality of the trees; 100 m³ of space, the rest outside';
-  assert public.economy_hex(104, 100)->'trees' = '{}' and public.felled_map() = '[[104, 100]]' and public.felled_map(104, 100, 1) = '[[104, 100]]' and public.felled_map(50, 50, 3) = '[]', 'gone from the map';
+    and exists (select 1 from economy.batches b where b.settlement_id = v_home and b.source = 'felled' and b.resource = 6 and b.qty = 95000), 'of the quality of the trees; 100 m³ of space less the 5 of the square''s pines, the rest outside';
+  assert public.economy_hex(104, 100)->'trees' = '{}' and public.felled_map() @> '[[104, 100], [100, 100]]' and jsonb_array_length(public.felled_map()) = 2 and public.felled_map(104, 100, 1) = '[[104, 100]]' and public.felled_map(50, 50, 3) = '[]', 'gone from the map';
   perform pg_temp.sound('felled');
   perform pg_temp.hours(3); perform economy.sync(v_home);
   assert not exists (select 1 from economy.sites where settlement_id = v_home) and exists (select 1 from economy.places where x = 104 and y = 100 and type = 'yard' and site_id is null), 'built';
@@ -139,6 +142,20 @@ begin
   perform pg_temp.stand(110, 101); perform pg_temp.act('raze', '{"x":110,"y":101}');
   assert pg_temp.all_of('timber') = v_t0 + 4, 'worn by half: a tenth';
   perform pg_temp.sound('razed');
+end $$;
+-- A building that stood on trees from before: when the trees come, they are felled with their wood.
+do $$
+declare v_home bigint := pg_temp.home(); v_t0 numeric := pg_temp.all_of('timber');
+begin
+  update economy.plots set trees = null where x = 103 and y = 101;
+  insert into economy.places(x, y, settlement_id, type) values (103, 101, v_home, 'square');
+  update economy.works set count = count + 1 where settlement_id = v_home and type = 'square';
+  perform public.economy_trees(v_home, '[[103, 101, {"sp":"oak","stage":3,"dead":false,"good":"timber","wood":20000,"q":4000,"work":600}]]');
+  assert (select felled and trees = '{}' from economy.plots where x = 103 and y = 101) and pg_temp.all_of('timber') = v_t0 + 20, 'felled under the building';
+  assert public.economy_hex(103, 101)->'trees' = '{}', 'none on the hex';
+  perform public.economy_trees(v_home, '[[103, 101, {"sp":"oak","stage":3,"dead":false,"good":"timber","wood":20000,"q":4000,"work":600}]]');
+  assert pg_temp.all_of('timber') = v_t0 + 20, 'once';
+  perform pg_temp.sound('under a building');
 end $$;
 rollback;
 \echo felling: ok
