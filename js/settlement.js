@@ -96,7 +96,7 @@ const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buil
 // ключевые фигуры; ниже — члены, вассальное дерево, мирные специалисты, постройки и ресурсы. Военных видит только владелец
 // (автор, 26.12.2026; войск в игре пока нет, сервер их никому не отдаёт); чужому — только то, чем домен торгует, владельцу — все запасы.
 const ECO_ICON = { market: '⚖️', hut: '🛖', yard: '🪵', barn: '🌾', // постройки: по документу автора о строительстве (30.12.2026), hut1–hut6 и barn1–barn4 — стадии
-  wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌', screws: '🔩' };
+  wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌' };
 const tile = (ico, name, n, href = null) => { const inner = `<span class="stl-swatch stl-ico" aria-hidden="true">${ECO_ICON[ico] || ''}</span><b title="${esc(name)}">${esc(name)}</b><small>${n}</small>`;
   return href ? `<a class="stl-tile" href="${href}">${inner}</a>` : `<div class="stl-tile">${inner}</div>`; };
 const ECO_ORDER = ['market', 'hut', 'yard', 'barn'], kindOf = (code) => code.replace(/\d+$/, '');

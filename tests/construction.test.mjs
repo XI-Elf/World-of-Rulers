@@ -7,30 +7,31 @@ import { buildPanel, buildingCosts, buildingGives, tickSites } from '../js/cellb
 import { pawnError } from '../js/pawnstrings.js';
 import { migration } from './sqlfile.mjs';
 
-const hut = [{ job: 'carpentry', n: 25, need: { timber: 4000 } }, { job: 'cladding', n: 25, need: { timber: 7000, nails: 25000 } }, { job: 'joinery', n: 10, need: { timber: 1000, screws: 3000 } }];
-const cat = { supply_bp: 12500, resources: [{ code: 'timber', price: 600000 }, { code: 'nails', price: 50000 }, { code: 'screws', price: 50000 }],
+const hut = [{ job: 'carpentry', n: 25, need: { timber: 4000 } }, { job: 'cladding', n: 25, need: { timber: 7000, nails: 25000 } }, { job: 'joinery', n: 10, need: { timber: 1000, nails: 3000 } }];
+const cat = { supply_bp: 12500, resources: [{ code: 'timber', price: 600000 }, { code: 'nails', price: 50000 }],
   buildings: [{ code: 'market', in: {}, jobs: [{ job: 'surveying', n: 5, need: {} }], labour: 50 }, { code: 'hut1', in: {}, housing: 10, store: 5, jobs: hut, labour: 600 }, { code: 'hut2', base: 'hut1', in: {}, housing: 20, store: 10, jobs: hut, labour: 600 }] };
-const eco = (over = {}) => ({ open: true, mine: true, ground: true, cash: 1e9, land: {}, works: { market: [1, 0], hut1: [1, 0] }, stocks: { timber: 12000, nails: 20500, screws: 3000 }, sites: [], places: [[10, 20, 'hut1', null]], fits: ['hut2'], ...over });
+const eco = (over = {}) => ({ open: true, mine: true, ground: true, cash: 1e9, land: {}, works: { market: [1, 0], hut1: [1, 0] }, stocks: { timber: 12000, nails: 23500 }, sites: [], places: [[10, 20, 'hut1', null]], fits: ['hut2'], ...over });
 const dom = { id: 3, name: 'Reed', mine: true, lord_id: 7 };
 const panel = (e) => buildPanel({ hex: { state: 'ready', cat, eco: e }, dom, x: 10, y: 20, lord: 7 });
 
 test('материалы хижины — как в документе; недостающее целыми единицами и его цена у купца', () => {
-  assert.deepEqual(needs({ jobs: hut }), { timber: 12000, nails: 25000, screws: 3000 });
+  assert.deepEqual(needs({ jobs: hut }), { timber: 12000, nails: 28000 });
   assert.deepEqual(missing(eco(), cat.buildings[1]), [['nails', 5]]);
   assert.equal(supplyCost(cat, eco(), cat.buildings[1]), 5 * 62500);
   assert.equal(buildBlock(cat, eco(), cat.buildings[1]), 'no_goods');
-  assert.equal(buildBlock(cat, eco({ stocks: { timber: 12000, nails: 25000, screws: 3000 } }), cat.buildings[1]), null);
+  assert.equal(buildBlock(cat, eco({ stocks: { timber: 12000, nails: 28000 } }), cat.buildings[1]), null);
   assert.equal(buildBlock(cat, eco({ sites: [{ lord: 7 }] }), cat.buildings[0]), 'busy');
   assert.equal(buildBlock(cat, eco({ sites: [{ lord: null }] }), cat.buildings[0]), null, 'площадь, начатая по старым правилам, лорда не держит');
 });
 
 test('на гексе с хижиной — улучшение и снос; без рыночной площади докупить нельзя', () => {
   const html = panel(eco());
-  assert.match(html, /data-bld="build" data-type="hut2" disabled/);
+  assert.ok(!html.includes('data-bld="build"'), 'пока не хватает — вместо ▶ цена недостающего');
   assert.match(html, /data-bld="supply" data-type="hut2"/);
   assert.match(html, /data-bld="raze"/);
   assert.match(html, /×25/);
   const poor = panel(eco({ works: { hut1: [1, 0] } }));
+  assert.match(poor, /data-bld="build" data-type="hut2"[^>]* disabled/);
   assert.ok(!poor.includes('data-bld="supply"') && poor.includes(DICT.en['eco.supply.market']));
   assert.ok(panel(eco({ cash: 100 })).includes(DICT.en['eco.err.no_money']));
 });
@@ -57,7 +58,7 @@ test('у каждой постройки, работы и товара мигр�
   for (const lang of ['en', 'uk', 'ru']) {
     for (const c of ['hut1', 'hut2', 'hut3', 'hut4', 'hut5', 'hut6', ...codes.map((v) => v[0])]) assert.ok(DICT[lang][`eco.b.${c}`], `${lang} ${c}`);
     for (const j of jobs) assert.ok(DICT[lang][`eco.job.${j}`], `${lang} ${j}`);
-    for (const k of ['eco.r.nails', 'eco.r.screws', 'eco.err.busy', 'eco.l.bought', 'pawn.err.busy']) assert.ok(DICT[lang][k], `${lang} ${k}`);
+    for (const k of ['eco.r.nails', 'eco.err.busy', 'eco.l.bought', 'pawn.err.busy']) assert.ok(DICT[lang][k], `${lang} ${k}`);
   }
   assert.equal(pawnError('busy'), DICT.en['pawn.err.busy']);
 });
@@ -66,7 +67,7 @@ test('работы и что даёт постройка — по-русски, 
   setLang('ru');
   try {
     const html = buildingCosts(cat, eco(), cat.buildings[1]);
-    assert.match(html, /Обшивка ×25<span>древесина 7, гвозди 25/); assert.match(html, /10 ч 0′/); assert.match(html, /Всего: древесина 12, гвозди 25, шурупы 3/);
+    assert.match(html, /Обшивка ×25<span>древесина 7, гвозди 25/); assert.match(html, /10 ч 0′/); assert.match(html, /Всего: древесина 12, гвозди 28/);
     assert.match(buildingCosts(cat, eco(), cat.buildings[0]), /Землемерные работы ×5<span>без материалов/);
     assert.equal(buildingGives(cat.buildings[1]), 'Жильё на 10, хранилище 5 м³');
   } finally { setLang('en'); }

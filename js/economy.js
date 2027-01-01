@@ -2,6 +2,7 @@
 // Правила и числа — на сервере (supabase/migrations/0015_economy.sql, 0016_places.sql), браузер получает их из economy_catalog.
 import { t, locale } from './i18n.js';
 import './economystrings.js';
+import './worksstrings.js';
 
 /** Монеты из микромонет: «1 498,25». */
 export const coins = (micros, digits = 2) => (micros / 1e6).toLocaleString(locale(), { minimumFractionDigits: 0, maximumFractionDigits: digits });
@@ -55,7 +56,7 @@ export function newcomers(cat, eco) {
 export function freeLand(cat, eco, land) {
   let used = 0;
   for (const [code, [count]] of Object.entries(eco.works)) if (typeOf(cat, code).land === land) used += count * typeOf(cat, code).cells;
-  for (const s of eco.sites) if (typeOf(cat, s.type).land === land) used += typeOf(cat, s.type).cells;
+  for (const s of eco.sites) if (s.op !== 'repair' && typeOf(cat, s.type).land === land) used += typeOf(cat, s.type).cells;
   return (eco.land[land] || 0) - used;
 }
 
@@ -70,38 +71,45 @@ export const missing = (eco, b) => Object.entries(needs(b)).map(([r, q]) => [r, 
 /** Цена недостающего у странствующего купца, микромонеты. */
 export const supplyCost = (cat, eco, b) => missing(eco, b).reduce((sum, [r, n]) => sum + Math.floor((n * cat.resources.find((v) => v.code === r).price * cat.supply_bp) / 1e4), 0);
 
-/** Почему нельзя построить: null, 'busy', 'no_land' или 'no_goods'. Решает всё равно сервер. */
+/** Занят ли лорд: работает на какой-то стройке, в том числе в другом поселении. Старый ответ сервера — любая стройка с лордом. */
+const lordBusy = (eco) => (eco.unit ? !!eco.unit.site || eco.sites.some((s) => s.legacy && s.lord != null) : eco.sites.some((s) => s.lord != null));
+/** Почему нельзя построить: null, 'busy', 'no_land', 'no_goods', 'tired' или 'no_tools'. Решает всё равно сервер. */
 export function buildBlock(cat, eco, b) {
-  if (eco.sites.some((s) => s.lord != null)) return 'busy';
+  if (lordBusy(eco)) return 'busy';
   if (b.land && freeLand(cat, eco, b.land) < b.cells) return 'no_land';
   if (missing(eco, b).length) return 'no_goods';
+  if (eco.unit && eco.unit.energy <= 2000) return 'tired';
+  if (eco.unit && !eco.unit.tools.length && !(eco.stocks.tools >= 1000) && (b.jobs ?? []).some((j) => j.tool ?? j.job !== 'surveying')) return 'no_tools';
   return null;
 }
 
 /** Когда закончатся стройки, по часам этого устройства: сервер присылает, сколько секунд осталось (left). */
 export function stamp(eco, now = Date.now()) {
-  for (const s of eco?.sites ?? []) s.ends = now + s.left * 1000;
+  for (const s of eco?.sites ?? []) { s.read = now; s.ends = s.ends_at === null ? null : now + s.left * 1000; } // null — стоит
   return eco;
 }
 /** Доля готового у стройки, 0–1. */
-export const siteDone = (s, now = Date.now()) => (s?.ends ? Math.min(1, Math.max(0, 1 - (s.ends - now) / (new Date(s.ends_at) - new Date(s.starts_at)))) : null);
+export const siteDone = (s, now = Date.now()) => (s?.share != null ? (s.ends ? Number(s.share) + (1 - s.share) * Math.min(1, Math.max(0, (now - s.read) / Math.max(1, s.ends - s.read))) : Number(s.share)) : s?.ends ? Math.min(1, Math.max(0, 1 - (s.ends - now) / (new Date(s.ends_at) - new Date(s.starts_at)))) : null);
 
 /** То же для гекса, ответ economy_hex: null — гекс ничей. first — этот запрос, если он уже послан. */
 export async function loadHex(api, x, y, first = api.hex(x, y)) {
   const eco = stamp(await first);
-  if (!eco || (eco.open && eco.ground !== false)) return eco;
+  if (!eco || (eco.open && eco.ground !== false && eco.terrain !== null)) return eco; // terrain: null — сервер ещё не знает местность по альманаху
   await api.open(eco.id);
   return stamp(await api.hex(x, y));
 }
 
-/** Что стоит на гексе: { type, site, was, ends, done } или null. site — номер стройки, type — что строится, was — что здесь было
+/** Что стоит на гексе: { type, site, was, op, ends, done } или null. site — номер стройки, type — что строится, was — что здесь было
  * и пока служит; ends и done (доля 0–1) известны только лорду поселения. */
 export function placeAt(cat, eco, x, y) {
   const p = eco?.places?.find((q) => q[0] === x && q[1] === y);
   if (!p) return null;
   const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]);
-  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, ends: site?.ends ?? null, done: siteDone(site) };
+  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, op: site?.op ?? null, ends: site?.ends ?? null, off: !!site?.jobs?.length && !site.crew?.length, done: siteDone(site) };
 }
+
+/** Рыночные площади не в центре (в центре — сама площадь, перестроенная): [[x, y], …]. */
+export const farMarkets = (eco, s) => (eco.places ?? []).filter((q) => q[2] === 'market' && q[3] == null && !(q[0] === s.x && q[1] === s.y));
 
 /** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */
 export const hasMarket = (eco) => !!eco.works.market;

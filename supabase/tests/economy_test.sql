@@ -1,21 +1,22 @@
 -- Checks for 0015_economy.sql, with the hexes of 0016_places.sql (their own checks: places_test.sql) (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
+\ir fixture_goods.inc.sql
 -- The engine is checked on the types removed from the game on 30.12.2026 (migration only_squares): test fixtures, not the game.
 insert into economy.building_types(code, sort, land, cells, workers, housing, in1, in1_qty, in2, in2_qty, out, out_qty, timber, stone, labour, upkeep) values
-  ('fishery',     13, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
-  ('hunter',      14, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),
-  ('pasture',     15, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,   4000, 30000),
-  ('field',       16, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,   6000, 30000),
-  ('mill',        17, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000,  20000, 30000),
-  ('bakery',      18, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  16000, 30000),
-  ('woodcutter',  19, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,   4000, 30000),
-  ('quarry',      20, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,   8000, 30000),
-  ('mine',       21, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  12000, 30000),
-  ('forge',      22, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
-  ('house',      23, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
+  ('fishery',     14, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
+  ('hunter',      15, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),
+  ('pasture',     16, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,   4000, 30000),
+  ('field',       17, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,   6000, 30000),
+  ('mill',        18, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000,  20000, 30000),
+  ('bakery',      19, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  16000, 30000),
+  ('woodcutter',  20, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,   4000, 30000),
+  ('quarry',      21, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,   8000, 30000),
+  ('mine',       22, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  12000, 30000),
+  ('forge',      23, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
+  ('house',      24, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
 -- their materials and hours: four builders of the old rules worked `labour` / 4000 days
-update economy.building_types set labour = labour * 60 / 4000, jobs = jsonb_build_array(jsonb_build_object('job', 'carpentry', 'n', 1, 'need', jsonb_build_object('timber', timber, 'stone', stone))) where sort > 12;
+update economy.building_types set labour = labour * 60 / 4000, jobs = jsonb_build_array(jsonb_build_object('job', 'carpentry', 'n', labour * 6 / 4000, 'need', jsonb_strip_nulls(jsonb_build_object('timber', timber, 'stone', nullif(stone, 0))))) where sort > 12;
 do $$ begin assert economy.day_at(date_trunc('day', now(), 'UTC') + interval '47 hours') - economy.day_at(now()) = 1, 'a game day is a day'; end $$;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000041', 'e1@test'), ('00000000-0000-0000-0000-000000000042', 'e2@test');
 insert into public.characters(user_id, name, house, sex, look) values
@@ -56,7 +57,7 @@ begin
   update economy.orders set expires_at = expires_at - d;
   update economy.shipments set arrives_at = arrives_at - d;
   update economy.trades set at = at - d;
-  update economy.sites set starts_at = starts_at - d, ends_at = ends_at - d;
+  perform pg_temp.past(d);
 end $$;
 create function pg_temp.act(p text, p_action text, p_args jsonb, p_command uuid default gen_random_uuid()) returns jsonb language plpgsql as $$
 declare g economy.plots;
@@ -64,7 +65,7 @@ begin
   delete from private.rate_limits;
   if p_action = 'build' and p_args ? 'type' and exists (select 1 from economy.building_types where code = p_args->>'type') then -- the lord goes to the nearest hex that suits
     select (economy.spot(pg_temp.id(p), b)).* into g from economy.building_types b where b.code = p_args->>'type';
-    update economy.sites set lord_id = null; -- one lord works on several buildings here
+    perform pg_temp.hire(); -- one lord works on several buildings here
     insert into public.pawns(character_id, x, y) select character_id, g.x, g.y from public.settlements where id = pg_temp.id(p)
       on conflict (character_id) do update set x = excluded.x, y = excluded.y;
     p_args := p_args || jsonb_build_object('x', g.x, 'y', g.y);
@@ -248,7 +249,7 @@ begin
   -- the market of a settlement that is gone gives everything back
   a := pg_temp.cash('Woodstead'); b := pg_temp.qty('Woodstead', 'timber');
   delete from public.settlements where name = 'Grainstead';
-  assert (select sum(qty) from economy.events where settlement_id = pg_temp.id('Woodstead') and kind = 'goods') = 30000 and (select sum(money) from economy.events where settlement_id = pg_temp.id('Woodstead') and reason = 'refund') = 30 * 50 * 600;
+  assert (select sum(qty) from economy.events where settlement_id = pg_temp.id('Woodstead') and kind = 'void') = 30000 and (select sum(money) from economy.events where settlement_id = pg_temp.id('Woodstead') and reason = 'refund') = 30 * 50 * 600;
   -- changing the pace does not move the day
   n := economy.day_at(now()); perform economy.set_pace(4); assert economy.day_at(now()) = n and economy.day_at(now() + interval '6 hours') = n + 1;
 end $$;
