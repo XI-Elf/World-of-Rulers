@@ -9,7 +9,7 @@ import { buildingIcon } from './buildingart.js';
 import { fieldPath, formatCode } from './coords.js';
 import { whyHtml, moreHtml } from './almanac.js';
 import { nm } from './translit.js';
-import { goodsRow, swapOf, withSwap } from './goods.js';
+import { goodsRow, swapOf, withSwap, buildingLink } from './goods.js';
 import { effort, experts, skillNote, startRow, workQuality, sitePanel, carePanel, careAt, careLine, holdsGoods } from './works.js';
 
 const bld = (code) => t(`eco.b.${code}`), good = (code) => t(`eco.r.${code}`), milli = (q) => coins(q * 1000, 1);
@@ -55,14 +55,14 @@ export function tickSites(root, now = Date.now()) {
 export function placeSection(cat, eco, x, y) {
   const p = placeAt(cat, eco, x, y), b = p && typeOf(cat, p.type);
   if (!b) return '';
-  return `<section class="place"><h2>${bld(p.type)}${p.site == null ? '' : ` <small>(${progress(p)})</small>`}</h2><p class="desc">${buildingGives(b)}.</p>${careAt(eco, x, y) ? `<p class="desc">${careLine(careAt(eco, x, y))}</p>` : ''}${p.was && p.op !== 'repair' ? `<p class="desc">${t('eco.was', { name: bld(p.was) })}</p>` : ''}</section>`;
+  return `<section class="place"><h2>${buildingLink(p.type)}${p.site == null ? '' : ` <small>(${progress(p)})</small>`}</h2><p class="desc">${buildingGives(b)}.</p>${careAt(eco, x, y) ? `<p class="desc">${careLine(careAt(eco, x, y))}</p>` : ''}${p.was && p.op !== 'repair' ? `<p class="desc">${t('eco.was', { name: bld(p.was) })}</p>` : ''}</section>`;
 }
 
 /** Остальные стройки поселения строками списка: что, где, сколько готово, идёт или отложена. Сама стройка этого гекса — первой строкой, с кнопками. */
 function otherSites(cat, eco, x, y) {
   return (eco.places ?? []).filter((q) => q[3] != null && !(q[0] === x && q[1] === y)).map(([px, py]) => {
     const p = placeAt(cat, eco, px, py);
-    return `<li>${buildingIcon(p.type)}<div><b>${bld(p.type)}</b> <a href="${fieldPath(px, py)}">${formatCode(px, py)}</a><p>${progress(p)}</p>${p.done == null ? '' : `<progress max="1" value="${p.done.toFixed(3)}"></progress>`}${p.ends ? siteClock(p.ends) : ''}</div></li>`;
+    return `<li>${buildingIcon(p.type)}<div><b>${buildingLink(p.type)}</b> <a href="${fieldPath(px, py)}">${formatCode(px, py)}</a><p>${progress(p)}</p>${p.done == null ? '' : `<progress max="1" value="${p.done.toFixed(3)}"></progress>`}${p.ends ? siteClock(p.ends) : ''}</div></li>`;
   }).join('');
 }
 
@@ -81,18 +81,18 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false, b
   const all = `<p class="small"><a href="/settlement/${dom.id}/buildings">${t('eco.hex.all')}</a></p>`;
   const sitesList = (here = '') => { const all = here + otherSites(cat, eco, x, y); return all && `<h3 class="act-h">${t('works.all')}</h3><ul class="bld-list">${all}</ul>`; };
   const rows = (codes, verb) => `<ul class="bld-list">${codes.map((b) => {
-    return `<li class="bld-card">${buildingIcon(b.code)}<div><b>${bld(b.code)}</b><p>${buildingGives(b)}</p>${buildCard(cat, eco, b, { id: dom.id, face, verb: verb(b), off,
+    return `<li class="bld-card">${buildingIcon(b.code)}<div><b>${buildingLink(b.code)}</b><p>${buildingGives(b)}</p>${buildCard(cat, eco, b, { id: dom.id, face, verb: verb(b), off,
       attrs: `data-bld="build" data-type="${b.code}"${b.version ? ` data-version="${b.version}"` : ''}`, supply: `data-bld="supply" data-type="${b.code}"` })}</div></li>`;
   }).join('')}</ul>`;
   const list = cat.buildings.filter((b) => eco.fits.includes(b.code));
   if (p) {
     const button = (kind, text) => `<button type="button" class="btn pawn-go" data-bld="${kind}"${p.site == null ? '' : ` data-n="${p.site}"`}${off}>${t(text)}</button>`;
     const site = p.site != null && eco.sites.find((s) => s.id === p.site);
-    if (site?.jobs?.length) return `${sitesList(`<li>${buildingIcon(p.type)}<div><b>${bld(p.type)}</b> <small class="dim">${t('works.here')}</small><p>${progress(p)}</p>${p.was && p.op === 'upgrade' ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${sitePanel({ cat, eco, site, off })}</div></li>`)}${all}`;
+    if (site?.jobs?.length) return `${sitesList(`<li>${buildingIcon(p.type)}<div><b>${buildingLink(p.type)}</b> <small class="dim">${t('works.here')}</small><p>${progress(p)}</p>${p.was && p.op === 'upgrade' ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${sitePanel({ cat, eco, site, off })}</div></li>`)}${all}`;
     const full = p.site == null && holdsGoods(eco, x, y);
     const tools = full ? `<p class="dim small">${t('works.raze.full')}</p>` : p.site != null ? button('cancel_build', 'eco.sites.cancel') : p.type === 'market' && centre ? '' : button('raze', raze ? 'eco.raze.sure' : 'eco.raze');
     const work = p.site == null ? '' : `${p.was ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${p.ends ? siteClock(p.ends) : ''}<p class="dim">${t('eco.stay')}</p>`;
-    return `<p><b>${bld(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${p.site == null ? carePanel({ cat, eco, x, y, off, face }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.upgrade'))}` : ''}${tools}${sitesList()}${p.site == null ? more(p.type.replace(/\d+$/, '')) : ''}${all}`;
+    return `<p><b>${buildingLink(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${p.site == null ? carePanel({ cat, eco, x, y, off, face }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.upgrade'))}` : ''}${tools}${sitesList()}${p.site == null ? more(p.type.replace(/\d+$/, '')) : ''}${all}`;
   }
   if (!list.length) return `${t('eco.hex.none')}${sitesList()}${more(centre ? 'square' : null)}${all}`;
   const open = sitesList();

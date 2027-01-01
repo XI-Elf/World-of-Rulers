@@ -5,6 +5,7 @@ import { esc, fmt } from './common.js';
 import './worksstrings.js';
 import { coins, hasMarket, missing, supplyCost, buildBlock } from './economy.js';
 import { goodsRow, usedRow } from './goods.js';
+import { qualityBar } from './quality.js';
 import { duration, arrival } from './march.js';
 import { fieldPath, formatCode } from './coords.js';
 
@@ -59,7 +60,7 @@ export function workQuality(jobs, eco) {
 export function effort(jobs, eco, quality = true) {
   if (!eco.unit) return '';
   const f = forecast(jobs, eco.unit);
-  return `${t('works.time', { time: duration(f.work) })}${f.total > f.work ? t('works.time.rest', { time: duration(f.total) }) : ''}${quality ? `. ${t('works.quality.expect', { n: pc(workQuality(jobs, eco), 0) })}` : ''}${f.short ? `. <span class="neg">${t('works.tool.no')}</span>` : ''}`;
+  return `${t('works.time', { time: duration(f.work) })}${f.total > f.work ? t('works.time.rest', { time: duration(f.total) }) : ''}${quality ? ` ${qualityBar(workQuality(jobs, eco), { expect: true })}` : ''}${f.short ? `. <span class="neg">${t('works.tool.no')}</span>` : ''}`;
 }
 /** Навык: нужный и у лорда. */
 export const skillNote = (j, eco) => {
@@ -122,7 +123,7 @@ export function startRow({ cat, eco, b, block = buildBlock(cat, eco, b), attrs, 
 
 /** Состояние и качество готовой постройки на гексе: { id, quality, condition } или null. */
 export const careAt = (eco, x, y) => { const c = eco?.care?.find((v) => v[0] === x && v[1] === y); return c ? { id: c[2], quality: c[3], condition: c[4] } : null; };
-export const careLine = (c) => (c ? `${t('works.condition', { n: pc(c.condition) })}, ${t('works.quality', { n: pc(c.quality, 0) })}` : '');
+export const careLine = (c) => (c ? `${t('works.condition', { n: pc(c.condition) })} ${qualityBar(c.quality)}` : '');
 /** Состояние, ремонт с материалами и кнопкой. */
 export function carePanel({ cat, eco, x, y, off = '', face = '' }) {
   const c = careAt(eco, x, y), r = eco.repair, type = eco.places?.find((q) => q[0] === x && q[1] === y)?.[2] ?? '';
@@ -142,7 +143,7 @@ export function storagesHtml(cat, eco, name) {
   if (!eco.storages) return '';
   const real = eco.storages.filter((s) => s.kind !== 'reserve');
   const row = (s) => {
-    const goods = s.goods.map(([r, qty, held, q]) => `<li><span>${good(r)} <small class="dim">${t('works.quality', { n: pc(q, 0) })}${held ? `, ${t('works.store.held', { n: milli(held) })}` : ''}</small></span><b>${milli(qty)}</b></li>`).join('');
+    const goods = s.goods.map(([r, qty, held, q]) => `<li><span>${good(r)} ${qualityBar(q)}${held ? ` <small class="dim">${t('works.store.held', { n: milli(held) })}</small>` : ''}</span><b>${milli(qty)}</b></li>`).join('');
     const out = s.kind === 'reserve', free = s.goods.some(([, qty, held]) => qty > held), more = real.some((v) => v.id !== s.id);
     return `<section class="eco-store"><h3>${out ? t('works.store.reserve') : `${name(s.type)} <a href="${fieldPath(s.x, s.y)}">${formatCode(s.x, s.y)}</a>`}</h3>
       ${out ? `<p class="dim small">${t('works.store.reserve.d')}</p>` : `<p>${t('works.store.v', { full: m3(s.full), cap: m3(s.cap) })}</p><progress max="1" value="${Math.min(1, s.full / s.cap).toFixed(3)}"></progress><p class="dim small">${t(`works.kind.${s.kind}`)}${s.coming ? `. ${t('works.store.coming', { n: m3(s.coming) })}` : ''}</p>`}
@@ -156,7 +157,7 @@ export function historyHtml(eco, name, when) {
   if (!eco.history?.length) return '';
   return `<ul class="eco-lines">${eco.history.map((h) => {
     const spent = Object.entries(h.spent).map(([r, n]) => `${low(r)} ${milli(n)}`).join(', ');
-    return `<li><span>${t(`works.op.${h.op}`)}: ${name(h.type).toLowerCase()}${h.done ? '' : ` (${t('works.op.cancelled')})`}${h.x == null ? '' : ` <a href="${fieldPath(h.x, h.y)}">${formatCode(h.x, h.y)}</a>`}<br><small class="dim"><time datetime="${esc(h.at)}">${when(h.at)}</time>${h.quality == null ? '' : `, ${t('works.quality', { n: pc(h.quality, 0) })}`}${spent ? `, ${t('works.spent', { list: spent })}` : ''}</small></span></li>`;
+    return `<li><span>${t(`works.op.${h.op}`)}: ${name(h.type).toLowerCase()}${h.done ? '' : ` (${t('works.op.cancelled')})`}${h.x == null ? '' : ` <a href="${fieldPath(h.x, h.y)}">${formatCode(h.x, h.y)}</a>`}<br><small class="dim"><time datetime="${esc(h.at)}">${when(h.at)}</time>${h.quality == null ? '' : ` ${qualityBar(h.quality)}`}${spent ? `, ${t('works.spent', { list: spent })}` : ''}</small></span></li>`;
   }).join('')}</ul>`;
 }
 

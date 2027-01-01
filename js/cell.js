@@ -32,6 +32,7 @@ import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
 import { miniatureOf } from './lordface.js';
 import { goodClick } from './goodswin.js';
+import { qualityTip } from './quality.js';
 import { swapOf } from './goods.js';
 import { buildPanel, placeSection, tickSites } from './cellbuild.js';
 import { almanac, keepOpen } from './almanac.js';
@@ -74,7 +75,8 @@ try {
   if (cell.canonical !== raw) history.replaceState(null, '', `/map/${cell.canonical}`);
 } catch (e) { showError(raw, e); onLangChange(() => showError(raw, e), signal); }
 
-const stars = (q) => `<div class="stars" style="--q:${q}" title="${t('stars', { q })}">${'<span>★</span>'.repeat(5)}</div>`;
+/** Качество поверхности 1–5: шкала, проценты — в подсказке (js/quality.js). */
+const stars = (q) => `<div class="stars" style="--q:${q}" tabindex="0" role="img" aria-label="${esc(qualityTip(q * 2000))}" data-q="${esc(qualityTip(q * 2000))}">${'<span aria-hidden="true">★</span>'.repeat(5)}</div>`;
 const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</span>`;
 
 function terrainAt(world, x, y) {
@@ -304,9 +306,9 @@ function info(world, x, y, terrain, a, w) {
     // дерево растёт над почвой: его блок — первым (автор, 23.12.2026)
     if (a.tree) {
       // как в правом меню Lands of Lords (образец автора, 23.12.2026): без фото, коротко и «[…]» — статья в энциклопедии
-      const sp = TREES[a.tree.species], n = a.tree.count, url = encUrl(a.tree.species, 'trees');
+      const sp = TREES[a.tree.species], url = encUrl(a.tree.species, 'trees'); // без числа деревьев (автор, 01.01.2027)
       parts.push(`<section class="trees">
-        <h2>${trl(sp.name)} <small>(${stageLabel(a.tree).toLowerCase()}, ${n} ${plural(n, 'pl.tree')})</small></h2>
+        <h2>${trl(sp.name)} <small>(${stageLabel(a.tree).toLowerCase()})</small></h2>
         <p class="desc">${firstSentence(trl(sp.text))}${url ? ` <a class="more" href="${url}">[…]</a>` : ''}</p>
         <div class="box"><span class="ico">🌡</span>${t('trees.climate', { a: sp.tmin, b: '+' + sp.tmax })}</div>
       </section>`);

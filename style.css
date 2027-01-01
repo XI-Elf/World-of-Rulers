@@ -195,8 +195,8 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 #found input { font:inherit; font-size:15px; padding:7px 9px; border-radius:4px; background:#1f1c18; color:#e8e2d4; border:1px solid rgba(255,255,255,.25); min-width:0; }
 #found .btn { font-size:15px; } #found .btn:disabled { opacity:.6; cursor:default; }
 .pos { color:#7bd06a; } .neg { color:#e07a6a; }
-.stars { --q:0; position:relative; display:flex; justify-content:space-around; width:162px; height:22px; border-radius:3px; overflow:hidden; background:#5b5244; color:#7f7565; font-size:17px; line-height:22px; }
-.stars::before { content:''; position:absolute; inset:0; width:calc(var(--q) * 20%); background:#c59b18; }
+.stars { --q:0; position:relative; display:flex; justify-content:space-around; width:162px; height:22px; border-radius:3px; background:#5b5244; color:#7f7565; font-size:17px; line-height:22px; cursor:help; }
+.stars::before { content:''; position:absolute; inset:0; width:calc(var(--q) * 20%); border-radius:3px 0 0 3px; background:#c59b18; }
 .stars span { position:relative; flex:1; text-align:center; }
 .stars span:nth-child(-n+5) { color:#fff; }
 .stars[style*="--q:0"] span, .stars[style*="--q:1"] span:nth-child(n+2), .stars[style*="--q:2"] span:nth-child(n+3), .stars[style*="--q:3"] span:nth-child(n+4), .stars[style*="--q:4"] span:nth-child(n+5) { color:#8a8070; }
@@ -522,13 +522,13 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 
 /* Материалы гексами и окно материала (js/goods.js, js/goodswin.js) */
 .gx-row { display:flex; flex-wrap:wrap; align-items:center; gap:16px 12px; margin:14px 0 12px; }
-.gx { position:relative; flex:none; width:32px; height:28px; padding:0; border:0; background:none; color:#fff; font:inherit; }
+.gx { position:relative; flex:none; width:48px; height:42px; padding:0; border:0; background:none; color:#fff; font:inherit; }
 button.gx { cursor:pointer; } button.gx::after { content:""; position:absolute; inset:-8px -6px; } button.gx:hover .gx-in { filter:brightness(1.18); }
 button.gx:focus-visible { outline:2px solid #f3eee2; outline-offset:1px; }
 .gx-in { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; overflow:hidden; clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%); background:#4b463c; }
-.gx-in img { width:100%; height:100%; object-fit:cover; } .gx-in svg { flex:none; width:108%; height:auto; } .gx-in > b { font:600 10px var(--font-h); color:#f3eee2; }
+.gx-in img { width:100%; height:100%; object-fit:cover; } .gx-in svg { flex:none; width:108%; height:auto; } .gx-in > b { font:600 13px var(--font-h); color:#f3eee2; }
 .gx-in em { width:46%; aspect-ratio:1; border:2px solid #fff; border-radius:50%; opacity:.85; } .gx-in:has(em) { background:#8d8980; }
-.gx-bar { position:absolute; left:25%; right:25%; bottom:0; height:4px; background:rgba(60,48,8,.8); } .gx-bar u { display:block; height:100%; background:#d9a514; } .gx-bar.life u { background:#3fa34a; }
+.gx-bar { position:absolute; left:25%; right:25%; bottom:0; height:5px; background:rgba(60,48,8,.8); } .gx-bar u { display:block; height:100%; background:#d9a514; } .gx-bar.life u { background:#3fa34a; }
 .gx-n { position:absolute; left:0; right:0; top:46%; transform:translateY(-50%); text-align:center; font:700 13px/1 var(--font-h); text-shadow:0 0 3px #000, 0 0 3px #000, 0 1px 4px #000; pointer-events:none; }
 .gx-lack { position:absolute; right:-3px; top:-5px; width:13px; height:13px; border-radius:50%; background:#c9302c; font:700 10px/13px var(--font); text-align:center; }
 .gx-more { position:absolute; left:-3px; top:-5px; width:13px; height:13px; border-radius:50%; background:#2d69bd; font:10px/13px var(--font); text-align:center; }
@@ -545,7 +545,12 @@ button.gx:focus-visible { outline:2px solid #f3eee2; outline-offset:1px; }
 .gw-x { position:absolute; right:6px; top:6px; width:44px; height:44px; border:0; background:none; color:#f3eee2; font-size:28px; line-height:1; cursor:pointer; } .gw-job { color:#cfc8b8; } .gw h2 { margin:0 36px 8px; font:600 24px/1.2 var(--font-h); }
 .gw-face { display:flex; align-items:center; justify-content:center; gap:16px; } .gw-face .gx { width:172px; height:150px; } .gw-face .gx-bar { height:10px; } .gw-arrow { width:46px; height:46px; border:0; border-radius:50%; background:#77736a; color:#fff; font-size:18px; cursor:pointer; }
 .gw-buy label { color:#cfc8b8; }
-.gw-stars { position:relative; width:150px; margin:8px auto; background:#5b4a14; border-radius:6px; overflow:hidden; color:#fff; font-size:18px; letter-spacing:8px; text-indent:8px; } .gw-stars u { position:absolute; inset:0 auto 0 0; background:#b88a10; } .gw-stars span { position:relative; }
+/* Шкала качества, проценты — в подсказке при наведении и нажатии (js/quality.js; .stars на странице гекса тоже) */
+.qb { position:relative; display:inline-block; vertical-align:middle; width:72px; height:14px; margin:0 2px; border-radius:3px; background:#5b4a14; color:#fff; font-size:10px; line-height:14px; letter-spacing:2px; text-align:center; white-space:nowrap; cursor:help; }
+.qb u { position:absolute; inset:0 auto 0 0; border-radius:3px 0 0 3px; background:#b88a10; } .qb > span { position:relative; }
+.gw-q { margin:8px 0; text-align:center; } .qb.big { width:150px; height:auto; border-radius:6px; font-size:18px; line-height:1.35; letter-spacing:8px; text-indent:8px; } .qb.big u { border-radius:6px 0 0 6px; }
+[data-q]:hover::after, [data-q]:focus::after { content:attr(data-q); position:absolute; left:50%; bottom:calc(100% + 6px); transform:translateX(-50%); z-index:30; padding:3px 8px; border-radius:4px; background:#1f1c17; color:#f3eee2; font:12px/1.3 var(--font); letter-spacing:0; text-indent:0; white-space:nowrap; pointer-events:none; box-shadow:0 1px 4px rgba(0,0,0,.5); }
+[data-q]:focus { outline:none; } [data-q]:focus-visible { outline:2px solid #f3eee2; outline-offset:2px; }
 .gw dl { display:block; margin:8px 0; } .gw dt { color:#cfc8b8; } .gw dl > div { display:flex; justify-content:space-between; gap:12px; padding:2px 0; text-align:left; } .gw dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; } .gw .q { color:#e9c24a; } .gw .all { font-weight:700; }
 .gw section { margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,.2); } .gw-by { display:grid; gap:4px; text-align:left; } .gw-by span { font-size:13px; color:#b5ae9f; }
 .gw select, .gw input[type="text"] { min-height:44px; padding:6px 10px; border:1px solid rgba(255,255,255,.3); border-radius:4px; background:#1c1a16; color:#f3eee2; font:16px var(--font); } .gw input[type="text"] { width:110px; text-align:right; }

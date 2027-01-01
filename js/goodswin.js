@@ -6,9 +6,12 @@ import { nm } from './translit.js';
 import { coins, amount, parseWhole, command, economyError } from './economy.js';
 import { accountError } from './accountstrings.js';
 import { duration, routeTo } from './march.js';
-import { goodFace, hexTile, choices, stockQuality, swapOf, pick, withSwap, offers, bestOffer, offerCost, offerMost, lackOf, roomFor, RANKS } from './goods.js';
+import { qualityBar } from './quality.js';
+import { buildingGives } from './cellbuild.js';
+import { effort } from './works.js';
+import { goodFace, buildingFace, buildingLink, hexTile, choices, stockQuality, swapOf, pick, withSwap, offers, bestOffer, offerCost, offerMost, lackOf, roomFor, RANKS } from './goods.js';
 
-const RANK_KEY = 'wor-offer-rank', good = (code) => t(`eco.r.${code}`), pc = (q) => coins(q * 1e4, 0);
+const RANK_KEY = 'wor-offer-rank', good = (code) => t(`eco.r.${code}`);
 const money = (v) => `${coins(v)} ${t('eco.coins')}`;
 let dlg = null;
 
@@ -19,7 +22,7 @@ export const closeGood = () => dlg?.close();
  * ctx: { api (account.economy), home { id, x, y }, cat, eco() — нынешнее хозяйство, type — код постройки или '' (ремонт),
  * got(eco) — ответ сервера после покупки, changed() — выбрана замена, signal }. job и code — нажатый гекс; extra — «необязательный».
  */
-export function openGood(ctx, { job, code, extra = null, expert = null }) {
+export function openGood(ctx, { job, code, extra = null, expert = null, building = null, quality = null }) {
   closeGood();
   const { api, home, cat, type } = ctx, box = dlg = document.createElement('dialog');
   box.className = 'gw'; box.setAttribute('aria-labelledby', 'gw-h');
@@ -44,7 +47,7 @@ export function openGood(ctx, { job, code, extra = null, expert = null }) {
     n ??= Math.min(Math.max(1, lack), max);
     const seller = o.id == null ? t('goods.merchant') : esc(nm(o.seller));
     return `<label class="gw-by"><span>${t('goods.by')}</span><select data-gw="rank">${RANKS.map((r) => `<option value="${r}"${r === rank ? ' selected' : ''}>${t(`goods.by.${r}`)}</option>`).join('')}</select></label>
-      <dl><div><dt>${t('goods.seller')}</dt><dd>${seller}</dd></div><div><dt>${t('goods.quality')}</dt><dd class="q">${pc(o.quality)} %</dd></div><div><dt>${t('goods.each')}</dt><dd>${coins(o.price, 4)} ${t('eco.coins')}</dd></div>
+      <dl><div><dt>${t('goods.seller')}</dt><dd>${seller}</dd></div><div><dt>${t('goods.quality')}</dt><dd class="q">${qualityBar(o.quality)}</dd></div><div><dt>${t('goods.each')}</dt><dd>${coins(o.price, 4)} ${t('eco.coins')}</dd></div>
       ${o.id == null ? '' : `<div><dt>${t('goods.left')}</dt><dd>${fmt(o.units)}</dd></div>`}<div><dt>${t('goods.time')}</dt><dd>${o.sec ? duration(o.sec) : t('goods.now')}</dd></div></dl>${state === 'load' ? `<p class="dim small">${t('goods.load')}</p>` : warn}
       ${max < 1 ? `<p class="neg">${t(roomFor(cat, eco, code) < 1 ? 'goods.noroom' : 'goods.nomoney')}</p>` : `<form class="gw-buy"><label>${t('goods.n')} <input type="text" name="n" inputmode="numeric" autocomplete="off" value="${n}"></label>
         <input type="range" name="r" min="1" max="${reach(o, lack)}" value="${Math.min(n, reach(o, lack))}" aria-label="${t('goods.n')}"><dl class="gw-sum">${sums(o)}</dl>
@@ -55,15 +58,22 @@ export function openGood(ctx, { job, code, extra = null, expert = null }) {
       box.innerHTML = `<button type="button" class="gw-x" data-gw="close" aria-label="${t('goods.close')}">×</button><h2 id="gw-h">${t(`eco.job.${job}`)}</h2><p>${t('goods.expert.d', { n: expert[0], have: expert[1] })}</p><p class="dim">${t('goods.expert.none')}</p>
         <p class="gw-foot"><a href="/lord/unit">${t('goods.expert.unit')}</a></p>`; return;
     }
+    if (building) { // что получится в конце ряда: название — ссылка на статью энциклопедии
+      const b = ctx.cat.buildings.find((v) => v.code === building);
+      box.innerHTML = `<button type="button" class="gw-x" data-gw="close" aria-label="${t('goods.close')}">×</button><h2 id="gw-h">${buildingLink(building)}</h2>
+        <div class="gw-face">${hexTile({ face: buildingFace(building) || '<em></em>', label: t(`eco.b.${building}`) })}</div>${quality == null ? '' : `<p class="gw-q">${qualityBar(quality, { size: 'big', expect: true })}</p>`}
+        ${b ? `<p>${buildingGives(b)}.</p>${b.jobs?.length ? `<p class="dim">${effort(b.jobs, ctx.eco(), false)}</p>` : ''}` : ''}`;
+      return;
+    }
     if (extra) { box.innerHTML = `${head(t('goods.extra.h'))}<div class="gw-face">${hexTile({ face: '<em></em>' })}</div><p>${t('goods.extra.d', { list: extra.map((k) => t(`goods.${k}`)).join(', ') })}</p>`; return; }
     const eco = ctx.eco(), j = work();
     if (!j || !(code in (j.need ?? {}))) { box.close(); return; }
     const list = choices(j, code), q = stockQuality(eco, code), { lack, need } = lackOf(eco, now(), code), many = list.length > 1, coming = (eco.carts ?? []).filter((c) => !c.out && c.resource === code).reduce((a, c) => a + c.qty, 0);
     const arrow = (k, sign) => (many ? `<button type="button" class="gw-arrow" data-gw="${k}" aria-label="${t(`goods.${k}`)}">${sign}</button>` : '');
     box.innerHTML = `${head(good(code))}<div class="gw-face">${arrow('prev', '◀')}${hexTile({ face: goodFace(code), label: good(code) })}${arrow('next', '▶')}</div>
-      ${q == null ? '' : `<div class="gw-stars" aria-hidden="true"><u style="width:${q / 100}%"></u><span>★★★★★</span></div>`}
+      ${q == null ? '' : `<p class="gw-q">${qualityBar(q, { size: 'big' })}</p>`}
       ${many ? `<p class="gw-alt">${t('goods.choose')}</p><div class="gx-row mid">${list.map((c) => hexTile({ face: goodFace(c), n: amount(eco.stocks[c] ?? 0), label: `${good(c)}. ${t('goods.have')}: ${amount(eco.stocks[c] ?? 0)}`, attrs: `data-gw="take" data-code="${c}" aria-pressed="${c === code}"` })).join('')}</div>` : ''}
-      <dl><div><dt>${t('goods.quality')}</dt><dd class="q">${q == null ? t('goods.none') : `${pc(q)} %`}</dd></div><div><dt>${t('goods.have')}</dt><dd>${amount(eco.stocks[code] ?? 0)}</dd></div><div><dt>${t(type ? 'goods.need' : 'goods.need.repair')}</dt><dd>${coins(need * 1000, need < 1000 ? 3 : 1)}</dd></div>
+      <dl><div><dt>${t('goods.have')}</dt><dd>${amount(eco.stocks[code] ?? 0)}</dd></div><div><dt>${t(type ? 'goods.need' : 'goods.need.repair')}</dt><dd>${coins(need * 1000, need < 1000 ? 3 : 1)}</dd></div>
       ${coming ? `<div><dt>${t('goods.coming')}</dt><dd>${amount(coming)}</dd></div>` : ''}${lack ? `<div class="neg"><dt>${t('goods.miss')}</dt><dd>${fmt(lack)}</dd></div>` : ''}</dl>
       <section>${shop(lack)}${note ? `<p class="${note.bad ? 'neg' : 'pos'}" role="status">${note.text}</p>` : ''}</section><p class="gw-foot"><a href="/settlement/${home.id}/resources">${t('goods.stock')}</a></p>`;
   }
@@ -124,14 +134,15 @@ export function openGood(ctx, { job, code, extra = null, expert = null }) {
   box.addEventListener('close', () => { box.remove(); if (dlg === box) dlg = null; });
   ctx.signal?.addEventListener('abort', () => box.close(), { once: true });
   document.body.append(box);
-  if (!extra && !expert) load();
+  if (!extra && !expert && !building) load();
   draw();
   if (dlg === box) box.showModal();
 }
 /** Открыть окно по нажатию на гекс e.target; true — это был он. ctx — без type. */
 export function goodClick(e, ctx) {
-  const b = e.target.closest('[data-good], [data-extra], [data-expert]');
+  const b = e.target.closest('[data-good], [data-extra], [data-expert], [data-building]');
   if (!b) return false;
-  openGood({ ...ctx, type: b.dataset.type }, { job: b.dataset.job, code: b.dataset.good, extra: b.dataset.extra?.split(' ') ?? null, expert: b.dataset.expert?.split(' ') ?? null });
+  openGood({ ...ctx, type: b.dataset.type }, { job: b.dataset.job, code: b.dataset.good, extra: b.dataset.extra?.split(' ') ?? null, expert: b.dataset.expert?.split(' ') ?? null,
+    building: b.dataset.building ?? null, quality: b.dataset.quality == null ? null : Number(b.dataset.quality) });
   return true;
 }

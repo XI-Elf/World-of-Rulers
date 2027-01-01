@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { esc } from './common.js';
 import './goodsstrings.js';
 import { coins, needs, missing } from './economy.js';
+import { qualityTip } from './quality.js';
 
 const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/build_goods.py
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
@@ -14,6 +15,12 @@ export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/g
 
 // Картинки построек — значки автора из энциклопедии (enc-img/icon, код статьи справочника).
 const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580' };
+// Статьи энциклопедии о постройках (enc/*/buildings.json, тот же код статьи).
+const ARTICLES = { hut: 'farms/residential-area-2', yard: 'storage/open-storage', barn: 'storage/barn', market: 'public/market', square: 'public/square' };
+/** Адрес статьи о постройке (hut3 → хижины); нет такой — ''. */
+export const buildingArticle = (code) => { const a = ARTICLES[code.replace(/\d+$/, '')]; return a ? `/encyclopedia/buildings/${a}` : ''; };
+/** Название постройки ссылкой на её статью в энциклопедии. */
+export const buildingLink = (code) => { const u = buildingArticle(code), name = esc(t(`eco.b.${code}`)); return u ? `<a href="${u}">${name}</a>` : name; };
 /** Картинка постройки по коду (hut3 → хижины); нет такой — ''. */
 export const buildingFace = (code) => { const c = BUILDINGS[code.replace(/\d+$/, '')]; return c ? `<img src="/enc-img/icon/${c}.webp" alt="" width="96" height="96" loading="lazy">` : ''; };
 
@@ -67,13 +74,14 @@ export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = nul
     for (const [code, q] of inOrder(j.need)) {
       const have = stockQuality(eco, code), no = lack.has(code);
       row.push(hexTile({ face: goodFace(code), n: num(q), bar: (have ?? 5000) / 10000, lack: no, more: choices(j, code).length > 1,
-        label: `${t(`eco.job.${j.job}`)}: ${good(code).toLowerCase()} ${num(q)}${no ? `. ${t('goods.lack')}` : ''}`, attrs: `data-good="${code}" data-job="${j.job}" data-type="${type}"` }));
+        label: `${t(`eco.job.${j.job}`)}: ${good(code).toLowerCase()} ${num(q)}. ${qualityTip(have ?? 5000)}${no ? `. ${t('goods.lack')}` : ''}`, attrs: `data-good="${code}" data-job="${j.job}" data-type="${type}"` }));
     }
     if (j.extra) row.push(hexTile({ face: '<em></em>', label: `${t(`eco.job.${j.job}`)}: ${t('goods.extra')}`, attrs: `data-extra="${j.extra.join(' ')}" data-job="${j.job}" data-type="${type}"` }));
   }
   const pic = buildingFace(to);
-  if (pic || quality != null) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">▶</span>${hexTile({ face: pic || `<b>${coins(quality * 1e4, 0)} %</b>`, bar: quality == null ? null : quality / 10000,
-    label: [pic && t(`eco.b.${to}`), quality != null && t('works.quality.expect', { n: coins(quality * 1e4, 0) })].filter(Boolean).join('. ') })}</span>`);
+  // Что получится: нажатие открывает окно постройки, как у материала (автор, 01.01.2027).
+  if (pic || quality != null) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">▶</span>${hexTile({ face: pic || '<em></em>', bar: quality == null ? null : quality / 10000,
+    label: [t(`eco.b.${to}`), quality != null && qualityTip(quality, true)].filter(Boolean).join('. '), attrs: `data-building="${to}" data-type="${type}"${quality == null ? '' : ` data-quality="${Math.round(quality)}"`}` })}</span>`);
   return `<div class="gx-row">${row.join('')}</div>`;
 }
 /** Материалы идущей работы: израсходовано / нужно. */
