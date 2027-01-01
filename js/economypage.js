@@ -11,7 +11,7 @@ import { fieldPath, formatCode } from './coords.js';
 import { buildingGives, buildingCosts, supplyRow, siteClock, tickSites } from './cellbuild.js';
 import { hasMarket, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, supplyCost, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError, siteDone } from './economy.js';
 import { nm } from './translit.js';
-import { careLine, storagesHtml, historyHtml, siteStatus, siteJobs } from './works.js';
+import { pauseText, careLine, storagesHtml, historyHtml, siteStatus, siteJobs } from './works.js';
 
 const good = (code) => t(`eco.r.${code}`), bld = (code) => t(`eco.b.${code}`);
 const pct = (ppm) => Math.round(ppm / 1e4);
@@ -117,7 +117,7 @@ export function economyPage({ s, root, render, signal, first }) {
     const list = eco.sites.map((x) => {
       const done = siteDone(x) ?? 0, at = (eco.places ?? []).find((p) => p[3] === x.id);
       return `<li class="stl-item">${icon(x.type)}<div><b>${bld(x.type)}</b>${x.op === 'repair' ? ` <small>(${t('works.repairing')})</small>` : ''}<p>${t('eco.sites.done', { n: Math.floor(100 * done) })}${at ? `, ${hexLink(at[0], at[1])}` : ''}</p><progress max="1" value="${done.toFixed(3)}"></progress>${x.jobs?.length ? `${siteStatus(x, eco)}<details><summary>${t('works.list')}</summary>${siteJobs(x, eco)}</details>` : x.ends ? siteClock(x.ends) : ''}
-        <p class="eco-tools"><button type="button" class="eco-btn quiet" data-eco="cancel_build" data-n="${x.id}">${t(x.jobs?.length ? 'works.cancel' : 'eco.sites.cancel')}</button>${x.crew?.length ? ` <button type="button" class="eco-btn quiet" data-eco="pause" data-n="${x.id}">${t('works.pause')}</button>` : ''}</p></div></li>`;
+        <p class="eco-tools"><button type="button" class="eco-btn quiet" data-eco="cancel_build" data-n="${x.id}">${t(x.jobs?.length ? 'works.cancel' : 'eco.sites.cancel')}</button>${x.crew?.length ? ` <button type="button" class="eco-btn quiet" data-eco="pause" data-n="${x.id}">${t(pauseText(x))}</button>` : ''}</p></div></li>`;
     }).join('');
     return `<h2 class="eco-h">${t('eco.sites')}</h2>${list ? `<ul class="stl-list">${list}</ul>` : `<p class="stl-note">${t('eco.sites.none')}</p>`}${eco.history?.length ? `<h2 class="eco-h">${t('works.history')}</h2>${card('', historyHtml(eco, bld, logTime))}` : ''}`;
   }

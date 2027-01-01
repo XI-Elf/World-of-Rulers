@@ -166,8 +166,8 @@ function drawPawnDots(world, x, y) {
   }
 }
 
-/** Подпись застроенного гекса: код, постройка и «строится». */
-const builtTitle = (b, code = '') => `${code ? `${code} · ` : ''}${t(`eco.b.${b.type}`)}${b.site ? ` (${t('eco.hex.site')})` : ''}`;
+/** Подпись застроенного гекса: код, постройка и «не достроено»: идёт стройка или отложена, сервер всем не говорит. */
+const builtTitle = (b, code = '') => `${code ? `${code} · ` : ''}${t(`eco.b.${b.type}`)}${b.site ? ` (${t('works.unfinished')})` : ''}`;
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);

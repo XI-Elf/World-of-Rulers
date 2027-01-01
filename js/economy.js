@@ -105,7 +105,7 @@ export function placeAt(cat, eco, x, y) {
   const p = eco?.places?.find((q) => q[0] === x && q[1] === y);
   if (!p) return null;
   const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]);
-  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, op: site?.op ?? null, ends: site?.ends ?? null, done: siteDone(site) };
+  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, op: site?.op ?? null, ends: site?.ends ?? null, off: !!site?.jobs?.length && !site.crew?.length, done: siteDone(site) };
 }
 
 /** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */

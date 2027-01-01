@@ -54,6 +54,9 @@ test('стройка на гексе: доли работ, пауза и про�
   assert.match(go, /data-ends=/); assert.match(go, /data-bld="pause" data-n="9"/); assert.match(go, /data-bld="cancel_build" data-n="9"/); assert.match(go, /5 \/ 25/); assert.ok(!go.includes('data-bld="resume"'));
   const off = on(site({ crew: [], ends_at: null }));
   assert.ok(!off.includes('data-ends=')); assert.match(off, /data-bld="resume"/); assert.ok(!off.includes('data-bld="pause"'));
+  assert.ok(go.includes('>Put the construction off<') && go.includes('>Cancel<') && off.includes('put off, '), 'кнопки без приписок, состояние — «отложено»');
+  const away = panel(stamp(eco({ fits: ['hut1'], places: [[12, 20, 'hut1', 9]], sites: [site({ crew: [], ends_at: null })] })));
+  assert.ok(away.includes(DICT.en['works.all']) && /href="\/map\/[^"]+"/.test(away) && /data-bld="build"/.test(away) && !/data-bld="resume"/.test(away), 'стройка на другом гексе — строкой списка, без кнопок');
   const bare = on(site({ crew: [{ lord: 7, resting: false, tools: 0 }], ends_at: null }));
   assert.match(bare, /data-bld="equip"/); assert.match(bare, /data-bld="tool" data-to="125000"/); assert.ok(bare.includes(DICT.en['works.notool']));
   assert.deepEqual([siteState(site()), siteState(site({ crew: [{ resting: true, tools: 1 }] })), siteState(site({ crew: [{ tools: 1 }], ends_at: null }))], ['work', 'rest', 'short']);

@@ -81,10 +81,10 @@ export function siteState(s) {
   return c.resting ? 'rest' : 'work';
 }
 const clock = (ends) => `<p>${t('eco.left', { left: `<b data-ends="${Math.round(ends)}">${duration((ends - Date.now()) / 1000)}</b>`, at: arrival((ends - Date.now()) / 1000) })}</p>`;
-/** Состояние стройки словами и таймер. */
-export function siteStatus(s, eco) {
+/** Состояние стройки словами и таймер; here — лорд стоит на этом гексе, звать его не нужно. */
+export function siteStatus(s, eco, here = false) {
   const state = siteState(s);
-  if (state === 'paused') return `<p>${t('works.paused')}</p><p class="dim">${t('works.remain', { time: duration(s.left) })}</p>`;
+  if (state === 'paused') return `${here ? '' : `<p>${t('works.paused')}</p>`}<p class="dim">${t('works.remain', { time: duration(s.left) })}</p>`;
   const text = { rest: t('works.rest', { n: pc(eco.unit?.energy ?? 0, 0) }), notool: t('works.notool'), short: t('works.toolshort'), stuck: t('works.stuck') }[state];
   return `${s.ends ? clock(s.ends) : ''}${text ? `<p${state === 'rest' ? '' : ' class="neg"'}>${text}</p>` : ''}${s.ends ? '' : `<p class="dim">${t('works.remain', { time: duration(s.left) })}</p>`}`;
 }
@@ -93,12 +93,14 @@ export function siteJobs(s, eco) {
   return `<ol class="bld-works">${s.jobs.map((j) => `<li><div><b>${t(`eco.job.${j.job}`)}</b><span>${Math.floor(100 * j.share)} %</span></div><progress max="1" value="${Number(j.share).toFixed(3)}"></progress>
     ${Object.keys(j.need).length ? `<p class="dim small">${Object.entries(j.need).map(([r, [need, used]]) => `${low(r)} ${fine(used, need)} / ${fine(need, need)}`).join(', ')}</p>` : ''}${skillNote(j, eco)}</li>`).join('')}</ol>`;
 }
+/** Подпись кнопки, которая откладывает работу. */
+export const pauseText = (s) => (s.op === 'repair' ? 'works.pause.repair' : 'works.pause');
 /** Стройка на гексе, где стоит лорд: таймер, работы, пауза, продолжение, инструмент, отмена. */
 export function sitePanel({ cat, eco, site, off = '' }) {
   const state = siteState(site), button = (kind, text, more = '') => `<button type="button" class="btn pawn-go" data-bld="${kind}" data-n="${site.id}"${more}${off}>${t(text)}</button>`;
   const away = eco.unit?.site && eco.unit.site.id !== site.id;
-  return `${siteStatus(site, eco)}${(state === 'paused' && !eco.unit?.tools.length) || state === 'notool' || state === 'short' ? `<p class="bld-acts">${toolButtons(cat, eco, off)}</p>` : `<p class="dim small">${t('works.stay')}</p>`}
-    ${siteJobs(site, eco)}<p class="bld-acts">${state === 'paused' ? (away ? `<span class="neg small">${t('eco.err.busy')}</span>` : button('resume', 'works.resume')) : button('pause', 'works.pause')} ${button('cancel_build', 'works.cancel')}</p>`;
+  return `${siteStatus(site, eco, true)}${(state === 'paused' && !eco.unit?.tools.length) || state === 'notool' || state === 'short' ? `<p class="bld-acts">${toolButtons(cat, eco, off)}</p>` : state === 'paused' ? '' : `<p class="dim small">${t('works.stay')}</p>`}
+    ${siteJobs(site, eco)}<p class="bld-acts">${state === 'paused' ? (away ? `<span class="neg small">${t('eco.err.busy')}</span>` : button('resume', 'works.resume')) : button('pause', pauseText(site))} ${button('cancel_build', 'works.cancel')}</p>`;
 }
 
 /** Состояние и качество готовой постройки на гексе: { id, quality, condition } или null. */

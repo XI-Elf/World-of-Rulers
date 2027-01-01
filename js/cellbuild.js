@@ -6,6 +6,7 @@ import { coins, buildBlock, freeLand, placeAt, missing, needs, supplyCost, hasMa
 import { duration, arrival } from './march.js';
 import './pawnstrings.js'; // подписи времени
 import { buildingIcon } from './buildingart.js';
+import { fieldPath, formatCode } from './coords.js';
 import { nm } from './translit.js';
 import { effort, skillNote, sitePanel, carePanel, careAt, careLine, holdsGoods } from './works.js';
 
@@ -35,7 +36,7 @@ export function supplyRow(cat, eco, b, attrs, cls = 'btn pawn-go') {
 }
 
 const percent = (p) => t('eco.sites.done', { n: Math.floor(100 * p.done) });
-const doing = (p) => t(p.op === 'repair' ? 'works.repairing' : 'eco.hex.site');
+const doing = (p) => t(p.off ? 'works.off' : p.op === 'repair' ? 'works.repairing' : 'eco.hex.site');
 const progress = (p) => (p.site == null ? '' : p.done == null ? doing(p) : `${doing(p)}, ${percent(p)}`);
 /** Таймер стройки: страница раз в секунду меняет текст [data-ends] (tickSites). */
 export const siteClock = (ends) => `<p>${t('eco.left', { left: `<b data-ends="${Math.round(ends)}">${duration((ends - Date.now()) / 1000)}</b>`, at: arrival((ends - Date.now()) / 1000) })}</p>`;
@@ -57,6 +58,14 @@ export function placeSection(cat, eco, x, y) {
   return `<section class="place"><h2>${bld(p.type)}${p.site == null ? '' : ` <small>(${progress(p)})</small>`}</h2><p class="desc">${buildingGives(b)}.</p>${careAt(eco, x, y) ? `<p class="desc">${careLine(careAt(eco, x, y))}</p>` : ''}${p.was && p.op !== 'repair' ? `<p class="desc">${t('eco.was', { name: bld(p.was) })}</p>` : ''}</section>`;
 }
 
+/** Остальные стройки поселения строками списка: что, где, сколько готово, идёт или отложена. Сама стройка этого гекса — первой строкой, с кнопками. */
+function otherSites(cat, eco, x, y) {
+  return (eco.places ?? []).filter((q) => q[3] != null && !(q[0] === x && q[1] === y)).map(([px, py]) => {
+    const p = placeAt(cat, eco, px, py);
+    return `<li>${buildingIcon(p.type)}<div><b>${bld(p.type)}</b> <a href="${fieldPath(px, py)}">${formatCode(px, py)}</a><p>${progress(p)}</p>${p.done == null ? '' : `<progress max="1" value="${p.done.toFixed(3)}"></progress>`}${p.ends ? siteClock(p.ends) : ''}</div></li>`;
+  }).join('');
+}
+
 /**
  * Вкладка «Строительство» на гексе, где стоит выбранный персонаж. hex — { state: 'load' | 'offline' | 'ready', cat, eco },
  * dom — домен, lord — id выбранного персонажа, raze — игрок уже нажал «Снести» один раз, busy — ждём ответа.
@@ -67,6 +76,7 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false })
   if (hex.state === 'offline' || !hex.eco?.mine || hex.eco.ground === false) return `${t('eco.offline')} <button type="button" class="btn pawn-go" data-bld="retry">${t('eco.retry')}</button>`;
   const { cat, eco } = hex, p = placeAt(cat, eco, x, y), off = busy ? ' disabled' : '';
   const all = `<p class="small"><a href="/settlement/${dom.id}/buildings">${t('eco.hex.all')}</a></p>`;
+  const sitesList = (here = '') => { const all = here + otherSites(cat, eco, x, y); return all && `<h3 class="act-h">${t('works.all')}</h3><ul class="bld-list">${all}</ul>`; };
   const rows = (codes, verb) => `<ul class="bld-list">${codes.map((b) => {
     const block = buildBlock(cat, eco, b);
     return `<li>${buildingIcon(b.code)}<div><b>${bld(b.code)}</b><p>${buildingGives(b)}</p>${buildingCosts(cat, eco, b)}
@@ -76,12 +86,13 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false })
   if (p) {
     const button = (kind, text) => `<button type="button" class="btn pawn-go" data-bld="${kind}"${p.site == null ? '' : ` data-n="${p.site}"`}${off}>${t(text)}</button>`;
     const site = p.site != null && eco.sites.find((s) => s.id === p.site);
-    if (site?.jobs?.length) return `<p><b>${bld(p.type)}</b>: ${progress(p)}</p>${p.was && p.op === 'upgrade' ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${sitePanel({ cat, eco, site, off })}${all}`;
+    if (site?.jobs?.length) return `${sitesList(`<li>${buildingIcon(p.type)}<div><b>${bld(p.type)}</b> <small class="dim">${t('works.here')}</small><p>${progress(p)}</p>${p.was && p.op === 'upgrade' ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${sitePanel({ cat, eco, site, off })}</div></li>`)}${all}`;
     const full = p.site == null && holdsGoods(eco, x, y);
     const tools = full ? `<p class="dim small">${t('works.raze.full')}</p>` : p.site != null ? button('cancel_build', 'eco.sites.cancel') : p.type === 'market' ? '' : button('raze', raze ? 'eco.raze.sure' : 'eco.raze');
     const work = p.site == null ? '' : `${p.was ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${p.ends ? siteClock(p.ends) : ''}<p class="dim">${t('eco.stay')}</p>`;
-    return `<p><b>${bld(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${p.site == null ? carePanel({ cat, eco, x, y, off }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, () => 'eco.hex.upgrade')}` : ''}${tools}${all}`;
+    return `<p><b>${bld(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${p.site == null ? carePanel({ cat, eco, x, y, off }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, () => 'eco.hex.upgrade')}` : ''}${tools}${sitesList()}${all}`;
   }
-  if (!list.length) return `${t('eco.hex.none')}${all}`;
-  return rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.build')) + all;
+  if (!list.length) return `${t('eco.hex.none')}${sitesList()}${all}`;
+  const open = sitesList();
+  return `${open}${open ? `<h3 class="act-h">${t('works.can')}</h3>` : ''}${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.build'))}${all}`;
 }
