@@ -12,6 +12,11 @@ const inOrder = (need) => Object.entries(need ?? {}).sort(([a], [b]) => (DRAWN.i
 /** Текстура товара; у товара без рисунка — первые буквы названия. */
 export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/goods/${code}.webp" alt="" width="160" height="160" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);
 
+// Картинки построек — значки автора из энциклопедии (enc-img/icon, код статьи справочника).
+const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580' };
+/** Картинка постройки по коду (hut3 → хижины); нет такой — ''. */
+export const buildingFace = (code) => { const c = BUILDINGS[code.replace(/\d+$/, '')]; return c ? `<img src="/enc-img/icon/${c}.webp" alt="" width="96" height="96" loading="lazy">` : ''; };
+
 // ---------- выбранные замены ----------
 const picked = new Map(); // «поселение постройка» → { работа: { что: чем } }; до перезагрузки страницы
 export const swapOf = (id, type) => picked.get(`${id} ${type}`) ?? null;
@@ -50,10 +55,11 @@ export function hexTile({ face, n = '', bar = null, tone = '', lack = false, lab
 }
 /**
  * Ряд гексов постройки или ремонта. type — код постройки ('' — ремонт), face — картинка лорда, quality — ожидаемое качество, 1/100 %.
+ * to — что получится: в конце ряда картинка постройки.
  * need — работы, которым нужен специалист (experts из js/works.js): у каждой пустой гекс строителя с «!».
  * Повторы одного материала в разных работах не складываются: у каждой работы он свой, как в образце.
  */
-export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = null, need = [] }) {
+export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = null, need = [], to = type }) {
   const lack = new Set(missing(eco, b).map(([r]) => r)), row = [];
   if (face) row.push(hexTile({ face, bar: eco.unit ? eco.unit.energy / 10000 : null, tone: 'life', label: t('goods.builder') }));
   for (const e of need) row.push(hexTile({ face: NOBODY, lack: true, label: `${t(`eco.job.${e.job}`)}: ${t('goods.expert')}`, attrs: `data-expert="${e.level} ${e.have}" data-job="${e.job}" data-type="${type}"` }));
@@ -65,7 +71,9 @@ export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = nul
     }
     if (j.extra) row.push(hexTile({ face: '<em></em>', label: `${t(`eco.job.${j.job}`)}: ${t('goods.extra')}`, attrs: `data-extra="${j.extra.join(' ')}" data-job="${j.job}" data-type="${type}"` }));
   }
-  if (quality != null) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">▶</span>${hexTile({ face: `<b>${coins(quality * 1e4, 0)} %</b>`, bar: quality / 10000, label: t('works.quality.expect', { n: coins(quality * 1e4, 0) }) })}</span>`);
+  const pic = buildingFace(to);
+  if (pic || quality != null) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">▶</span>${hexTile({ face: pic || `<b>${coins(quality * 1e4, 0)} %</b>`, bar: quality == null ? null : quality / 10000,
+    label: [pic && t(`eco.b.${to}`), quality != null && t('works.quality.expect', { n: coins(quality * 1e4, 0) })].filter(Boolean).join('. ') })}</span>`);
   return `<div class="gx-row">${row.join('')}</div>`;
 }
 /** Материалы идущей работы: израсходовано / нужно. */

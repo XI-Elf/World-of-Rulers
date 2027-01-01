@@ -125,14 +125,14 @@ export const careAt = (eco, x, y) => { const c = eco?.care?.find((v) => v[0] ===
 export const careLine = (c) => (c ? `${t('works.condition', { n: pc(c.condition) })}, ${t('works.quality', { n: pc(c.quality, 0) })}` : '');
 /** Состояние, ремонт с материалами и кнопкой. */
 export function carePanel({ cat, eco, x, y, off = '', face = '' }) {
-  const c = careAt(eco, x, y), r = eco.repair;
+  const c = careAt(eco, x, y), r = eco.repair, type = eco.places?.find((q) => q[0] === x && q[1] === y)?.[2] ?? '';
   if (!c) return '';
   let fix = '';
   if (r) {
     const b = { jobs: r.jobs }, block = eco.unit?.site ? 'busy' : missing(eco, b).length ? 'no_goods' : null;
-    fix = `<h3 class="act-h">${t('works.repair.h', { n: pc(10000 - c.condition) })}</h3><div class="bld-card">${goodsRow({ eco, b, type: '', face, need: experts(b.jobs, eco.unit) })}${startRow({ cat, eco, b, block, attrs: 'data-bld="repair"', supply: 'data-bld="supply"', verb: 'works.repair', off })}</div>`;
+    fix = `<h3 class="act-h">${t('works.repair.h', { n: pc(10000 - c.condition) })}</h3><div class="bld-card">${goodsRow({ eco, b, type: '', to: type, face, need: experts(b.jobs, eco.unit) })}${startRow({ cat, eco, b, block, attrs: 'data-bld="repair"', supply: 'data-bld="supply"', verb: 'works.repair', off })}</div>`;
   }
-  return `<p>${careLine(c)}</p>${cat.buildings.find((b) => b.code === eco.places?.find((q) => q[0] === x && q[1] === y)?.[2])?.wears ? `<p class="dim small">${t('works.wear')}</p>` : ''}${fix}`;
+  return `<p>${careLine(c)}</p>${cat.buildings.find((b) => b.code === type)?.wears ? `<p class="dim small">${t('works.wear')}</p>` : ''}${fix}`;
 }
 /** Лежат ли в постройке товары или едут к ней: такую не снести. */
 export const holdsGoods = (eco, x, y) => (eco.storages ?? []).some((s) => s.x === x && s.y === y && (s.goods.length || s.coming > 0));

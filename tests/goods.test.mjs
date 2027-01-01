@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { GOODS_STRINGS } from '../js/goodsstrings.js';
 import { DICT } from '../js/i18n.js';
 import { missing, needs } from '../js/economy.js';
-import { swapOf, pick, withSwap, choices, goodsRow, offers, bestOffer, offerCost, offerMost, roomFor, stockQuality, lackOf } from '../js/goods.js';
+import { swapOf, pick, withSwap, choices, goodsRow, offers, bestOffer, offerCost, offerMost, roomFor, stockQuality, lackOf, buildingFace } from '../js/goods.js';
 import { buildCard } from '../js/cellbuild.js';
 
 // замен в рецептах сейчас нет, здесь она выдуманная
@@ -28,7 +28,8 @@ test('замена материала (в тесте — гвозди вмест
 test('ряд гексов: работы по порядку, нехватка отмечена, необязательный материал — пустой гекс', () => {
   const html = goodsRow({ eco: eco(), b: hut, face: '<svg></svg>', quality: 5825 });
   assert.deepEqual([...html.matchAll(/data-good="(\w+)" data-job="(\w+)"/g)].map((m) => `${m[2]} ${m[1]}`), ['carpentry timber', 'cladding timber', 'cladding nails', 'joinery timber', 'joinery stone']);
-  assert.equal(html.match(/gx-lack/g).length, 1); assert.equal(html.match(/gx-more/g).length, 1); assert.match(html, /data-extra="linseed wax"/); assert.match(html, /58 %/);
+  assert.equal(html.match(/gx-lack/g).length, 1); assert.equal(html.match(/gx-more/g).length, 1); assert.match(html, /data-extra="linseed wax"/); assert.match(html, /58 %/); assert.match(html, /enc-img\/icon\/r243/, 'в конце — картинка амбара');
+  for (const code of ['market', 'hut1', 'hut6', 'yard', 'barn4', 'square']) assert.ok(fs.existsSync(buildingFace(code).match(/src="\/([^"]+)"/)[1]), code);
   for (const [, f] of html.matchAll(/src="\/([^"]+)"/g)) assert.ok(fs.existsSync(f), f);
   assert.equal(stockQuality(eco(), 'nails'), (20000 * 5000 + 5000 * 9000) / 25000); assert.equal(stockQuality(eco(), 'stone'), null);
 });
