@@ -48,6 +48,7 @@ create function pg_temp.pass(p_days numeric) returns void language sql as $$
   update economy.world set at0 = at0 - make_interval(secs => (p_days * 86400)::float8);
   update economy.events set due_at = due_at - make_interval(secs => (p_days * 86400)::float8);
   update economy.sites set starts_at = starts_at - make_interval(secs => (p_days * 86400)::float8), ends_at = ends_at - make_interval(secs => (p_days * 86400)::float8);
+  update public.cell_events set at = at - make_interval(secs => (p_days * 86400)::float8); -- the log of a hex goes with time too (cell_log_week)
 $$;
 create function pg_temp.stand(p_x int, p_y int, p_walks boolean default false) returns void language sql as $$
   insert into public.pawns(character_id, x, y) select id, p_x, p_y from public.characters where user_id = auth.uid() on conflict (character_id) do update set x = p_x, y = p_y, path = '', arrives_at = null;
