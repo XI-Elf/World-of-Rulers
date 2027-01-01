@@ -6,6 +6,7 @@ import { Pace } from '../js/terrain/glterrain.js';
 import { covers, shotStale, atlasCell } from '../js/terrain/gltrees.js';
 import { premultiply, meanLinear } from '../js/terrain/pixels.js';
 import { summary, report } from '../js/speedtest.js';
+import { glFailed, glReason, probeGL, probeText } from '../js/terrain/glcheck.js';
 
 const run = (p, ms, n = 10) => { for (let i = 0; i < n; i++) p.push(ms); };
 
@@ -66,4 +67,19 @@ test('потоки картинок: слабый телефон — один, �
   assert.equal(poolSize(17, { hardwareConcurrency: 2 }), 1);
   assert.equal(poolSize(17), 1);
   assert.equal(poolSize(1, { hardwareConcurrency: 16 }), 1);
+});
+
+test('без WebGL: в отчёте первая причина и ответы браузера', () => {
+  glFailed('подготовка', new Error('Программа: E1'), { isContextLost: () => true });
+  glFailed('работа', 'позже');
+  assert.equal(glReason(), 'подготовка: Программа: E1 (видеокарта отключилась)');
+  const make = () => { let on; return { addEventListener: (_, f) => { on = f; }, getContext: (k) => {
+    if (k === 'webgl2') { on({ statusMessage: 'blocked' }); return null; }
+    return { RENDERER: 1, MAX_TEXTURE_SIZE: 2, getExtension: () => null, getParameter: (p) => (p === 1 ? 'Mali' : 4096) };
+  } }; };
+  const probe = probeText(probeGL(make));
+  assert.deepEqual(probe, ['WebGL2: нет (blocked)', 'WebGL1: есть (Mali, текстуры до 4096)']);
+  const r = { build: 'x', gpu: 'нет', screen: 's', agent: 'a', ready: 1, load: [], steps: [], inp: null };
+  assert.match(report({ ...r, flat: { reason: glReason(), probe } }), /Причина: подготовка: Программа: E1.*\nWebGL2: нет \(blocked\)/);
+  assert.doesNotMatch(report({ ...r, flat: null }), /без WebGL/);
 });

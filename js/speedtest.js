@@ -2,6 +2,7 @@
 // потом просит потрогать её и показывает отчёт, который можно скопировать. Нужен, потому что видеокарту
 // телефона нельзя проверить ни в облаке, ни на компьютере. Ничего никуда не отправляет.
 import { BUILD } from './buildinfo.js';
+import { glReason, probeGL, probeText } from './terrain/glcheck.js';
 
 const GOAL = 200; // мс: дольше — игрок замечает задержку ответа (порог «хорошо» у INP)
 const PLACE = [2700, 1000]; // лес в середине материка: здесь на карте больше всего деревьев
@@ -26,6 +27,7 @@ export function report(r) {
   return [
     `Скорость карты World of Rulers, выкладка ${r.build}`,
     `Видеокарта: ${r.gpu}`,
+    ...(r.flat ? [`Карта рисуется без WebGL. Причина: ${r.flat.reason || 'не записана'}`, ...r.flat.probe] : []),
     `Экран: ${r.screen}; браузер: ${r.agent}`,
     `Карта готова через ${(r.ready / 1000).toFixed(1)} с; остановки при загрузке: ${r.load.length ? `${r.load.length}, худшая ${ms(Math.max(...r.load))}` : 'нет'}`,
     ...r.steps.map((s) => `×${s.scale}: кадр ${s.drag.avg.toFixed(1)} мс (95 %: ${ms(s.drag.p95)}, худший ${ms(s.drag.worst)}), касание ${ms(s.touch)}, зум ${ms(s.zoom)}, чёткость ${Math.round(s.quality * 100)} %`),
@@ -34,8 +36,9 @@ export function report(r) {
   ].join('\n');
 }
 
-/** Ждёт, пока видеокарта закончит всё, что ей поручено: до этого картинки на экране ещё нет. */
+/** Ждёт, пока видеокарта закончит всё, что ей поручено: до этого картинки на экране ещё нет. Без WebGL (gl — null) — до следующего кадра. */
 async function gpuDone(gl) {
+  if (!gl) { await frame(); return; }
   const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   gl.flush();
   for (let i = 0; i < 2000; i++) {
@@ -64,7 +67,7 @@ async function measure(view, gl, scale) {
   const touch = await response(gl, () => at('pointermove', x0 - 20, y0 - 20));
   const gaps = [], t0 = performance.now();
   for (let last = await frame(), now; (now = await frame()) - t0 < DRAG_MS; last = now) { gaps.push(now - last); at('pointermove', ...step(now - t0)); }
-  const quality = view.terrain.pace.quality;
+  const quality = view.terrain?.pace.quality ?? 1;
   at('pointerup', ...step(DRAG_MS));
   await sleep(600);
   const zoom = await response(gl, () => view.zoomBy(1.3));
@@ -92,13 +95,14 @@ export async function speedTest(view, system) {
   text.style.cssText = 'white-space:pre-wrap;user-select:text'; row.style.cssText = 'display:flex;gap:8px;margin-top:8px';
   box.append(text, row);
   const button = (label, fn) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label }); b.style.cssText = 'padding:10px 14px;font:inherit'; b.onclick = fn; row.append(b); return b; };
-  if (!system) { text.textContent = 'Карта работает без WebGL2: измерять видеокарту нечем.'; return; }
-  const gl = system.gl.gl;
+  // без WebGL меряем 2D-карту: её и видит игрок; в отчёте — почему WebGL не запустился
+  const gl = system ? system.gl.gl : null, readyAt = system ? system.readyAt : performance.now();
+  const flat = system ? null : { reason: glReason(), probe: probeText(probeGL()) };
   text.textContent = 'Замер скорости карты: готовлю лес…';
-  for (let i = 0; i < 120 && !system.gl.trees; i++) await sleep(250);
+  for (let i = 0; i < 120 && !(system ? system.gl.trees : view.treeFallback); i++) await sleep(250);
   const load = [];
   try { const po = new PerformanceObserver((l) => load.push(...l.getEntries().map((e) => e.duration))); po.observe({ type: 'longtask', buffered: true }); await sleep(100); po.disconnect(); } catch { /* браузер не умеет */ }
-  text.textContent = 'Замер скорости карты займёт около 40 секунд. Пока карта двигается сама, не трогайте экран.';
+  text.textContent = (flat ? `Карта рисуется без WebGL. Причина: ${flat.reason}\n${flat.probe.join('\n')}\n\n` : '') + 'Замер скорости карты займёт около 40 секунд. Пока карта двигается сама, не трогайте экран.';
   await new Promise((ok) => button('Начать', ok));
   row.replaceChildren();
   const pick = view.onPick;
@@ -108,11 +112,11 @@ export async function speedTest(view, system) {
   view.flyTo(...PLACE, 30, true);
   const inp = await byHand(TOUCH_S, (s) => { text.textContent = `Теперь потрогайте карту: двигайте, приближайте, нажимайте + и −. Осталось ${s} с`; });
   view.onPick = pick;
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
   const out = report({
-    build: BUILD, gpu: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+    build: BUILD, gpu: gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'не используется', flat,
     screen: `${view.W}×${view.H}, плотность ${devicePixelRatio}`, agent: navigator.userAgent,
-    ready: system.readyAt, load, steps, inp,
+    ready: readyAt, load, steps, inp,
   });
   text.textContent = out;
   const copy = button('Скопировать', async () => {

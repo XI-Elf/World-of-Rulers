@@ -10,6 +10,7 @@ import { maskGLTrees } from '../builtarea.js';
 import { loadPixels } from './pixels.js';
 import { loadTrees, TREE_KEYS, groupUrl } from '../trees.js';
 import { surfaceKey } from './baked.js';
+import { glFailed, glReason } from './glcheck.js';
 
 // surface — отпечаток поверхности: по нему фоновый поток берёт готовые поля (data/terrain.bin.gz)
 function buildData(w, h, surface) {
@@ -85,13 +86,13 @@ async function startTrees(gl, store, coarse) {
 
 /** Запускает ландшафт WebGL поверх карты. Возвращает {store, updater, ...} или null (осталась 2D). */
 export async function startTerrain(view, world) {
-  if (new URLSearchParams(location.search).has('2d')) return null;
+  if (new URLSearchParams(location.search).has('2d')) { glFailed('адрес', 'карта открыта с ?2d'); return null; }
   const canvas = document.createElement('canvas');
   canvas.className = 'terrain';
   canvas.setAttribute('aria-hidden', 'true');
   view.canvas.parentNode.insertBefore(canvas, view.canvas);
   let gl;
-  try { gl = new GLTerrain(canvas); } catch (e) { canvas.remove(); console.info('Ландшафт WebGL выключен:', e.message); status('WebGL: ' + e.message); return null; }
+  try { gl = new GLTerrain(canvas); } catch (e) { glFailed('запуск', e); canvas.remove(); console.info('Ландшафт WebGL выключен:', e.message); status('WebGL: ' + e.message); return null; }
   status(`WebGL2, MAX_TEXTURE_SIZE ${gl.maxTex}; строю данные…`);
   try {
     const t0 = performance.now();
@@ -126,7 +127,7 @@ export async function startTerrain(view, world) {
         view.terrainChanged(r);
       });
     });
-    gl.onLost = () => { view.setTerrain(null, null); canvas.remove(); };
+    gl.onLost = () => { glFailed('работа', 'видеокарта отключилась'); view.setTerrain(null, null); canvas.remove(); };
     view.setTerrain(gl, (X, Y) => heightAt(store, X, Y), store);
     // деревья: до готовности — слой леса на 2D-холсте; при ошибке он и остаётся
     startTrees(gl, store, coarse).then((ok) => { if (ok) view.invalidate(true); }).catch((e) => { console.warn('Деревья WebGL не запустились, рисует 2D-холст:', e); gl.treesFailed = true; view.invalidate(true); });
@@ -134,6 +135,7 @@ export async function startTerrain(view, world) {
     status(`ландшафт: данные ${data.ms} мс${data.baked ? ' (готовые поля)' : ''}${data.saved ? ' (высоты и свет с устройства)' : ''}, готов через ${system.readyMs} мс, ${Math.round(performance.now())} мс от открытия страницы`);
     return system;
   } catch (e) {
+    glFailed('подготовка', e, gl.gl);
     console.warn('Ландшафт WebGL не запустился, остаётся 2D-карта:', e);
     status('ошибка: ' + (e && e.stack || e));
     canvas.remove();
@@ -147,6 +149,6 @@ export async function startTreeCells(view, world) {
     const data = await buildData(world.grid.w, world.grid.h, surfaceKey(world.sfc));
     const { store } = restore(data, world.sfc);
     view.setTreeFallback(store);
-    status(`2D-карта; гексы для деревьев: данные ${data.ms} мс${data.baked ? ' (готовые поля)' : ''}, готовы на ${Math.round(performance.now())} мс от открытия страницы`);
+    status(`2D-карта, без WebGL: ${glReason()}\nгексы для деревьев: данные ${data.ms} мс${data.baked ? ' (готовые поля)' : ''}, готовы на ${Math.round(performance.now())} мс от открытия страницы`);
   } catch (e) { console.warn('Гексы для деревьев не построились:', e); }
 }
