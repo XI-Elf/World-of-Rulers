@@ -25,7 +25,7 @@ import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, stageLabel, tr as trl, 
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
 import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, sideOf, layoutOnField, PAWN_SLOTS, reload as reloadPawns } from './pawns.js';
-import { isWorking, hourglass, busyBadge } from './pawnwork.js';
+import { pawnMark, busyBadge } from './pawnwork.js';
 import { routeTo, landCode, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
@@ -379,14 +379,14 @@ if (cell) {
     const sel = selectedPawn();
     // выбранная — последней, поверх соседних
     layer.innerHTML = layoutOnField(pawnsAt(x, y)).sort((u, v) => (u.pawn.id === sel) - (v.pawn.id === sel)).map(({ pawn: p, x: px, y: py }) => {
-      const on = p.mine && p.id === sel;
-      const who = t('pawn.aria', { name: esc(nm(p.name)), house: esc(nm(p.house)) }) + (p.mine ? ` (${t('pawn.yours')})` : '') + (isWorking(p, pawnsState().at) ? `, ${t('pawn.works')}` : '');
+      const on = p.mine && p.id === sel, mark = pawnMark(p, pawnsState().at);
+      const who = t('pawn.aria', { name: esc(nm(p.name)), house: esc(nm(p.house)) }) + (p.mine ? ` (${t('pawn.yours')})` : '') + (mark ? `, ${t(mark.label)}` : '');
       return `<g class="pawn${p.mine ? ' mine' : ''}${on ? ' sel' : ''}" data-pawn="${p.id}" transform="translate(${f3(px)} ${f3(py)})"><title>${who}</title>`
         + (on ? `<polygon class="pawn-halo" points="${hexPts(1.08)}"/>` : '')
         + pawnArt(p) + (on ? `<polygon class="pawn-ring" points="${hexPts(1.0)}"/>` : '')
         // подпись имени внизу пешки, внутри её гекса (не на рамке), как на карточках персонажей в образце автора (Lands of Lords)
         + `<text class="pawn-name" y="${f3(SLOT_R * 0.5)}">${esc(nm(p.name).length > 12 ? nm(p.name).slice(0, 11) + '…' : nm(p.name))}</text>`
-        + (isWorking(p, pawnsState().at) ? `<g class="pawn-works" transform="translate(.31 -.3) scale(.16)">${hourglass()}</g>` : '')
+        + (mark ? `<g class="pawn-works" transform="translate(.31 -.3) scale(.16)">${mark.icon}</g>` : '')
         + `<polygon class="pawn-hit" points="${hexPts(1)}"/></g>`;
     }).join('');
   }
