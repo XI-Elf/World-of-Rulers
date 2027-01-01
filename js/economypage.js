@@ -10,10 +10,11 @@ import { logTime } from './cellactions.js';
 import { fieldPath, formatCode } from './coords.js';
 import { goodClick } from './goodswin.js';
 import { swapOf } from './goods.js';
+import { buildingLinks } from './buildingpics.js';
 import { buildingGives, buildCard, siteClock, tickSites } from './cellbuild.js';
 import { hasMarket, farMarkets, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError, siteDone } from './economy.js';
 import { nm } from './translit.js';
-import { pauseText, careLine, storagesHtml, historyHtml, siteStatus, siteJobs } from './works.js';
+import { pauseText, storagesHtml, historyHtml, siteStatus, siteJobs } from './works.js';
 
 const good = (code) => t(`eco.r.${code}`), bld = (code) => t(`eco.b.${code}`);
 const pct = (ppm) => Math.round(ppm / 1e4);
@@ -99,8 +100,8 @@ export function economyPage({ s, root, render, signal, first }) {
       + `<p>${c.come ? t('eco.come.rate', { n: coins(c.come * 1000) }) : t('eco.come.none')}</p>`);
   }
 
-  const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${{ field: '🌾', fishery: '🎣', hunter: '🏹', pasture: '🐑', mill: '⚙️', bakery: '🍞', woodcutter: '🪓', quarry: '🪨', mine: '⛏', forge: '🔨', house: '🏠',
-    wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌', hut: '🛖', yard: '🪵', barn: '🌾', food: '🍽' }[code.replace(/\d+$/, '')] || ''}</span>`;
+  const ICONS = { wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌', food: '🍽' };
+  const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${ICONS[code] || ''}</span>`;
   const hexLink = (x, y) => `<a href="${fieldPath(x, y)}">${formatCode(x, y)}</a>`;
   /** Готовые постройки: строки списка после площади (рыночная площадь — она сама, перестроенная). Сносит лорд на месте: js/cell.js. */
   function works() {
@@ -109,16 +110,15 @@ export function economyPage({ s, root, render, signal, first }) {
       const about = b.housing || b.store ? buildingGives({ ...b, housing: count * b.housing, store: count * b.store }) : made ? t('eco.made', { n: `${good(b.out).toLowerCase()} ${coins(made * 1000, 1)}` }) : eco.mine && eco.last ? t('eco.made.none') : '';
       const at = b.code === 'market' ? farMarkets(eco, s) : (eco.places ?? []).filter(([, , type, site]) => type === b.code && site == null);
       const tools = `${eco.mine && b.workers ? `<p class="eco-tools">${t('eco.crew')}: <button type="button" class="eco-btn" data-eco="crew" data-type="${b.code}" data-n="${crew - 1}" aria-label="${t('eco.less')}" ${crew ? '' : 'disabled'}>−</button>
-        <b>${t('eco.crew.v', { n: crew, max })}</b> <button type="button" class="eco-btn" data-eco="crew" data-type="${b.code}" data-n="${crew + 1}" aria-label="${t('eco.more')}" ${crew < max ? '' : 'disabled'}>+</button></p>` : ''}
-        ${at.length ? `<details class="stl-cells"><summary>${t('eco.places')}</summary><p>${at.map(([x, y]) => { const c = (eco.care ?? []).find((v) => v[0] === x && v[1] === y); return hexLink(x, y) + (c ? ` <small class="dim">${careLine({ quality: c[3], condition: c[4] })}</small>` : ''); }).join(eco.care ? '<br>' : ' ')}</p></details>` : ''}`;
-      return `<li class="stl-item">${icon(b.code)}<div><b>${bld(b.code)}</b> <small>× ${count}</small>${about ? `<p>${about}</p>` : ''}${tools}</div></li>`;
+        <b>${t('eco.crew.v', { n: crew, max })}</b> <button type="button" class="eco-btn" data-eco="crew" data-type="${b.code}" data-n="${crew + 1}" aria-label="${t('eco.more')}" ${crew < max ? '' : 'disabled'}>+</button></p>` : ''}`;
+      return `<li class="stl-item">${buildingLinks(b.code, at, eco)}<div><b>${bld(b.code)}</b> <small>× ${count}</small>${about ? `<p>${about}</p>` : ''}${tools}</div></li>`;
     }).join('');
   }
   function sites() {
     if (!eco.mine) return '';
     const list = eco.sites.map((x) => {
       const done = siteDone(x) ?? 0, at = (eco.places ?? []).find((p) => p[3] === x.id);
-      return `<li class="stl-item">${icon(x.type)}<div><b>${bld(x.type)}</b>${x.op === 'repair' ? ` <small>(${t('works.repairing')})</small>` : ''}<p>${t('eco.sites.done', { n: Math.floor(100 * done) })}${at ? `, ${hexLink(at[0], at[1])}` : ''}</p><progress max="1" value="${done.toFixed(3)}"></progress>${x.jobs?.length ? `${siteStatus(x, eco)}<details><summary>${t('works.list')}</summary>${siteJobs(x, eco)}</details>` : x.ends ? siteClock(x.ends) : ''}
+      return `<li class="stl-item">${buildingLinks(x.type, at ? [at] : [], eco)}<div><b>${bld(x.type)}</b>${x.op === 'repair' ? ` <small>(${t('works.repairing')})</small>` : ''}<p>${t('eco.sites.done', { n: Math.floor(100 * done) })}${at ? `, ${hexLink(at[0], at[1])}` : ''}</p><progress max="1" value="${done.toFixed(3)}"></progress>${x.jobs?.length ? `${siteStatus(x, eco)}<details><summary>${t('works.list')}</summary>${siteJobs(x, eco)}</details>` : x.ends ? siteClock(x.ends) : ''}
         <p class="eco-tools"><button type="button" class="eco-btn quiet" data-eco="cancel_build" data-n="${x.id}">${t(x.jobs?.length ? 'works.cancel' : 'eco.sites.cancel')}</button>${x.crew?.length ? ` <button type="button" class="eco-btn quiet" data-eco="pause" data-n="${x.id}">${t(pauseText(x))}</button>` : ''}</p></div></li>`;
     }).join('');
     return `<h2 class="eco-h">${t('eco.sites')}</h2>${list ? `<ul class="stl-list">${list}</ul>` : `<p class="stl-note">${t('eco.sites.none')}</p>`}${eco.history?.length ? `<h2 class="eco-h">${t('works.history')}</h2>${card('', historyHtml(eco, bld, logTime))}` : ''}`;
@@ -128,7 +128,7 @@ export function economyPage({ s, root, render, signal, first }) {
     if (!eco.mine) return foreign();
     return `${says()}<p class="stl-note">${t('eco.new.how')}</p><ul class="stl-list">${cat.buildings.map((b) => {
       const block = buildBlock(cat, eco, b), spot = eco.spots?.[b.code], have = b.code === 'market' && !spot && (eco.places ?? []).some((p) => p[2] === 'market');
-      return `<li class="stl-item">${b.code === 'market' ? '<span class="stl-thumb stl-swatch square" aria-hidden="true"></span>' : icon(b.code)}<div><b>${bld(b.code)}</b>
+      return `<li class="stl-item">${buildingLinks(b.code)}<div><b>${bld(b.code)}</b>
         <p>${buildingGives(b)}${b.base ? `. ${t('eco.from', { name: bld(b.base) })}` : ''}</p>
         <p>${have ? t('eco.new.standing') : block === 'no_land' ? t('eco.err.no_land') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t(b.base ? 'eco.new.nobase' : 'eco.new.nospot')}</p>${have ? '' : `<div class="bld-card">${buildCard(cat, eco, b, { id: s.id, supply: `data-eco="supply" data-type="${b.code}"` })}</div>`}</div></li>`;
     }).join('')}</ul>`;
@@ -276,6 +276,7 @@ export function economyPage({ s, root, render, signal, first }) {
     get ready() { return state === 'ready'; }, get eco() { return eco; },
     people: () => (state === 'ready' ? amount(eco.persons) : null),
     /** Название площади в центре: простая или рыночная. */
+    squareCode: () => (state === 'ready' && hasMarket(eco) ? 'market' : 'square'),
     square: () => t(state === 'ready' && hasMarket(eco) ? 'eco.b.market' : 'bld.square'),
     /** Постройки кроме площади. */
     count: () => (state === 'ready' ? Object.entries(eco.works).reduce((n, [code, [c]]) => n + (code === 'market' ? farMarkets(eco, s).length : c), 0) : 0),
