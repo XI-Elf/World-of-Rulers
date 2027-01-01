@@ -49,6 +49,7 @@ function goodsQuality(eco, code) {
 export function workQuality(jobs, eco) {
   let sum = 0, all = 0;
   for (const j of recipe(jobs)) {
+    if (j.job === 'felling') continue; // вырубка — не часть постройки (миграция felling)
     const codes = Object.keys(j.need), goods = codes.length ? codes.reduce((n, r) => n + goodsQuality(eco, r), 0) / codes.length : 5000;
     const skill = Math.min(10000, Math.max(0, 5000 + 100 * ((eco.unit?.skills?.[j.job] ?? 50) - j.level)));
     sum += j.work * Math.round(0.6 * goods + 0.3 * skill + 500); all += j.work;
@@ -165,7 +166,7 @@ export function historyHtml(eco, name, when) {
 export function workerRows(w, part) {
   if (!w) return '';
   const row = (k, v) => `<li><span>${k}</span><span>${v}</span></li>`;
-  if (part === 'skills') return `<h3>${t('works.unit.skills')}</h3><p class="dim">${t('works.unit.skills.d')}</p><ul class="ld-rows">${['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry'].map((k) => row(t(`works.trade.${k}`), fmt(w.skills[k] ?? 0))).join('')}</ul>`;
+  if (part === 'skills') return `<h3>${t('works.unit.skills')}</h3><p class="dim">${t('works.unit.skills.d')}</p><ul class="ld-rows">${['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry', 'felling'].map((k) => row(t(`works.trade.${k}`), fmt(w.skills[k] ?? 0))).join('')}</ul>`;
   const at = w.site;
   return `<ul class="ld-rows">${row(t('works.unit.energy'), `${pc(w.energy, 0)} %`)}${row(t('works.unit.health'), `${pc(w.health, 0)} %`)}${[0, 1].map((i) => row(t('works.unit.tool'), w.tools[i] == null ? `<span class="dim">${t('unit.empty')}</span>` : t('works.unit.tool.v', { n: pc(w.tools[i], 0) }))).join('')}</ul>
     ${at ? `<p>${t('works.unit.busy', { name: t(`eco.b.${at.type}`), at: `<a href="${fieldPath(at.x, at.y)}">${formatCode(at.x, at.y)}</a>` })}</p>` : ''}<p class="dim">${t('works.unit.rest')}</p><p class="dim">${t('works.unit.tool.d')}</p>`;

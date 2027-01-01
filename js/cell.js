@@ -38,7 +38,7 @@ import { buildPanel, placeSection, tickSites } from './cellbuild.js';
 import { almanac, keepOpen } from './almanac.js';
 import { reload as pawnsAgain } from './pawns.js';
 import { buildingArt } from './buildingart.js';
-import { builtAt, treesGone, mergeBuilt, miniBuilt, fieldBuilt } from './builtarea.js';
+import { builtAt, treesGone, mergeBuilt, mergeCleared, isCleared, miniBuilt, fieldBuilt } from './builtarea.js';
 import { nm } from './translit.js';
 import { inParts } from './breath.js';
 
@@ -304,7 +304,7 @@ function info(world, x, y, terrain, a, w) {
     const det = [];
     for (const d of a.deposits) det.push(`${t('mining')}${d.resources.map((r) => esc(RESOURCE_NAMES[r])).join(', ')} <span class="dim">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span>`);
     // дерево растёт над почвой: его блок — первым (автор, 23.12.2026)
-    if (a.tree) {
+    if (a.tree && !isCleared(x, y)) { // вырубленные деревья — уже не объект гекса (docs/felling.md)
       // как в правом меню Lands of Lords (образец автора, 23.12.2026): без фото, коротко и «[…]» — статья в энциклопедии
       const sp = TREES[a.tree.species], url = encUrl(a.tree.species, 'trees'); // без числа деревьев (автор, 01.01.2027)
       parts.push(`<section class="trees">
@@ -718,15 +718,17 @@ if (cell) {
     const square = world.settlements.some((s) => s.x === x && s.y === y), place = placeAt(world.hex.cat, world.hex.eco, x, y);
     const area = builtAt(x, y) ?? (place ? { type: place.type, site: place.site != null && place.op !== 'repair' } : square ? { type: 'market', site: false } : null);
     const iron = a?.revealed && a.ore === 'iron', ore = a?.ore && a.ore !== 'iron' && !area ? a.ore : null;
-    const photo = iron ? orePhotoUrl(a.ore) : a?.tree && !area && !ore ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
+    const photo = iron ? orePhotoUrl(a.ore) : a?.tree && !area && !ore && !isCleared(x, y) ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
     drawField(looksAs(terrain, a), x, y, a && a.surface, photo, area, ore);
     drawPawns();
   };
   // постройки вокруг клетки (её и двух колец мини-карты): после стройки и сноса — заново
-  const readBuilt = () => account.settlements.places({ x, y, r: 3 }).then((list) => {
-    if (signal?.aborted || !mergeBuilt(list, { x, y }, 3)) return;
-    drawMini(world, x, y, w); drawPawnDots(world, x, y); field();
-  }).catch(() => { /* сервер недоступен — без построек */ });
+  const redraw = () => { drawMini(world, x, y, w); drawPawnDots(world, x, y); field(); };
+  const readBuilt = () => {
+    account.settlements.places({ x, y, r: 3 }).then((list) => { if (!signal?.aborted && mergeBuilt(list, { x, y }, 3)) redraw(); }).catch(() => { /* сервер недоступен — без построек */ });
+    // вырубленные деревья: мини-карта, поле и блок деревьев в сведениях (docs/felling.md)
+    account.settlements.felled({ x, y, r: 3 }).then((list) => { if (!signal?.aborted && mergeCleared(list, { x, y }, 3)) { redraw(); world.redraw(); } }).catch(() => { /* старый сервер — без вырубки */ });
+  };
   field(); readBuilt();
   people.then(([map, me]) => {
     Object.assign(world, { settlements: map.settlements, total: map.total, me });

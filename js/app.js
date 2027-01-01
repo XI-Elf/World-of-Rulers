@@ -22,7 +22,7 @@ import { pawnError } from './pawnstrings.js';
 import { lordMiniature } from './lordart.js';
 import { mountFirstSteps } from './firststeps.js';
 import { nm } from './translit.js';
-import { setBuilt, maskGLTrees } from './builtarea.js';
+import { setBuilt, setCleared, maskGLTrees } from './builtarea.js';
 import { breath } from './breath.js';
 import { mountMapUi } from './mapui.js';
 import { mountGeoMode } from './geomode.js';
@@ -88,7 +88,10 @@ const builtTrees = () => {
     if (done || view.terrain === null || ++tries > 120) { clearInterval(treesWait); treesWait = null; }
   }, 1000);
 };
-const loadBuilt = () => account.settlements.places().then((list) => { if (setBuilt(list)) { view.builtChanged(); builtTrees(); } }).catch(() => { /* сервер недоступен — карта без построек */ });
+const loadBuilt = () => {
+  account.settlements.places().then((list) => { if (setBuilt(list)) { view.builtChanged(); builtTrees(); } }).catch(() => { /* сервер недоступен — карта без построек */ });
+  account.settlements.felled().then((list) => { if (setCleared(list)) { view.builtChanged(); builtTrees(); } }).catch(() => { /* старый сервер или нет связи — без вырубки */ });
+};
 loadBuilt();
 document.addEventListener('visibilitychange', () => { if (shown && document.visibilityState === 'visible') { loadSettlements(); loadBuilt(); } });
 let lastHover = null;

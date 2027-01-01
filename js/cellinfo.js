@@ -5,16 +5,9 @@
 import { hexCenter, neighbors } from './coords.js';
 import { t, t as tr } from './i18n.js';
 
-/** Устойчивый хеш целых чисел → [0, 1). */
-export function hash01(...nums) {
-  let h = 2166136261 >>> 0;
-  for (const n of nums) {
-    h = Math.imul(h ^ (n | 0), 16777619) >>> 0;
-    h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
-    h ^= h >>> 15;
-  }
-  return (h >>> 0) / 4294967296;
-}
+/** Устойчивый хеш целых чисел → [0, 1): один с сервером (supabase/functions/_shared/trees.js). */
+export { hash01 } from '../supabase/functions/_shared/trees.js';
+import { hash01 } from '../supabase/functions/_shared/trees.js';
 
 /** Ключ поверхности клетки: вид воды или тип суши. */
 export function terrainOf(a) {

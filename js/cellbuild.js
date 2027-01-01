@@ -9,7 +9,7 @@ import { buildingIcon } from './buildingart.js';
 import { fieldPath, formatCode } from './coords.js';
 import { whyHtml, moreHtml } from './almanac.js';
 import { nm } from './translit.js';
-import { goodsRow, swapOf, withSwap, buildingLink } from './goods.js';
+import { goodsRow, swapOf, withSwap, withFelling, buildingLink } from './goods.js';
 import { effort, experts, skillNote, startRow, workQuality, sitePanel, carePanel, careAt, careLine, holdsGoods } from './works.js';
 
 const bld = (code) => t(`eco.b.${code}`), good = (code) => t(`eco.r.${code}`), milli = (q) => coins(q * 1000, 1);
@@ -31,10 +31,13 @@ export const buildingCosts = (cat, eco, b) => `<ul class="bld-jobs">${(b.jobs ??
 const percent = (p) => t('eco.sites.done', { n: Math.floor(100 * p.done) });
 const doing = (p) => t(p.off ? 'works.off' : p.op === 'repair' ? 'works.repairing' : 'eco.hex.site');
 const progress = (p) => (p.site == null ? '' : p.done == null ? doing(p) : `${doing(p)}, ${percent(p)}`);
-/** Гексы материалов, работы с навыками под спойлером и низ карточки; id — поселение, attrs и supply — пометки кнопок (нет attrs — только показать). */
-export function buildCard(cat, eco, b0, { id, face = '', attrs = '', supply = '', verb, off = '' }) {
-  const b = withSwap(b0, swapOf(id, b0.code));
-  return `${goodsRow({ eco, b, face, need: experts(b.jobs, eco.unit), quality: eco.unit && Object.keys(needs(b)).length ? workQuality(b.jobs, eco) : null })}<details class="bld-more"><summary>${t('goods.more')}</summary>${buildingCosts(cat, eco, b)}</details>${startRow({ cat, eco, b, attrs, supply, verb, off })}`;
+/**
+ * Гексы материалов, работы с навыками под спойлером и низ карточки; id — поселение, attrs и supply — пометки кнопок (нет attrs — только показать).
+ * trees — деревья гекса, на котором ставится новая постройка: сначала их вырубка, в конце ряда — их древесина (docs/felling.md).
+ */
+export function buildCard(cat, eco, b0, { id, face = '', attrs = '', supply = '', verb, off = '', trees = null }) {
+  const b = withFelling(withSwap(b0, swapOf(id, b0.code)), trees);
+  return `${goodsRow({ eco, b, face, wood: trees?.n ? trees : null, need: experts(b.jobs, eco.unit), quality: eco.unit && Object.keys(needs(b)).length ? workQuality(b.jobs, eco) : null })}<details class="bld-more"><summary>${t('goods.more')}</summary>${buildingCosts(cat, eco, b)}</details>${startRow({ cat, eco, b, attrs, supply, verb, off })}`;
 }
 
 /** Таймер стройки: страница раз в секунду меняет текст [data-ends] (tickSites). */
@@ -81,7 +84,7 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false, b
   const all = `<p class="small"><a href="/settlement/${dom.id}/buildings">${t('eco.hex.all')}</a></p>`;
   const sitesList = (here = '') => { const all = here + otherSites(cat, eco, x, y); return all && `<h3 class="act-h">${t('works.all')}</h3><ul class="bld-list">${all}</ul>`; };
   const rows = (codes, verb) => `<ul class="bld-list">${codes.map((b) => {
-    return `<li class="bld-card">${buildingIcon(b.code)}<div><b>${buildingLink(b.code)}</b><p>${buildingGives(b)}</p>${buildCard(cat, eco, b, { id: dom.id, face, verb: verb(b), off,
+    return `<li class="bld-card">${buildingIcon(b.code)}<div><b>${buildingLink(b.code)}</b><p>${buildingGives(b)}</p>${buildCard(cat, eco, b, { id: dom.id, face, verb: verb(b), off, trees: p ? null : eco.trees,
       attrs: `data-bld="build" data-type="${b.code}"${b.version ? ` data-version="${b.version}"` : ''}`, supply: `data-bld="supply" data-type="${b.code}"` })}</div></li>`;
   }).join('')}</ul>`;
   const list = cat.buildings.filter((b) => eco.fits.includes(b.code));

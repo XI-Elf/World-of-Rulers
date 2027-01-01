@@ -26,7 +26,7 @@ do $$
 declare s text; j jsonb; v_cash bigint; v_offer bigint; v_best bigint; v_jobs jsonb; v_nails numeric; v_stone numeric;
 begin
   select jobs into v_jobs from economy.building_types where code = 'barn1';
-  assert economy.swapped(v_jobs, null) = v_jobs and v_jobs->2->'need' = '{"timber":1000,"nails":3000}' and not exists (select 1 from economy.resources where code = 'screws' or id > 10) and not exists (select 1 from economy.building_types where jobs::text like '%screws%'), 'there are no screws';
+  assert economy.swapped(v_jobs, null) = v_jobs and v_jobs->2->'need' = '{"timber":1000,"nails":3000}' and not exists (select 1 from economy.resources where code = 'screws') and not exists (select 1 from economy.building_types where jobs::text like '%screws%'), 'there are no screws';
   assert (select bool_and(not v ? 'extra') from economy.building_types b, jsonb_array_elements(b.jobs) v where b.code not like 'barn%'), 'the almanac has no recipe of huts';
 
   perform pg_temp.login(1);

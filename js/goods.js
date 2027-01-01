@@ -10,8 +10,17 @@ const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/bu
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
 /** Товары работы по порядку альманаха: сначала главный — дерево; сервер хранит их без порядка. */
 const inOrder = (need) => Object.entries(need ?? {}).sort(([a], [b]) => (DRAWN.indexOf(a) + 99) % 99 - (DRAWN.indexOf(b) + 99) % 99);
-/** Текстура товара; у товара без рисунка — первые буквы названия. */
-export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/goods/${code}.webp" alt="" width="160" height="160" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);
+// Товары без своей текстуры, у которых есть значок автора в энциклопедии (enc-img/icon): древесина берёзы и сосны (миграция felling).
+const ICONS = { birch_timber: 'r37', pine_timber: 'r60' };
+/** Текстура товара; значок энциклопедии; у товара без рисунка — первые буквы названия. */
+export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/goods/${code}.webp" alt="" width="160" height="160" loading="lazy">`
+  : ICONS[code] ? `<img src="/enc-img/icon/${ICONS[code]}.webp" alt="" width="96" height="96" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);
+
+// ---------- деревья на гексе (автор, 01.01.2027: «деревья тут также объекты на терейне как и здания»; docs/felling.md) ----------
+/** Работа вырубки деревьев гекса, как её добавит сервер (economy.felling): ×10 на дерево, нужный навык 10; null — рубить нечего. */
+export const fellingJob = (trees) => (trees?.n ? { job: 'felling', n: 10 * trees.n, level: 10, need: {} } : null);
+/** Постройка с вырубкой деревьев гекса первой работой; trees — ответ economy_hex (null или {} — деревьев нет). */
+export const withFelling = (b, trees) => { const f = fellingJob(trees); return f ? { ...b, jobs: [f, ...(b.jobs ?? [])] } : b; };
 
 // Картинки построек — значки автора из энциклопедии (enc-img/icon, код статьи справочника).
 const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580' };
@@ -66,7 +75,7 @@ export function hexTile({ face, n = '', bar = null, tone = '', lack = false, lab
  * need — работы, которым нужен специалист (experts из js/works.js): у каждой пустой гекс строителя с «!».
  * Повторы одного материала в разных работах не складываются: у каждой работы он свой, как в образце.
  */
-export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = null, need = [], to = type }) {
+export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = null, need = [], to = type, wood = null }) { // wood — деревья гекса: что даст их вырубка
   const lack = new Set(missing(eco, b).map(([r]) => r)), row = [];
   if (face) row.push(hexTile({ face, bar: eco.unit ? eco.unit.energy / 10000 : null, tone: 'life', label: t('goods.builder') }));
   for (const e of need) row.push(hexTile({ face: NOBODY, lack: true, label: `${t(`eco.job.${e.job}`)}: ${t('goods.expert')}`, attrs: `data-expert="${e.level} ${e.have}" data-job="${e.job}" data-type="${type}"` }));
@@ -82,6 +91,9 @@ export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = nul
   // Что получится: нажатие открывает окно постройки, как у материала (автор, 01.01.2027).
   if (pic || quality != null) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">▶</span>${hexTile({ face: pic || '<em></em>', bar: quality == null ? null : quality / 10000,
     label: [t(`eco.b.${to}`), quality != null && qualityTip(quality, true)].filter(Boolean).join('. '), attrs: `data-building="${to}" data-type="${type}"${quality == null ? '' : ` data-quality="${Math.round(quality)}"`}` })}</span>`);
+  // и древесина вырубленных деревьев того же типа, что они (автор, 01.01.2027)
+  if (wood?.n && wood.good) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">+</span>${hexTile({ face: goodFace(wood.good), n: num(wood.wood), bar: wood.q / 10000,
+    label: `${t('eco.job.felling')}: ${good(wood.good).toLowerCase()} ${num(wood.wood)}. ${qualityTip(wood.q)}` })}</span>`);
   return `<div class="gx-row">${row.join('')}</div>`;
 }
 /** Материалы идущей работы: израсходовано / нужно. */

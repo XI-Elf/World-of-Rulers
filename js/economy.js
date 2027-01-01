@@ -94,7 +94,7 @@ export const siteDone = (s, now = Date.now()) => (s?.share != null ? (s.ends ? N
 /** То же для гекса, ответ economy_hex: null — гекс ничей. first — этот запрос, если он уже послан. */
 export async function loadHex(api, x, y, first = api.hex(x, y)) {
   const eco = stamp(await first);
-  if (!eco || (eco.open && eco.ground !== false && eco.terrain !== null)) return eco; // terrain: null — сервер ещё не знает местность по альманаху
+  if (!eco || (eco.open && eco.ground !== false && eco.terrain !== null && eco.trees !== null)) return eco; // terrain, trees: null — сервер ещё не знает местность по альманаху или деревья
   await api.open(eco.id);
   return stamp(await api.hex(x, y));
 }

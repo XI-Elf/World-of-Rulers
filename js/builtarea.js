@@ -7,8 +7,8 @@
 //   стройка — тот же шестиугольник полупрозрачным, с пунктиром по краю.
 // * Деревьев на занятом гексе не видно: площадь занимает гекс целиком. Это только отрисовка: слой лесов
 //   (data/trees.*), угодья и счёт деревьев домена не меняются. Снесли постройку — гекс снова как был, с деревьями.
-// * Вырубки в игре пока нет. Когда она появится, вырубленные гексы передаются в setCleared — и деревья на них
-//   исчезнут на карте, мини-карте и фото гекса тем же путём.
+// * Вырубка (автор, 01.01.2027: стройка на деревьях сначала их рубит; docs/felling.md): вырубленные гексы — ответ сервера
+//   felled_map — передаются в setCleared и mergeCleared, и деревья на них исчезают на карте, мини-карте и фото гекса тем же путём.
 // Данные — функция сервера places_map (миграция 20261230082530_places_map.sql), список [x, y, тип, стройка]. Модуль без DOM.
 
 import { straightDistance } from './coords.js';
@@ -42,11 +42,19 @@ export function mergeBuilt(list, near, r) {
   }
   return touch();
 }
-/** Вырубленные гексы [[x, y]] — для будущей вырубки; пока в игре её нет, список пуст. */
+/** Вырубленные гексы мира [[x, y]] (ответ felled_map). true — что-то изменилось. */
 export function setCleared(list) {
-  cleared = new Set((Array.isArray(list) ? list : []).map(([x, y]) => key(x, y)));
+  cleared = new Set((Array.isArray(list) ? list : []).filter((p) => Array.isArray(p) && Number.isInteger(p[0]) && Number.isInteger(p[1])).map(([x, y]) => key(x, y)));
   return touch();
 }
+/** Добавить вырубленные гексы части мира (вокруг near, не дальше r иней): прежние в этом радиусе заменяются. */
+export function mergeCleared(list, near, r) {
+  for (const k of [...cleared]) { const [x, y] = k.split(',').map(Number); if (straightDistance({ x, y }, near) <= r) cleared.delete(k); }
+  for (const p of Array.isArray(list) ? list : []) if (Array.isArray(p) && Number.isInteger(p[0]) && Number.isInteger(p[1])) cleared.add(key(p[0], p[1]));
+  return touch();
+}
+/** Деревья на гексе вырублены игроком. */
+export const isCleared = (x, y) => cleared.has(key(x, y));
 function touch() {
   const s = [...built.values()].map((b) => `${b.x},${b.y},${b.type},${+b.site}`).sort().join(';') + '|' + [...cleared].sort().join(';');
   if (s === stamp) return false;

@@ -1,6 +1,7 @@
 // Edge Function "economy" (World of Rulers): what the economy of settlements needs from the map.
 // { open: id } counts the land of the domain (data/landuse.bin.gz) and opens the economy of the settlement, once; then sends
-// the land of every hex (0016_places.sql) and its terrain in the words of the almanac (data/sites.bin.gz, almanac_places.sql), also once.
+// the land of every hex (0016_places.sql) and its terrain in the words of the almanac (data/sites.bin.gz, almanac_places.sql), also once;
+// then the trees of every hex, what felling them yields (data/trees.bin.gz, migration felling; docs/felling.md), also once.
 // { road: [a, b], dirs: "0123…" } checks a road between two settlements found by the browser (directions of the steps, as
 // for a pawn) and keeps its cost: freight and the time of carts. The rules and the rest are in migrations 0015_economy.sql and 0016_places.sql.
 // Deploy without the gateway's JWT check (as settle and march): the player's token is verified below.
@@ -9,6 +10,7 @@ import { cors, jsonFor, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL 
 import { makeGround } from "../_shared/domainshape.js";
 import { countLand, landCells, makeLanduse, makeSites, siteCells } from "../_shared/landuse.js";
 import { checkRoute } from "../_shared/march.js";
+import { makeTrees, treeCells } from "../_shared/trees.js";
 
 const DATA = Deno.env.get("GROUND_URL") ?? "https://raw.githubusercontent.com/XI-Elf/World-of-Rulers/main/data";
 const READY = !!(SUPABASE_URL && SERVICE_ROLE_KEY);
@@ -26,7 +28,7 @@ function once<T>(name: string, make: (bytes: Uint8Array, w: number, h: number, m
     return make(new Uint8Array(await new Response(b.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), meta.w, meta.h, meta);
   })().catch((e) => { loading = null; throw e; });
 }
-const loadLand = once("landuse", makeLanduse), loadGround = once("ground", makeGround), loadSites = once("sites", makeSites);
+const loadLand = once("landuse", makeLanduse), loadGround = once("ground", makeGround), loadSites = once("sites", makeSites), loadTrees = once("trees", makeTrees);
 
 const MAX_BODY = 100_000; // as in march: the longest roads are about ten thousand steps
 const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
@@ -34,7 +36,7 @@ const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numbe
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 3, ready: READY });
+  if (req.method === "GET") return json({ version: 4, ready: READY });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "server" }, 503);
   const origin = req.headers.get("origin");
@@ -62,6 +64,10 @@ Deno.serve(async (req) => {
       if (!saved.error) {
         const sites = await loadSites();
         saved = await admin.rpc("economy_terrain", { p_settlement: ids[0], p_kinds: sites.kinds, p_cells: siteCells(sites, rows[0].runs) });
+      }
+      if (!saved.error) {
+        const trees = await loadTrees();
+        saved = await admin.rpc("economy_trees", { p_settlement: ids[0], p_cells: treeCells(trees, rows[0].runs) });
       }
     } else {
       const [a, b] = ids.map((id) => rows.find((r) => r.id === id)!);
