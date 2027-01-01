@@ -25,12 +25,15 @@ const pic = (item, big) => {
     : `<div class="${big ? 'enc-pic' : 'enc-thumb'} enc-none" style="background:${item.swatch}">${big ? `<span>${t('enc.noPicture')}</span>` : ''}</div>`;
 };
 
+// вверху раздела на ПК картинки крупные, поэтому там берётся полная, а не значок 96×96 (автор, 01.01.2027)
+const shot = (i) => (i.img ? `<picture><source media="(min-width:761px)" srcset="${i.img}">${pic(i)}</picture>` : pic(i));
+
 function sectionPage(sec) {
   const node = TREE[sec];
   if (!node) return `<p class="enc-empty">${t('enc.empty')}</p>`;
   const shots = node.subs.map((s) => s.items.find((i) => i.thumb)).filter(Boolean).slice(0, 3); // по одной из подразделов
   const intro = DICT[getLang()][node.intro] ?? DICT.en[node.intro];
-  return `${shots.length ? `<div class="enc-strip">${shots.map((i) => pic(i)).join('')}</div>` : ''}
+  return `${shots.length ? `<div class="enc-strip">${shots.map(shot).join('')}</div>` : ''}
     ${intro ? `<p class="enc-intro">${intro}</p>` : ''}
     ${node.subs.map((s) => link(`/encyclopedia/${sec}/${s.key}`, 'enc-btn', t(`enc.sub.${s.key}`))).join('')}`;
 }
@@ -49,7 +52,7 @@ const subPage = (sec, sub, extra) => {
 
 const refBlock = (h) => (h ? `<div class="enc-text e50"><h2 class="e50-h2">${t('enc.ref')}</h2>${h}</div>` : '');
 // картинка статьи справочника: полное фото, а пока его нет — значок автора (96×96) по центру
-const art = (a) => (a?.img ? `<img class="enc-pic" src="${a.img}" alt="" loading="lazy">`
+const art = (a) => (a?.img ? `<img class="enc-photo" src="${a.img}" alt="" loading="lazy">`
   : a?.icon ? `<img class="enc-icon" src="${a.icon}" alt="" width="96" height="96">` : '');
 // у написанной статьи своя картинка; если её нет — картинка автора из справочника
 const itemPage = (item, ref) => `${item.img || !(ref?.img || ref?.icon) ? pic(item, true) : art(ref)}<p class="enc-text">${t(item.text)}</p>${refBlock(ref?.html)}`;
