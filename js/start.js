@@ -33,8 +33,14 @@ const $ = (id) => document.getElementById(id);
 // ---------- экраны ----------
 // Экраны без своего адреса: новый пароль (по ссылке из письма) и «вы вошли» (на / для вошедшего игрока).
 const EXTRA = ['newpass', 'me'];
+// Карточка лорда «[Имя] из дома [Дом]» с портретом, титулами, «Игрок: …» и «Войти в игру» не показывается
+// (просьба автора, 01.01.2027: «як вже війшов в гру тут не потрібно цього»): вошедший игрок уже в игре.
+// Экран «me» виден, только пока нужно переименовать лорда, дом или поселения (и сразу после: «Имена сохранены» + «Войти в игру»).
+let screenNow = null, meNeeded = false;
+const meShown = () => screenNow === 'me' && meNeeded;
 function show(screen, push) {
-  for (const k of [...Object.keys(SCREENS), ...EXTRA]) $(`screen-${k}`).hidden = k !== screen;
+  screenNow = screen;
+  for (const k of [...Object.keys(SCREENS), ...EXTRA]) $(`screen-${k}`).hidden = k === 'me' ? !meShown() : k !== screen;
   if (push && location.pathname !== SCREENS[screen]) history.pushState(null, '', SCREENS[screen]);
   const first = $(`screen-${screen}`).querySelector('input');
   if (push && first && matchMedia('(min-width:761px)').matches) first.focus({ preventScroll: true });
@@ -78,7 +84,7 @@ let renderLife = () => {};
 async function showMe() {
   const asked = myLord(); // вместе с именем игрока, а не после него
   const me = await whoAmI();
-  if (!me) { if (!$('screen-me').hidden) show('login'); return; }
+  if (!me) { if (screenNow === 'me') show('login'); return; }
   const el = $('me-name');
   el.dataset.name = me.name;
   el.textContent = me.name ? t('acc.me.as', { name: me.name }) : '';
@@ -116,6 +122,8 @@ function renderRename() {
   const form = $('rename');
   form.hidden = !renameList.length;
   setRenamed(false);
+  if (renameList.length) meNeeded = true; // после сохранения имён экран остаётся: «Имена сохранены» и «Войти в игру»
+  $('screen-me').hidden = !meShown();
   // пока имена не исправлены, игра закрыта: кнопки «Войти в игру» нет (сервер тоже не примет игровых действий)
   $('screen-me').querySelector('a.st-primary').style.display = renameList.length ? 'none' : '';
   const keep = Object.fromEntries([...form.querySelectorAll('input')].map((i) => [i.dataset.key, i.value])); // введённое — по тому, что переименовывают: список мог стать короче
@@ -270,8 +278,8 @@ for (const form of document.querySelectorAll('form[data-form]')) {
     if (kind === 'register') resetCaptcha(); // токен капчи одноразовый
     if (!res.ok) return message(form, ERR[res.error] || res.message || 'start.notReady', res.error === 'not-ready' ? 'info' : 'err');
     if (kind === 'forgot') return message(form, res.message, 'info');
-    if (kind === 'newpass') { form.reset(); show('me', true); showMe(); return; }
-    if (kind === 'login') { meLord = await myLord(); if (await loadRename()) { show('me', true); showMe(); return; } }
+    if (kind === 'newpass') form.reset(); // новый пароль сохранён: как после входа — в игру (или к переименованию)
+    if (kind === 'login' || kind === 'newpass') { meLord = await myLord(); if (await loadRename()) { show('me', true); showMe(); return; } }
     navigate(await gamePath()); // вошёл (или зарегистрировался и вошёл): в игру, на клетку лорда
   });
 }
