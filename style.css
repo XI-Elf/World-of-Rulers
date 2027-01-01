@@ -141,7 +141,11 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .hourglass-caps { stroke:#e3c27a; stroke-width:.17; stroke-linecap:round; }
 .hourglass-turn { transform-box:fill-box; transform-origin:center; animation:hourglass 4s ease-in-out infinite; }
 @keyframes hourglass { 0%, 20% { transform:rotate(0); } 50%, 70% { transform:rotate(180deg); } 100% { transform:rotate(360deg); } }
-@media (prefers-reduced-motion:reduce) { .hourglass-turn { animation:none; } }
+/* звёздочки оглушённого — на том же месте */
+.stars-star { fill:#ffd75e; stroke:#7a5410; stroke-width:.05; stroke-linejoin:round; }
+.stars-turn { transform-box:fill-box; transform-origin:center; animation:stars-turn 2.4s linear infinite; }
+@keyframes stars-turn { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .hourglass-turn, .stars-turn { animation:none; } }
 .units .unit-mini, .pawn-bar .pb-mini, .move-face, .act-face { position:relative; }
 .act-face { display:flex; }
 .units svg.pawn-badge, .pawn-bar svg.pawn-badge, .move-face svg.pawn-badge, .act-pick svg.pawn-badge { position:absolute; right:-5px; top:-4px; width:17px; height:17px; }
