@@ -10,7 +10,7 @@ import { buildCard } from '../js/cellbuild.js';
 
 // замен в рецептах сейчас нет, здесь она выдуманная
 const hut = { code: 'barn1', in: {}, labour: 600, jobs: [{ job: 'carpentry', n: 25, need: { timber: 4000 }, extra: ['linseed', 'wax'] }, { job: 'cladding', n: 25, need: { timber: 7000, nails: 25000 } }, { job: 'joinery', n: 10, need: { timber: 1000, stone: 3000 }, alt: { stone: ['nails'] } }] };
-const cat = { supply_bp: 12500, freight: 300, buildings: [hut], resources: [['timber', 600000, 2, 1e6], ['nails', 50000, 1, 1000], ['stone', 50000, 1, 1000]].map(([code, price, bulk, vol]) => ({ code, price, bulk, vol, stores: ['general'] })) };
+const cat = { supply_bp: 12500, freight: 300, buildings: [hut], resources: [['timber', 600000, 2, 1e6], ['nails', 50000, 1, 1000], ['stone', 50000, 1, 1000]].map(([code, price, bulk, vol]) => ({ code, price, bulk, vol, stores: ['yard'] })) };
 const eco = (over = {}) => ({ works: { market: [1, 0] }, cash: 1e7, sites: [], land: {}, stocks: { timber: 12000, nails: 25000, stone: 0 }, storages: [{ kind: 'general', cap: 1e10, full: 9e9, goods: [['timber', 12000, 0, 8000], ['nails', 20000, 0, 5000], ['nails', 10000, 5000, 9000]] }], ...over });
 
 test('замена материала (в тесте — гвозди вместо камня), обратно — без следа', () => {

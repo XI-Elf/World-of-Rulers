@@ -1,6 +1,10 @@
--- For tests written before the storages (migration construction_works): `update economy.stocks` works as before, and every town
--- has one endless storage, so a test about something else need not build one. Include inside the transaction of a test.
-alter table economy.storages drop constraint storages_check;
+-- For tests written before the storages (migrations construction_works, shared_storage): `update economy.stocks` works as before,
+-- and the space of a settlement has no end, so a test about something else need not build a storage. The setting `test.space`:
+-- empty — no end, 'true' — as in the game, a number — so many billionths of m³. Include inside the transaction of a test.
+alter function economy.space(bigint) rename to space_true;
+create function economy.space(p_id bigint) returns bigint language sql stable as $$
+  select case coalesce(current_setting('test.space', true), '') when '' then 1000000000000000 when 'true' then economy.space_true(p_id) else current_setting('test.space')::bigint end $$;
+revoke all on function economy.space(bigint) from public;
 create function pg_temp.set_stock() returns trigger language plpgsql as $$
 begin
   if new.qty > old.qty then perform economy.stow(old.settlement_id, old.resource, new.qty - old.qty, 5000, 'test', true);
@@ -8,9 +12,6 @@ begin
   return new;
 end $$;
 create trigger test_stock instead of update on economy.stocks for each row execute function pg_temp.set_stock();
-create function pg_temp.endless() returns trigger language plpgsql as $$
-begin insert into economy.storages(settlement_id, kind, capacity) values (new.settlement_id, 'general', 1000000000000000); return new; end $$;
-create trigger test_endless after insert on economy.towns for each row execute function pg_temp.endless();
 -- the worker of every construction becomes somebody without a name: one lord may start several
 create function pg_temp.hire() returns void language plpgsql as $$
 declare c economy.crew; v_id bigint;

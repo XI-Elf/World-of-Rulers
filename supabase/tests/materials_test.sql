@@ -41,7 +41,6 @@ begin
   insert into economy.works(settlement_id, type, count, crew) select id, 'market', 1, 0 from public.settlements where name in ('Home', 'Away') on conflict (settlement_id, type) do update set count = 1;
   insert into economy.places(x, y, settlement_id, type) values (101, 100, pg_temp.id('Home'), 'yard'), (102, 100, pg_temp.id('Home'), 'hut1');
   insert into economy.works(settlement_id, type, count, crew) values (pg_temp.id('Home'), 'yard', 1, 0), (pg_temp.id('Home'), 'hut1', 1, 0) on conflict (settlement_id, type) do update set count = 1;
-  insert into economy.storages(settlement_id, place_id, kind, capacity) select q.settlement_id, q.id, b.kind, b.store * 1000000000::bigint from economy.places q join economy.building_types b on b.code = q.type where b.store > 0 and q.settlement_id = pg_temp.id('Home');
   insert into public.pawns(character_id, x, y) select id, 104, 100 from public.characters where name = 'Ada';
 
   -- the merchant: whole units of one good, not dearer than agreed

@@ -2,7 +2,7 @@
 \set ON_ERROR_STOP 1
 begin;
 \ir fixture_goods.inc.sql
-drop trigger test_endless on economy.towns; -- here the storages are what is checked
+select set_config('test.space', 'true', true); -- here the space is what is checked
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000061', 'h1@test'), ('00000000-0000-0000-0000-000000000062', 'h2@test');
 insert into public.characters(user_id, name, house, sex, look) values
   ('00000000-0000-0000-0000-000000000061', 'Ada', 'Reed', 'f', '2aa'), ('00000000-0000-0000-0000-000000000062', 'Bor', 'Oak', 'm', '2cc');
@@ -35,7 +35,9 @@ end $$;
 create function pg_temp.look(p text default 'Home') returns jsonb language sql as $$ select public.economy_settlement(pg_temp.id(p)) $$;
 -- what there is of a good, set aside or not
 create function pg_temp.all_of(p text) returns numeric language sql as $$ select coalesce(sum(b.qty), 0) / 1000.0 from economy.batches b join economy.resources r on r.id = b.resource where b.settlement_id = pg_temp.id('Home') and r.code = p $$;
-create function pg_temp.used(p text) returns numeric language sql as $$ select sum(economy.filled(s.id)) / 1e9 from economy.storages s where s.settlement_id = pg_temp.id('Home') and s.kind = p $$;
+-- what takes up space in Home, and the space itself, m³
+create function pg_temp.used() returns numeric language sql as $$ select economy.filled(s.id) / 1e9 from economy.storages s where s.settlement_id = pg_temp.id('Home') and s.kind = 'reserve' $$;
+create function pg_temp.space() returns numeric language sql as $$ select economy.space(pg_temp.id('Home')) / 1e9 $$;
 create function pg_temp.fresh() returns void language sql as $$ update economy.units set energy = 120000, tools = '{300000}' $$;
 create function pg_temp.site(p text default 'Home') returns jsonb language sql as $$ select jsonb_build_object('n', max(id)) from economy.sites where settlement_id = pg_temp.id(p) $$;
 
