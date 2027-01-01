@@ -423,6 +423,9 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 .bld-jobs { list-style:none; margin:6px 0 0; padding:0; font-size:13px; color:#cfc8b8; }
 .bld-list .bld-jobs { display:block; } .bld-jobs li, .bld-list .bld-jobs li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 10px; padding:2px 0; border:0; background:none; }
 .bld-jobs span { color:#f3eee2; }
+.bld-jobs small { color:#a8a090; } /* стройка по спецификации: js/construction.js */
+.con-project progress { width:100%; } .con-jobs { margin:6px 0; padding-left:20px; font-size:13px; color:#a8a090; } .con-jobs li.done { color:#8fbf7a; } .con-jobs li.now { color:#f3eee2; font-weight:600; }
+.con-stores li { flex-wrap:wrap; } .con-stores li p { flex-basis:100%; margin:2px 0 0; }
 .act-panel h3.act-h { margin:12px 0 0; font-size:15px; }
 .bld-ico { flex:none; width:64px; height:48px; }
 .act-panel .btn:disabled { opacity:.5; cursor:default; }

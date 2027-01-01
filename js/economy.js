@@ -1,5 +1,5 @@
 // Хозяйство поселения (клиент): подписи чисел, прогнозы для страницы, запросы с повтором. Модуль без DOM.
-// Правила и числа — на сервере (supabase/migrations/0015_economy.sql, 0016_places.sql), браузер получает их из economy_catalog.
+// Правила и числа — на сервере (supabase/migrations/0015_economy.sql, 0016_places.sql, construction_system), браузер получает их из economy_catalog.
 import { t, locale } from './i18n.js';
 import './economystrings.js';
 
@@ -56,6 +56,7 @@ export function freeLand(cat, eco, land) {
   let used = 0;
   for (const [code, [count]] of Object.entries(eco.works)) if (typeOf(cat, code).land === land) used += count * typeOf(cat, code).cells;
   for (const s of eco.sites) if (typeOf(cat, s.type).land === land) used += typeOf(cat, s.type).cells;
+  for (const p of eco.projects ?? []) if (p.kind === 'new' && typeOf(cat, p.type)?.land === land) used += typeOf(cat, p.type).cells;
   return (eco.land[land] || 0) - used;
 }
 
@@ -68,11 +69,11 @@ export function needs(b) {
 /** Чего не хватает на постройку, целыми единицами: [[код, единиц]]. Так же считает действие supply на сервере. */
 export const missing = (eco, b) => Object.entries(needs(b)).map(([r, q]) => [r, Math.ceil((q - (eco.stocks?.[r] || 0)) / 1000)]).filter(([, n]) => n > 0);
 /** Цена недостающего у странствующего купца, микромонеты. */
-export const supplyCost = (cat, eco, b) => missing(eco, b).reduce((sum, [r, n]) => sum + Math.floor((n * cat.resources.find((v) => v.code === r).price * cat.supply_bp) / 1e4), 0);
+export const supplyCost = (cat, eco, b) => missing(eco, b).reduce((sum, [r, n]) => sum + Math.ceil((n * cat.resources.find((v) => v.code === r).price * cat.supply_bp) / 1e4), 0);
 
 /** Почему нельзя построить: null, 'busy', 'no_land' или 'no_goods'. Решает всё равно сервер. */
 export function buildBlock(cat, eco, b) {
-  if (eco.sites.some((s) => s.lord != null)) return 'busy';
+  if (eco.sites.some((s) => s.lord != null) || (eco.projects ?? []).some((p) => (p.units ?? []).some((u) => u.unit === eco.worker?.unit))) return 'busy';
   if (b.land && freeLand(cat, eco, b.land) < b.cells) return 'no_land';
   if (missing(eco, b).length) return 'no_goods';
   return null;
@@ -81,6 +82,10 @@ export function buildBlock(cat, eco, b) {
 /** Когда закончатся стройки, по часам этого устройства: сервер присылает, сколько секунд осталось (left). */
 export function stamp(eco, now = Date.now()) {
   for (const s of eco?.sites ?? []) s.ends = now + s.left * 1000;
+  for (const p of [...(eco?.projects ?? []), ...(eco?.project ? [eco.project] : [])]) { // работа: прогноз при нынешней скорости, без отдыха
+    const rest = p.jobs.reduce((n, j) => n + j.work - j.done, 0);
+    p.ends = p.rate > 0 ? now + Math.ceil((rest * 10000) / p.rate) * 1000 : null;
+  }
   return eco;
 }
 /** Доля готового у стройки, 0–1. */
@@ -94,13 +99,20 @@ export async function loadHex(api, x, y, first = api.hex(x, y)) {
   return stamp(await api.hex(x, y));
 }
 
-/** Что стоит на гексе: { type, site, was, ends, done } или null. site — номер стройки, type — что строится, was — что здесь было
- * и пока служит; ends и done (доля 0–1) известны только лорду поселения. */
+/** Что стоит на гексе: { type, site, was, ends, done, project, building } или null. site — номер стройки, начатой до
+ * construction_system, type — что строится, was — что здесь было и пока служит; ends и done (доля 0–1), project (работа на
+ * гексе) и building (качество, состояние) известны только лорду поселения. */
 export function placeAt(cat, eco, x, y) {
   const p = eco?.places?.find((q) => q[0] === x && q[1] === y);
   if (!p) return null;
+  const project = (eco.projects ?? []).find((q) => q.x === x && q.y === y) ?? (eco.project?.x === x && eco.project?.y === y ? eco.project : null);
+  const building = (eco.buildings ?? []).find((q) => q.x === x && q.y === y) ?? null;
+  if (project) {
+    const all = project.jobs.reduce((n, j) => n + j.work, 0), done = project.jobs.reduce((n, j) => n + j.done, 0);
+    return { type: project.kind === 'new' ? project.type : p[2], site: project.kind === 'new' ? project.id : null, was: null, ends: project.ends ?? null, done: all ? done / all : 0, project, building };
+  }
   const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]);
-  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, ends: site?.ends ?? null, done: siteDone(site) };
+  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, ends: site?.ends ?? null, done: siteDone(site), project: null, building };
 }
 
 /** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */

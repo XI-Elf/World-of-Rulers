@@ -7,6 +7,7 @@ import { duration, arrival } from './march.js';
 import './pawnstrings.js'; // подписи времени
 import { buildingIcon } from './buildingart.js';
 import { nm } from './translit.js';
+import { optionRow, projectPanel, buildingState } from './construction.js';
 
 const bld = (code) => t(`eco.b.${code}`), good = (code) => t(`eco.r.${code}`), milli = (q) => coins(q * 1000, 1);
 const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
@@ -52,14 +53,16 @@ export function tickSites(root, now = Date.now()) {
 export function placeSection(cat, eco, x, y) {
   const p = placeAt(cat, eco, x, y), b = p && typeOf(cat, p.type);
   if (!b) return '';
-  return `<section class="place"><h2>${bld(p.type)}${p.site == null ? '' : ` <small>(${progress(p)})</small>`}</h2><p class="desc">${buildingGives(b)}.</p>${p.was ? `<p class="desc">${t('eco.was', { name: bld(p.was) })}</p>` : ''}</section>`;
+  const state = p.building && !(p.project?.kind === 'new') ? `<p class="desc">${buildingState(p.building)}</p>` : '';
+  return `<section class="place"><h2>${bld(p.type)}${p.site == null ? '' : ` <small>(${progress(p)})</small>`}</h2><p class="desc">${buildingGives(b)}.</p>${p.was ? `<p class="desc">${t('eco.was', { name: bld(p.was) })}</p>` : ''}${state}</section>`;
 }
 
 /**
  * Вкладка «Строительство» на гексе, где стоит выбранный персонаж. hex — { state: 'load' | 'offline' | 'ready', cat, eco },
  * dom — домен, lord — id выбранного персонажа, raze — игрок уже нажал «Снести» один раз, busy — ждём ответа.
  */
-export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false }) {
+export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false, lordHere = null }) {
+  const raze_ = raze;
   if (!dom.mine || dom.lord_id !== lord) return t('eco.hex.foreign', { name: `<a href="/settlement/${dom.id}">${esc(nm(dom.name))}</a>` });
   if (hex.state === 'load') return t('eco.loading');
   if (hex.state === 'offline' || !hex.eco?.mine || hex.eco.ground === false) return `${t('eco.offline')} <button type="button" class="btn pawn-go" data-bld="retry">${t('eco.retry')}</button>`;
@@ -70,6 +73,14 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false })
     return `<li>${buildingIcon(b.code)}<div><b>${bld(b.code)}</b><p>${buildingGives(b)}</p>${buildingCosts(cat, eco, b)}
       <button type="button" class="btn pawn-go" data-bld="build" data-type="${b.code}"${block || busy ? ' disabled' : ''}>${t(verb(b))}</button>${block === 'no_goods' ? supplyRow(cat, eco, b, `data-bld="supply" data-type="${b.code}"${off}`) : block ? ` <span class="neg small">${t(`eco.err.${block}`)}</span>` : ''}</div></li>`;
   }).join('')}</ul>`;
+  if (eco.options) { // сервер с проектами (construction_system): варианты и причины — его
+    const here = lordHere ?? true, work = eco.project ? projectPanel(cat, eco, eco.project, { busy, here }) : '';
+    const opts = eco.options.map((o) => optionRow(cat, eco, o, { busy, icon: buildingIcon, gives: buildingGives })).join('');
+    const raze = p && p.site == null && !eco.project && p.type !== 'market' ? `<button type="button" class="btn pawn-go" data-bld="raze"${off}>${t(raze_ ? 'eco.raze.sure' : 'eco.raze')}</button>` : '';
+    const head = p && !eco.project ? `<p><b>${bld(p.type)}</b>${p.building ? ` — ${buildingState(p.building)}` : ''}</p>` : '';
+    if (!work && !opts) return `${head}${t('eco.hex.none')}${raze}${all}`;
+    return `${head}${work}${opts ? `${p && !eco.project ? `<h3 class="act-h">${t('eco.next')}</h3>` : ''}<ul class="bld-list">${opts}</ul>` : ''}${raze}${all}`;
+  }
   const list = cat.buildings.filter((b) => eco.fits.includes(b.code));
   if (p) {
     const button = (kind, text) => `<button type="button" class="btn pawn-go" data-bld="${kind}"${p.site == null ? '' : ` data-n="${p.site}"`}${off}>${t(text)}</button>`;

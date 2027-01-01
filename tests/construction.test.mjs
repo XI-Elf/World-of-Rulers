@@ -68,6 +68,6 @@ test('работы и что даёт постройка — по-русски, 
     const html = buildingCosts(cat, eco(), cat.buildings[1]);
     assert.match(html, /Обшивка ×25<span>древесина 7, гвозди 25/); assert.match(html, /10 ч 0′/); assert.match(html, /Всего: древесина 12, гвозди 25, шурупы 3/);
     assert.match(buildingCosts(cat, eco(), cat.buildings[0]), /Землемерные работы ×5<span>без материалов/);
-    assert.equal(buildingGives(cat.buildings[1]), 'Жильё на 10, хранилище 5 м³');
+    assert.equal(buildingGives(cat.buildings[1]), 'Жильё на 10, хранилище 5 инь³');
   } finally { setLang('en'); }
 });

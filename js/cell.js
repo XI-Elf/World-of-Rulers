@@ -550,20 +550,20 @@ if (cell) {
     world.hex = hex;
     world.redraw(); field();
   }
-  async function construct(kind, { type, n }) {
+  async function construct(kind, { type, n, project, version, max, repair }) {
     const dom = ownerOf(world.settlements, x, y);
     if (kind === 'retry') { world.hex = { ...world.hex, state: 'load' }; renderActs(); readHex(); return; }
     if (kind === 'raze' && !razeAsk) { razeAsk = true; renderActs(); document.querySelector('[data-bld="raze"]')?.focus(); return; }
     busy = true; actMsg = ''; razeAsk = false; renderActs();
     let now = null; // хозяйство после действия — ответ сервера
-    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
+    // что посылается: работа на гексе — по номеру проекта (стройка, начатая до construction_system, — по n), новая — тип и версия
+    // каталога, которую видел игрок; ремонт и докупка для ремонта — гекс; докупка — не дороже показанной цены
+    const args = project && kind !== 'build' ? { project: Number(project) } : kind === 'cancel_build' ? { n: Number(n) }
+      : kind === 'repair' || (kind === 'supply' && repair) ? { x, y, ...(max ? { max: Number(max) } : {}) }
+      : { type, x, y, ...(version ? { version: Number(version) } : {}), ...(max ? { max: Number(max) } : {}) };
+    try { now = await economyDo(account.economy, dom.id, kind, args); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
-    if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
-      hexAsk++;
-      world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [] } : {}) } }; // на занятом гексе больше ничего не начать
-      if (kind === 'build') readBuilt();
-      busy = false; world.redraw(); field();
-    } else await Promise.all([readHex(), readBuilt()]); // снос, отмена, отказ: показать, как на самом деле
+    await Promise.all([readHex(), readBuilt()]); // варианты и работа на гексе — из ответа economy_hex, как на самом деле
     busy = false;
     if (signal?.aborted) return;
     logKey = null; readLog(); renderActs();
