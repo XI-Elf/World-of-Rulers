@@ -41,6 +41,22 @@ create function economy.recipe(p_jobs jsonb) returns jsonb language sql immutabl
     'level', least(100, coalesce((j->>'level')::numeric, (j->>'n')::numeric)), 'min', coalesce((j->>'min')::int, 0), 'hands', coalesce((j->>'hands')::int, 4),
     'tool', coalesce((j->>'tool')::boolean, j->>'job' <> 'surveying')) order by o), '[]') from jsonb_array_elements(p_jobs) with ordinality e(j, o);
 $$;
+-- The same works with other goods: p_swap — { work: { good: the one taken instead } }; only what the work allows in `alt`.
+create function economy.swapped(p_jobs jsonb, p_swap jsonb) returns jsonb language plpgsql immutable set search_path = '' as $$
+declare v_job record; v_good record; v_jobs jsonb := p_jobs; v_i int;
+begin
+  if p_swap is null or p_swap = '{}' then return p_jobs; end if;
+  if jsonb_typeof(p_swap) <> 'object' then perform economy.fail('bad_request'); end if;
+  for v_job in select * from jsonb_each(p_swap) loop
+    select o - 1 into v_i from jsonb_array_elements(p_jobs) with ordinality e(j, o) where j->>'job' = v_job.key;
+    if v_i is null or jsonb_typeof(v_job.value) <> 'object' then perform economy.fail('bad_request'); end if;
+    for v_good in select * from jsonb_each_text(v_job.value) loop
+      if not coalesce(p_jobs->v_i->'alt'->v_good.key ? v_good.value and v_jobs->v_i->'need' ? v_good.key and not v_jobs->v_i->'need' ? v_good.value, false) then perform economy.fail('bad_request'); end if;
+      v_jobs := jsonb_set(v_jobs, array[v_i::text, 'need'], (v_jobs->v_i->'need') - v_good.key || jsonb_build_object(v_good.value, v_jobs->v_i->'need'->v_good.key));
+    end loop;
+  end loop;
+  return v_jobs;
+end $$;
 -- The repair of p_lack (1/100 of a per cent): that share of everything that went into the building, works of one kind together.
 -- Goods are rounded up once for the whole repair, then shared among the works by the largest remainder; at least a minute.
 create function economy.repair_recipe(p_made jsonb, p_lack int) returns jsonb language sql stable set search_path = '' as $$
@@ -59,12 +75,19 @@ create function economy.catalog_faults() returns setof text language sql stable 
   select b.code || ': an unknown good ' || q.key from economy.building_types b cross join lateral jsonb_array_elements(b.jobs) j cross join lateral jsonb_each_text(coalesce(j->'need', '{}')) q where not exists (select 1 from economy.resources r where r.code = q.key)
   union all select b.code || ': a wrong amount of ' || r.code from economy.building_types b cross join lateral jsonb_array_elements(b.jobs) j cross join lateral jsonb_each_text(coalesce(j->'need', '{}')) q join economy.resources r on r.code = q.key where q.value::numeric <= 0 or q.value::numeric % r.step <> 0
   union all select b.code || ': a material that spoils, ' || r.code from economy.building_types b cross join lateral jsonb_array_elements(b.jobs) j cross join lateral jsonb_each_text(coalesce(j->'need', '{}')) q join economy.resources r on r.code = q.key where r.spoil > 0
+  union all select b.code || ': a wrong replacement of ' || a.key from economy.building_types b cross join lateral jsonb_array_elements(b.jobs) j cross join lateral jsonb_each(coalesce(j->'alt', '{}')) a cross join lateral jsonb_array_elements_text(a.value) v
+    where not j->'need' ? a.key or not exists (select 1 from economy.resources r where r.code = v and r.spoil = 0 and (j->'need'->>a.key)::numeric % r.step = 0)
   union all select b.code || ': no work' from economy.building_types b where jsonb_array_length(b.jobs) = 0 or exists (select 1 from jsonb_array_elements(b.jobs) j where (j->>'n')::numeric <= 0)
   union all select b.code || ': a storage without a kind' from economy.building_types b where b.store > 0 and b.kind is null
   union all select b.code || ': the next stage holds less or otherwise' from economy.building_types b join economy.building_types p on p.code = b.base where b.store < p.store or (p.store > 0 and b.kind is distinct from p.kind)
   union all select b.code || ': stages in a circle' from economy.building_types b where exists (
     with recursive up as (select b.base code union select t.base from up join economy.building_types t on t.code = up.code where t.base is not null) select 1 from up where up.code = b.code);
 $$;
+
+-- By the almanac nails may be taken instead of screws in joinery, and linseed oil or wax added (extra; neither good is in the game yet, the page only names them).
+update economy.building_types b set jobs = (select jsonb_agg(case when j->'need' ? 'screws' then j || '{"alt":{"screws":["nails"]}}' else j end
+    || case when b.code not like 'barn%' then '{}' when j->>'job' = 'carpentry' then '{"extra":["linseed","wax"]}' when j->>'job' = 'joinery' then '{"extra":["linseed"]}' else '{}'::jsonb end order by o) from jsonb_array_elements(b.jobs) with ordinality e(j, o))
+ where jsonb_array_length(b.jobs) > 0;
 
 -- ---------- buildings ----------
 alter table economy.places
@@ -764,6 +787,45 @@ begin
   update economy.orders set open_units = o.open_units, escrow = o.escrow, status = o.status where id = o.id;
   return o.id;
 end $$;
+-- Buys p_units of one given offer, not simply the cheapest: a lord may want better goods. The money goes the same way as in economy.place.
+create function economy.buy(p_id bigint, p_offer bigint, p_resource smallint, p_units bigint, p_most bigint) returns void language plpgsql set search_path = '' as $$
+declare m economy.orders; v_freight bigint; v_cost bigint; v_fee bigint; v_road int; v_id bigint;
+begin
+  select * into m from economy.orders where id = p_offer and resource = p_resource and side = 'sell';
+  if not found then perform economy.fail('gone'); end if;
+  perform pg_advisory_xact_lock(hashtextextended('market:' || m.market_id || ':' || m.resource, 0));
+  select * into m from economy.orders where id = p_offer for update;
+  if not found or m.status <> 'open' or m.expires_at <= now() or m.open_units < p_units then perform economy.fail('gone'); end if;
+  if (select character_id from public.settlements where id = m.settlement_id) = (select character_id from public.settlements where id = p_id) then perform economy.fail('own_order'); end if;
+  v_road := economy.road(p_id, m.market_id);
+  v_freight := v_road * 300::bigint * (select bulk from economy.resources where id = m.resource);
+  v_cost := p_units * (m.price + v_freight); v_fee := p_units * m.price * 3 / 100;
+  if p_most < v_cost then perform economy.fail('stale'); end if;
+  insert into economy.orders(market_id, settlement_id, resource, side, price, units, open_units, freight, status, expires_at)
+    values (m.market_id, p_id, m.resource, 'buy', m.price, p_units, 0, v_freight, 'done', now() + interval '7 days') returning id into v_id;
+  perform economy.spend(p_id, 'order', v_cost, m.resource, p_units * 1000);
+  perform economy.expect(p_id, m.resource, p_units * 1000, 'order', v_id);
+  insert into economy.trades(market_id, resource, units, price, fee, buyer, seller) values (m.market_id, m.resource, p_units, m.price, v_fee, p_id, m.settlement_id);
+  perform economy.pay(m.settlement_id, 'sale', p_units * m.price - v_fee, m.resource, p_units * 1000);
+  perform economy.send(m.settlement_id, p_id, m.resource, p_units * 1000, p_units * (v_freight + m.freight), economy.road(m.settlement_id, m.market_id) + v_road, m.quality, v_id);
+  insert into economy.events(settlement_id, due_at, kind, reason, resource, qty, ref) values (m.settlement_id, now(), 'out', 'sale', m.resource, p_units * 1000, m.id);
+  update economy.orders set open_units = open_units - p_units, escrow = escrow - p_units * freight, status = case when open_units = p_units then 'done' else 'open' end where id = m.id;
+end $$;
+-- What other lords sell of one good, on every market: for the window of a material. road: cells from that market to p_id, null — the browser has yet to find it;
+-- way: from the seller to the market.
+create function public.economy_offers(p_id bigint, p_resource text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in' using errcode = '42501'; end if;
+  if not economy.owned(p_id) then perform economy.fail('not_yours'); end if;
+  return (select coalesce(jsonb_agg(to_jsonb(v) order by v.price, v.id), '[]') from (
+    select o.id, o.price, o.quality, o.open_units units, s.name seller, jsonb_build_object('id', m.id, 'name', m.name, 'x', m.x, 'y', m.y) market,
+        case when m.id = p_id then 0 else (select w.cost from economy.routes w where w.a = least(m.id, p_id) and w.b = greatest(m.id, p_id)) end road,
+        case when m.id = s.id then 0 else (select w.cost from economy.routes w where w.a = least(m.id, s.id) and w.b = greatest(m.id, s.id)) end way
+      from economy.orders o join economy.resources r on r.id = o.resource join public.settlements s on s.id = o.settlement_id join public.settlements m on m.id = o.market_id
+     where r.code = p_resource and o.side = 'sell' and o.status = 'open' and o.open_units > 0 and o.expires_at > now()
+       and s.character_id <> (select x.character_id from public.settlements x where x.id = p_id)
+     order by o.price, o.id limit 100) v);
+end $$;
 create or replace function economy.market_gone() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   insert into economy.events(settlement_id, due_at, kind, reason, money, resource)
@@ -934,7 +996,7 @@ begin
         + greatest(0, b.cells - coalesce((select x.cells from economy.building_types x where x.code = b.base and x.land = b.land), 0)) then
         perform economy.fail('no_land');
       end if;
-      v_op := case when v_place.id is null then 'build' else 'upgrade' end; v_recipe := economy.recipe(b.jobs);
+      v_op := case when v_place.id is null then 'build' else 'upgrade' end; v_recipe := economy.recipe(economy.swapped(b.jobs, a->'swap'));
     end if;
     insert into economy.sites(settlement_id, type, was, lord_id, op, lack) values (p_id, b.code, case when v_op <> 'build' then v_place.type end, v_lord, v_op, coalesce(v_lack, 0)) returning * into v_site;
     if v_op = 'build' then insert into economy.places(x, y, settlement_id, type, site_id) values (v_x, v_y, p_id, b.code, v_site.id);
@@ -992,7 +1054,7 @@ begin
       perform economy.plan(v_site.id);
     end loop;
   when 'supply' then -- the missing materials of a building or a repair, from the travelling merchant, in whole units: all or nothing
-    if b.code is not null then v_recipe := b.jobs;
+    if b.code is not null then v_recipe := economy.swapped(b.jobs, a->'swap');
     elsif v_x is null then perform economy.fail('bad_request');
     else
       select * into v_place from economy.places q where q.x = v_x and q.y = v_y and q.settlement_id = p_id and q.site_id is null;
@@ -1010,6 +1072,17 @@ begin
       perform economy.spend(p_id, 'merchant', v_i, v_need.resource, v_need.units * 1000);
       perform economy.stow(p_id, v_need.resource, v_need.units * 1000, 5000, 'merchant');
     end loop;
+  when 'buy' then -- n units of one good: from the offer `offer` of another lord or, without it, from the travelling merchant; `to` — the most to pay
+    begin v_i := (a->>'offer')::bigint; exception when others then perform economy.fail('bad_request'); end;
+    if r.id is null or v_to is null or v_n is null or v_n not between 1 and 1000000 then perform economy.fail('bad_request'); end if;
+    if v_i is not null then perform economy.buy(p_id, v_i, r.id, v_n, v_to); perform economy.sync(p_id);
+    else
+      if not economy.has_market(p_id) then perform economy.fail('no_market'); end if;
+      v_money := v_n * r.price * 5 / 4;
+      if v_to < v_money then perform economy.fail('stale'); end if;
+      perform economy.spend(p_id, 'merchant', v_money, r.id, v_n * 1000);
+      perform economy.stow(p_id, r.id, v_n * 1000, 5000, 'merchant');
+    end if;
   when 'stow' then -- from one storage to the others: n — from, to — into (none: wherever it fits), units — how many
     begin v_i := (a->>'units')::bigint; exception when others then perform economy.fail('bad_request'); end;
     if v_i is not null and (v_i < 1 or v_i > 1000000 or r.id is null) then perform economy.fail('bad_request'); end if;
@@ -1107,8 +1180,8 @@ revoke all on all functions in schema economy from public, anon, authenticated;
 revoke all on function private.site_event(), private.pawn_works(bigint) from public, anon, authenticated;
 revoke all on function public.economy_open(bigint, jsonb) from public, anon, authenticated;
 grant execute on function public.economy_open(bigint, jsonb) to service_role;
-revoke all on function public.lord_work(), public.economy_settlement(bigint), public.economy_catalog(), public.economy_hex(int, int), public.economy_do(bigint, text, jsonb, uuid) from public, anon;
-grant execute on function public.lord_work(), public.economy_settlement(bigint), public.economy_catalog(), public.economy_hex(int, int), public.economy_do(bigint, text, jsonb, uuid) to authenticated;
+revoke all on function public.economy_offers(bigint, text), public.lord_work(), public.economy_settlement(bigint), public.economy_catalog(), public.economy_hex(int, int), public.economy_do(bigint, text, jsonb, uuid) from public, anon;
+grant execute on function public.economy_offers(bigint, text), public.lord_work(), public.economy_settlement(bigint), public.economy_catalog(), public.economy_hex(int, int), public.economy_do(bigint, text, jsonb, uuid) to authenticated;
 
 do $$ declare v text; begin
   select string_agg(a, '; ') into v from economy.audit() a;

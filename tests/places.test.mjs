@@ -38,11 +38,11 @@ test('вкладка: строит только лорд поселения; з�
   assert.match(panel(10), /data-bld="raze"/);
   assert.match(panel(11), /data-bld="cancel_build" data-n="5"/);
   const free = panel(12);
-  assert.match(free, /data-type="house">/, 'на дома материалов хватает');
-  assert.match(free, /data-type="mill" disabled/, 'на мельницу камня нет');
+  assert.match(free, /data-bld="build" data-type="house"[^>]*"Build here">/, 'на дома материалов хватает');
+  assert.match(free, /data-bld="build" data-type="mill"[^>]* disabled/, 'на мельницу камня нет');
   assert.ok(!free.includes('data-type="market"'), 'рыночная площадь — только в центре');
   assert.ok(!panel(10, { dom: { ...dom, x: 10, y: 20 } }, eco({ places: [[10, 20, 'market', null]], fits: [] })).includes('data-bld'), 'площадь не сносят');
-  assert.match(panel(12, { busy: true }), /data-type="house" disabled/);
+  assert.match(panel(12, { busy: true }), /data-bld="build" data-type="house"[^>]* disabled/);
   assert.match(buildPanel({ hex: { state: 'offline' }, dom, x: 1, y: 1, lord: 7 }), /data-bld="retry"/);
 });
 

@@ -8,8 +8,10 @@ import { routeTo, arrival } from './march.js';
 import './pawnstrings.js'; // подписи времени
 import { logTime } from './cellactions.js';
 import { fieldPath, formatCode } from './coords.js';
-import { buildingGives, buildingCosts, supplyRow, siteClock, tickSites } from './cellbuild.js';
-import { hasMarket, farMarkets, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, supplyCost, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError, siteDone } from './economy.js';
+import { goodClick } from './goodswin.js';
+import { swapOf } from './goods.js';
+import { buildingGives, buildCard, siteClock, tickSites } from './cellbuild.js';
+import { hasMarket, farMarkets, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError, siteDone } from './economy.js';
 import { nm } from './translit.js';
 import { pauseText, careLine, storagesHtml, historyHtml, siteStatus, siteJobs } from './works.js';
 
@@ -127,8 +129,8 @@ export function economyPage({ s, root, render, signal, first }) {
     return `${says()}<p class="stl-note">${t('eco.new.how')}</p><ul class="stl-list">${cat.buildings.map((b) => {
       const block = buildBlock(cat, eco, b), spot = eco.spots?.[b.code], have = b.code === 'market' && !spot && (eco.places ?? []).some((p) => p[2] === 'market');
       return `<li class="stl-item">${b.code === 'market' ? '<span class="stl-thumb stl-swatch square" aria-hidden="true"></span>' : icon(b.code)}<div><b>${bld(b.code)}</b>
-        <p>${buildingGives(b)}${b.base ? `. ${t('eco.from', { name: bld(b.base) })}` : ''}</p>${buildingCosts(cat, eco, b)}
-        <p>${have ? t('eco.new.standing') : block === 'no_land' ? t('eco.err.no_land') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t(b.base ? 'eco.new.nobase' : 'eco.new.nospot')}</p>${have ? '' : block === 'no_goods' ? supplyRow(cat, eco, b, `data-eco="supply" data-type="${b.code}" data-to="${supplyCost(cat, eco, b)}"`, 'eco-btn') : block && block !== 'no_land' ? `<p class="dim small">${t(`eco.err.${block}`)}</p>` : ''}</div></li>`;
+        <p>${buildingGives(b)}${b.base ? `. ${t('eco.from', { name: bld(b.base) })}` : ''}</p>
+        <p>${have ? t('eco.new.standing') : block === 'no_land' ? t('eco.err.no_land') : spot ? t('eco.new.spot', { code: hexLink(...spot) }) : t(b.base ? 'eco.new.nobase' : 'eco.new.nospot')}</p>${have ? '' : `<div class="bld-card">${buildCard(cat, eco, b, { id: s.id, supply: `data-eco="supply" data-type="${b.code}"` })}</div>`}</div></li>`;
     }).join('')}</ul>`;
   }
 
@@ -222,12 +224,13 @@ export function economyPage({ s, root, render, signal, first }) {
   }
 
   root.addEventListener('click', (e) => {
+    if (state === 'ready' && !busy && goodClick(e, { api: account.economy, home: s, cat, eco: () => eco, signal, changed: render, got: (now) => { if (now) { eco = now; market = null; clock(); } render(); } })) return;
     const b = e.target.closest('[data-eco]');
     if (!b || b.disabled) return;
     const kind = b.dataset.eco, n = Number(b.dataset.n), type = b.dataset.type;
     if (kind === 'retry') { load(); render(); } else if (kind === 'again') render();
     else if (kind === 'crew') act('crew', { type, n }).then(() => root.querySelector(`[data-eco="crew"][data-type="${type}"]:not(:disabled)`)?.focus());
-    else if (kind === 'supply') act('supply', { type, to: Number(b.dataset.to) });
+    else if (kind === 'supply') act('supply', { type, to: Number(b.dataset.to), ...(swapOf(s.id, type) ? { swap: swapOf(s.id, type) } : {}) });
     else act(kind, { n });
   }, { signal });
   root.addEventListener('input', (e) => {

@@ -69,7 +69,7 @@ test('готовая постройка: состояние, ремонт; с т
   const html = panel(eco());
   assert.match(html, /Condition 98 %, quality 58 %/); assert.match(html, /data-bld="repair"/); assert.match(html, /data-bld="raze"/); assert.match(html, /data-version="2"/);
   const poor = panel(eco({ stocks: {} }));
-  assert.match(poor, /data-bld="repair" disabled/); assert.match(poor, /data-bld="supply" data-to="125000"/);
+  assert.ok(!poor.includes('data-bld="repair"')); assert.match(poor, /data-bld="supply" data-to="125000"/);
   const full = eco({ storages: [{ ...store, goods: [['bread', 1000, 0, 5000]] }] });
   assert.ok(holdsGoods(full, 10, 20) && !panel(full).includes('data-bld="raze"'));
   assert.ok(!panel(eco({ repair: null })).includes('data-bld="repair"'));

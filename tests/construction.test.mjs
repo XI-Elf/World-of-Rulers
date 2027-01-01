@@ -26,11 +26,12 @@ test('материалы хижины — как в документе; недо
 
 test('на гексе с хижиной — улучшение и снос; без рыночной площади докупить нельзя', () => {
   const html = panel(eco());
-  assert.match(html, /data-bld="build" data-type="hut2" disabled/);
+  assert.ok(!html.includes('data-bld="build"'), 'пока не хватает — вместо ▶ цена недостающего');
   assert.match(html, /data-bld="supply" data-type="hut2"/);
   assert.match(html, /data-bld="raze"/);
   assert.match(html, /×25/);
   const poor = panel(eco({ works: { hut1: [1, 0] } }));
+  assert.match(poor, /data-bld="build" data-type="hut2"[^>]* disabled/);
   assert.ok(!poor.includes('data-bld="supply"') && poor.includes(DICT.en['eco.supply.market']));
   assert.ok(panel(eco({ cash: 100 })).includes(DICT.en['eco.err.no_money']));
 });

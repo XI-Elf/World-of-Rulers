@@ -3,14 +3,14 @@
 import { t } from './i18n.js';
 import { esc, fmt } from './common.js';
 import './worksstrings.js';
-import { coins, hasMarket, missing, supplyCost, needs } from './economy.js';
+import { coins, hasMarket, missing, supplyCost, buildBlock } from './economy.js';
+import { goodsRow, usedRow } from './goods.js';
 import { duration, arrival } from './march.js';
 import { fieldPath, formatCode } from './coords.js';
 
 const FULL = 120000, LOW = 24000, HIGH = 96000, TOOL = 300000; // силы и инструмент в секундах работы, как в economy.units
 const good = (code) => t(`eco.r.${code}`), low = (code) => good(code).toLowerCase(), milli = (q) => coins(q * 1000, 1);
 const pc = (bp, digits = 1) => coins(bp * 1e4, digits); // 1/100 % → «99,8»
-const fine = (q, all) => coins(q * 1000, all < 1000 ? 3 : 1); // мелочь ремонта не превращать в ноль
 const m3 = (nano) => coins(nano / 1e3, 2);
 
 /** Работы в том виде, в каком их хранит стройка: work — секунды работника с навыком 50, level — нужный навык. */
@@ -91,7 +91,7 @@ export function siteStatus(s, eco, here = false) {
 /** Работы стройки по порядку: доля готового, израсходованные материалы, навык. */
 export function siteJobs(s, eco) {
   return `<ol class="bld-works">${s.jobs.map((j) => `<li><div><b>${t(`eco.job.${j.job}`)}</b><span>${Math.floor(100 * j.share)} %</span></div><progress max="1" value="${Number(j.share).toFixed(3)}"></progress>
-    ${Object.keys(j.need).length ? `<p class="dim small">${Object.entries(j.need).map(([r, [need, used]]) => `${low(r)} ${fine(used, need)} / ${fine(need, need)}`).join(', ')}</p>` : ''}${skillNote(j, eco)}</li>`).join('')}</ol>`;
+    ${Object.keys(j.need).length ? usedRow(j.need) : ''}${skillNote(j, eco)}</li>`).join('')}</ol>`;
 }
 /** Подпись кнопки, которая откладывает работу. */
 export const pauseText = (s) => (s.op === 'repair' ? 'works.pause.repair' : 'works.pause');
@@ -103,19 +103,29 @@ export function sitePanel({ cat, eco, site, off = '' }) {
     ${siteJobs(site, eco)}<p class="bld-acts">${state === 'paused' ? (away ? `<span class="neg small">${t('eco.err.busy')}</span>` : button('resume', 'works.resume')) : button('pause', pauseText(site))} ${button('cancel_build', 'works.cancel')}</p>`;
 }
 
+/**
+ * Низ карточки работы (образец автора): ▶ начинает, вместо неё — цена всего недостающего; полосой — длительность и когда закончится.
+ * attrs и supply — чем страница помечает кнопки (attrs '' — начать отсюда нельзя), verb — подпись ▶ для чтения с экрана, block — почему начать нельзя.
+ */
+export function startRow({ cat, eco, b, block = buildBlock(cat, eco, b), attrs, supply, verb = 'goods.start', off = '' }) {
+  const sec = eco.unit ? forecast(b.jobs, eco.unit).total : (b.labour ?? 0) * 60, short = block === 'no_goods', cost = short ? supplyCost(cat, eco, b) : 0;
+  const buy = short && hasMarket(eco) && cost <= eco.cash, all = t('goods.buyall', { cost: `${coins(cost)} ${t('eco.coins')}` });
+  const why = !block ? '' : short ? (buy ? t('goods.short') : t(hasMarket(eco) ? 'eco.err.no_money' : 'eco.supply.market')) : t(`eco.err.${block}`);
+  return `<div class="bld-go">${buy ? `<button type="button" class="gold-go" ${supply} data-to="${cost}" title="${all}" aria-label="${all}"${off}><i aria-hidden="true"></i>${coins(cost, cost < 1e7 ? 2 : 0)}</button>` : !attrs ? '' : `<button type="button" class="move-go" ${attrs} title="${t(verb)}" aria-label="${t(verb)}"${block ? ' disabled' : off}>▶</button>`}</div>
+    <div class="bld-foot"><span title="${t('pawn.move.time')}">${duration(sec)}</span>${block ? `<span class="neg">${why}</span>` : `<span title="${t('pawn.move.arrival')}" data-from-now="${Math.round(sec)}">${arrival(sec)}</span>`}</div>`;
+}
+
 /** Состояние и качество готовой постройки на гексе: { id, quality, condition } или null. */
 export const careAt = (eco, x, y) => { const c = eco?.care?.find((v) => v[0] === x && v[1] === y); return c ? { id: c[2], quality: c[3], condition: c[4] } : null; };
 export const careLine = (c) => (c ? `${t('works.condition', { n: pc(c.condition) })}, ${t('works.quality', { n: pc(c.quality, 0) })}` : '');
 /** Состояние, ремонт с материалами и кнопкой. */
-export function carePanel({ cat, eco, x, y, off = '' }) {
+export function carePanel({ cat, eco, x, y, off = '', face = '' }) {
   const c = careAt(eco, x, y), r = eco.repair;
   if (!c) return '';
   let fix = '';
   if (r) {
-    const b = { jobs: r.jobs }, need = missing(eco, b), cost = supplyCost(cat, eco, b), block = eco.unit?.site ? 'busy' : need.length ? 'no_goods' : null, list = needs(b);
-    fix = `<h3 class="act-h">${t('works.repair.h', { n: pc(10000 - c.condition) })}</h3><p class="dim">${Object.keys(list).length ? `${t('eco.total', { list: Object.entries(list).map(([k, n]) => `${low(k)} ${milli(n)}`).join(', ') })}. ` : ''}${effort(r.jobs, eco, false)}</p>
-      <button type="button" class="btn pawn-go" data-bld="repair"${block ? ' disabled' : off}>${t('works.repair')}</button>${block === 'busy' ? ` <span class="neg small">${t('eco.err.busy')}</span>` : ''}
-      ${need.length ? `<p class="neg small">${t('eco.miss', { list: need.map(([k, n]) => `${low(k)} ${fmt(n)}`).join(', ') })}</p>${hasMarket(eco) && cost <= eco.cash ? `<button type="button" class="btn pawn-go" data-bld="supply" data-to="${cost}"${off}>${t('eco.supply', { cost: `${coins(cost)} ${t('eco.coins')}` })}</button>` : `<p class="dim small">${t(hasMarket(eco) ? 'eco.err.no_money' : 'eco.supply.market')}</p>`}` : ''}`;
+    const b = { jobs: r.jobs }, block = eco.unit?.site ? 'busy' : missing(eco, b).length ? 'no_goods' : null;
+    fix = `<h3 class="act-h">${t('works.repair.h', { n: pc(10000 - c.condition) })}</h3><div class="bld-card">${goodsRow({ eco, b, type: '', face })}${startRow({ cat, eco, b, block, attrs: 'data-bld="repair"', supply: 'data-bld="supply"', verb: 'works.repair', off })}</div>`;
   }
   return `<p>${careLine(c)}</p>${cat.buildings.find((b) => b.code === eco.places?.find((q) => q[0] === x && q[1] === y)?.[2])?.wears ? `<p class="dim small">${t('works.wear')}</p>` : ''}${fix}`;
 }

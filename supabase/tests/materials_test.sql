@@ -1,0 +1,95 @@
+-- Checks for the choice of materials in `construction_works`: replacements of the almanac, buying one good from the merchant or a given offer
+-- (test database with the auth stub, see README «Аккаунты»).
+\set ON_ERROR_STOP 1
+begin;
+\ir fixture_goods.inc.sql
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000081', 'm1@test'), ('00000000-0000-0000-0000-000000000082', 'm2@test');
+insert into public.characters(user_id, name, house, sex, look) values
+  ('00000000-0000-0000-0000-000000000081', 'Ada', 'Reed', 'f', '2aa'), ('00000000-0000-0000-0000-000000000082', 'Bor', 'Oak', 'm', '2cc');
+insert into public.settlements(character_id, founder_id, name, x, y, land, runs)
+  select c.id, c.id, v.name, v.x, 100, 1077, '[]' from (values ('Ada', 'Home', 100), ('Bor', 'Away', 200)) v(lord, name, x) join public.characters c on c.name = v.lord;
+create function pg_temp.id(p text) returns bigint language sql as $$ select id from public.settlements where name = p $$;
+create function pg_temp.login(p int) returns void language sql as $$ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000008' || p, true) $$;
+create function pg_temp.act(p text, p_action text, p_args jsonb) returns jsonb language plpgsql as $$
+begin delete from private.rate_limits; return public.economy_do(pg_temp.id(p), p_action, p_args, gen_random_uuid()); end $$;
+create function pg_temp.err(p text, p_action text, p_args jsonb) returns text language plpgsql as $$
+begin perform pg_temp.act(p, p_action, p_args); return 'none'; exception when others then return replace(sqlerrm, 'economy: ', ''); end $$;
+create function pg_temp.qty(p text, p_good text) returns numeric language sql as $$ select s.qty / 1000.0 from economy.stocks s join economy.resources r on r.id = s.resource where s.settlement_id = pg_temp.id(p) and r.code = p_good $$;
+create function pg_temp.cash(p text) returns bigint language sql as $$ select cash from economy.towns where settlement_id = pg_temp.id(p) $$;
+create function pg_temp.sound() returns void language plpgsql as $$
+begin
+  assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
+  assert (select value from economy.report() where what = 'gap') = 0, 'money';
+end $$;
+
+do $$
+declare s text; j jsonb; v_cash bigint; v_offer bigint; v_best bigint; v_jobs jsonb; v_nails numeric; v_screws numeric;
+begin
+  select jobs into v_jobs from economy.building_types where code = 'barn1';
+  assert economy.swapped(v_jobs, null) = v_jobs and economy.swapped(v_jobs, '{"joinery":{"screws":"nails"}}')->2->'need' = '{"timber":1000,"nails":3000}', 'nails instead of screws';
+  assert (select bool_and(not v ? 'extra') from economy.building_types b, jsonb_array_elements(b.jobs) v where b.code not like 'barn%'), 'the almanac has no recipe of huts';
+
+  perform pg_temp.login(1);
+  insert into public.domain_cells(x, y, settlement_id) select gx, gy, pg_temp.id('Home') from generate_series(90, 110) gx, generate_series(90, 110) gy;
+  foreach s in array array['Home', 'Away'] loop
+    perform public.economy_open(pg_temp.id(s), '{"arable":900,"forest":80,"rough":80,"water":40,"stone":33,"iron":33}');
+    perform public.economy_ground(pg_temp.id(s), (select jsonb_agg(jsonb_build_array(90 + i, q.x - 10, repeat('1', 21))) from generate_series(0, 20) i, public.settlements q where q.name = s));
+  end loop;
+  assert pg_temp.err('Home', 'buy', '{"resource":"nails","n":5,"to":1000000000}') = 'no_market', 'the merchant comes only to a market';
+
+  insert into economy.places(x, y, settlement_id, type) select q.x, 100, q.id, 'market' from public.settlements q where q.name in ('Home', 'Away') on conflict (x, y) do update set type = 'market';
+  insert into economy.works(settlement_id, type, count, crew) select id, 'market', 1, 0 from public.settlements where name in ('Home', 'Away') on conflict (settlement_id, type) do update set count = 1;
+  insert into economy.places(x, y, settlement_id, type) values (101, 100, pg_temp.id('Home'), 'yard'), (102, 100, pg_temp.id('Home'), 'hut1');
+  insert into economy.works(settlement_id, type, count, crew) values (pg_temp.id('Home'), 'yard', 1, 0), (pg_temp.id('Home'), 'hut1', 1, 0) on conflict (settlement_id, type) do update set count = 1;
+  insert into economy.storages(settlement_id, place_id, kind, capacity) select q.settlement_id, q.id, b.kind, b.store * 1000000000::bigint from economy.places q join economy.building_types b on b.code = q.type where b.store > 0 and q.settlement_id = pg_temp.id('Home');
+  insert into public.pawns(character_id, x, y) select id, 104, 100 from public.characters where name = 'Ada';
+
+  -- the merchant: whole units of one good, not dearer than agreed
+  v_cash := pg_temp.cash('Home'); v_nails := pg_temp.qty('Home', 'nails');
+  assert pg_temp.err('Home', 'buy', '{"resource":"nails","n":40,"to":2499999}') = 'stale' and pg_temp.err('Home', 'buy', '{"resource":"nails","n":0,"to":1}') = 'bad_request'
+    and pg_temp.err('Home', 'buy', '{"n":4,"to":1000000}') = 'bad_request' and pg_temp.err('Home', 'buy', '{"resource":"nails","n":4,"to":1000000,"offer":"x"}') = 'bad_request' and pg_temp.err('Home', 'buy', '{"resource":"nails","n":4}') = 'bad_request', 'refusals';
+  perform pg_temp.act('Home', 'buy', '{"resource":"nails","n":40,"to":2500000}');
+  assert pg_temp.cash('Home') = v_cash - 2500000 and pg_temp.qty('Home', 'nails') = v_nails + 40, 'forty nails'; perform pg_temp.sound();
+
+  -- building with nails instead of screws
+  v_nails := pg_temp.qty('Home', 'nails'); v_screws := pg_temp.qty('Home', 'screws');
+  assert pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":{"screws":"stone"}}}') = 'bad_request'
+    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"cladding":{"nails":"screws"}}}') = 'bad_request'
+    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"masonry":{"screws":"nails"}}}') = 'bad_request'
+    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":["nails"]}}') = 'bad_request' and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":5}') = 'bad_request', 'only what the almanac allows';
+  j := pg_temp.act('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":{"screws":"nails"}}}');
+  assert pg_temp.qty('Home', 'nails') = v_nails - 28 and pg_temp.qty('Home', 'screws') = v_screws and j->'sites'->0->'jobs'->2->'need' = '{"timber":[1000,0],"nails":[3000,0]}', 'the hut took nails'; perform pg_temp.sound();
+  perform pg_temp.act('Home', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id')); assert pg_temp.qty('Home', 'nails') = v_nails, 'and gave them back';
+  -- what is missing is counted with the replacement too
+  perform economy.take(pg_temp.id('Home'), 11::smallint, (v_screws * 1000)::bigint);
+  v_cash := pg_temp.cash('Home'); perform pg_temp.act('Home', 'supply', '{"type":"hut1","to":0,"swap":{"joinery":{"screws":"nails"}}}'); assert pg_temp.cash('Home') = v_cash, 'nothing is missing';
+  perform pg_temp.act('Home', 'supply', '{"type":"hut1","to":1000000}'); assert pg_temp.qty('Home', 'screws') = 3, 'three screws'; perform pg_temp.sound();
+
+  -- offers of another lord: the better goods cost more, and it is they that are bought
+  update economy.batches set quality = 9000 where settlement_id = pg_temp.id('Away') and resource = 11;
+  insert into economy.routes values (least(pg_temp.id('Home'), pg_temp.id('Away')), greatest(pg_temp.id('Home'), pg_temp.id('Away')), 100);
+  perform pg_temp.login(2);
+  perform pg_temp.act('Away', 'order', jsonb_build_object('to', pg_temp.id('Away'), 'resource', 'screws', 'side', 'sell', 'price', 90000, 'n', 6));
+  select id into v_best from economy.orders where side = 'sell' and quality = 9000;
+  perform economy.take(pg_temp.id('Away'), 11::smallint, 6000); perform economy.put(pg_temp.id('Away'), economy.reserve_of(pg_temp.id('Away')), 11::smallint, 6000, 3000, 'made');
+  perform pg_temp.act('Away', 'order', jsonb_build_object('to', pg_temp.id('Away'), 'resource', 'screws', 'side', 'sell', 'price', 40000, 'n', 2));
+  assert pg_temp.err('Away', 'buy', jsonb_build_object('resource', 'screws', 'n', 1, 'to', 1000000, 'offer', v_best)) = 'own_order' and public.economy_offers(pg_temp.id('Away'), 'screws') = '[]', 'not from oneself';
+  begin perform public.economy_offers(pg_temp.id('Home'), 'screws'); assert false; exception when sqlstate '22023' then null; end;
+  perform pg_temp.login(1);
+  j := public.economy_offers(pg_temp.id('Home'), 'screws');
+  assert jsonb_array_length(j) = 2 and j->0->>'quality' = '3000' and j->1->>'id' = v_best::text and j->1->>'units' = '6' and j->1->>'road' = '100' and j->1->>'way' = '0' and public.economy_offers(pg_temp.id('Home'), 'nails') = '[]', 'offers';
+  v_cash := pg_temp.cash('Home');
+  assert pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'screws', 'n', 7, 'to', 1000000000, 'offer', v_best)) = 'gone' and pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'nails', 'n', 1, 'to', 1000000000, 'offer', v_best)) = 'gone'
+    and pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'screws', 'n', 4, 'to', 479999, 'offer', v_best)) = 'stale', 'refusals of an offer';
+  j := pg_temp.act('Home', 'buy', jsonb_build_object('resource', 'screws', 'n', 4, 'to', 480000, 'offer', v_best)); -- (90000 + 100 × 300) × 4
+  assert pg_temp.cash('Home') = v_cash - 480000 and jsonb_array_length(j->'carts') = 1 and pg_temp.qty('Home', 'screws') = 3, 'the cart is on its way'; perform pg_temp.sound();
+  update economy.events set due_at = due_at - interval '1 hour'; update economy.shipments set arrives_at = arrives_at - interval '1 hour';
+  perform public.economy_settlement(pg_temp.id('Home'));
+  assert pg_temp.qty('Home', 'screws') = 7 and (select sum(qty) from economy.batches where settlement_id = pg_temp.id('Home') and resource = 11 and quality = 9000) = 4000, 'the good ones have come';
+  v_cash := pg_temp.cash('Away'); perform pg_temp.login(2); perform public.economy_settlement(pg_temp.id('Away'));
+  assert pg_temp.cash('Away') = v_cash + 349200 and (select open_units from economy.orders where id = v_best) = 2, 'paid, less the fee'; perform pg_temp.sound();
+  perform pg_temp.login(1); perform pg_temp.act('Home', 'buy', jsonb_build_object('resource', 'screws', 'n', 2, 'to', 240000, 'offer', v_best));
+  assert (select status = 'done' and escrow = 0 from economy.orders where id = v_best) and pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'screws', 'n', 1, 'to', 240000, 'offer', v_best)) = 'gone', 'sold out'; perform pg_temp.sound();
+end $$;
+rollback;
+\echo ok

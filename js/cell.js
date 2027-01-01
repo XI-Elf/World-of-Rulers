@@ -29,6 +29,9 @@ import { routeTo, landCode, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
+import { miniatureOf } from './lordface.js';
+import { goodClick } from './goodswin.js';
+import { swapOf } from './goods.js';
 import { buildPanel, placeSection, tickSites } from './cellbuild.js';
 import { almanac, keepOpen } from './almanac.js';
 import { reload as pawnsAgain } from './pawns.js';
@@ -447,7 +450,7 @@ if (cell) {
   function tabPanel(p, at, standsHere) {
     const name = esc(nm(p.name)), dom = ownerOf(world.settlements, x, y);
     const text = !at ? t('acts.off', { name }) : at.walking ? t('acts.walks', { name }) : !standsHere ? t('acts.away', { name })
-      : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy, book: world.hex.state === 'ready' ? almanac(() => { if (!signal?.aborted) renderActs(); }) : null })
+      : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy, face: miniatureOf(p), book: world.hex.state === 'ready' ? almanac(() => { if (!signal?.aborted) renderActs(); }) : null })
       : actTab === 'build' && $('found') ? `${t('acts.found')}<br><button type="button" class="btn pawn-go" id="to-found">${t('acts.found.btn')}</button>` : t(`acts.${actTab}.none`);
     return `<h2 class="act-h">${t(`acts.${actTab}`)}</h2>${text}`;
   }
@@ -558,7 +561,7 @@ if (cell) {
     if (kind === 'raze' && !razeAsk) { razeAsk = true; renderActs(); document.querySelector('[data-bld="raze"]')?.focus(); return; }
     busy = true; actMsg = ''; razeAsk = false; renderActs();
     let now = null; // хозяйство после действия — ответ сервера
-    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' || kind === 'pause' ? { n: Number(n) } : { type, x, y, ...(to ? { to: Number(to) } : {}), ...(version ? { version: Number(version) } : {}) }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
+    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' || kind === 'pause' ? { n: Number(n) } : { type, x, y, ...(to ? { to: Number(to) } : {}), ...(version ? { version: Number(version) } : {}), ...(type && swapOf(dom.id, type) ? { swap: swapOf(dom.id, type) } : {}) }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
     if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
       hexAsk++;
@@ -582,6 +585,9 @@ if (cell) {
     if (busy) return;
     const pick = e.target.closest('[data-pick]');
     if (pick) { actMsg = ''; selectPawn(Number(pick.dataset.pick)); return; }
+    const dom = ownerOf(world.settlements, x, y);
+    if (dom && world.hex.state === 'ready' && goodClick(e, { api: account.economy, home: dom, cat: world.hex.cat, eco: () => world.hex.eco, signal, changed: renderActs,
+      got: (now) => { hexAsk++; if (now) world.hex = { ...world.hex, eco: { ...world.hex.eco, ...now } }; renderActs(); } })) return;
     const bld = e.target.closest('[data-bld]');
     if (bld) { construct(bld.dataset.bld, bld.dataset); return; }
     if (e.target.closest('#to-found')) { setTab('info'); $('found').scrollIntoView({ behavior: 'smooth', block: 'center' }); ($('found-name') ?? $('found').querySelector('button')).focus({ preventScroll: true }); return; }
