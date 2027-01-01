@@ -2,12 +2,11 @@
 // и если нельзя — почему. Условия те же, что на вкладке «Строительство» гекса (js/almanac.js, сервер economy_hex):
 // местность, основание, дорога на одном из шести соседних гексов, расстояние до таких же построек, свой домен.
 // Гостю и игроку без пешки на карте таблички нет. docs/encfit.md
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { esc } from './common.js';
 import { formatCode, fieldPath, stepDistance } from './coords.js';
 import { account } from './account.js';
 import { signedIn } from './auth.js';
-import { almanac } from './almanac.js';
 import { ownerOf } from './settlements.js';
 import { nm } from './translit.js';
 import './economystrings.js'; // названия построек игры
@@ -63,7 +62,12 @@ export function fitHtml({ rows, x, y, dom, walking }) {
     `<li>${mark(r.ok)}<span>${r.text}${r.note ? `<br><i class="dim">${r.note}</i>` : ''}</span></li>`).join('')}</ul></section>`;
 }
 
-const almanacReady = () => new Promise((res) => { const d = almanac(() => res(almanac())); if (d) res(d); });
+// условия справочника, как у вкладки «Строительство» (js/almanac.js), своим запросом: тот отвечает только первому, кто спросил
+const sites = new Map();
+const almanacReady = (lang = getLang()) => {
+  if (!sites.has(lang)) sites.set(lang, fetch(`/enc/sites/${lang}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((v) => { if (!v) sites.delete(lang); return v; }));
+  return sites.get(lang);
+};
 
 /** Табличка для статьи по адресу path; '' — не постройка, гость или пешки на карте нет. */
 export async function fitBlock(path) {
