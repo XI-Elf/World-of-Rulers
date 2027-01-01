@@ -133,6 +133,18 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 .units .unit.sel { border-color:#3d8bff; box-shadow:0 0 0 1px #3d8bff, 0 0 10px rgba(74,163,255,.45); }
 .units .unit-mini { width:28px; flex:none; display:flex; }
 .units .unit-mini svg { width:100%; height:auto; }
+/* песочные часы на пешке, пока лорд строит (js/pawnwork.js): переворачиваются и немного стоят, как настоящие */
+.pawn-works { pointer-events:none; }
+.hourglass-back { fill:rgba(24,18,12,.92); stroke:#e3c27a; stroke-width:.12; }
+.hourglass-glass { fill:rgba(255,255,255,.22); stroke:#fff3d6; stroke-width:.09; stroke-linejoin:round; }
+.hourglass-sand { fill:#f0c252; }
+.hourglass-caps { stroke:#e3c27a; stroke-width:.17; stroke-linecap:round; }
+.hourglass-turn { transform-box:fill-box; transform-origin:center; animation:hourglass 4s ease-in-out infinite; }
+@keyframes hourglass { 0%, 20% { transform:rotate(0); } 50%, 70% { transform:rotate(180deg); } 100% { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .hourglass-turn { animation:none; } }
+.units .unit-mini, .pawn-bar .pb-mini, .move-face, .act-face { position:relative; }
+.act-face { display:flex; }
+.units svg.pawn-badge, .pawn-bar svg.pawn-badge, .move-face svg.pawn-badge, .act-pick svg.pawn-badge { position:absolute; right:-5px; top:-4px; width:17px; height:17px; }
 .units .unit-txt { display:flex; flex-direction:column; line-height:1.25; min-width:0; }
 .units .unit-txt .dim { font-size:12px; }
 /* панель «Движение» на странице клетки (js/cell.js) */
