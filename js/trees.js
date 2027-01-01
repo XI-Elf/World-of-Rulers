@@ -11,7 +11,7 @@
 // Карта, мини-карта и страница клетки читают один и тот же слой.
 import { getLang } from './i18n.js';
 import { TOP, SPREAD } from './treebase.js';
-import { hash01 } from './cellinfo.js';
+import { WOOD, WOOD_FACTOR, woodPerTree, QUALITY_MAX, treeQuality, treeCode, TIGHT, fellingYield, WOOD_GOOD } from '../supabase/functions/_shared/trees.js';
 import { inParts } from './breath.js';
 
 const L = (en, uk, ru) => ({ en, uk, ru });
@@ -62,7 +62,7 @@ export const atlasRow = (stage, dead) => stage + (dead ? GROWTH : 0);
  * типа, с древнего от 280 до 340», остальные стадии между ними с большим зазором; мёртвое — «столько же», сколько
  * живое той же стадии. Росток рубить нечего. Сбора древесины в игре пока нет: это только данные.
  */
-export const WOOD = [[0, 0], [1, 9], [20, 35], [60, 90], [140, 200], [280, 340]];
+export { WOOD, WOOD_FACTOR, woodPerTree, QUALITY_MAX, treeQuality, treeCode, TIGHT, fellingYield, WOOD_GOOD }; // одни числа с сервером (supabase/functions/_shared/trees.js)
 /**
  * Пул прочности одного живого дерева по стадии (1–6). Автор, 29.12.2026: «у всех пропсов также есть уровень качества
  * и пул прочности; если у деревьев пул прочности падает до нуля, оно становится мёртвым», «у молодых дубов прочность
@@ -103,13 +103,6 @@ export const strengthOf = (t) => (t.dead ? 0 : maxStrength(t.species, t.stage));
  * Берёзы в этих таблицах нет: оценка по таблице 23 (Моисеев и др., 1987; учебник ННГАСУ 4784) при равной высоте
  * 35 м — у берёзы ствол 1,22 м³, у сосны 1,41 м³, то есть берёза ≈ 0,87 сосны. Остальные породы — когда появятся в игре.
  */
-export const WOOD_FACTOR = { oak: 1, beech: 1.09, pine: 1, spruce: 1.39, birch: 0.87 };
-/** Древесина одного дерева породы на стадии (1–6), [наименьшее, наибольшее]; у саженца хотя бы 1. */
-export function woodPerTree(species, stage) {
-  const f = WOOD_FACTOR[species] ?? 1, [a, b] = WOOD[stage - 1];
-  if (!b) return [0, 0];
-  return [Math.max(1, Math.round(a * f)), Math.max(1, Math.round(b * f))];
-}
 export const woodOf = (t) => {
   const [a, b] = woodPerTree(t.species, t.stage);
   return { type: t.species, min: a * t.count, max: b * t.count };
@@ -119,8 +112,6 @@ export const woodOf = (t) => {
  * ресурса. Начальное качество дерева случайное у каждого дерева («2б»), но одинаковое у всех игроков: берётся из
  * хеша клетки (x, y) и номера дерева в клетке (0…count−1). Переработки по качеству в игре пока нет: это только данные.
  */
-export const QUALITY_MAX = 100;
-export const treeQuality = (x, y, i) => Math.floor(hash01(x, y, i, 7331) * (QUALITY_MAX + 1));
 /** Подпись возраста: «средние» или «мёртвые, средние». */
 export const stageLabel = (t) => (t.dead ? `${tr(DEAD)}, ${tr(STAGES[t.stage - 1]).toLowerCase()}` : tr(STAGES[t.stage - 1]));
 export const tr = (o) => o[getLang()] || o.en;
@@ -214,8 +205,8 @@ export const FOOT_MAX = [0.06, 0];
 /**
  * Отметка в байте стадии/густоты слоя: рядом вода, побережье, берег, скала или глина, и крайний ствол группы встал бы
  * там. У такой группы все стволы — внутри своего гекса, FOOT_MAX не действует (tools/trees_place.mjs, аудит 29.12.2026).
+ * Сама отметка TIGHT — в supabase/functions/_shared/trees.js.
  */
-export const TIGHT = 64;
 /** Номера случайных чисел клетки для места группы: x и y (по y сортирует js/terrain/gltrees.js). */
 export const SPOT_SEED = [14, 15];
 const SQ3 = Math.sqrt(3);
@@ -275,8 +266,3 @@ export function treeAt(x, y, surface, water = null, shore = null) {
   return treeCode(species, c);
 }
 
-/** Байт стадии/густоты слоя ((строка атласа − 1)·4 + (число деревьев − 1), отметка TIGHT) → описание деревьев клетки. */
-export function treeCode(species, c) {
-  const row = ((c >> 2) & 15) + 1, dead = row > GROWTH;
-  return { species, stage: dead ? row - GROWTH : row, dead, row, count: (c & 3) + 1, tight: !!(c & TIGHT) };
-}

@@ -4,16 +4,32 @@ import { t } from './i18n.js';
 import { esc } from './common.js';
 import './goodsstrings.js';
 import { coins, needs, missing } from './economy.js';
+import { qualityTip } from './quality.js';
 
 const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/build_goods.py
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
 /** Товары работы по порядку альманаха: сначала главный — дерево; сервер хранит их без порядка. */
 const inOrder = (need) => Object.entries(need ?? {}).sort(([a], [b]) => (DRAWN.indexOf(a) + 99) % 99 - (DRAWN.indexOf(b) + 99) % 99);
-/** Текстура товара; у товара без рисунка — первые буквы названия. */
-export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/goods/${code}.webp" alt="" width="160" height="160" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);
+// Товары без своей текстуры, у которых есть значок автора в энциклопедии (enc-img/icon): древесина берёзы и сосны (миграция felling).
+const ICONS = { birch_timber: 'r37', pine_timber: 'r60' };
+/** Текстура товара; значок энциклопедии; у товара без рисунка — первые буквы названия. */
+export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/goods/${code}.webp" alt="" width="160" height="160" loading="lazy">`
+  : ICONS[code] ? `<img src="/enc-img/icon/${ICONS[code]}.webp" alt="" width="96" height="96" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);
+
+// ---------- деревья на гексе (автор, 01.01.2027: «деревья тут также объекты на терейне как и здания»; docs/felling.md) ----------
+/** Работа вырубки деревьев гекса, как её добавит сервер (economy.felling): work — секунды по породе и стадии, нужный навык 10; null — рубить нечего. */
+export const fellingJob = (trees) => (trees?.n && trees.work > 0 ? { job: 'felling', n: Math.round(trees.work / 60) / 10, work: trees.work, level: 10, need: {} } : null);
+/** Постройка с вырубкой деревьев гекса первой работой; trees — ответ economy_hex (null или {} — деревьев нет). */
+export const withFelling = (b, trees) => { const f = fellingJob(trees); return f ? { ...b, jobs: [f, ...(b.jobs ?? [])] } : b; };
 
 // Картинки построек — значки автора из энциклопедии (enc-img/icon, код статьи справочника).
 const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580' };
+// Статьи энциклопедии о постройках (enc/*/buildings.json, тот же код статьи).
+const ARTICLES = { hut: 'farms/residential-area-2', yard: 'storage/open-storage', barn: 'storage/barn', market: 'public/market', square: 'public/square' };
+/** Адрес статьи о постройке (hut3 → хижины); нет такой — ''. */
+export const buildingArticle = (code) => { const a = ARTICLES[code.replace(/\d+$/, '')]; return a ? `/encyclopedia/buildings/${a}` : ''; };
+/** Название постройки ссылкой на её статью в энциклопедии. */
+export const buildingLink = (code) => { const u = buildingArticle(code), name = esc(t(`eco.b.${code}`)); return u ? `<a href="${u}">${name}</a>` : name; };
 /** Картинка постройки по коду (hut3 → хижины); нет такой — ''. */
 export const buildingFace = (code) => { const c = BUILDINGS[code.replace(/\d+$/, '')]; return c ? `<img src="/enc-img/icon/${c}.webp" alt="" width="96" height="96" loading="lazy">` : ''; };
 
@@ -59,7 +75,7 @@ export function hexTile({ face, n = '', bar = null, tone = '', lack = false, lab
  * need — работы, которым нужен специалист (experts из js/works.js): у каждой пустой гекс строителя с «!».
  * Повторы одного материала в разных работах не складываются: у каждой работы он свой, как в образце.
  */
-export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = null, need = [], to = type }) {
+export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = null, need = [], to = type, wood = null }) { // wood — деревья гекса: что даст их вырубка
   const lack = new Set(missing(eco, b).map(([r]) => r)), row = [];
   if (face) row.push(hexTile({ face, bar: eco.unit ? eco.unit.energy / 10000 : null, tone: 'life', label: t('goods.builder') }));
   for (const e of need) row.push(hexTile({ face: NOBODY, lack: true, label: `${t(`eco.job.${e.job}`)}: ${t('goods.expert')}`, attrs: `data-expert="${e.level} ${e.have}" data-job="${e.job}" data-type="${type}"` }));
@@ -67,13 +83,17 @@ export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = nul
     for (const [code, q] of inOrder(j.need)) {
       const have = stockQuality(eco, code), no = lack.has(code);
       row.push(hexTile({ face: goodFace(code), n: num(q), bar: (have ?? 5000) / 10000, lack: no, more: choices(j, code).length > 1,
-        label: `${t(`eco.job.${j.job}`)}: ${good(code).toLowerCase()} ${num(q)}${no ? `. ${t('goods.lack')}` : ''}`, attrs: `data-good="${code}" data-job="${j.job}" data-type="${type}"` }));
+        label: `${t(`eco.job.${j.job}`)}: ${good(code).toLowerCase()} ${num(q)}. ${qualityTip(have ?? 5000)}${no ? `. ${t('goods.lack')}` : ''}`, attrs: `data-good="${code}" data-job="${j.job}" data-type="${type}"` }));
     }
     if (j.extra) row.push(hexTile({ face: '<em></em>', label: `${t(`eco.job.${j.job}`)}: ${t('goods.extra')}`, attrs: `data-extra="${j.extra.join(' ')}" data-job="${j.job}" data-type="${type}"` }));
   }
   const pic = buildingFace(to);
-  if (pic || quality != null) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">▶</span>${hexTile({ face: pic || `<b>${coins(quality * 1e4, 0)} %</b>`, bar: quality == null ? null : quality / 10000,
-    label: [pic && t(`eco.b.${to}`), quality != null && t('works.quality.expect', { n: coins(quality * 1e4, 0) })].filter(Boolean).join('. ') })}</span>`);
+  // Что получится: нажатие открывает окно постройки, как у материала (автор, 01.01.2027).
+  if (pic || quality != null) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">▶</span>${hexTile({ face: pic || '<em></em>', bar: quality == null ? null : quality / 10000,
+    label: [t(`eco.b.${to}`), quality != null && qualityTip(quality, true)].filter(Boolean).join('. '), attrs: `data-building="${to}" data-type="${type}"${quality == null ? '' : ` data-quality="${Math.round(quality)}"`}` })}</span>`);
+  // и древесина вырубленных деревьев того же типа, что они (автор, 01.01.2027)
+  if (wood?.n && wood.good) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">+</span>${hexTile({ face: goodFace(wood.good), n: num(wood.wood), bar: wood.q / 10000,
+    label: `${t('eco.job.felling')}: ${good(wood.good).toLowerCase()} ${num(wood.wood)}. ${qualityTip(wood.q)}` })}</span>`);
   return `<div class="gx-row">${row.join('')}</div>`;
 }
 /** Материалы идущей работы: израсходовано / нужно. */

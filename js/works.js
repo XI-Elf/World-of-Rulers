@@ -5,6 +5,7 @@ import { esc, fmt } from './common.js';
 import './worksstrings.js';
 import { coins, hasMarket, missing, supplyCost, buildBlock } from './economy.js';
 import { goodsRow, usedRow } from './goods.js';
+import { qualityBar } from './quality.js';
 import { duration, arrival } from './march.js';
 import { fieldPath, formatCode } from './coords.js';
 
@@ -48,6 +49,7 @@ function goodsQuality(eco, code) {
 export function workQuality(jobs, eco) {
   let sum = 0, all = 0;
   for (const j of recipe(jobs)) {
+    if (j.job === 'felling') continue; // вырубка — не часть постройки (миграция felling)
     const codes = Object.keys(j.need), goods = codes.length ? codes.reduce((n, r) => n + goodsQuality(eco, r), 0) / codes.length : 5000;
     const skill = Math.min(10000, Math.max(0, 5000 + 100 * ((eco.unit?.skills?.[j.job] ?? 50) - j.level)));
     sum += j.work * Math.round(0.6 * goods + 0.3 * skill + 500); all += j.work;
@@ -59,7 +61,7 @@ export function workQuality(jobs, eco) {
 export function effort(jobs, eco, quality = true) {
   if (!eco.unit) return '';
   const f = forecast(jobs, eco.unit);
-  return `${t('works.time', { time: duration(f.work) })}${f.total > f.work ? t('works.time.rest', { time: duration(f.total) }) : ''}${quality ? `. ${t('works.quality.expect', { n: pc(workQuality(jobs, eco), 0) })}` : ''}${f.short ? `. <span class="neg">${t('works.tool.no')}</span>` : ''}`;
+  return `${t('works.time', { time: duration(f.work) })}${f.total > f.work ? t('works.time.rest', { time: duration(f.total) }) : ''}${quality ? ` ${qualityBar(workQuality(jobs, eco), { expect: true })}` : ''}${f.short ? `. <span class="neg">${t('works.tool.no')}</span>` : ''}`;
 }
 /** Навык: нужный и у лорда. */
 export const skillNote = (j, eco) => {
@@ -122,7 +124,7 @@ export function startRow({ cat, eco, b, block = buildBlock(cat, eco, b), attrs, 
 
 /** Состояние и качество готовой постройки на гексе: { id, quality, condition } или null. */
 export const careAt = (eco, x, y) => { const c = eco?.care?.find((v) => v[0] === x && v[1] === y); return c ? { id: c[2], quality: c[3], condition: c[4] } : null; };
-export const careLine = (c) => (c ? `${t('works.condition', { n: pc(c.condition) })}, ${t('works.quality', { n: pc(c.quality, 0) })}` : '');
+export const careLine = (c) => (c ? `${t('works.condition', { n: pc(c.condition) })} ${qualityBar(c.quality)}` : '');
 /** Состояние, ремонт с материалами и кнопкой. */
 export function carePanel({ cat, eco, x, y, off = '', face = '' }) {
   const c = careAt(eco, x, y), r = eco.repair, type = eco.places?.find((q) => q[0] === x && q[1] === y)?.[2] ?? '';
@@ -147,7 +149,7 @@ export function storagesHtml(cat, eco, name) {
   const line = (label, n) => `<li><span>${label}</span><b>${n}</b></li>`, vol = (n) => t('works.store.m3', { n: fmt(n) });
   const adds = cat.buildings.filter((b) => b.store && eco.works[b.code]?.[0]).map((b) => [b, eco.works[b.code][0]]);
   const base = s.cap / 1e9 - adds.reduce((n, [b, count]) => n + b.store * count, 0);
-  const goods = s.goods.map(([r, qty, held, q]) => line(`${good(r)} <small class="dim">${t('works.quality', { n: pc(q, 0) })}${held ? `, ${t('works.store.held', { n: milli(held) })}` : ''}</small>`, milli(qty))).join('');
+  const goods = s.goods.map(([r, qty, held, q]) => line(`${good(r)} ${qualityBar(q)}${held ? ` <small class="dim">${t('works.store.held', { n: milli(held) })}</small>` : ''}`, milli(qty))).join('');
   return `<section class="eco-store"><p>${t('works.store.v', { full: m3(s.full), cap: m3(s.cap) })}</p><progress max="1" value="${Math.min(1, s.full / s.cap).toFixed(3)}"></progress>
       ${s.coming ? `<p class="dim small">${t('works.store.coming', { n: m3(s.coming) })}</p>` : ''}${s.extra > 0 ? `<p class="dim small">${t('works.store.extra', { n: m3(s.extra) })}</p>` : ''}
       <ul class="eco-lines">${line(t('works.store.base'), vol(base))}${adds.map(([b, count]) => line(`${name(b.code)} <small>× ${count}</small>`, `+${vol(b.store * count)}`)).join('')}</ul></section>
@@ -159,7 +161,7 @@ export function historyHtml(eco, name, when) {
   if (!eco.history?.length) return '';
   return `<ul class="eco-lines">${eco.history.map((h) => {
     const spent = Object.entries(h.spent).map(([r, n]) => `${low(r)} ${milli(n)}`).join(', ');
-    return `<li><span>${t(`works.op.${h.op}`)}: ${name(h.type).toLowerCase()}${h.done ? '' : ` (${t('works.op.cancelled')})`}${h.x == null ? '' : ` <a href="${fieldPath(h.x, h.y)}">${formatCode(h.x, h.y)}</a>`}<br><small class="dim"><time datetime="${esc(h.at)}">${when(h.at)}</time>${h.quality == null ? '' : `, ${t('works.quality', { n: pc(h.quality, 0) })}`}${spent ? `, ${t('works.spent', { list: spent })}` : ''}</small></span></li>`;
+    return `<li><span>${t(`works.op.${h.op}`)}: ${name(h.type).toLowerCase()}${h.done ? '' : ` (${t('works.op.cancelled')})`}${h.x == null ? '' : ` <a href="${fieldPath(h.x, h.y)}">${formatCode(h.x, h.y)}</a>`}<br><small class="dim"><time datetime="${esc(h.at)}">${when(h.at)}</time>${h.quality == null ? '' : ` ${qualityBar(h.quality)}`}${spent ? `, ${t('works.spent', { list: spent })}` : ''}</small></span></li>`;
   }).join('')}</ul>`;
 }
 
@@ -167,7 +169,7 @@ export function historyHtml(eco, name, when) {
 export function workerRows(w, part) {
   if (!w) return '';
   const row = (k, v) => `<li><span>${k}</span><span>${v}</span></li>`;
-  if (part === 'skills') return `<h3>${t('works.unit.skills')}</h3><p class="dim">${t('works.unit.skills.d')}</p><ul class="ld-rows">${['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry'].map((k) => row(t(`works.trade.${k}`), fmt(w.skills[k] ?? 0))).join('')}</ul>`;
+  if (part === 'skills') return `<h3>${t('works.unit.skills')}</h3><p class="dim">${t('works.unit.skills.d')}</p><ul class="ld-rows">${['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry', 'felling'].map((k) => row(t(`works.trade.${k}`), fmt(w.skills[k] ?? 0))).join('')}</ul>`;
   const at = w.site;
   return `<ul class="ld-rows">${row(t('works.unit.energy'), `${pc(w.energy, 0)} %`)}${row(t('works.unit.health'), `${pc(w.health, 0)} %`)}${[0, 1].map((i) => row(t('works.unit.tool'), w.tools[i] == null ? `<span class="dim">${t('unit.empty')}</span>` : t('works.unit.tool.v', { n: pc(w.tools[i], 0) }))).join('')}</ul>
     ${at ? `<p>${t('works.unit.busy', { name: t(`eco.b.${at.type}`), at: `<a href="${fieldPath(at.x, at.y)}">${formatCode(at.x, at.y)}</a>` })}</p>` : ''}<p class="dim">${t('works.unit.rest')}</p><p class="dim">${t('works.unit.tool.d')}</p>`;

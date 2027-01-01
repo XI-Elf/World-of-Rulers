@@ -67,7 +67,7 @@ test('стройка на гексе: доли работ, пауза и про�
 
 test('готовая постройка: состояние, ремонт; не снести, если без неё товары не поместятся', () => {
   const html = panel(eco());
-  assert.match(html, /Condition 98 %, quality 58 %/); assert.match(html, /data-bld="repair"/); assert.match(html, /data-bld="raze"/); assert.match(html, /data-version="2"/);
+  assert.match(html, /Condition 98 % <span class="qb"[^>]*data-q="Quality 58 %"/); assert.match(html, /data-bld="repair"/); assert.match(html, /data-bld="raze"/); assert.match(html, /data-version="2"/);
   const poor = panel(eco({ stocks: {} }));
   assert.ok(!poor.includes('data-bld="repair"')); assert.match(poor, /data-bld="supply" data-to="125000"/);
   const at = (full) => eco({ storages: [{ ...store, full }] });
@@ -96,4 +96,18 @@ test('подписи: три языка с одинаковыми ключами
   for (const lang of ['uk', 'ru']) assert.deepEqual(Object.keys(WORKS_STRINGS[lang]).sort(), keys, lang);
   const sql = migration('construction_works');
   for (const [, code] of sql.matchAll(/economy\.fail\('(\w+)'\)/g)) for (const lang of ['en', 'uk', 'ru']) assert.ok(DICT[lang][`eco.err.${code}`], `${lang} ${code}`);
+});
+
+test('качество — шкала с процентами в подсказке; постройка в конце ряда открывает окно; название — ссылка на энциклопедию', async () => {
+  const { qualityBar } = await import('../js/quality.js');
+  const { buildingArticle } = await import('../js/goods.js');
+  const bar = qualityBar(5825);
+  assert.match(bar, /class="qb" tabindex="0"/); assert.match(bar, /data-q="Quality 58 %"/); assert.match(bar, /width:58%/);
+  assert.match(qualityBar(5000, { expect: true }), /Expected quality of the work: about 50 %/);
+  assert.equal(buildingArticle('hut3'), '/encyclopedia/buildings/farms/residential-area-2');
+  assert.equal(buildingArticle('yard'), '/encyclopedia/buildings/storage/open-storage');
+  assert.equal(buildingArticle('nothing'), '');
+  const html = panel(eco());
+  assert.match(html, /data-building="hut2" data-type="hut2" data-quality="5825"/);
+  assert.match(html, /<b><a href="\/encyclopedia\/buildings\/farms\/residential-area-2">Two huts<\/a><\/b>/);
 });
