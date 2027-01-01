@@ -2,7 +2,7 @@
 \set ON_ERROR_STOP 1
 begin;
 \ir fixture_goods.inc.sql
-drop trigger test_endless on economy.towns; -- here the storages are what is checked
+select set_config('test.space', 'true', true); -- here the space is what is checked
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000081', 'f1@test');
 insert into public.characters(user_id, name, house, sex, look) values ('00000000-0000-0000-0000-000000000081', 'Fen', 'Ash', 'f', '2aa');
 insert into public.settlements(character_id, founder_id, name, x, y, land, runs)
@@ -65,7 +65,8 @@ begin
   perform pg_temp.fresh(); perform pg_temp.act('build', pg_temp.at('yard', 104, 100)); select id into v_site from economy.sites where settlement_id = v_home;
   perform pg_temp.hours(10.1); perform economy.sync(v_home);
   assert (select felled from economy.plots where x = 104 and y = 100) and pg_temp.all_of('timber') = v_t0 + 150, 'the wood has come: ' || pg_temp.all_of('timber');
-  assert exists (select 1 from economy.batches b where b.settlement_id = v_home and b.resource = 6 and b.source = 'felled' and b.quality = 4550 and b.qty = 150000), 'of the quality of the trees';
+  assert (select sum(b.qty) from economy.batches b where b.settlement_id = v_home and b.resource = 6 and b.source in ('felled', 'outside') and b.quality = 4550) = 150000
+    and exists (select 1 from economy.batches b where b.settlement_id = v_home and b.source = 'felled' and b.qty = 100000), 'of the quality of the trees; 100 m³ of space, the rest outside';
   assert public.economy_hex(104, 100)->'trees' = '{}' and public.felled_map() = '[[104, 100]]' and public.felled_map(104, 100, 1) = '[[104, 100]]' and public.felled_map(50, 50, 3) = '[]', 'gone from the map';
   perform pg_temp.sound('felled');
   perform pg_temp.hours(3); perform economy.sync(v_home);
@@ -73,7 +74,7 @@ begin
   assert not exists (select 1 from economy.places q, jsonb_array_elements(q.made) e where e->>'job' = 'felling'), 'felling is not part of the building';
   select quality into v_q from economy.places where x = 104 and y = 100;
   assert v_q = (select quality from economy.history where op = 'build' and done), 'quality by the building works only';
-  assert (select count(*) from economy.batches where source = 'felled') = 1, 'once';
+  assert (select count(*) from economy.batches where source in ('felled', 'outside') and quality = 4550) = 2, 'once';
   perform pg_temp.sound('built');
 
   -- birches: their own wood; what does not fit lies outside

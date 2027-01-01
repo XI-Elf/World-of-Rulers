@@ -136,21 +136,24 @@ export function carePanel({ cat, eco, x, y, off = '', face = '' }) {
   }
   return `<p>${careLine(c)}</p>${cat.buildings.find((b) => b.code === type)?.wears ? `<p class="dim small">${t('works.wear')}</p>` : ''}${fix}`;
 }
-/** Лежат ли в постройке товары или едут к ней: такую не снести. */
-export const holdsGoods = (eco, x, y) => (eco.storages ?? []).some((s) => s.x === x && s.y === y && (s.goods.length || s.coming > 0));
+/** Не поместятся ли товары поселения, если снести готовую постройку этого типа. */
+export function spaceShort(cat, eco, type) {
+  const s = eco.storages?.[0], store = cat.buildings.find((b) => b.code === type)?.store;
+  return Boolean(s && store && s.full > s.cap - store * 1e9);
+}
 
-/** Склады поселения: сколько занято, что лежит, перенос, разрешение на чужие повозки. Кнопки помечены data-eco. */
+/** Место для товаров, одно на всё поселение: сколько занято, из чего складывается, что лежит; разрешение на чужие повозки. */
 export function storagesHtml(cat, eco, name) {
-  if (!eco.storages) return '';
-  const real = eco.storages.filter((s) => s.kind !== 'reserve');
-  const row = (s) => {
-    const goods = s.goods.map(([r, qty, held, q]) => `<li><span>${good(r)} ${qualityBar(q)}${held ? ` <small class="dim">${t('works.store.held', { n: milli(held) })}</small>` : ''}</span><b>${milli(qty)}</b></li>`).join('');
-    const out = s.kind === 'reserve', free = s.goods.some(([, qty, held]) => qty > held), more = real.some((v) => v.id !== s.id);
-    return `<section class="eco-store"><h3>${out ? t('works.store.reserve') : `${name(s.type)} <a href="${fieldPath(s.x, s.y)}">${formatCode(s.x, s.y)}</a>`}</h3>
-      ${out ? `<p class="dim small">${t('works.store.reserve.d')}</p>` : `<p>${t('works.store.v', { full: m3(s.full), cap: m3(s.cap) })}</p><progress max="1" value="${Math.min(1, s.full / s.cap).toFixed(3)}"></progress><p class="dim small">${t(`works.kind.${s.kind}`)}${s.coming ? `. ${t('works.store.coming', { n: m3(s.coming) })}` : ''}</p>`}
-      ${goods ? `<ul class="eco-lines">${goods}</ul>` : `<p class="dim small">${t('works.store.empty')}</p>`}${free && more ? `<button type="button" class="eco-btn quiet" data-eco="stow" data-n="${s.id}">${t('works.store.move')}</button>` : ''}</section>`;
-  };
-  return `${real.length ? '' : `<p class="eco-says bad">${t('works.store.none')}</p>`}${eco.storages.map(row).join('')}
+  const s = eco.storages?.[0];
+  if (!s) return '';
+  const line = (label, n) => `<li><span>${label}</span><b>${n}</b></li>`, vol = (n) => t('works.store.m3', { n: fmt(n) });
+  const adds = cat.buildings.filter((b) => b.store && eco.works[b.code]?.[0]).map((b) => [b, eco.works[b.code][0]]);
+  const base = s.cap / 1e9 - adds.reduce((n, [b, count]) => n + b.store * count, 0);
+  const goods = s.goods.map(([r, qty, held, q]) => line(`${good(r)} ${qualityBar(q)}${held ? ` <small class="dim">${t('works.store.held', { n: milli(held) })}</small>` : ''}`, milli(qty))).join('');
+  return `<section class="eco-store"><p>${t('works.store.v', { full: m3(s.full), cap: m3(s.cap) })}</p><progress max="1" value="${Math.min(1, s.full / s.cap).toFixed(3)}"></progress>
+      ${s.coming ? `<p class="dim small">${t('works.store.coming', { n: m3(s.coming) })}</p>` : ''}${s.extra > 0 ? `<p class="dim small">${t('works.store.extra', { n: m3(s.extra) })}</p>` : ''}
+      <ul class="eco-lines">${line(t('works.store.base'), vol(base))}${adds.map(([b, count]) => line(`${name(b.code)} <small>× ${count}</small>`, `+${vol(b.store * count)}`)).join('')}</ul></section>
+    <section class="eco-store"><h3>${t('works.store.goods')}</h3>${goods ? `<ul class="eco-lines">${goods}</ul>` : `<p class="dim small">${t('works.store.empty')}</p>`}</section>
     <section class="eco-store"><h3>${t('works.gifts')}</h3><p>${t(eco.gifts ? 'works.gifts.on' : 'works.gifts.off')}</p><button type="button" class="eco-btn quiet" data-eco="gifts" data-n="${eco.gifts ? 0 : 1}">${t(eco.gifts ? 'works.gifts.deny' : 'works.gifts.allow')}</button></section>`;
 }
 /** Последние законченные и отменённые работы. */

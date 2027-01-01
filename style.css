@@ -510,6 +510,17 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 @media (max-width:760px) { .map-arms { left:8px; top:8px; width:72px; height:72px; } .map-arms svg { width:60px; height:60px; } }
 /* значок автора к статье энциклопедии, пока нет полного фото (enc-img/icon, 96×96): в родном размере, без растяжения */
 .enc-icon { display:block; width:96px; height:96px; margin:0 auto; border-radius:3px; border:1px solid rgba(255,255,255,.15); object-fit:cover; }
+/* полная картинка автора: квадрат без обрезки, в своём размере (346, 408; ранние 199 чуть увеличены) */
+.enc-photo { display:block; max-width:100%; min-width:min(100%, 280px); height:auto; margin:0 auto; border-radius:3px; border:1px solid rgba(255,255,255,.15); }
+.enc-strip picture { display:contents; }
+/* на ПК страница шире, картинки крупнее (автор, 01.01.2027: «для пк изображения малы»); в списке значок в свои 96 точек */
+@media (min-width:761px) {
+  #enc { max-width:800px; }
+  .enc-row { gap:18px; } .enc-row .enc-thumb { width:96px; height:96px; }
+  .enc-row-t b { font-size:19px; } .enc-row-t span { font-size:15px; -webkit-line-clamp:3; }
+  .enc-strip .enc-thumb { width:min(30%, 220px); }
+  .enc-icon { width:192px; height:192px; }
+}
 /* стройка по работам и склады (js/works.js) */
 /* условия альманаха (js/almanac.js) */
 .alm-list { list-style:none; margin:6px 0 0; padding:0; display:grid; gap:4px; font-size:13px; color:#cfc8b8; } .alm-list b { color:#f3eee2; }

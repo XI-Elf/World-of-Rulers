@@ -100,11 +100,11 @@ export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = nul
 export const usedRow = (need) => `<div class="gx-row small">${inOrder(need).map(([code, [all, used]]) => { const n = `${num(used)} / ${num(all)}`; return hexTile({ face: goodFace(code), n, label: `${good(code)} ${n}` }); }).join('')}</div>`;
 
 // ---------- покупка ----------
-/** Сколько ещё единиц товара влезет в склады поселения. Infinity — сервер складов не прислал. */
+/** Сколько ещё единиц товара влезет в поселение: место одно на все товары. Infinity — сервер его не прислал. */
 export function roomFor(cat, eco, code) {
   const r = cat.resources.find((v) => v.code === code);
-  if (!eco.storages || !r?.vol || !r.stores) return Infinity;
-  return eco.storages.filter((s) => r.stores.includes(s.kind)).reduce((n, s) => n + Math.floor(Math.max(0, s.cap - s.full) / r.vol / 1000), 0);
+  const s = eco.storages?.[0];
+  return s && r?.vol ? Math.floor(Math.max(0, s.cap - s.full) / r.vol / 1000) : Infinity;
 }
 /** Все предложения товара: купец (только если в поселении есть рыночная площадь) и другие лорды; unit — цена единицы с доставкой. */
 export function offers(cat, eco, code, others = []) {
