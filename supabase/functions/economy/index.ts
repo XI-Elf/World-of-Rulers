@@ -1,7 +1,7 @@
 // Edge Function "economy" (World of Rulers): what the economy of settlements needs from the map.
 // { open: id } counts the land of the domain (data/landuse.bin.gz) and opens the economy of the settlement, once; then sends
 // the land of every hex (0016_places.sql) and its terrain in the words of the almanac (data/sites.bin.gz, almanac_places.sql), also once;
-// then the trees of every hex, what felling them yields (data/trees.bin.gz, migration felling; docs/felling.md), also once.
+// then the trees of every hex, what felling them yields for the whole hex (data/trees.bin.gz, migrations felling, trees_per_hex; docs/felling.md), also once.
 // { road: [a, b], dirs: "0123…" } checks a road between two settlements found by the browser (directions of the steps, as
 // for a pawn) and keeps its cost: freight and the time of carts. The rules and the rest are in migrations 0015_economy.sql and 0016_places.sql.
 // Deploy without the gateway's JWT check (as settle and march): the player's token is verified below.
@@ -36,7 +36,7 @@ const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numbe
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 4, ready: READY });
+  if (req.method === "GET") return json({ version: 5, ready: READY });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "server" }, 503);
   const origin = req.headers.get("origin");
