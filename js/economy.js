@@ -56,7 +56,7 @@ export function newcomers(cat, eco) {
 export function freeLand(cat, eco, land) {
   let used = 0;
   for (const [code, [count]] of Object.entries(eco.works)) if (typeOf(cat, code).land === land) used += count * typeOf(cat, code).cells;
-  for (const s of eco.sites) if (s.op !== 'repair' && typeOf(cat, s.type).land === land) used += typeOf(cat, s.type).cells;
+  for (const s of eco.sites) if (s.op !== 'repair' && s.type && typeOf(cat, s.type).land === land) used += typeOf(cat, s.type).cells;
   return (eco.land[land] || 0) - used;
 }
 

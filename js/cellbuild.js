@@ -11,6 +11,7 @@ import { whyHtml, moreHtml } from './almanac.js';
 import { nm } from './translit.js';
 import { goodsRow, swapOf, withSwap, withFelling, buildingLink } from './goods.js';
 import { effort, experts, skillNote, startRow, workQuality, sitePanel, carePanel, careAt, careLine, spaceShort } from './works.js';
+import { fellCard, fellSiteAt, fellHere, fellOthers } from './felling.js';
 
 const bld = (code) => t(`eco.b.${code}`), good = (code) => t(`eco.r.${code}`), milli = (q) => coins(q * 1000, 1);
 const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
@@ -82,22 +83,25 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false, b
   const centre = x === dom.x && y === dom.y;
   const more = (on) => (p ? '' : whyHtml(cat, eco, book, bld)) + moreHtml(eco, book, { on, centre: dom, x, y });
   const all = `<p class="small"><a href="/settlement/${dom.id}/buildings">${t('eco.hex.all')}</a></p>`;
-  const sitesList = (here = '') => { const all = here + otherSites(cat, eco, x, y); return all && `<h3 class="act-h">${t('works.all')}</h3><ul class="bld-list">${all}</ul>`; };
-  const rows = (codes, verb) => `<ul class="bld-list">${codes.map((b) => {
+  const sitesList = (here = '') => { const all = here + otherSites(cat, eco, x, y) + fellOthers(eco, x, y); return all && `<h3 class="act-h">${t('works.all')}</h3><ul class="bld-list">${all}</ul>`; };
+  const rows = (codes, verb, last = '') => `<ul class="bld-list">${codes.map((b) => {
     return `<li class="bld-card">${buildingIcon(b.code)}<div><b>${buildingLink(b.code)}</b><p>${buildingGives(b)}</p>${buildCard(cat, eco, b, { id: dom.id, face, verb: verb(b), off, trees: p ? null : eco.trees,
       attrs: `data-bld="build" data-type="${b.code}"${b.version ? ` data-version="${b.version}"` : ''}`, supply: `data-bld="supply" data-type="${b.code}"` })}</div></li>`;
-  }).join('')}</ul>`;
+  }).join('')}${last}</ul>`;
   const list = cat.buildings.filter((b) => eco.fits.includes(b.code));
+  // деревья гекса рубят отдельной работой: последний вариант списка (docs/felling.md)
+  const cut = fellSiteAt(eco, x, y), fell = p ? '' : fellCard({ cat, eco, x, y, off });
+  if (cut) return `${sitesList(fellHere({ cat, eco, site: cut, off }))}${all}`;
   if (p) {
     const button = (kind, text) => `<button type="button" class="btn pawn-go" data-bld="${kind}"${p.site == null ? '' : ` data-n="${p.site}"`}${off}>${t(text)}</button>`;
     const site = p.site != null && eco.sites.find((s) => s.id === p.site);
     if (site?.jobs?.length) return `${sitesList(`<li>${buildingIcon(p.type)}<div><b>${buildingLink(p.type)}</b> <small class="dim">${t('works.here')}</small><p>${progress(p)}</p>${p.was && p.op === 'upgrade' ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${sitePanel({ cat, eco, site, off })}</div></li>`)}${all}`;
     const full = p.site == null && spaceShort(cat, eco, p.type);
-    const tools = full ? `<p class="dim small">${t('works.raze.full')}</p>` : p.site != null ? button('cancel_build', 'eco.sites.cancel') : p.type === 'market' && centre ? '' : button('raze', raze ? 'eco.raze.sure' : 'eco.raze');
+    const tools = full ? `<p class="dim small">${t('works.raze.full')}</p>` : p.site != null ? button('cancel_build', 'eco.sites.cancel') : p.type === 'market' && centre ? '' : button('raze', raze ? 'eco.raze.sure' : 'eco.raze') + `<p class="dim small">${t('fell.raze.back')}</p>`;
     const work = p.site == null ? '' : `${p.was ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${p.ends ? siteClock(p.ends) : ''}<p class="dim">${t('eco.stay')}</p>`;
     return `<p><b>${buildingLink(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${p.site == null ? carePanel({ cat, eco, x, y, off, face }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.upgrade'))}` : ''}${tools}${sitesList()}${p.site == null ? more(p.type.replace(/\d+$/, '')) : ''}${all}`;
   }
-  if (!list.length) return `${t('eco.hex.none')}${sitesList()}${more(centre ? 'square' : null)}${all}`;
+  if (!list.length) return `${fell ? `${sitesList()}<h3 class="act-h">${t('works.can')}</h3><ul class="bld-list">${fell}</ul>` : `${t('eco.hex.none')}${sitesList()}`}${more(centre ? 'square' : null)}${all}`;
   const open = sitesList();
-  return `${open}${open ? `<h3 class="act-h">${t('works.can')}</h3>` : ''}${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.build'))}${more(centre ? 'square' : null)}${all}`;
+  return `${open}${open ? `<h3 class="act-h">${t('works.can')}</h3>` : ''}${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.build'), fell)}${more(centre ? 'square' : null)}${all}`;
 }

@@ -91,3 +91,31 @@ test('карточка: вырубка первой работой, её вре�
 test('подписи вырубки на трёх языках', () => {
   for (const lang of ['en', 'uk', 'ru']) for (const k of ['eco.job.felling', 'eco.r.birch_timber', 'eco.r.pine_timber', 'works.trade.felling']) assert.ok(DICT[lang][k], `${lang} ${k}`);
 });
+
+test('вырубка — последний вариант списка действий на гексе с деревьями; идёт — вместо списка её ход и кнопки', () => {
+  const html = panel(eco());
+  const yard = html.indexOf('data-type="yard"'), fell = html.indexOf('data-bld="fell"');
+  assert.ok(yard > 0 && fell > yard, 'после построек');
+  assert.equal(html.match(/class="bld-card"/g).length, 2);
+  assert.match(html, /<b>Tree felling<\/b><p>The trees of this hex are cut down/);
+  assert.match(html.slice(html.lastIndexOf('class="bld-card"')), /r37\.webp.*>400<\/span>.*title="Fell the trees"/s);
+  assert.doesNotMatch(panel(eco({ trees: {} })), /data-bld="fell"/, 'рубить нечего');
+  assert.match(panel(eco({ fits: [] })), /Can be built here.*data-bld="fell"/s, 'построить нельзя, срубить можно');
+  // на гексе с постройкой вырубки нет
+  assert.doesNotMatch(panel(eco({ places: [[10, 20, 'yard', null]], care: [[10, 20, 1, 5000, 10000]] })), /data-bld="fell"/);
+  const site = { id: 9, op: 'fell', type: null, x: 10, y: 20, lord: 7, crew: [{ lord: 7, resting: false, tools: 1 }], share: 0.5, left: 9000, ends_at: new Date(Date.now() + 9e6).toISOString(), starts_at: new Date().toISOString(),
+    jobs: [{ job: 'felling', work: 18000, share: 0.5, level: 10, tool: true, need: {} }], wood: trees };
+  const going = panel(eco({ sites: [site], unit: { ...unit, site: { id: 9, x: 10, y: 20, type: null, op: 'fell' } } }));
+  assert.match(going, /<b>Felling the trees<\/b> <small class="dim">the lord is here<\/small><p>50 % done/);
+  assert.match(going, /data-bld="cancel_build" data-n="9"/);
+  assert.doesNotMatch(going, /data-bld="build"|data-bld="fell"/);
+  const there = panel(eco({ sites: [{ ...site, x: 11, y: 20 }] }));
+  assert.match(there, /<b>Tree felling<\/b> <a href="[^"]+">/, 'на другом гексе — в списке строек');
+});
+
+test('снос: подсказка о возврате до 20 %; подписи вырубки на трёх языках', () => {
+  assert.match(panel(eco({ places: [[10, 20, 'yard', null]], care: [[10, 20, 1, 5000, 10000]], trees: {} })), /Up to 20 % of the building’s materials come back/);
+  for (const lang of ['en', 'uk', 'ru']) for (const k of ['fell.title', 'fell.gives', 'fell.start', 'fell.here', 'fell.site', 'works.op.fell', 'eco.err.no_trees', 'fell.raze.back']) assert.ok(DICT[lang][k], `${lang} ${k}`);
+  const sql = migration('felling_action');
+  assert.match(sql, /v_lack \/ 50000/, 'пятая часть при полном состоянии');
+});

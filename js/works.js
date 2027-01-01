@@ -3,6 +3,7 @@
 import { t } from './i18n.js';
 import { esc, fmt } from './common.js';
 import './worksstrings.js';
+import './fellingstrings.js'; // вырубка: история и работник
 import { coins, hasMarket, missing, supplyCost, buildBlock } from './economy.js';
 import { goodsRow, usedRow } from './goods.js';
 import { qualityBar } from './quality.js';
@@ -161,7 +162,7 @@ export function historyHtml(eco, name, when) {
   if (!eco.history?.length) return '';
   return `<ul class="eco-lines">${eco.history.map((h) => {
     const spent = Object.entries(h.spent).map(([r, n]) => `${low(r)} ${milli(n)}`).join(', ');
-    return `<li><span>${t(`works.op.${h.op}`)}: ${name(h.type).toLowerCase()}${h.done ? '' : ` (${t('works.op.cancelled')})`}${h.x == null ? '' : ` <a href="${fieldPath(h.x, h.y)}">${formatCode(h.x, h.y)}</a>`}<br><small class="dim"><time datetime="${esc(h.at)}">${when(h.at)}</time>${h.quality == null ? '' : ` ${qualityBar(h.quality)}`}${spent ? `, ${t('works.spent', { list: spent })}` : ''}</small></span></li>`;
+    return `<li><span>${t(`works.op.${h.op}`)}${h.type ? `: ${name(h.type).toLowerCase()}` : ''}${h.done ? '' : ` (${t('works.op.cancelled')})`}${h.x == null ? '' : ` <a href="${fieldPath(h.x, h.y)}">${formatCode(h.x, h.y)}</a>`}<br><small class="dim"><time datetime="${esc(h.at)}">${when(h.at)}</time>${h.quality == null ? '' : ` ${qualityBar(h.quality)}`}${spent ? `, ${t('works.spent', { list: spent })}` : ''}</small></span></li>`;
   }).join('')}</ul>`;
 }
 
@@ -172,5 +173,5 @@ export function workerRows(w, part) {
   if (part === 'skills') return `<h3>${t('works.unit.skills')}</h3><p class="dim">${t('works.unit.skills.d')}</p><ul class="ld-rows">${['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry', 'felling'].map((k) => row(t(`works.trade.${k}`), fmt(w.skills[k] ?? 0))).join('')}</ul>`;
   const at = w.site;
   return `<ul class="ld-rows">${row(t('works.unit.energy'), `${pc(w.energy, 0)} %`)}${row(t('works.unit.health'), `${pc(w.health, 0)} %`)}${[0, 1].map((i) => row(t('works.unit.tool'), w.tools[i] == null ? `<span class="dim">${t('unit.empty')}</span>` : t('works.unit.tool.v', { n: pc(w.tools[i], 0) }))).join('')}</ul>
-    ${at ? `<p>${t('works.unit.busy', { name: t(`eco.b.${at.type}`), at: `<a href="${fieldPath(at.x, at.y)}">${formatCode(at.x, at.y)}</a>` })}</p>` : ''}<p class="dim">${t('works.unit.rest')}</p><p class="dim">${t('works.unit.tool.d')}</p>`;
+    ${at ? `<p>${t('works.unit.busy', { name: at.type ? t(`eco.b.${at.type}`) : t('fell.site'), at: `<a href="${fieldPath(at.x, at.y)}">${formatCode(at.x, at.y)}</a>` })}</p>` : ''}<p class="dim">${t('works.unit.rest')}</p><p class="dim">${t('works.unit.tool.d')}</p>`;
 }
