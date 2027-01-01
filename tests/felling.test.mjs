@@ -40,10 +40,10 @@ test('что даёт вырубка: тип древесины по пород�
   assert.equal(f.work % 60, 0); assert.ok(f.work >= 2 * fellSeconds('oak', 60) && f.work < 2 * fellSeconds('oak', 90) + 60);
 });
 
-test('время вырубки: лиственница молодая 10 ч, древняя 15 ч (автор), другие породы — по плотности', () => {
-  assert.equal(fellSeconds('larch', 5), 10 * 3600);
-  assert.equal(fellSeconds('larch', 310), 15 * 3600);
-  assert.equal(fellSeconds('oak', 310), Math.round(15 * 3600 * 715 / 530));
+test('время вырубки: лиственница молодая 5 ч, древняя 7,5 ч (автор: 10 и 15 ч, затем вдвое меньше), другие породы — по плотности', () => {
+  assert.equal(fellSeconds('larch', 5), 5 * 3600);
+  assert.equal(fellSeconds('larch', 310), 7.5 * 3600);
+  assert.equal(fellSeconds('oak', 310), Math.round(7.5 * 3600 * 715 / 530));
   assert.ok(fellSeconds('pine', 310) < fellSeconds('birch', 270) && fellSeconds('birch', 270) < fellSeconds('oak', 310));
   assert.deepEqual([DENSITY.oak, DENSITY.pine, DENSITY.birch, DENSITY.larch], [715, 465, 670, 530]);
 });

@@ -47,11 +47,12 @@ export const treeQuality = (x, y, i) => Math.floor(hash01(x, y, i, 7331) * (QUAL
  */
 export const DENSITY = { oak: 715, pine: 465, spruce: 405, birch: 670, larch: 530, beech: 800 };
 /**
- * Время вырубки одного дерева (автор, 01.01.2027): «Вырубка лиственниц древних 15 часов», «Молодые 10 часов». Между этими точками
+ * Время вырубки одного дерева (автор, 01.01.2027): «Вырубка лиственниц древних 15 часов», «Молодые 10 часов», затем «Уменьши для всіх
+ * в два раза» — молодые 5 ч, древние 7,5 ч. Между этими точками
  * время растёт прямо с объёмом дерева (средняя древесина молодой лиственницы — 5, древней — 310); для другой породы оно умножается на её
  * плотность против лиственницы: дерево тяжелее рубить дольше. Секунды работы лорда с навыком 50.
  */
-export const FELL = { young: 10 * 3600, ancient: 15 * 3600, from: 5, to: 310, density: DENSITY.larch };
+export const FELL = { young: 5 * 3600, ancient: 7.5 * 3600, from: 5, to: 310, density: DENSITY.larch };
 export const fellSeconds = (species, wood) => Math.round((FELL.young + ((FELL.ancient - FELL.young) * (wood - FELL.from)) / (FELL.to - FELL.from)) * (DENSITY[species] ?? FELL.density) / FELL.density);
 
 /** Товар, который даёт вырубка породы (economy.resources); другой породы в игре пока нет. */

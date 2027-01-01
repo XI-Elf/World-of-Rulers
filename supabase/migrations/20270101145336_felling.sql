@@ -1,6 +1,6 @@
 -- Trees are objects on the terrain, as buildings are (the author, 01.01.2027: «при постройки на деревьях должно закладываться время на их
 -- вырубку… процес стройки принесёт не только здание но и соответсвенный тип дерева»; docs/felling.md). A building raised on a hex with
--- trees begins with the work «felling» (its time by the kind and age of the trees, the author: ancient larches 15 hours a tree, young ones 10),
+-- trees begins with the work «felling» (its time by the kind and age of the trees, the author: ancient larches 7.5 hours a tree, young ones 5),
 -- and when it is over the wood of that
 -- kind of tree comes to the storages and the trees are gone from the hex for good. Nothing is dropped. Apply after `almanac_places`.
 
@@ -39,7 +39,7 @@ revoke all on function public.economy_trees(bigint, jsonb) from public, anon, au
 grant execute on function public.economy_trees(bigint, jsonb) to service_role;
 
 -- The work of felling the trees of a hex, or null: none, or not known yet. Its seconds come with the trees (supabase/functions/_shared/trees.js,
--- fellSeconds: larches 10 hours young, 15 ancient, other kinds by the weight of their wood), whole minutes; the skill asked for 10
+-- fellSeconds: larches 5 hours young, 7.5 ancient, other kinds by the weight of their wood), whole minutes; the skill asked for 10
 -- (the reference book: «Вырубка деревьев x10»); as every work but surveying it needs a tool.
 create function economy.felling(g economy.plots) returns jsonb language sql immutable set search_path = '' as $$
   select case when not g.felled and g.trees ? 'work' then jsonb_build_object('job', 'felling', 'n', (g.trees->>'work')::numeric / 600, 'level', 10) end;
