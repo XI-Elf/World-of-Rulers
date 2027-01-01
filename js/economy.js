@@ -94,7 +94,7 @@ export const siteDone = (s, now = Date.now()) => (s?.share != null ? (s.ends ? N
 /** То же для гекса, ответ economy_hex: null — гекс ничей. first — этот запрос, если он уже послан. */
 export async function loadHex(api, x, y, first = api.hex(x, y)) {
   const eco = stamp(await first);
-  if (!eco || (eco.open && eco.ground !== false)) return eco;
+  if (!eco || (eco.open && eco.ground !== false && eco.terrain !== null)) return eco; // terrain: null — сервер ещё не знает местность по альманаху
   await api.open(eco.id);
   return stamp(await api.hex(x, y));
 }
@@ -107,6 +107,9 @@ export function placeAt(cat, eco, x, y) {
   const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]);
   return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, op: site?.op ?? null, ends: site?.ends ?? null, off: !!site?.jobs?.length && !site.crew?.length, done: siteDone(site) };
 }
+
+/** Рыночные площади не в центре (в центре — сама площадь, перестроенная): [[x, y], …]. */
+export const farMarkets = (eco, s) => (eco.places ?? []).filter((q) => q[2] === 'market' && q[3] == null && !(q[0] === s.x && q[1] === s.y));
 
 /** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */
 export const hasMarket = (eco) => !!eco.works.market;

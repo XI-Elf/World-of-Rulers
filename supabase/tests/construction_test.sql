@@ -47,7 +47,7 @@ begin
 
   -- where: any suitable hex, near the centre or far from it (`build_anywhere`)
   assert pg_temp.fits(100, 100) = 'market' and pg_temp.fits(110, 116) = '', 'places';
-  assert (select bool_and(pg_temp.fits(v.x, v.y) = 'hut1,yard,barn1') from (values (101, 100), (102, 100), (104, 100), (116, 100), (86, 113)) v(x, y)), 'the distance from the centre does not matter';
+  assert (select bool_and(pg_temp.fits(v.x, v.y) = 'hut1,yard,barn1,square') from (values (102, 100), (103, 100), (104, 100), (116, 100), (86, 113)) v(x, y)), 'the distance from the centre does not matter';
   perform pg_temp.stand(104, 100); assert pg_temp.err('Home', 'build', pg_temp.at('hut1', 116, 100)) = 'not_here' and pg_temp.err('Home', 'build', pg_temp.at('barn2', 104, 100)) = 'bad_hex' and pg_temp.err('Home', 'build', pg_temp.at('hut1', 101, 100)) = 'not_here';
   assert pg_temp.err('Home', 'builders', '{"n":3}') = 'bad_request' and pg_temp.err('Home', 'supply', '{"type":"hut1"}') = 'no_market';
 
@@ -81,7 +81,7 @@ begin
 
   -- barns: four yin apart, four stages, the merchant sells what is missing
   perform pg_temp.stand(106, 100); perform pg_temp.act('Home', 'build', pg_temp.at('barn1', 106, 100));
-  assert pg_temp.fits(109, 100) = 'hut1,yard' and pg_temp.fits(110, 100) = 'hut1,yard,barn1', 'four yin'; perform pg_temp.hours(10);
+  assert pg_temp.fits(109, 100) = 'hut1,yard,square' and pg_temp.fits(110, 100) = 'hut1,yard,barn1,square', 'four yin'; perform pg_temp.hours(10);
   assert pg_temp.fits(106, 100) = 'barn2' and pg_temp.err('Home', 'build', pg_temp.at('barn2', 106, 100)) = 'no_goods', 'nails: ' || pg_temp.fits(106, 100) || ' ' || pg_temp.err('Home', 'build', pg_temp.at('barn2', 106, 100));
   a := pg_temp.qty('nails,screws'); m := (select cash from economy.towns where settlement_id = v_home);
   j := pg_temp.act('Home', 'supply', '{"type":"barn2"}');
@@ -103,10 +103,10 @@ begin
   assert not has_function_privilege('authenticated', 'private.pawn_works(bigint)', 'execute') and not has_table_privilege('authenticated', 'economy.sites', 'select') and has_function_privilege('authenticated', 'public.economy_do(bigint,text,jsonb,uuid)', 'execute');
   insert into economy.works(settlement_id, type, count) values (pg_temp.id('Away'), 'hut6', 5); perform pg_temp.hours(24); perform public.economy_settlement(pg_temp.id('Away'));
   assert (select level from public.settlements where name = 'Away') = 2, 'a village';
-  -- the quick `spots` of the page are those of economy.spot
+  -- the quick `spots` of the page are those of economy.spot; a market square has its own place: on a square (almanac_test.sql)
   for v_spots_of in select t.settlement_id from economy.towns t loop
-    assert economy.spots(v_spots_of) = (select coalesce(jsonb_object_agg(b.code, jsonb_build_array((v.g).x, (v.g).y)), '{}') from economy.building_types b
-      cross join lateral (select economy.spot(v_spots_of, b) g offset 0) v where (v.g).x is not null), 'spots';
+    assert economy.spots(v_spots_of) - 'market' = (select coalesce(jsonb_object_agg(b.code, jsonb_build_array((v.g).x, (v.g).y)), '{}') from economy.building_types b
+      cross join lateral (select economy.spot(v_spots_of, b) g offset 0) v where (v.g).x is not null and b.code <> 'market'), 'spots';
   end loop;
   delete from public.settlements where id = v_home;
 end $$;

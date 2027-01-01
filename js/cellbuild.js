@@ -7,6 +7,7 @@ import { duration, arrival } from './march.js';
 import './pawnstrings.js'; // подписи времени
 import { buildingIcon } from './buildingart.js';
 import { fieldPath, formatCode } from './coords.js';
+import { whyHtml, moreHtml } from './almanac.js';
 import { nm } from './translit.js';
 import { effort, skillNote, sitePanel, carePanel, careAt, careLine, holdsGoods } from './works.js';
 
@@ -15,7 +16,7 @@ const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
 
 /** Что даёт постройка. */
 export const buildingGives = (b) => {
-  if (b.code === 'market') return t('eco.market.gives');
+  if (b.code === 'market' || b.code === 'square') return t(`eco.${b.code}.gives`);
   const store = b.store ? t('eco.store', { n: fmt(b.store) }) : '';
   if (b.housing) return t('eco.lives', { n: b.housing }) + (store ? `, ${store.toLowerCase()}` : '');
   if (!b.out) return store;
@@ -70,11 +71,13 @@ function otherSites(cat, eco, x, y) {
  * Вкладка «Строительство» на гексе, где стоит выбранный персонаж. hex — { state: 'load' | 'offline' | 'ready', cat, eco },
  * dom — домен, lord — id выбранного персонажа, raze — игрок уже нажал «Снести» один раз, busy — ждём ответа.
  */
-export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false }) {
+export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false, book = null }) { // book — здания альманаха (js/almanac.js)
   if (!dom.mine || dom.lord_id !== lord) return t('eco.hex.foreign', { name: `<a href="/settlement/${dom.id}">${esc(nm(dom.name))}</a>` });
   if (hex.state === 'load') return t('eco.loading');
   if (hex.state === 'offline' || !hex.eco?.mine || hex.eco.ground === false) return `${t('eco.offline')} <button type="button" class="btn pawn-go" data-bld="retry">${t('eco.retry')}</button>`;
   const { cat, eco } = hex, p = placeAt(cat, eco, x, y), off = busy ? ' disabled' : '';
+  const centre = x === dom.x && y === dom.y;
+  const more = (on) => (p ? '' : whyHtml(cat, eco, book, bld)) + moreHtml(eco, book, { on, centre: dom, x, y });
   const all = `<p class="small"><a href="/settlement/${dom.id}/buildings">${t('eco.hex.all')}</a></p>`;
   const sitesList = (here = '') => { const all = here + otherSites(cat, eco, x, y); return all && `<h3 class="act-h">${t('works.all')}</h3><ul class="bld-list">${all}</ul>`; };
   const rows = (codes, verb) => `<ul class="bld-list">${codes.map((b) => {
@@ -88,11 +91,11 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false })
     const site = p.site != null && eco.sites.find((s) => s.id === p.site);
     if (site?.jobs?.length) return `${sitesList(`<li>${buildingIcon(p.type)}<div><b>${bld(p.type)}</b> <small class="dim">${t('works.here')}</small><p>${progress(p)}</p>${p.was && p.op === 'upgrade' ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${sitePanel({ cat, eco, site, off })}</div></li>`)}${all}`;
     const full = p.site == null && holdsGoods(eco, x, y);
-    const tools = full ? `<p class="dim small">${t('works.raze.full')}</p>` : p.site != null ? button('cancel_build', 'eco.sites.cancel') : p.type === 'market' ? '' : button('raze', raze ? 'eco.raze.sure' : 'eco.raze');
+    const tools = full ? `<p class="dim small">${t('works.raze.full')}</p>` : p.site != null ? button('cancel_build', 'eco.sites.cancel') : p.type === 'market' && centre ? '' : button('raze', raze ? 'eco.raze.sure' : 'eco.raze');
     const work = p.site == null ? '' : `${p.was ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${p.ends ? siteClock(p.ends) : ''}<p class="dim">${t('eco.stay')}</p>`;
-    return `<p><b>${bld(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${p.site == null ? carePanel({ cat, eco, x, y, off }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, () => 'eco.hex.upgrade')}` : ''}${tools}${sitesList()}${all}`;
+    return `<p><b>${bld(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${p.site == null ? carePanel({ cat, eco, x, y, off }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.upgrade'))}` : ''}${tools}${sitesList()}${p.site == null ? more(p.type.replace(/\d+$/, '')) : ''}${all}`;
   }
-  if (!list.length) return `${t('eco.hex.none')}${sitesList()}${all}`;
+  if (!list.length) return `${t('eco.hex.none')}${sitesList()}${more(centre ? 'square' : null)}${all}`;
   const open = sitesList();
-  return `${open}${open ? `<h3 class="act-h">${t('works.can')}</h3>` : ''}${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.build'))}${all}`;
+  return `${open}${open ? `<h3 class="act-h">${t('works.can')}</h3>` : ''}${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.build'))}${more(centre ? 'square' : null)}${all}`;
 }

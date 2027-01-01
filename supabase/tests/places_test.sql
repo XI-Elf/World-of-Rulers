@@ -4,17 +4,17 @@ begin;
 \ir fixture_goods.inc.sql
 -- The engine is checked on the types removed from the game on 30.12.2026 (migration only_squares): test fixtures, not the game.
 insert into economy.building_types(code, sort, land, cells, workers, housing, in1, in1_qty, in2, in2_qty, out, out_qty, timber, stone, labour, upkeep) values
-  ('fishery',     13, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
-  ('hunter',      14, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),
-  ('pasture',     15, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,   4000, 30000),
-  ('field',       16, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,   6000, 30000),
-  ('mill',        17, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000,  20000, 30000),
-  ('bakery',      18, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  16000, 30000),
-  ('woodcutter',  19, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,   4000, 30000),
-  ('quarry',      20, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,   8000, 30000),
-  ('mine',       21, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  12000, 30000),
-  ('forge',      22, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
-  ('house',      23, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
+  ('fishery',     14, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
+  ('hunter',      15, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),
+  ('pasture',     16, 'rough',  60, 2,  0, null,    0, null,    0,    4,   5000, 10000,     0,   4000, 30000),
+  ('field',       17, 'arable', 40, 3,  0, null,    0, null,    0,    1,  12000, 10000,     0,   6000, 30000),
+  ('mill',        18, null,      0, 2,  0,    1, 100000, null,  0,    2,  80000, 60000, 40000,  20000, 30000),
+  ('bakery',      19, null,      0, 4,  0,    2,  80000, null,  0,    3, 100000, 40000, 40000,  16000, 30000),
+  ('woodcutter',  20, 'forest', 40, 3,  0, null,    0, null,    0,    6,   6000, 10000,     0,   4000, 30000),
+  ('quarry',      21, 'stone',   5, 4,  0, null,    0, null,    0,    7,   6000, 30000,     0,   8000, 30000),
+  ('mine',       22, 'iron',    5, 4,  0, null,    0, null,    0,    8,   4000, 50000,     0,  12000, 30000),
+  ('forge',      23, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
+  ('house',      24, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
 -- their materials and hours: four builders of the old rules worked `labour` / 4000 days
 update economy.building_types set labour = labour * 1440 / 4000, jobs = jsonb_build_array(jsonb_build_object('job', 'carpentry', 'n', labour * 144 / 4000, 'need', jsonb_strip_nulls(jsonb_build_object('timber', timber, 'stone', nullif(stone, 0))))) where sort > 12;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000051', 'p1@test'), ('00000000-0000-0000-0000-000000000052', 'p2@test');

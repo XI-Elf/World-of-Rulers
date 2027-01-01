@@ -30,6 +30,7 @@ import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
 import { buildPanel, placeSection, tickSites } from './cellbuild.js';
+import { almanac, keepOpen } from './almanac.js';
 import { reload as pawnsAgain } from './pawns.js';
 import { buildingArt } from './buildingart.js';
 import { builtAt, treesGone, mergeBuilt, miniBuilt, fieldBuilt } from './builtarea.js';
@@ -446,7 +447,7 @@ if (cell) {
   function tabPanel(p, at, standsHere) {
     const name = esc(nm(p.name)), dom = ownerOf(world.settlements, x, y);
     const text = !at ? t('acts.off', { name }) : at.walking ? t('acts.walks', { name }) : !standsHere ? t('acts.away', { name })
-      : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy })
+      : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy, book: world.hex.state === 'ready' ? almanac(() => { if (!signal?.aborted) renderActs(); }) : null })
       : actTab === 'build' && $('found') ? `${t('acts.found')}<br><button type="button" class="btn pawn-go" id="to-found">${t('acts.found.btn')}</button>` : t(`acts.${actTab}.none`);
     return `<h2 class="act-h">${t(`acts.${actTab}`)}</h2>${text}`;
   }
@@ -561,7 +562,7 @@ if (cell) {
     if (signal?.aborted) return;
     if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
       hexAsk++;
-      world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [] } : {}) } }; // на занятом гексе больше ничего не начать
+      world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [], why: {} } : {}) } }; // на занятом гексе больше ничего не начать
       if (kind === 'build') readBuilt();
       busy = false; world.redraw(); field();
     } else await Promise.all([readHex(), readBuilt()]); // снос, отмена, отказ: показать, как на самом деле
@@ -575,6 +576,7 @@ if (cell) {
     if (!p || busy || !way?.dirs || !document.getElementById('move-go')) return;
     if (await command(() => marchPawn(p.id, { x, y }, way))) selectPawn(null); // в пути действовать нельзя — выбор снимается
   }
+  document.querySelector('.actions').addEventListener('toggle', (e) => { if (e.target.matches?.('.alm-more')) keepOpen(e.target.open); }, true);
   document.querySelector('.actions').addEventListener('click', (e) => {
     const p = selectedMine(), stop = e.target.closest('[data-stop]');
     if (busy) return;

@@ -495,6 +495,9 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 /* значок автора к статье энциклопедии, пока нет полного фото (enc-img/icon, 96×96): в родном размере, без растяжения */
 .enc-icon { display:block; width:96px; height:96px; margin:0 auto; border-radius:3px; border:1px solid rgba(255,255,255,.15); object-fit:cover; }
 /* стройка по работам и склады (js/works.js) */
+/* условия альманаха (js/almanac.js) */
+.alm-list { list-style:none; margin:6px 0 0; padding:0; display:grid; gap:4px; font-size:13px; color:#cfc8b8; } .alm-list b { color:#f3eee2; }
+.alm-more { margin-top:12px; } .alm-more summary { cursor:pointer; padding:6px 0; color:#f3eee2; }
 .bld-works { margin:10px 0; padding:0; list-style:none; display:grid; gap:10px; font-size:13px; max-width:560px; }
 .bld-works li > div { display:flex; justify-content:space-between; gap:10px; } .bld-works p { margin:2px 0 0; }
 .bld-works progress, .bld-list progress, .eco-store progress { width:100%; height:8px; accent-color:#b8893a; }

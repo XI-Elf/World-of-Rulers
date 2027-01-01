@@ -117,7 +117,7 @@ export function carePanel({ cat, eco, x, y, off = '' }) {
       <button type="button" class="btn pawn-go" data-bld="repair"${block ? ' disabled' : off}>${t('works.repair')}</button>${block === 'busy' ? ` <span class="neg small">${t('eco.err.busy')}</span>` : ''}
       ${need.length ? `<p class="neg small">${t('eco.miss', { list: need.map(([k, n]) => `${low(k)} ${fmt(n)}`).join(', ') })}</p>${hasMarket(eco) && cost <= eco.cash ? `<button type="button" class="btn pawn-go" data-bld="supply" data-to="${cost}"${off}>${t('eco.supply', { cost: `${coins(cost)} ${t('eco.coins')}` })}</button>` : `<p class="dim small">${t(hasMarket(eco) ? 'eco.err.no_money' : 'eco.supply.market')}</p>`}` : ''}`;
   }
-  return `<p>${careLine(c)}</p>${cat.buildings.some((b) => b.wears) ? `<p class="dim small">${t('works.wear')}</p>` : ''}${fix}`;
+  return `<p>${careLine(c)}</p>${cat.buildings.find((b) => b.code === eco.places?.find((q) => q[0] === x && q[1] === y)?.[2])?.wears ? `<p class="dim small">${t('works.wear')}</p>` : ''}${fix}`;
 }
 /** Лежат ли в постройке товары или едут к ней: такую не снести. */
 export const holdsGoods = (eco, x, y) => (eco.storages ?? []).some((s) => s.x === x && s.y === y && (s.goods.length || s.coming > 0));

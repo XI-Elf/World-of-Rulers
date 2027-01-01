@@ -34,3 +34,13 @@ export const WATER = 7;
 export function landCells(landuse, runs) {
   return runs.map(([y, a, b, water]) => [y, a, Array.from({ length: b - a + 1 }, (_, i) => (water ? WATER : landuse.at(a + i, y))).join('')]);
 }
+
+/** Местность клеток словами альманаха (data/sites.json, sites.bin.gz; tools/build_sites.mjs): kinds — наборы, at — номер набора. */
+export function makeSites(bytes, w, h, { kinds }) {
+  if (bytes.length < w * h) throw new Error('sites: short data');
+  return { kinds, at: (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : bytes[y * w + x]) };
+}
+/** Клетки домена для economy_terrain: отрезки [y, x0, по две шестнадцатеричные цифры на клетку]. */
+export function siteCells(sites, runs) {
+  return runs.map(([y, a, b]) => [y, a, Array.from({ length: b - a + 1 }, (_, i) => sites.at(a + i, y).toString(16).padStart(2, '0')).join('')]);
+}
