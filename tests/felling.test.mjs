@@ -22,10 +22,11 @@ test('один хеш и одни числа древесины у страни�
   assert.deepEqual(woodPerTree('birch', 4), [52, 78]);
 });
 
-test('что даёт вырубка: тип древесины по породе, число в диапазоне стадии, качество — среднее по деревьям', () => {
+test('что даёт вырубка: гекс целиком по породе и стадии, число деревьев ни на что не влияет', () => {
   const t = { species: 'oak', stage: 4, dead: false, count: 2 }, f = fellingYield(17, 40, t);
   assert.equal(f.good, 'timber');
-  assert.ok(f.wood >= 120000 && f.wood <= 180000 && f.wood % 1000 === 0, String(f.wood));
+  assert.ok(f.wood >= 60000 && f.wood <= 90000 && f.wood % 1000 === 0, String(f.wood));
+  assert.deepEqual(fellingYield(17, 40, { ...t, count: 5 }), f, 'сколько деревьев нарисовано — всё равно');
   assert.ok(f.quality >= 0 && f.quality <= 10000);
   assert.deepEqual(fellingYield(17, 40, t), f, 'одно и то же у всех');
   assert.deepEqual(fellingYield(17, 40, { ...t, dead: true }), f, 'мёртвые — столько же');
@@ -37,7 +38,8 @@ test('что даёт вырубка: тип древесины по пород�
   assert.match(sql, /'job', 'felling', 'n', \(g\.trees->>'work'\)::numeric \/ 600, 'level', 10/);
   assert.deepEqual(fellingJob({ n: 3, work: 18060 }), { job: 'felling', n: 30.1, work: 18060, level: 10, need: {} });
   assert.equal(fellingJob({}), null);
-  assert.equal(f.work % 60, 0); assert.ok(f.work >= 2 * fellSeconds('oak', 60) && f.work < 2 * fellSeconds('oak', 90) + 60);
+  assert.equal(f.work, Math.ceil(fellSeconds('oak', f.wood / 1000) / 60) * 60);
+  assert.ok(f.work >= fellSeconds('oak', 60) && f.work < fellSeconds('oak', 90) + 60);
 });
 
 test('время вырубки: лиственница молодая 5 ч, древняя 7,5 ч (автор: 10 и 15 ч, затем вдвое меньше), другие породы — по плотности', () => {
@@ -63,7 +65,7 @@ test('слой лесов сервера читает то же, что стра
   // деревья домена: только клетки с деревьями, вода пропускается
   const y0 = Math.floor(meta.h / 2), row = [...Array(meta.w).keys()].find((x) => server.at(x, y0) && WOOD_GOOD[server.at(x, y0).species]);
   const cells = treeCells(server, [[y0, row, row + 3, false], [y0 + 1, row, row + 3, true]]);
-  assert.ok(cells.length >= 1 && cells.every(([x, y, v]) => y === y0 && x >= row && x <= row + 3 && v.n >= 1 && v.good));
+  assert.ok(cells.length >= 1 && cells.every(([x, y, v]) => y === y0 && x >= row && x <= row + 3 && v.n === undefined && v.stage >= 1 && v.good));
   assert.deepEqual(treeCode('oak', 13), { species: 'oak', stage: 4, dead: false, row: 4, count: 2, tight: false });
 });
 

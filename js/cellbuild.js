@@ -37,7 +37,7 @@ const progress = (p) => (p.site == null ? '' : p.done == null ? doing(p) : `${do
  */
 export function buildCard(cat, eco, b0, { id, face = '', attrs = '', supply = '', verb, off = '', trees = null }) {
   const b = withFelling(withSwap(b0, swapOf(id, b0.code)), trees);
-  return `${goodsRow({ eco, b, face, wood: trees?.n ? trees : null, need: experts(b.jobs, eco.unit), quality: eco.unit && Object.keys(needs(b)).length ? workQuality(b.jobs, eco) : null })}<details class="bld-more"><summary>${t('goods.more')}</summary>${buildingCosts(cat, eco, b)}</details>${startRow({ cat, eco, b, attrs, supply, verb, off })}`;
+  return `${goodsRow({ eco, b, face, wood: trees?.work ? trees : null, need: experts(b.jobs, eco.unit), quality: eco.unit && Object.keys(needs(b)).length ? workQuality(b.jobs, eco) : null })}<details class="bld-more"><summary>${t('goods.more')}</summary>${buildingCosts(cat, eco, b)}</details>${startRow({ cat, eco, b, attrs, supply, verb, off })}`;
 }
 
 /** Таймер стройки: страница раз в секунду меняет текст [data-ends] (tickSites). */

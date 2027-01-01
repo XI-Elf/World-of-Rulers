@@ -39,6 +39,7 @@ begin
     [100, 100, {"sp":"pine","stage":2,"dead":false,"n":1,"good":"pine_timber","wood":5000,"q":5000,"work":600}]]');
   assert public.economy_hex(104, 100)->'trees'->>'sp' = 'oak' and public.economy_hex(105, 100)->'trees' = '{}' and public.economy_hex(107, 100)->'trees' = '{}'
     and public.economy_hex(100, 100)->'trees' = '{}', 'trees of the domain; none on the square';
+  assert not (public.economy_hex(104, 100)->'trees' ? 'n'), 'no count of trees is kept';
   perform public.economy_trees(v_home, '[[104, 100, {"sp":"pine","stage":1,"dead":false,"n":1,"good":"pine_timber","wood":0,"q":0,"work":60}]]');
   assert public.economy_hex(104, 100)->'trees'->>'sp' = 'oak', 'once';
   assert economy.felling((select g from economy.plots g where g.x = 104 and g.y = 100)) = '{"n": 60, "job": "felling", "level": 10}', 'the work: its seconds';
@@ -55,10 +56,10 @@ begin
   perform pg_temp.sound('begun');
 
   perform pg_temp.hours(3); perform economy.sync(v_home);
-  assert pg_temp.all_of('timber') = v_t0 and (select trees->>'n' from economy.plots where x = 104 and y = 100) = '2', 'not yet';
+  assert pg_temp.all_of('timber') = v_t0 and (select trees->>'sp' from economy.plots where x = 104 and y = 100) = 'oak', 'not yet';
   -- cancelled before the trees are down: they stay
   perform pg_temp.act('cancel_build', jsonb_build_object('n', v_site));
-  assert not (select felled from economy.plots where x = 104 and y = 100) and public.economy_hex(104, 100)->'trees'->>'n' = '2', 'the trees stay';
+  assert not (select felled from economy.plots where x = 104 and y = 100) and public.economy_hex(104, 100)->'trees'->>'sp' = 'oak', 'the trees stay';
   perform pg_temp.sound('cancelled');
 
   -- again, to the end: 10 hours of felling with a rest (20 h of strength at most, 80 % → 20 %), then 110 minutes of earthworks
