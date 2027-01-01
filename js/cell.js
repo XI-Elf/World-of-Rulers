@@ -24,7 +24,8 @@ import { navigate } from './router.js';
 import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, stageLabel, tr as trl, groupUrl, GROUP_ASPECT, ATLAS_ROWS, fieldTreeUrl } from './trees.js';
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
-import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, sideOf, layoutOnField, PAWN_SLOTS } from './pawns.js';
+import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, sideOf, layoutOnField, PAWN_SLOTS, reload as reloadPawns } from './pawns.js';
+import { isWorking, hourglass } from './pawnwork.js';
 import { routeTo, landCode, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
@@ -379,12 +380,13 @@ if (cell) {
     // выбранная — последней, поверх соседних
     layer.innerHTML = layoutOnField(pawnsAt(x, y)).sort((u, v) => (u.pawn.id === sel) - (v.pawn.id === sel)).map(({ pawn: p, x: px, y: py }) => {
       const on = p.mine && p.id === sel;
-      const who = t('pawn.aria', { name: esc(nm(p.name)), house: esc(nm(p.house)) }) + (p.mine ? ` (${t('pawn.yours')})` : '');
+      const who = t('pawn.aria', { name: esc(nm(p.name)), house: esc(nm(p.house)) }) + (p.mine ? ` (${t('pawn.yours')})` : '') + (isWorking(p, pawnsState().at) ? `, ${t('pawn.works')}` : '');
       return `<g class="pawn${p.mine ? ' mine' : ''}${on ? ' sel' : ''}" data-pawn="${p.id}" transform="translate(${f3(px)} ${f3(py)})"><title>${who}</title>`
         + (on ? `<polygon class="pawn-halo" points="${hexPts(1.08)}"/>` : '')
         + pawnArt(p) + (on ? `<polygon class="pawn-ring" points="${hexPts(1.0)}"/>` : '')
         // подпись имени внизу пешки, внутри её гекса (не на рамке), как на карточках персонажей в образце автора (Lands of Lords)
         + `<text class="pawn-name" y="${f3(SLOT_R * 0.5)}">${esc(nm(p.name).length > 12 ? nm(p.name).slice(0, 11) + '…' : nm(p.name))}</text>`
+        + (isWorking(p, pawnsState().at) ? `<g class="pawn-works" transform="translate(.31 -.3) scale(.16)">${hourglass()}</g>` : '')
         + `<polygon class="pawn-hit" points="${hexPts(1)}"/></g>`;
     }).join('');
   }
@@ -398,7 +400,7 @@ if (cell) {
       const where = !at ? t('pawn.off') : at.walking ? t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) }) : p.x === x && p.y === y ? t('pawn.here') : t('pawn.at', { code: formatCode(p.x, p.y) });
       const mini = lordMiniature(p.look, p.sex) || '';
       return `<button type="button" class="unit${p.id === sel ? ' sel' : ''}" data-unit="${p.id}" aria-pressed="${p.id === sel}" title="${esc(t(p.id === sel ? 'pawn.unpick' : 'pawn.pick', { name: nm(p.name) }))}">
-        <span class="unit-mini">${mini}</span><span class="unit-txt"><b>${esc(nm(p.name))}</b><span class="dim unit-where">${esc(where)}</span></span></button>`;
+        <span class="unit-mini">${mini}${isWorking(p, st.at) ? `<svg class="unit-works" viewBox="-1.1 -1.1 2.2 2.2" role="img" aria-label="${t('pawn.works')}">${hourglass()}</svg>` : ''}</span><span class="unit-txt"><b>${esc(nm(p.name))}</b><span class="dim unit-where">${esc(where)}</span></span></button>`;
     }).join('');
     box.innerHTML = `<h2>${t('pawn.chars.h')}</h2>${rows || `<p class="dim">${t(st.error && !st.loaded ? 'pawn.chars.offline' : st.loaded ? 'pawn.chars.none' : 'pawn.chars.load')}</p>`}`;
   }
@@ -558,6 +560,7 @@ if (cell) {
     let now = null; // хозяйство после действия — ответ сервера
     try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
+    if (kind === 'build' || kind === 'cancel_build') reloadPawns(); // песочные часы на пешке
     if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
       hexAsk++;
       world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [] } : {}) } }; // на занятом гексе больше ничего не начать
