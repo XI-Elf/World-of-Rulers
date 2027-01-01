@@ -85,3 +85,20 @@ test('энциклопедия: у каждой статьи с кодом ка�
   }
   assert.ok(n > 1300, `значков в списках: ${n}`);
 });
+
+test('энциклопедия: правила под гексы — шесть соседей, без «участка» вместо клетки (tools/enc50/hexgrid.py)', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const words = { ru: [/с севера, востока, юга или запада/, /свободный участок/, /развитие участка/], en: [/north, east, south or west/, /free plot/, /plot development/], uk: [/півночі, сходу, півдня або заходу/, /вільна ділянка/, /розвиток ділянки/] };
+  const road = { ru: 'шести соседних гексов', en: 'six neighbouring hexes', uk: 'шести сусідніх гексів' };
+  for (const lang of ['en', 'uk', 'ru']) {
+    const dir = new URL(`../enc/${lang}/a/`, import.meta.url);
+    let roads = 0;
+    for (const f of readdirSync(dir)) {
+      const s = readFileSync(new URL(f, dir), 'utf8');
+      for (const w of words[lang]) assert.ok(!w.test(s), `${lang}/${f}: ${w}`);
+      if (s.includes(road[lang])) roads++;
+    }
+    assert.ok(roads >= 20, `${lang}: статей с дорогой на соседнем гексе ${roads}`);
+    assert.match(readFileSync(new URL('notation-units.json', dir), 'utf8'), lang === 'en' ? /six neighbours/ : lang === 'uk' ? /Сусідів у гекса шість/ : /Соседей у гекса шесть/);
+  }
+});

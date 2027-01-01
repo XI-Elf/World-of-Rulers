@@ -8,6 +8,7 @@ enc/<язык>/a/<адрес>.json — статья: { t: название, h: h
 import html, json, os, re, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import enc50 as E
+import hexgrid as H
 from groups import regroup
 
 ROOT = os.path.dirname(os.path.dirname(E.HERE))
@@ -103,13 +104,13 @@ def place(a):
 
 
 def main():
-    arts, extra = E.parse(E.read_source())
+    arts, extra = E.parse(H.apply_source(E.read_source()))  # текст под гексы: hexgrid.py
     gods = {a['id'] for a in arts if E.is_god_article(a)}
     keep = [a for a in arts if a['id'] not in gods]
     screws = {'id': E.SCREWS, 'title': 'Винты', 'suffix': None}  # статьи нет, но слово в чужих статьях надо узнать
     names_re = E.Names(keep + [screws])
     titles_ru = {a['id']: E.full_title(a) for a in keep + [screws]}
-    tm = {'en': load('en.json'), 'uk': load('uk.json')}
+    tm = {lang: H.migrate_tm(load(f'{lang}.json'), lang) for lang in ('en', 'uk')}
     nm = load('names.json')
 
     def tr_name(ru, lang):
@@ -326,7 +327,7 @@ def main():
             slug = ['notation-numbers', 'notation-units', 'notation-demand'][i]
             rows, h = [], []
             for raw in blk['lines']:
-                ln = text(raw, lang, False)
+                ln = H.units_line(raw, lang) or text(raw, lang, False)
                 if raw.startswith('|'):
                     if raw.startswith('|---'): continue
                     rows.append([c.strip() for c in ln.strip().strip('|').split('|')]); continue
