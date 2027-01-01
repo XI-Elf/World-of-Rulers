@@ -19,7 +19,7 @@ export const closeGood = () => dlg?.close();
  * ctx: { api (account.economy), home { id, x, y }, cat, eco() — нынешнее хозяйство, type — код постройки или '' (ремонт),
  * got(eco) — ответ сервера после покупки, changed() — выбрана замена, signal }. job и code — нажатый гекс; extra — «необязательный».
  */
-export function openGood(ctx, { job, code, extra = null }) {
+export function openGood(ctx, { job, code, extra = null, expert = null }) {
   closeGood();
   const { api, home, cat, type } = ctx, box = dlg = document.createElement('dialog');
   box.className = 'gw'; box.setAttribute('aria-labelledby', 'gw-h');
@@ -51,6 +51,10 @@ export function openGood(ctx, { job, code, extra = null }) {
         <button type="submit" class="btn gw-ok"${busy || n < 1 || n > max ? ' disabled' : ''}>${t('goods.buy')}</button></form>`}`;
   }
   function draw() {
+    if (expert) { // [нужный навык, навык лорда]
+      box.innerHTML = `<button type="button" class="gw-x" data-gw="close" aria-label="${t('goods.close')}">×</button><h2 id="gw-h">${t(`eco.job.${job}`)}</h2><p>${t('goods.expert.d', { n: expert[0], have: expert[1] })}</p><p class="dim">${t('goods.expert.none')}</p>
+        <p class="gw-foot"><a href="/lord/unit">${t('goods.expert.unit')}</a></p>`; return;
+    }
     if (extra) { box.innerHTML = `${head(t('goods.extra.h'))}<div class="gw-face">${hexTile({ face: '<em></em>' })}</div><p>${t('goods.extra.d', { list: extra.map((k) => t(`goods.${k}`)).join(', ') })}</p>`; return; }
     const eco = ctx.eco(), j = work();
     if (!j || !(code in (j.need ?? {}))) { box.close(); return; }
@@ -120,14 +124,14 @@ export function openGood(ctx, { job, code, extra = null }) {
   box.addEventListener('close', () => { box.remove(); if (dlg === box) dlg = null; });
   ctx.signal?.addEventListener('abort', () => box.close(), { once: true });
   document.body.append(box);
-  if (!extra) load();
+  if (!extra && !expert) load();
   draw();
   if (dlg === box) box.showModal();
 }
 /** Открыть окно по нажатию на гекс e.target; true — это был он. ctx — без type. */
 export function goodClick(e, ctx) {
-  const b = e.target.closest('[data-good], [data-extra]');
+  const b = e.target.closest('[data-good], [data-extra], [data-expert]');
   if (!b) return false;
-  openGood({ ...ctx, type: b.dataset.type }, { job: b.dataset.job, code: b.dataset.good, extra: b.dataset.extra?.split(' ') ?? null });
+  openGood({ ...ctx, type: b.dataset.type }, { job: b.dataset.job, code: b.dataset.good, extra: b.dataset.extra?.split(' ') ?? null, expert: b.dataset.expert?.split(' ') ?? null });
   return true;
 }

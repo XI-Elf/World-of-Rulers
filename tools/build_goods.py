@@ -95,23 +95,6 @@ def nail(img, rng, cx, cy, a, k):
     return lit(img, head, n / np.linalg.norm(n, axis=-1, keepdims=True), np.array([176, 178, 184]) * tone, .5, 16, rust)
 
 
-def screw(img, rng, cx, cy, a, k):
-    L, r = 300 * k, 21
-    x0, y0, x1, y1 = cx - np.cos(a) * L / 2, cy - np.sin(a) * L / 2, cx + np.cos(a) * L / 2, cy + np.sin(a) * L / 2
-    u, v, L, d = rod(x0, y0, x1, y1); pitch = 17; body = 46
-    phase = (u + v * .32) / pitch * 2 * np.pi; thread = u > 95
-    core = np.where(u > L - 70, r * np.clip((L - u) / 70, 0, 1) ** .8, r) * np.where(thread, .9 + .17 * np.cos(phase), .86)
-    m = (u > 0) & (u < L) & (np.abs(v) < core)
-    hu = np.clip(u / body, 0, 1); cone = (u > -8) & (u < body) & (np.abs(v) < 46 - 28 * hu)
-    img = shadow(img, m | cone, 11, 13, 10); rough = noise(rng, 20, 20); tone = rng.uniform(.9, 1.12); brass = np.array([176, 148, 96]) * tone
-    img = lit(img, m, normals(v, core, d, np.where(thread, .95 * np.sin(phase), 0)), brass, .5, 24, rough)
-    img = lit(img, cone, normals(v, 46 - 28 * hu, d, -.45), brass * 1.02, .5, 20, rough)
-    fu, fv = ellipse(x0 - 8 * d[0], y0 - 8 * d[1], d, 15, 46); face = fu ** 2 + fv ** 2 < 1
-    n = np.stack([-.5 * d[0] - .25 * fv * d[1], -.5 * d[1] + .25 * fv * d[0], np.full((S, S), .8)], -1)
-    img = lit(img, face, n / np.linalg.norm(n, axis=-1, keepdims=True), brass * 1.16, .35, 14, rough)
-    return lit(img, face & (np.abs(fv) < .13), np.dstack([np.zeros((S, S, 2)), np.ones((S, S))]), (40, 30, 18), 0)
-
-
 def tools():
     img = wood(11, (150, 112, 72), (92, 60, 34), .1, 3) * .82; rng = np.random.default_rng(5)
     def stick(img, x0, y0, x1, y1, r0, r1, base, seed):
@@ -139,7 +122,6 @@ if __name__ == '__main__':
     dark = lambda seed: wood(seed, (104, 78, 52), (62, 42, 26), .5, 3) * .6
     save('timber', wood(3, angle=-.06, planks=3))
     save('nails', pile(8, 46, nail, dark(7)))
-    save('screws', pile(4, 24, screw, dark(9)))
     save('tools', tools())
     p = Image.open('field-photos/granite.webp').convert('RGB'); w = min(p.size) // 2; x, y = (p.width - w) // 2, (p.height - w) // 2
     save('stone', np.asarray(p.crop((x, y, x + w, y + w)).resize((S, S), Image.LANCZOS), float))

@@ -10,7 +10,7 @@ import { fieldPath, formatCode } from './coords.js';
 import { whyHtml, moreHtml } from './almanac.js';
 import { nm } from './translit.js';
 import { goodsRow, swapOf, withSwap } from './goods.js';
-import { effort, skillNote, startRow, workQuality, sitePanel, carePanel, careAt, careLine, holdsGoods } from './works.js';
+import { effort, experts, skillNote, startRow, workQuality, sitePanel, carePanel, careAt, careLine, holdsGoods } from './works.js';
 
 const bld = (code) => t(`eco.b.${code}`), good = (code) => t(`eco.r.${code}`), milli = (q) => coins(q * 1000, 1);
 const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
@@ -34,7 +34,7 @@ const progress = (p) => (p.site == null ? '' : p.done == null ? doing(p) : `${do
 /** Гексы материалов, работы с навыками под спойлером и низ карточки; id — поселение, attrs и supply — пометки кнопок (нет attrs — только показать). */
 export function buildCard(cat, eco, b0, { id, face = '', attrs = '', supply = '', verb, off = '' }) {
   const b = withSwap(b0, swapOf(id, b0.code));
-  return `${goodsRow({ eco, b, face, quality: eco.unit && Object.keys(needs(b)).length ? workQuality(b.jobs, eco) : null })}<details class="bld-more"><summary>${t('goods.more')}</summary>${buildingCosts(cat, eco, b)}</details>${startRow({ cat, eco, b, attrs, supply, verb, off })}`;
+  return `${goodsRow({ eco, b, face, need: experts(b.jobs, eco.unit), quality: eco.unit && Object.keys(needs(b)).length ? workQuality(b.jobs, eco) : null })}<details class="bld-more"><summary>${t('goods.more')}</summary>${buildingCosts(cat, eco, b)}</details>${startRow({ cat, eco, b, attrs, supply, verb, off })}`;
 }
 
 /** Таймер стройки: страница раз в секунду меняет текст [data-ends] (tickSites). */

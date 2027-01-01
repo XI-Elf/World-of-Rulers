@@ -60,13 +60,13 @@ begin
   -- B02, U02, B04, B03, B01, B05, B06
   perform pg_temp.stand(110, 116); assert pg_temp.err('Home', 'build', pg_temp.at('hut1', 110, 116)) = 'bad_hex', 'water';
   perform pg_temp.stand(116, 110); assert pg_temp.err('Home', 'build', pg_temp.at('hut1', 115, 110)) = 'not_here' and pg_temp.err('Home', 'build', pg_temp.at('hut2', 116, 110)) in ('bad_hex', 'taken'), 'U02';
-  update economy.stocks set qty = 2000 where settlement_id = v_home and resource = 11;
+  update economy.stocks set qty = 2000 where settlement_id = v_home and resource = 10;
   assert pg_temp.err('Home', 'build', pg_temp.at('hut1', 116, 110)) = 'no_goods' and not exists (select 1 from economy.holds) and not exists (select 1 from economy.sites), 'B04';
-  update economy.stocks set qty = 12000 where settlement_id = v_home and resource = 11;
+  update economy.stocks set qty = 112000 where settlement_id = v_home and resource = 10;
   j := public.economy_do(v_home, 'build', pg_temp.at('hut1', 116, 110), u);
   assert j = public.economy_do(v_home, 'build', pg_temp.at('hut1', 116, 110), u) and (select count(*) from economy.sites) = 1 and (select sum(qty) from economy.holds where resource = 6) = 12000, 'B05';
   begin perform public.economy_do(v_home, 'build', pg_temp.at('yard', 116, 110), u); s := 'none'; exception when others then s := sqlerrm; end; assert s like '%bad_command', 'B06 ' || s;
-  assert (j->>'housing')::int = 0 and pg_temp.qty('timber,tools') = '{388,9}' and pg_temp.all_of('timber') = 400 and j->'held' = '{"timber":12000,"nails":25000,"screws":3000}', 'B01 ' || (j->'held')::text;
+  assert (j->>'housing')::int = 0 and pg_temp.qty('timber,tools') = '{388,9}' and pg_temp.all_of('timber') = 400 and j->'held' = '{"timber":12000,"nails":28000}', 'B01 ' || (j->'held')::text;
   perform pg_temp.sound('B01');
   -- B08: the same lord in another settlement
   assert pg_temp.walk(316, 110) = 'pawn: busy', 'the lord is tied';
@@ -76,16 +76,16 @@ begin
 
   -- B09: the frame is ready (250 minutes), the rest lies set aside; B11: the catalogue changes meanwhile
   perform pg_temp.hours(25 / 6.0); j := pg_temp.look();
-  assert pg_temp.all_of('timber') between 395.9 and 396 and pg_temp.all_of('nails') = 100 and pg_temp.qty('timber,nails') = '{388,75}' and (j->'sites'->0->'jobs'->0->>'share')::numeric = 1, 'B09 ' || (j->'sites')::text;
+  assert pg_temp.all_of('timber') between 395.9 and 396 and pg_temp.all_of('nails') = 112 and pg_temp.qty('timber,nails') = '{388,84}' and (j->'sites'->0->'jobs'->0->>'share')::numeric = 1, 'B09 ' || (j->'sites')::text;
   update economy.building_types set jobs = '[{"job":"masonry","n":99,"need":{"stone":50000}}]' where code = 'hut1'; perform pg_temp.hours(1);
-  assert (pg_temp.look()->'sites'->0->'jobs'->1->>'share')::numeric = 0.24 and pg_temp.all_of('nails') = 94, 'B11: only whole nails'; perform pg_temp.sound('B11');
+  assert (pg_temp.look()->'sites'->0->'jobs'->1->>'share')::numeric = 0.24 and pg_temp.all_of('nails') = 106, 'B11: only whole nails'; perform pg_temp.sound('B11');
   update economy.building_types b set jobs = h.jobs from economy.building_types h where b.code = 'hut1' and h.code = 'hut2';
   -- B10: cancelled; what was used is gone
   j := pg_temp.act('Home', 'cancel_build', pg_temp.site());
-  assert pg_temp.all_of('nails') = 94 and pg_temp.qty('timber,nails,screws') = array[pg_temp.all_of('timber'), 94, 12] and not exists (select 1 from economy.places where x = 116) and (j->'history'->0->>'done') = 'false', 'B10'; perform pg_temp.sound('B10');
+  assert pg_temp.all_of('nails') = 106 and pg_temp.qty('timber,nails') = array[pg_temp.all_of('timber'), 106] and not exists (select 1 from economy.places where x = 116) and (j->'history'->0->>'done') = 'false', 'B10'; perform pg_temp.sound('B10');
 
   -- U06, U07: once a second, in pieces or at once; the barn of 1700 minutes needs a rest (U04)
-  perform pg_temp.fresh(); update economy.stocks set qty = 600000 where settlement_id in (v_home, pg_temp.id('Second')) and resource in (6, 10, 11);
+  perform pg_temp.fresh(); update economy.stocks set qty = 600000 where settlement_id in (v_home, pg_temp.id('Second')) and resource in (6, 10);
   insert into economy.works(settlement_id, type, count) values (v_home, 'barn1', 1), (pg_temp.id('Second'), 'barn1', 1);
   insert into economy.places(x, y, settlement_id, type) values (110, 110, v_home, 'barn1'), (310, 110, pg_temp.id('Second'), 'barn1');
   insert into economy.storages(settlement_id, place_id, kind, capacity) select settlement_id, id, 'barn', 150000000000 from economy.places where type = 'barn1';
@@ -113,7 +113,7 @@ do $$
 declare j jsonb; v_home bigint := pg_temp.id('Home'); v_site bigint; v_place bigint; n bigint; m numeric; s text; v_end timestamptz; q economy.places;
 begin
   perform pg_temp.login(1);
-  update economy.stocks set qty = 400000 where settlement_id = v_home and resource in (6, 10, 11); update economy.stocks set qty = 10000 where settlement_id = v_home and resource = 9;
+  update economy.stocks set qty = 400000 where settlement_id = v_home and resource in (6, 10); update economy.stocks set qty = 10000 where settlement_id = v_home and resource = 9;
   -- U01: skills 50 and 80 together
   perform pg_temp.stand(105, 105); perform pg_temp.fresh(); perform pg_temp.act('Home', 'build', pg_temp.at('hut1', 105, 105)); v_site := (pg_temp.site()->>'n')::bigint;
   insert into economy.units(skills, tools) values ('{"carpentry":80,"cladding":80,"joinery":80}', '{300000}') returning id into n; insert into economy.crew(unit_id, site_id) values (n, v_site); perform economy.plan(v_site);
@@ -153,7 +153,7 @@ begin
   perform pg_temp.hours(48); assert (select v->>4 from jsonb_array_elements(pg_temp.look()->'care') v where v->>0 = '105') = '9980', 'a tenth of a per cent a day';
   -- R01, R02: two huts at 80 %
   update economy.places set condition = 8000, condition_day = economy.day_at(now()), quality = 6100 where id = v_place; j := public.economy_hex(105, 105)->'repair';
-  assert (j->>'labour')::int = 240 and (select jsonb_object_agg(r.code, n.qty) from economy.needs(j->'jobs') n join economy.resources r on r.id = n.resource) = '{"timber":4800,"nails":10000,"screws":2000}', 'R01 ' || j::text;
+  assert (j->>'labour')::int = 240 and (select jsonb_object_agg(r.code, n.qty) from economy.needs(j->'jobs') n join economy.resources r on r.id = n.resource) = '{"timber":4800,"nails":12000}', 'R01 ' || j::text;
   update economy.units set energy = 120000, tools = '{300000}'; j := pg_temp.act('Home', 'repair', '{"x":105,"y":105}'); assert (j->'sites'->0->>'left')::numeric = 14400 and (j->>'housing')::int = 20 and pg_temp.fits(105, 105) = '', 'repair'; perform pg_temp.sound('R01');
   perform pg_temp.hours(4); j := pg_temp.look(); assert (select condition = 10000 and quality = 6100 and id = v_place and type = 'hut2' from economy.places where x = 105 and y = 105) and j->'works'->'hut2' = '[1, 0]' and j->'sites' = '[]', 'R02, Q03'; perform pg_temp.sound('R02');
   assert exists (select 1 from public.cell_events where x = 105 and kind = 'repaired'), 'in the log';
@@ -180,7 +180,7 @@ do $$
 declare j jsonb; v_home bigint := pg_temp.id('Home'); v_away bigint := pg_temp.id('Away'); v_yard bigint; v_out bigint; m numeric; a numeric[]; 
 begin
   perform pg_temp.login(1);
-  delete from economy.batches where settlement_id = v_home and reserved = 0; update economy.stocks set qty = 400000 where settlement_id = v_home and resource = 6; update economy.stocks set qty = 100000 where settlement_id = v_home and resource in (7, 10); update economy.stocks set qty = 12000 where settlement_id = v_home and resource = 11;
+  delete from economy.batches where settlement_id = v_home and reserved = 0; update economy.stocks set qty = 400000 where settlement_id = v_home and resource = 6; update economy.stocks set qty = 100000 where settlement_id = v_home and resource in (7, 10); update economy.stocks set qty = 112000 where settlement_id = v_home and resource = 10;
   update economy.stocks set qty = 20000 where settlement_id = v_home and resource = 1;
   perform pg_temp.stand(99, 99); perform pg_temp.fresh(); perform pg_temp.act('Home', 'build', pg_temp.at('yard', 99, 99)); perform pg_temp.hours(2); j := pg_temp.look();
   select id into v_yard from economy.storages where settlement_id = v_home and kind = 'yard'; select id into v_out from economy.storages where settlement_id = v_home and kind = 'reserve';
@@ -205,7 +205,7 @@ begin
   update economy.towns set cash = m where settlement_id = v_home; update economy.ledger set delta = delta + (m - 20000000) where settlement_id = v_home and reason = 'grant';
   update economy.storages set capacity = economy.filled(id) where settlement_id = v_home; assert pg_temp.err('Home', 'supply', '{"type":"barn2"}') = 'no_space' and (select cash from economy.towns where settlement_id = v_home) = m and pg_temp.qty('timber,nails') = '{0,0}', 'S04';
   assert pg_temp.err('Home', 'order', jsonb_build_object('to', v_home, 'resource', 'timber', 'side', 'buy', 'price', 100000, 'n', 5)) = 'no_space', 'an order keeps room';
-  update economy.storages set capacity = 1200000000000 where id = v_yard; perform pg_temp.act('Home', 'supply', '{"type":"barn2"}'); assert pg_temp.used('yard') = 139.008, 'bought ' || pg_temp.used('yard');
+  update economy.storages set capacity = 1200000000000 where id = v_yard; perform pg_temp.act('Home', 'supply', '{"type":"barn2"}'); assert pg_temp.used('yard') = 139.0088, 'bought ' || pg_temp.used('yard');
   perform pg_temp.sound('E02');
   -- a tool from the merchant goes straight into the hands
   update economy.units set tools = '{}'; m := (select cash from economy.towns where settlement_id = v_home); j := pg_temp.act('Home', 'tool', '{}'); assert j->'unit'->'tools' = '[10000]' and m - (j->>'cash')::numeric = (select price * 5 / 4 from economy.resources where id = 9), 'a tool is bought';
@@ -214,10 +214,10 @@ begin
   perform pg_temp.login(2); perform public.economy_open(v_away, '{"arable":1}'); perform public.economy_route(v_away, v_home, 50);
   insert into economy.storages(settlement_id, kind, capacity) values (v_away, 'yard', 10000000000);
   perform pg_temp.login(1); update economy.batches set quality = 8000 where settlement_id = v_home and resource = 6;
-  perform pg_temp.act('Home', 'order', jsonb_build_object('to', v_home, 'resource', 'timber', 'side', 'sell', 'price', 100000, 'n', 30)); assert pg_temp.used('yard') = 139.008 and pg_temp.qty('timber') = '{9}', 'for sale';
+  perform pg_temp.act('Home', 'order', jsonb_build_object('to', v_home, 'resource', 'timber', 'side', 'sell', 'price', 100000, 'n', 30)); assert pg_temp.used('yard') = 139.0088 and pg_temp.qty('timber') = '{9}', 'for sale';
   perform pg_temp.login(2); assert pg_temp.err('Away', 'order', jsonb_build_object('to', v_home, 'resource', 'timber', 'side', 'buy', 'price', 100000, 'n', 11)) = 'no_space';
   perform pg_temp.act('Away', 'order', jsonb_build_object('to', v_home, 'resource', 'timber', 'side', 'buy', 'price', 100000, 'n', 10));
-  assert (select economy.filled(id) from economy.storages where settlement_id = v_away and kind = 'yard') = 10e9 and (select sum(qty) from economy.inbound) = 10000, 'room is kept'; perform pg_temp.login(1); perform pg_temp.look(); assert pg_temp.used('yard') = 129.008, 'sold goods have left'; perform pg_temp.sound('trade');
+  assert (select economy.filled(id) from economy.storages where settlement_id = v_away and kind = 'yard') = 10e9 and (select sum(qty) from economy.inbound) = 10000, 'room is kept'; perform pg_temp.login(1); perform pg_temp.look(); assert pg_temp.used('yard') = 129.0088, 'sold goods have left'; perform pg_temp.sound('trade');
   perform pg_temp.hours(1); perform economy.sync(v_away); assert (select economy.filled(s.id) = 10e9 and b.quality = 8000 and b.qty = 10000 from economy.storages s join economy.batches b on b.storage_id = s.id where s.settlement_id = v_away and s.kind = 'yard') and not exists (select 1 from economy.inbound), 'S09'; perform pg_temp.sound('S09');
   -- carts: nobody fills the storage of another
   perform public.economy_route(v_home, v_away, 50); delete from economy.batches where settlement_id = v_away and resource = 6;
@@ -239,7 +239,7 @@ begin
     and not exists (select 1 from pg_proc p where p.pronamespace = 'economy'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')), 'rights';
   assert public.lord_work()->>'energy' = '10000' and public.lord_work()->'skills'->>'carpentry' = '50';
   -- REC01: a failure after the goods were set aside takes everything back
-  perform pg_temp.login(1); perform pg_temp.stand(96, 96); update economy.units set energy = 24000, energy_at = now(), tools = '{300000}'; update economy.stocks set qty = 100000 where settlement_id = v_home and resource in (6, 10, 11);
+  perform pg_temp.login(1); perform pg_temp.stand(96, 96); update economy.units set energy = 24000, energy_at = now(), tools = '{300000}'; update economy.stocks set qty = 100000 where settlement_id = v_home and resource in (6, 10);
   assert pg_temp.err('Home', 'build', pg_temp.at('hut1', 96, 96)) = 'tired' and not exists (select 1 from economy.holds where kind = 'site') and not exists (select 1 from economy.places where x = 96), 'REC01'; perform pg_temp.sound('REC01');
   -- a settlement is gone with everything in it
   perform pg_temp.fresh(); perform pg_temp.act('Home', 'build', pg_temp.at('hut1', 96, 96)); delete from public.settlements where id = v_home;

@@ -5,7 +5,7 @@ import { esc } from './common.js';
 import './goodsstrings.js';
 import { coins, needs, missing } from './economy.js';
 
-const DRAWN = ['timber', 'nails', 'screws', 'tools', 'stone']; // textures/goods, tools/build_goods.py
+const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/build_goods.py
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
 /** Товары работы по порядку альманаха: сначала главный — дерево; сервер хранит их без порядка. */
 const inOrder = (need) => Object.entries(need ?? {}).sort(([a], [b]) => (DRAWN.indexOf(a) + 99) % 99 - (DRAWN.indexOf(b) + 99) % 99);
@@ -42,6 +42,7 @@ export function stockQuality(eco, code) {
 }
 
 // ---------- гексы ----------
+const NOBODY = '<svg class="gx-nobody" viewBox="0 0 64 56"><circle cx="32" cy="22" r="10"/><path d="M12 56c0-16 8-22 20-22s20 6 20 22z"/></svg>';
 /** Один гекс. n — подпись, bar — полоса 0–1, tone — её вид, lack — не хватает, attrs — у нажимаемого. */
 export function hexTile({ face, n = '', bar = null, tone = '', lack = false, label = '', attrs = '', more = false }) {
   const inner = `<span class="gx-in">${face}${bar == null ? '' : `<i class="gx-bar ${tone}"><u style="width:${Math.round(100 * Math.min(1, Math.max(0, bar)))}%"></u></i>`}</span>${n === '' ? '' : `<span class="gx-n">${n}</span>`}${lack ? '<span class="gx-lack" aria-hidden="true">!</span>' : ''}${more ? '<span class="gx-more" aria-hidden="true">⇄</span>' : ''}`;
@@ -49,11 +50,13 @@ export function hexTile({ face, n = '', bar = null, tone = '', lack = false, lab
 }
 /**
  * Ряд гексов постройки или ремонта. type — код постройки ('' — ремонт), face — картинка лорда, quality — ожидаемое качество, 1/100 %.
+ * need — работы, которым нужен специалист (experts из js/works.js): у каждой пустой гекс строителя с «!».
  * Повторы одного материала в разных работах не складываются: у каждой работы он свой, как в образце.
  */
-export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = null }) {
+export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = null, need = [] }) {
   const lack = new Set(missing(eco, b).map(([r]) => r)), row = [];
   if (face) row.push(hexTile({ face, bar: eco.unit ? eco.unit.energy / 10000 : null, tone: 'life', label: t('goods.builder') }));
+  for (const e of need) row.push(hexTile({ face: NOBODY, lack: true, label: `${t(`eco.job.${e.job}`)}: ${t('goods.expert')}`, attrs: `data-expert="${e.level} ${e.have}" data-job="${e.job}" data-type="${type}"` }));
   for (const j of b.jobs ?? []) {
     for (const [code, q] of inOrder(j.need)) {
       const have = stockQuality(eco, code), no = lack.has(code);

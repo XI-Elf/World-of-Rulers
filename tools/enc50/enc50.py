@@ -21,7 +21,23 @@ GOD_RE = re.compile(r"(?<![\wА-Яа-яЁё])(?:Байгон|Бизус|Кааб
 def read_source(path=SOURCE):
     op = gzip.open if path.endswith('.gz') else open
     with op(path, 'rt', encoding='utf-8') as f:
-        return f.read()
+        return no_screws(f.read())
+
+
+# Винтов в игре нет (автор 01.01.2027): их статья не входит, в рецептах на их месте гвозди (сам справочник пишет «Гвозди / Винты»).
+# Статья о гвоздях получает то, для чего нужны были только винты. Упоминания в остальных статьях меняет build.py — после перевода.
+SCREWS, NAILS = 'r19', 'r23'
+
+
+def no_screws(md):
+    part = lambda rid: re.search(rf'<a id="{rid}"></a>.*?(?=<a id=)', md, re.S).group(0)
+    need = re.compile(r'(\* \*\*Входит в требования:\*\* )(.*)\.')
+    old, nails = part(SCREWS), part(NAILS)
+    links = list(dict.fromkeys(need.search(nails)[2].split(', ') + need.search(old)[2].split(', ')))
+    links.sort(key=lambda s: s.lower().replace('ё', 'е'))
+    new = need.sub(lambda m: m[1] + ', '.join(links) + '.', nails)
+    new = new.replace('Укладка паркета 5.', 'Укладка паркета 5, Инженерия 10, Столярство 5, Плотничество 5.')
+    return md.replace(nails, new).replace(old, '')
 
 
 def parse(md):

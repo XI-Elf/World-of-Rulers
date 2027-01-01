@@ -106,8 +106,9 @@ def main():
     arts, extra = E.parse(E.read_source())
     gods = {a['id'] for a in arts if E.is_god_article(a)}
     keep = [a for a in arts if a['id'] not in gods]
-    names_re = E.Names(keep)
-    titles_ru = {a['id']: E.full_title(a) for a in keep}
+    screws = {'id': E.SCREWS, 'title': 'Винты', 'suffix': None}  # статьи нет, но слово в чужих статьях надо узнать
+    names_re = E.Names(keep + [screws])
+    titles_ru = {a['id']: E.full_title(a) for a in keep + [screws]}
     tm = {'en': load('en.json'), 'uk': load('uk.json')}
     nm = load('names.json')
 
@@ -164,7 +165,7 @@ def main():
         if k not in title_cache: title_cache[k] = title_of(rid, lang)
         return title_cache[k]
 
-    SENT = '\x00X\x00'
+    SENT, SCREW = '\x00X\x00', '\x02'
 
     def render_slot(lang):
         def r(kind, v):
@@ -173,11 +174,19 @@ def main():
             if kind == 'E':
                 return f'[{v}]\x01'  # английский термин в скобках; \x01 — не ссылка
             rid, low = (v if kind == 'L' else (v, False))
+            if rid == E.SCREWS: return SCREW
             if rid in FANTASY: return SENT
             t = tt(rid, lang) or ''
             if low: t = t[:1].lower() + t[1:]
             return f'[{t}](#{rid})'
         return r
+
+    def no_screws(s, lang):
+        """«Гвозди / Винты 3» — «Гвозди 3», «Винты 4» — «Гвозди 4», а в перечислениях без количества винты выпадают."""
+        if SCREW not in s: return s
+        s = re.sub(rf'(\[[^\]]*\]\(#{E.NAILS}\)) / {SCREW}', r'\1', s)
+        s = re.sub(rf'{SCREW}(?= \d)', lambda m: f'[{tt(E.NAILS, lang)}](#{E.NAILS})', s)
+        return re.sub(rf', "?{SCREW}"?(?=[,.]|$)|"?{SCREW}"?, ', '', s)
 
     def drop_sentinel(s):
         if SENT not in s: return s
@@ -200,7 +209,7 @@ def main():
                 if t is None: missing.add(tpl); t = tpl
             else:
                 t = tpl
-            t = drop_sentinel(E.fill(t, slots, render_slot(lang)))
+            t = drop_sentinel(no_screws(E.fill(t, slots, render_slot(lang)), lang))
             if t: out.append(t)
         return ' '.join(out)
 

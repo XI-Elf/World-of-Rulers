@@ -21,8 +21,8 @@ LAND = {
     'Река': 'river', 'Пруд': 'pond', 'Канал': 'canal', 'Плотина': 'dam', 'Море': 'sea', 'Вулкан': 'volcano',
 }
 BASE = {'свободный участок': None, 'Площадь': 'square', 'Хижины': 'hut'}  # на чём стоит; прочее — названием
-# Что в игре уже есть как товар: любая древесина, любой строительный камень, гвозди и шурупы, инструменты, железная руда.
-HAVE = re.compile(r'древесина|^(Гвозди|Винты|Известняк|Гранит|Песчаник|Базальт|Мрамор|Инструменты|Железная руда|Пшеница|Мука)$', re.I)
+# Что в игре уже есть как товар: любая древесина, любой строительный камень, гвозди, инструменты, железная руда.
+HAVE = re.compile(r'древесина|^(Гвозди|Известняк|Гранит|Песчаник|Базальт|Мрамор|Инструменты|Железная руда|Пшеница|Мука)$', re.I)
 MORE = {'Великий Маяк': ('Great lighthouse', 'Великий маяк'), 'Любая древесина': ('Any wood', 'Будь-яка деревина'), 'Места поклонения': ('Places of worship', 'Місця поклоніння'),
         'Резиденция сеньора': ('The lord\'s residence', 'Резиденція сеньйора'), 'Хвойная древесина': ('Softwood', 'Хвойна деревина'), 'Вспаханное поле': ('Ploughed field', 'Зоране поле'),
         'Мощёная Площадь': ('Paved square', 'Мощена площа'), 'Северо-южная улица': ('North-South street', 'Північно-південна вулиця'), 'Малый Мастерская': ('Small workshop', 'Мала майстерня'),
@@ -50,7 +50,7 @@ def needed(stage):
 
 
 def main():
-    text = gzip.open(os.path.join(HERE, 'source.md.gz'), 'rt', encoding='utf-8').read()
+    text = gzip.open(os.path.join(HERE, 'source.md.gz'), 'rt', encoding='utf-8').read().replace('Гвозди / Винты', 'Гвозди').replace('Винты', 'Гвозди')  # винтов в игре нет, как в enc50.no_screws
     names = json.load(open(os.path.join(HERE, 'tm', 'names.json'), encoding='utf-8'))
     codes = json.load(open(os.path.join(HERE, 'codes.json'), encoding='utf-8'))
     text = re.sub(r'\]\(#\w+\)', ']', text)
@@ -76,6 +76,7 @@ def main():
         raise SystemExit(f'неизвестная местность: {sorted(unknown)}')
     dump = lambda p, v: open(p, 'w', encoding='utf-8').write(json.dumps(v, ensure_ascii=False, separators=(',', ':')) + '\n')
     dump(os.path.join(HERE, 'sites.json'), rules)
+    os.makedirs(os.path.join(ROOT, 'enc', 'sites'), exist_ok=True)  # build.py собирает enc/ заново
     for lang in ('ru', 'en', 'uk'):
         dump(os.path.join(ROOT, 'enc', 'sites', f'{lang}.json'), {'land': {k: tr(names, n, lang) for n, k in LAND.items()}, 'list': [
             {'u': codes[c], 't': tr(names, r['title'], lang), 'land': r['land'], **({'base': r['base'] if r['base'] in BASE.values() else tr(names, r['base'], lang)} if r['base'] else {}),

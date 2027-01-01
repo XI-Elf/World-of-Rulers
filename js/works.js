@@ -9,12 +9,16 @@ import { duration, arrival } from './march.js';
 import { fieldPath, formatCode } from './coords.js';
 
 const FULL = 120000, LOW = 24000, HIGH = 96000, TOOL = 300000; // силы и инструмент в секундах работы, как в economy.units
+const GAP = 30; // навыка не хватает больше чем на столько — нужен специалист (economy.recipe)
 const good = (code) => t(`eco.r.${code}`), low = (code) => good(code).toLowerCase(), milli = (q) => coins(q * 1000, 1);
 const pc = (bp, digits = 1) => coins(bp * 1e4, digits); // 1/100 % → «99,8»
 const m3 = (nano) => coins(nano / 1e3, 2);
 
 /** Работы в том виде, в каком их хранит стройка: work — секунды работника с навыком 50, level — нужный навык. */
-export const recipe = (jobs) => (jobs ?? []).map((j) => ({ job: j.job, need: j.need ?? {}, work: j.work ?? j.n * (j.job === 'earthworks' ? 330 : 600), level: j.level ?? Math.min(100, j.n), tool: j.tool ?? j.job !== 'surveying' }));
+export const recipe = (jobs) => (jobs ?? []).map((j) => ({ job: j.job, need: j.need ?? {}, work: j.work ?? j.n * (j.job === 'earthworks' ? 330 : 600), level: j.level ?? Math.min(100, j.n), min: j.min ?? Math.max(0, Math.ceil(j.level ?? Math.min(100, j.n)) - GAP), tool: j.tool ?? j.job !== 'surveying' }));
+
+/** Работы, для которых у лорда слишком мало навыка: [{ job, level, have }]. Их делает специалист. */
+export const experts = (jobs, unit) => (unit ? recipe(jobs).map((j) => ({ job: j.job, level: j.level, min: j.min, have: unit.skills[j.job] ?? 0 })).filter((j) => j.have < j.min) : []);
 
 /** Сколько времени займут работы у одного лорда: work — сама работа, total — с отдыхом, short — инструмента не хватит, секунды. */
 export function forecast(jobs, unit) {
@@ -108,6 +112,7 @@ export function sitePanel({ cat, eco, site, off = '' }) {
  * attrs и supply — чем страница помечает кнопки (attrs '' — начать отсюда нельзя), verb — подпись ▶ для чтения с экрана, block — почему начать нельзя.
  */
 export function startRow({ cat, eco, b, block = buildBlock(cat, eco, b), attrs, supply, verb = 'goods.start', off = '' }) {
+  if (experts(b.jobs, eco.unit).length) return `<div class="bld-foot"><span class="neg">${t('goods.expert.no')}</span></div>`;
   const sec = eco.unit ? forecast(b.jobs, eco.unit).total : (b.labour ?? 0) * 60, short = block === 'no_goods', cost = short ? supplyCost(cat, eco, b) : 0;
   const buy = short && hasMarket(eco) && cost <= eco.cash, all = t('goods.buyall', { cost: `${coins(cost)} ${t('eco.coins')}` });
   const why = !block ? '' : short ? (buy ? t('goods.short') : t(hasMarket(eco) ? 'eco.err.no_money' : 'eco.supply.market')) : t(`eco.err.${block}`);
@@ -125,7 +130,7 @@ export function carePanel({ cat, eco, x, y, off = '', face = '' }) {
   let fix = '';
   if (r) {
     const b = { jobs: r.jobs }, block = eco.unit?.site ? 'busy' : missing(eco, b).length ? 'no_goods' : null;
-    fix = `<h3 class="act-h">${t('works.repair.h', { n: pc(10000 - c.condition) })}</h3><div class="bld-card">${goodsRow({ eco, b, type: '', face })}${startRow({ cat, eco, b, block, attrs: 'data-bld="repair"', supply: 'data-bld="supply"', verb: 'works.repair', off })}</div>`;
+    fix = `<h3 class="act-h">${t('works.repair.h', { n: pc(10000 - c.condition) })}</h3><div class="bld-card">${goodsRow({ eco, b, type: '', face, need: experts(b.jobs, eco.unit) })}${startRow({ cat, eco, b, block, attrs: 'data-bld="repair"', supply: 'data-bld="supply"', verb: 'works.repair', off })}</div>`;
   }
   return `<p>${careLine(c)}</p>${cat.buildings.find((b) => b.code === eco.places?.find((q) => q[0] === x && q[1] === y)?.[2])?.wears ? `<p class="dim small">${t('works.wear')}</p>` : ''}${fix}`;
 }

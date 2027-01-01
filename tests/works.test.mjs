@@ -8,13 +8,13 @@ import { WORKS_STRINGS } from '../js/worksstrings.js';
 import { buildPanel, placeSection } from '../js/cellbuild.js';
 import { migration } from './sqlfile.mjs';
 
-const jobs = (a, b, c) => [{ job: 'carpentry', n: a, need: { timber: 4000 } }, { job: 'cladding', n: b, need: { timber: 7000, nails: 25000 } }, { job: 'joinery', n: c, need: { timber: 1000, screws: 3000 } }];
+const jobs = (a, b, c) => [{ job: 'carpentry', n: a, need: { timber: 4000 } }, { job: 'cladding', n: b, need: { timber: 7000, nails: 25000 } }, { job: 'joinery', n: c, need: { timber: 1000, nails: 3000 } }];
 const hut = jobs(25, 25, 10);
 const unit = (over = {}) => ({ energy: 10000, health: 10000, resting: false, tools: [10000], skills: { surveying: 50, earthworks: 50, carpentry: 50, cladding: 50, joinery: 50, masonry: 50 }, site: null, ...over });
-const cat = { supply_bp: 12500, resources: ['timber', 'nails', 'screws', 'tools'].map((code) => ({ code, price: 100000 })),
+const cat = { supply_bp: 12500, resources: ['timber', 'nails', 'tools'].map((code) => ({ code, price: 100000 })),
   buildings: [{ code: 'market', in: {}, jobs: [{ job: 'surveying', n: 5 }], labour: 50 }, { code: 'hut1', in: {}, housing: 10, store: 5, jobs: hut, labour: 600, wears: true, version: 1 }, { code: 'hut2', base: 'hut1', in: {}, housing: 20, store: 10, jobs: hut, labour: 600, wears: true, version: 2 }] };
 const store = { id: 4, kind: 'pantry', x: 10, y: 20, type: 'hut1', cap: 5e9, full: 2e9, coming: 0, goods: [] };
-const eco = (over = {}) => ({ open: true, mine: true, ground: true, cash: 1e9, land: {}, works: { market: [1, 0], hut1: [1, 0] }, stocks: { timber: 12000, nails: 25000, screws: 3000, tools: 2000 }, sites: [], places: [[10, 20, 'hut1', null]], fits: ['hut2'],
+const eco = (over = {}) => ({ open: true, mine: true, ground: true, cash: 1e9, land: {}, works: { market: [1, 0], hut1: [1, 0] }, stocks: { timber: 12000, nails: 28000, tools: 2000 }, sites: [], places: [[10, 20, 'hut1', null]], fits: ['hut2'],
   unit: unit(), care: [[10, 20, 1, 5750, 9800]], storages: [store], gifts: false, history: [], held: {}, repair: { labour: 12, jobs: [{ job: 'carpentry', work: 720, level: 25, tool: true, need: { timber: 240 } }] }, ...over });
 const site = (over = {}) => ({ id: 9, type: 'hut2', was: 'hut1', op: 'upgrade', lord: 7, legacy: false, left: 18000, share: 0.5, starts_at: new Date(0).toISOString(), ends_at: new Date(1).toISOString(), crew: [{ lord: 7, resting: false, tools: 1 }],
   jobs: [{ job: 'carpentry', work: 15000, share: 1, level: 25, tool: true, need: { timber: [4000, 4000] } }, { job: 'cladding', work: 15000, share: 0.2, level: 25, tool: true, need: { nails: [25000, 5000] } }], ...over });
@@ -33,7 +33,7 @@ test('прогноз времени — как на сервере: 600, 1700 и
 test('качество: ниже нужного навыка хуже, выше лучше; материалы весят 60 %', () => {
   assert.equal(workQuality(hut, eco()), 5825); // то же, что в works_test.sql
   assert.ok(workQuality(jobs(60, 80, 30), eco()) < 5000 && workQuality(hut, eco({ unit: unit({ skills: { carpentry: 75, cladding: 75, joinery: 75 } }) })) > 6000);
-  const fine = eco({ storages: [{ ...store, goods: ['timber', 'nails', 'screws'].map((r) => [r, 50000, 0, 10000]) }] });
+  const fine = eco({ storages: [{ ...store, goods: ['timber', 'nails'].map((r) => [r, 50000, 0, 10000]) }] });
   assert.equal(workQuality(hut, fine), 8825);
   assert.equal(recipe([{ job: 'masonry', n: 120 }])[0].level, 100);
 });
@@ -44,7 +44,7 @@ test('почему нельзя строить: лорд занят в друг�
   assert.equal(buildBlock(cat, eco({ unit: unit({ site: { id: 1 } }) }), b), 'busy');
   assert.equal(buildBlock(cat, eco({ sites: [site({ crew: [], ends_at: null })] }), b), null, 'стройка на паузе лорда не держит');
   assert.equal(buildBlock(cat, eco({ unit: unit({ energy: 2000 }) }), b), 'tired');
-  const bare = eco({ unit: unit({ tools: [] }), stocks: { timber: 12000, nails: 25000, screws: 3000 } });
+  const bare = eco({ unit: unit({ tools: [] }), stocks: { timber: 12000, nails: 28000 } });
   assert.equal(buildBlock(cat, bare, b), 'no_tools'); assert.equal(buildBlock(cat, bare, cat.buildings[0]), null);
 });
 

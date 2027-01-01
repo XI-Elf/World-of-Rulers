@@ -16,7 +16,7 @@ insert into economy.building_types(code, sort, land, cells, workers, housing, in
   ('forge',      23, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
   ('house',      24, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
 -- their materials and hours: four builders of the old rules worked `labour` / 4000 days
-update economy.building_types set labour = labour * 1440 / 4000, jobs = jsonb_build_array(jsonb_build_object('job', 'carpentry', 'n', labour * 144 / 4000, 'need', jsonb_strip_nulls(jsonb_build_object('timber', timber, 'stone', nullif(stone, 0))))) where sort > 12;
+update economy.building_types set labour = labour * 1440 / 4000, jobs = jsonb_build_array(jsonb_build_object('job', 'carpentry', 'min', 0, 'n', labour * 144 / 4000, 'need', jsonb_strip_nulls(jsonb_build_object('timber', timber, 'stone', nullif(stone, 0))))) where sort > 12;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000051', 'p1@test'), ('00000000-0000-0000-0000-000000000052', 'p2@test');
 insert into public.characters(user_id, name, house, sex, look) values
   ('00000000-0000-0000-0000-000000000051', 'Ada', 'Reed', 'f', '2aa'), ('00000000-0000-0000-0000-000000000052', 'Bor', 'Oak', 'm', '2cc');

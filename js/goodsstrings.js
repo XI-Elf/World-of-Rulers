@@ -11,6 +11,7 @@ export const GOODS_STRINGS = {
     'goods.buy': 'Buy', 'goods.load': 'Looking for offers…', 'goods.offline': 'Offers of other lords could not be loaded.', 'goods.noroom': 'There is no room in the storages. Build or free one.', 'goods.nomoney': 'There is not enough money even for one.',
     'goods.nooffers': 'Nobody sells it now. The travelling merchant comes only where there is a market square.', 'goods.bought': 'Bought: {n}.', 'goods.sent': 'Bought: {n}. The cart is on its way.', 'goods.stock': 'All goods of the settlement',
     'goods.extra.h': 'Optional material', 'goods.extra.d': 'The almanac also allows: {list}. These goods are not in the game yet; the building goes up without them.', 'goods.linseed': 'linseed oil', 'goods.wax': 'wax',
+    'goods.expert': 'needs a specialist', 'goods.expert.no': 'You lack the skills', 'goods.expert.d': 'This work asks for skill {n}, your lord has {have}. The gap is too great: a specialist is needed.', 'goods.expert.none': 'None of your units can do it.', 'goods.expert.unit': 'Unit management',
   },
   uk: {
     'goods.builder': 'Будівельник: ваш лорд, смуга — сили', 'goods.lack': 'бракує', 'goods.extra': 'необов’язковий матеріал', 'goods.start': 'Почати', 'goods.buyall': 'Докупити все, чого бракує, за {cost}',
@@ -21,6 +22,7 @@ export const GOODS_STRINGS = {
     'goods.buy': 'Купити', 'goods.load': 'Шукаємо пропозиції…', 'goods.offline': 'Пропозиції інших лордів не завантажилися.', 'goods.noroom': 'На складах немає місця. Збудуйте або звільніть склад.', 'goods.nomoney': 'Грошей не вистачає навіть на одиницю.',
     'goods.nooffers': 'Зараз цього ніхто не продає. Мандрівний купець приходить лише туди, де є ринкова площа.', 'goods.bought': 'Куплено: {n}.', 'goods.sent': 'Куплено: {n}. Віз уже в дорозі.', 'goods.stock': 'Усі товари поселення',
     'goods.extra.h': 'Необов’язковий матеріал', 'goods.extra.d': 'За альманахом сюди можна додати: {list}. Цих товарів у грі ще немає, споруда зводиться й без них.', 'goods.linseed': 'лляна олія', 'goods.wax': 'віск',
+    'goods.expert': 'потрібен фахівець', 'goods.expert.no': 'Вам бракує навичок', 'goods.expert.d': 'Для цієї роботи потрібна навичка {n}, а у вашого лорда {have}. Різниця завелика: потрібен фахівець.', 'goods.expert.none': 'Жоден із ваших юнітів цього не вміє.', 'goods.expert.unit': 'Керування юнітами',
   },
   ru: {
     'goods.builder': 'Строитель: ваш лорд, полоса — силы', 'goods.lack': 'не хватает', 'goods.extra': 'необязательный материал', 'goods.start': 'Начать', 'goods.buyall': 'Докупить всё недостающее за {cost}',
@@ -31,6 +33,7 @@ export const GOODS_STRINGS = {
     'goods.buy': 'Купить', 'goods.load': 'Ищем предложения…', 'goods.offline': 'Предложения других лордов не загрузились.', 'goods.noroom': 'На складах нет места. Постройте или освободите склад.', 'goods.nomoney': 'Денег не хватает даже на единицу.',
     'goods.nooffers': 'Сейчас этого никто не продаёт. Странствующий купец приходит только туда, где есть рыночная площадь.', 'goods.bought': 'Куплено: {n}.', 'goods.sent': 'Куплено: {n}. Повозка уже в пути.', 'goods.stock': 'Все товары поселения',
     'goods.extra.h': 'Необязательный материал', 'goods.extra.d': 'По альманаху сюда можно добавить: {list}. Этих товаров в игре ещё нет, постройка возводится и без них.', 'goods.linseed': 'льняное масло', 'goods.wax': 'воск',
+    'goods.expert': 'нужен специалист', 'goods.expert.no': 'Вам не хватает навыков', 'goods.expert.d': 'Для этой работы нужен навык {n}, а у вашего лорда {have}. Разница слишком велика: нужен специалист.', 'goods.expert.none': 'Никто из ваших юнитов этого не умеет.', 'goods.expert.unit': 'Управление юнитами',
   },
 };
 for (const [lang, s] of Object.entries(GOODS_STRINGS)) Object.assign(DICT[lang], s);

@@ -43,7 +43,7 @@ begin
     perform public.economy_open(pg_temp.id(s), v_land);
     perform public.economy_ground(pg_temp.id(s), (select jsonb_agg(jsonb_build_array(q.y - 16 + i, q.x - 16, repeat(case i when 32 then '7' when 0 then '2' else '1' end, 33))) from generate_series(0, 32) i, public.settlements q where q.name = s));
   end loop;
-  assert pg_temp.qty('timber,stone,nails,screws') = '{400,100,100,12}', 'opening';
+  assert pg_temp.qty('timber,stone,nails') = '{400,100,112}', 'opening';
 
   -- where: any suitable hex, near the centre or far from it (`build_anywhere`)
   assert pg_temp.fits(100, 100) = 'market' and pg_temp.fits(110, 116) = '', 'places';
@@ -59,7 +59,7 @@ begin
 
   -- a hut: ten hours, its materials; the lord stays and does nothing else
   perform pg_temp.stand(101, 100); j := pg_temp.act('Home', 'build', pg_temp.at('hut1', 101, 100));
-  assert pg_temp.qty('timber,nails,screws') = '{388,75,9}' and (j->'sites'->0->>'left')::numeric = 36000 and (j->'sites'->0->>'lord')::bigint = pg_temp.lord() and (j->>'housing')::int = 0, 'hut';
+  assert pg_temp.qty('timber,nails') = '{388,84}' and (j->'sites'->0->>'left')::numeric = 36000 and (j->'sites'->0->>'lord')::bigint = pg_temp.lord() and (j->>'housing')::int = 0, 'hut';
   assert pg_temp.walk(100, 101) = 'pawn: busy' and pg_temp.err('Home', 'build', pg_temp.at('yard', 101, 100)) = 'busy', 'at work';
   update public.pawns set slot = 3 where character_id = pg_temp.lord();
   perform pg_temp.sound(); perform pg_temp.hours(5);
@@ -71,7 +71,7 @@ begin
   j := pg_temp.act('Home', 'build', pg_temp.at('hut2', 101, 100));
   assert (j->>'housing')::int = 10 and j->'sites'->0->>'was' = 'hut1' and pg_temp.fits(101, 100) = '' and pg_temp.err('Home', 'raze', '{"x":101,"y":100}') = 'gone'; perform pg_temp.sound();
   perform pg_temp.hours(2.5); j := pg_temp.act('Home', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id'));
-  assert pg_temp.qty('timber,nails,screws') = '{385.6,75,9}' and j->'places' @> '[[101, 100, "hut1", null]]' and pg_temp.walk(101, 101) = 'went', 'what is not used yet comes back, the hut stays: ' || pg_temp.qty('timber,nails,screws')::text; perform pg_temp.sound();
+  assert pg_temp.qty('timber,nails') = '{385.6,84}' and j->'places' @> '[[101, 100, "hut1", null]]' and pg_temp.walk(101, 101) = 'went', 'what is not used yet comes back, the hut stays: ' || pg_temp.qty('timber,nails')::text; perform pg_temp.sound();
   perform pg_temp.stand(101, 100); perform pg_temp.act('Home', 'build', pg_temp.at('hut2', 101, 100)); perform pg_temp.hours(10); j := public.economy_settlement(v_home);
   assert (j->>'housing')::int = 20 and j->'works'->'hut2' = '[1, 0]' and not j->'works' ? 'hut1' and jsonb_array_length(j->'places') = 2, 'replaced: ' || (j->'works')::text; perform pg_temp.sound();
 
@@ -83,9 +83,9 @@ begin
   perform pg_temp.stand(106, 100); perform pg_temp.act('Home', 'build', pg_temp.at('barn1', 106, 100));
   assert pg_temp.fits(109, 100) = 'hut1,yard,square' and pg_temp.fits(110, 100) = 'hut1,yard,barn1,square', 'four yin'; perform pg_temp.hours(10);
   assert pg_temp.fits(106, 100) = 'barn2' and pg_temp.err('Home', 'build', pg_temp.at('barn2', 106, 100)) = 'no_goods', 'nails: ' || pg_temp.fits(106, 100) || ' ' || pg_temp.err('Home', 'build', pg_temp.at('barn2', 106, 100));
-  a := pg_temp.qty('nails,screws'); m := (select cash from economy.towns where settlement_id = v_home);
+  a := pg_temp.qty('nails'); m := (select cash from economy.towns where settlement_id = v_home);
   j := pg_temp.act('Home', 'supply', '{"type":"barn2"}');
-  assert m - (j->>'cash')::numeric = (ceil(80 - a[1]) + ceil(8 - a[2])) * 62500 and pg_temp.qty('nails,screws') = array[a[1] + ceil(80 - a[1]), a[2] + ceil(8 - a[2])], 'bought: ' || (m - (j->>'cash')::numeric);
+  assert m - (j->>'cash')::numeric = ceil(88 - a[1]) * 62500 and pg_temp.qty('nails') = array[a[1] + ceil(88 - a[1])], 'bought: ' || (m - (j->>'cash')::numeric);
   m := (j->>'cash')::numeric; j := pg_temp.act('Home', 'supply', '{"type":"barn2"}'); assert m = (j->>'cash')::numeric, 'nothing is missing';
   perform pg_temp.sound();
   for i in 2..4 loop perform pg_temp.stand(106, 100);

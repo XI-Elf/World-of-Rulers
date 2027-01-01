@@ -18,6 +18,22 @@
 -- What is due by now is finished by the old rules.
 select economy.sync(t.settlement_id) from economy.towns t order by t.settlement_id;
 
+-- ---------- no screws ----------
+-- The author, 01.01.2027: there are no screws in the game. Nails are taken instead, as many (the almanac allows either, the price is
+-- the same), and every screw that somebody has becomes a nail.
+insert into economy.stocks as s (settlement_id, resource, qty) select settlement_id, 10, qty from economy.stocks where resource = 11
+  on conflict (settlement_id, resource) do update set qty = s.qty + excluded.qty;
+delete from economy.stocks where resource = 11;
+update economy.events set resource = 10 where resource = 11;
+update economy.orders set resource = 10 where resource = 11;
+update economy.trades set resource = 10 where resource = 11;
+update economy.shipments set resource = 10 where resource = 11;
+update economy.ledger set resource = 10 where resource = 11;
+update economy.building_types b set jobs = (select jsonb_agg(case when j->'need' ? 'screws' then jsonb_set(j, '{need}', (j->'need') - 'screws'
+    || jsonb_build_object('nails', (j->'need'->>'screws')::bigint + coalesce((j->'need'->>'nails')::bigint, 0))) else j end order by o) from jsonb_array_elements(b.jobs) with ordinality e(j, o))
+  where b.jobs::text like '%screws%';
+delete from economy.resources where code = 'screws'; -- the last id: economy.sync counts on ids without gaps
+
 -- ---------- rules ----------
 alter table economy.resources
   add column vol bigint not null default 1000000 check (vol > 0), -- millionths of m³ for one unit; thousandths of a unit × vol = billionths of m³
@@ -27,7 +43,7 @@ update economy.resources r set vol = v.vol, step = v.step, stores = v.stores fro
   ('wheat', 10000, 1, '{barn,general}'::text[]), ('flour', 10000, 1, '{barn,general}'), ('bread', 2000, 1, '{pantry,general}'),
   ('meat', 10000, 1, '{pantry,general}'), ('fish', 10000, 1, '{pantry,general}'), ('timber', 1000000, 1, '{yard,general}'),
   ('stone', 1000000, 1, '{yard,general}'), ('ore', 1000000, 1, '{yard,general}'), ('tools', 5000, 1000, '{yard,barn,pantry,general}'),
-  ('nails', 100, 1000, '{yard,pantry,general}'), ('screws', 100, 1000, '{yard,pantry,general}')) v(code, vol, step, stores) where r.code = v.code;
+  ('nails', 100, 1000, '{yard,pantry,general}')) v(code, vol, step, stores) where r.code = v.code;
 alter table economy.building_types
   add column kind text check (kind in ('pantry', 'barn', 'yard', 'general')), -- of its storage
   add column wears boolean not null default true,
@@ -36,9 +52,10 @@ update economy.building_types set kind = case when code like 'hut%' then 'pantry
 
 -- The works of a building in the form a construction keeps: work — seconds of a worker of skill 50; level — the skill asked
 -- for (the number ×25 of the reference book, or `level`); min — below it one may not work at all; hands — how many at once.
+-- The author, 01.01.2027: a small lack of skill only spoils the quality, a great one (more than 30, our number) asks for a specialist.
 create function economy.recipe(p_jobs jsonb) returns jsonb language sql immutable set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('job', j->>'job', 'work', greatest(1, ceil((j->>'n')::numeric * case j->>'job' when 'earthworks' then 330 else 600 end)), 'need', coalesce(j->'need', '{}'),
-    'level', least(100, coalesce((j->>'level')::numeric, (j->>'n')::numeric)), 'min', coalesce((j->>'min')::int, 0), 'hands', coalesce((j->>'hands')::int, 4),
+    'level', least(100, coalesce((j->>'level')::numeric, (j->>'n')::numeric)), 'min', coalesce((j->>'min')::int, greatest(0, ceil(least(100, coalesce((j->>'level')::numeric, (j->>'n')::numeric))) - 30)), 'hands', coalesce((j->>'hands')::int, 4),
     'tool', coalesce((j->>'tool')::boolean, j->>'job' <> 'surveying')) order by o), '[]') from jsonb_array_elements(p_jobs) with ordinality e(j, o);
 $$;
 -- The same works with other goods: p_swap — { work: { good: the one taken instead } }; only what the work allows in `alt`.
@@ -84,9 +101,8 @@ create function economy.catalog_faults() returns setof text language sql stable 
     with recursive up as (select b.base code union select t.base from up join economy.building_types t on t.code = up.code where t.base is not null) select 1 from up where up.code = b.code);
 $$;
 
--- By the almanac nails may be taken instead of screws in joinery, and linseed oil or wax added (extra; neither good is in the game yet, the page only names them).
-update economy.building_types b set jobs = (select jsonb_agg(case when j->'need' ? 'screws' then j || '{"alt":{"screws":["nails"]}}' else j end
-    || case when b.code not like 'barn%' then '{}' when j->>'job' = 'carpentry' then '{"extra":["linseed","wax"]}' when j->>'job' = 'joinery' then '{"extra":["linseed"]}' else '{}'::jsonb end order by o) from jsonb_array_elements(b.jobs) with ordinality e(j, o))
+-- By the almanac linseed oil or wax may be added (extra; neither good is in the game yet, the page only names them).
+update economy.building_types b set jobs = (select jsonb_agg(j || case when b.code not like 'barn%' then '{}' when j->>'job' = 'carpentry' then '{"extra":["linseed","wax"]}' when j->>'job' = 'joinery' then '{"extra":["linseed"]}' else '{}'::jsonb end order by o) from jsonb_array_elements(b.jobs) with ordinality e(j, o))
  where jsonb_array_length(b.jobs) > 0;
 
 -- ---------- buildings ----------
@@ -720,7 +736,7 @@ begin
   insert into economy.ledger(settlement_id, reason, delta) values (p_settlement, 'grant', 1500000000);
   insert into economy.batches(settlement_id, storage_id, resource, qty, source) -- outside: there is no storage yet
     select p_settlement, economy.reserve_of(p_settlement), g.id, g.qty, 'grant' from (select r.id, case r.code when 'bread' then v_people * 15000
-      when 'timber' then 400000 when 'stone' then 100000 when 'tools' then 10000 when 'nails' then 100000 when 'screws' then 12000 else 0 end as qty from economy.resources r) g where g.qty > 0;
+      when 'timber' then 400000 when 'stone' then 100000 when 'tools' then 10000 when 'nails' then 112000 else 0 end as qty from economy.resources r) g where g.qty > 0;
 end $$;
 
 -- ---------- market and carts ----------
