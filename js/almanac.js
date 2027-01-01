@@ -4,8 +4,9 @@ import { t, getLang } from './i18n.js';
 import { esc } from './common.js';
 import { neighbors } from './coords.js';
 import './almanacstrings.js';
+import { STREET_URLS, isStreet } from './streets.js';
 
-const IN_GAME = new Set(['/encyclopedia/buildings/storage/barn', '/encyclopedia/buildings/storage/open-storage', '/encyclopedia/buildings/public/square', '/encyclopedia/buildings/public/market']);
+const IN_GAME = new Set(['/encyclopedia/buildings/storage/barn', '/encyclopedia/buildings/storage/open-storage', '/encyclopedia/buildings/public/square', '/encyclopedia/buildings/public/market', ...STREET_URLS]);
 const ROADS = ['square', 'market'];
 const cache = new Map();
 let shown = false; // список раскрыт: вкладка перерисовывается и не должна его закрывать
@@ -23,8 +24,8 @@ export const keepOpen = (open) => { shown = open; };
 
 /** Какие здания альманаха подошли бы гексу: местность и основание. kinds — местность гекса, on — что на нём стоит (null — ничего, 'square'…). */
 export const almanacFits = (data, kinds, on) => data.list.filter((b) => !IN_GAME.has(b.u) && (b.base ?? null) === on && b.land.some((k) => kinds.includes(k)));
-/** Есть ли рядом дорога: площадь или рыночная площадь, в том числе центр поселения. */
-export const besideRoad = (eco, centre, x, y) => neighbors(x, y).some((n) => (centre && n.x === centre.x && n.y === centre.y) || (eco.places ?? []).some((q) => q[0] === n.x && q[1] === n.y && q[3] == null && ROADS.includes(q[2])));
+/** Есть ли рядом дорога: площадь, рыночная площадь или улица, в том числе центр поселения. */
+export const besideRoad = (eco, centre, x, y) => neighbors(x, y).some((n) => (centre && n.x === centre.x && n.y === centre.y) || (eco.places ?? []).some((q) => q[0] === n.x && q[1] === n.y && q[3] == null && (ROADS.includes(q[2]) || isStreet(q[2]))));
 
 /** «Нельзя на этом гексе»: постройки игры и причина каждой; name — название по коду. Следующие стадии и занятый гекс не перечисляются. */
 export function whyHtml(cat, eco, data, name) {

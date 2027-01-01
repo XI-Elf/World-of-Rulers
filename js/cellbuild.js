@@ -12,6 +12,7 @@ import { nm } from './translit.js';
 import { goodsRow, swapOf, withSwap, withFelling, buildingLink } from './goods.js';
 import { effort, experts, skillNote, startRow, workQuality, sitePanel, carePanel, careAt, careLine, spaceShort } from './works.js';
 import { fellCard, fellSiteAt, fellHere, fellOthers } from './felling.js';
+import { isStreet } from './streets.js';
 
 const bld = (code) => t(`eco.b.${code}`), good = (code) => t(`eco.r.${code}`), milli = (q) => coins(q * 1000, 1);
 const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
@@ -20,6 +21,7 @@ const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
 export const buildingGives = (b) => {
   if (b.code === 'market' || b.code === 'square') return t(`eco.${b.code}.gives`);
   const store = b.store ? t('eco.store', { n: fmt(b.store) }) : '';
+  if (isStreet(b.code)) return t('eco.street.gives', { n: b.housing }) + (store ? `, ${store.toLowerCase()}` : '');
   if (b.housing) return t('eco.lives', { n: b.housing }) + (store ? `, ${store.toLowerCase()}` : '');
   if (!b.out) return store;
   const ins = Object.entries(b.in).map(([r, q]) => `${good(r).toLowerCase()} ${milli(q)}`).join(' + ');

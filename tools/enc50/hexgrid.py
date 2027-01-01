@@ -8,6 +8,11 @@
 Гекс стоит вершиной на север: соседи на востоке, западе, северо-востоке, северо-западе, юго-востоке
 и юго-западе, соседей на севере и юге нет. Центры соседних гексов — в 1 ине друг от друга.
 """
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import streets  # noqa: E402
 
 # (русский было, русский стало, en было, en стало, uk было, uk стало)
 RULES = [
@@ -110,6 +115,7 @@ def apply_source(md):
     for a, b in SOURCE_FIX: md = md.replace(a, b)
     for ru, ru2, *_ in RENAME: md = md.replace(ru, ru2)
     md = apply_ru(md)
+    md = streets.apply(md)  # улицы без стекла и мебели в первых двух стадиях: streets.py
     lines = md.split('\n')
     i = next(i for i, ln in enumerate(lines) if ln.startswith(UNITS_AFTER))
     lines[i + 1:i + 1] = [ru for ru, _, _ in UNITS_ADD]

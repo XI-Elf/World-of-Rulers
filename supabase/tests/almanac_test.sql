@@ -10,7 +10,7 @@ insert into public.settlements(character_id, founder_id, name, x, y, land, runs)
 insert into public.domain_cells(x, y, settlement_id) select gx, gy, (select id from public.settlements where name = 'Home') from generate_series(80, 120) gx, generate_series(80, 120) gy;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000071', true);
 create function pg_temp.id() returns bigint language sql as $$ select id from public.settlements where name = 'Home' $$;
-create function pg_temp.fits(p_x int, p_y int) returns text language sql as $$ select coalesce(string_agg(v, ',' order by o), '') from jsonb_array_elements_text(public.economy_hex(p_x, p_y)->'fits') with ordinality f(v, o) $$;
+create function pg_temp.fits(p_x int, p_y int) returns text language sql as $$ select coalesce(string_agg(v, ',' order by o), '') from jsonb_array_elements_text(public.economy_hex(p_x, p_y)->'fits') with ordinality f(v, o) where v not like 'street\_%' $$; -- streets: streets_test.sql
 create function pg_temp.why(p_x int, p_y int, p text) returns text language sql as $$ select public.economy_hex(p_x, p_y)->'why'->>p $$;
 create function pg_temp.build(p text, p_x int, p_y int) returns text language plpgsql as $$
 begin
@@ -56,7 +56,7 @@ begin
   assert pg_temp.why(105, 105, 'street') = 'road' and pg_temp.why(101, 100, 'street') is null and pg_temp.why(99, 101, 'street') is null and pg_temp.why(101, 101, 'street') = 'road', 'beside the centre';
   assert pg_temp.build('street', 101, 100) = 'ok' and pg_temp.why(102, 100, 'street') = 'road'; perform pg_temp.hours(2);
   assert pg_temp.why(102, 100, 'street') is null and pg_temp.build('street', 105, 105) = 'bad_hex', 'beside a street';
-  assert not exists (select 1 from economy.audit()), 'audit';
+  assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
   raise notice 'almanac: ok';
 end $$;
 rollback;

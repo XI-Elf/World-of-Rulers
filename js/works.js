@@ -170,7 +170,7 @@ export function historyHtml(eco, name, when) {
 export function workerRows(w, part) {
   if (!w) return '';
   const row = (k, v) => `<li><span>${k}</span><span>${v}</span></li>`;
-  if (part === 'skills') return `<h3>${t('works.unit.skills')}</h3><p class="dim">${t('works.unit.skills.d')}</p><ul class="ld-rows">${['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry', 'felling'].map((k) => row(t(`works.trade.${k}`), fmt(w.skills[k] ?? 0))).join('')}</ul>`;
+  if (part === 'skills') return `<h3>${t('works.unit.skills')}</h3><p class="dim">${t('works.unit.skills.d')}</p><ul class="ld-rows">${['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry', 'roofing', 'parquet', 'felling'].map((k) => row(t(`works.trade.${k}`), fmt(w.skills[k] ?? 0))).join('')}</ul>`;
   const at = w.site;
   return `<ul class="ld-rows">${row(t('works.unit.energy'), `${pc(w.energy, 0)} %`)}${row(t('works.unit.health'), `${pc(w.health, 0)} %`)}${[0, 1].map((i) => row(t('works.unit.tool'), w.tools[i] == null ? `<span class="dim">${t('unit.empty')}</span>` : t('works.unit.tool.v', { n: pc(w.tools[i], 0) }))).join('')}</ul>
     ${at ? `<p>${t('works.unit.busy', { name: at.type ? t(`eco.b.${at.type}`) : t('fell.site'), at: `<a href="${fieldPath(at.x, at.y)}">${formatCode(at.x, at.y)}</a>` })}</p>` : ''}<p class="dim">${t('works.unit.rest')}</p><p class="dim">${t('works.unit.tool.d')}</p>`;
