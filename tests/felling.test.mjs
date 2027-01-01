@@ -22,10 +22,11 @@ test('один хеш и одни числа древесины у страни�
   assert.deepEqual(woodPerTree('birch', 4), [52, 78]);
 });
 
-test('что даёт вырубка: тип древесины по породе, число в диапазоне стадии, качество — среднее по деревьям', () => {
+test('что даёт вырубка: гекс целиком по породе и стадии, число деревьев ни на что не влияет', () => {
   const t = { species: 'oak', stage: 4, dead: false, count: 2 }, f = fellingYield(17, 40, t);
   assert.equal(f.good, 'timber');
-  assert.ok(f.wood >= 120000 && f.wood <= 180000 && f.wood % 1000 === 0, String(f.wood));
+  assert.ok(f.wood >= 60000 && f.wood <= 90000 && f.wood % 1000 === 0, String(f.wood));
+  assert.deepEqual(fellingYield(17, 40, { ...t, count: 5 }), f, 'сколько деревьев нарисовано — всё равно');
   assert.ok(f.quality >= 0 && f.quality <= 10000);
   assert.deepEqual(fellingYield(17, 40, t), f, 'одно и то же у всех');
   assert.deepEqual(fellingYield(17, 40, { ...t, dead: true }), f, 'мёртвые — столько же');
@@ -37,7 +38,8 @@ test('что даёт вырубка: тип древесины по пород�
   assert.match(sql, /'job', 'felling', 'n', \(g\.trees->>'work'\)::numeric \/ 600, 'level', 10/);
   assert.deepEqual(fellingJob({ n: 3, work: 18060 }), { job: 'felling', n: 30.1, work: 18060, level: 10, need: {} });
   assert.equal(fellingJob({}), null);
-  assert.equal(f.work % 60, 0); assert.ok(f.work >= 2 * fellSeconds('oak', 60) && f.work < 2 * fellSeconds('oak', 90) + 60);
+  assert.equal(f.work, Math.ceil(fellSeconds('oak', f.wood / 1000) / 60) * 60);
+  assert.ok(f.work >= fellSeconds('oak', 60) && f.work < fellSeconds('oak', 90) + 60);
 });
 
 test('время вырубки: лиственница молодая 5 ч, древняя 7,5 ч (автор: 10 и 15 ч, затем вдвое меньше), другие породы — по плотности', () => {
@@ -63,7 +65,7 @@ test('слой лесов сервера читает то же, что стра
   // деревья домена: только клетки с деревьями, вода пропускается
   const y0 = Math.floor(meta.h / 2), row = [...Array(meta.w).keys()].find((x) => server.at(x, y0) && WOOD_GOOD[server.at(x, y0).species]);
   const cells = treeCells(server, [[y0, row, row + 3, false], [y0 + 1, row, row + 3, true]]);
-  assert.ok(cells.length >= 1 && cells.every(([x, y, v]) => y === y0 && x >= row && x <= row + 3 && v.n >= 1 && v.good));
+  assert.ok(cells.length >= 1 && cells.every(([x, y, v]) => y === y0 && x >= row && x <= row + 3 && v.n === undefined && v.stage >= 1 && v.good));
   assert.deepEqual(treeCode('oak', 13), { species: 'oak', stage: 4, dead: false, row: 4, count: 2, tight: false });
 });
 
@@ -88,4 +90,32 @@ test('карточка: вырубка первой работой, её вре�
 
 test('подписи вырубки на трёх языках', () => {
   for (const lang of ['en', 'uk', 'ru']) for (const k of ['eco.job.felling', 'eco.r.birch_timber', 'eco.r.pine_timber', 'works.trade.felling']) assert.ok(DICT[lang][k], `${lang} ${k}`);
+});
+
+test('вырубка — последний вариант списка действий на гексе с деревьями; идёт — вместо списка её ход и кнопки', () => {
+  const html = panel(eco());
+  const yard = html.indexOf('data-type="yard"'), fell = html.indexOf('data-bld="fell"');
+  assert.ok(yard > 0 && fell > yard, 'после построек');
+  assert.equal(html.match(/class="bld-card"/g).length, 2);
+  assert.match(html, /<b>Tree felling<\/b><p>The trees of this hex are cut down/);
+  assert.match(html.slice(html.lastIndexOf('class="bld-card"')), /r37\.webp.*>400<\/span>.*title="Fell the trees"/s);
+  assert.doesNotMatch(panel(eco({ trees: {} })), /data-bld="fell"/, 'рубить нечего');
+  assert.match(panel(eco({ fits: [] })), /Can be built here.*data-bld="fell"/s, 'построить нельзя, срубить можно');
+  // на гексе с постройкой вырубки нет
+  assert.doesNotMatch(panel(eco({ places: [[10, 20, 'yard', null]], care: [[10, 20, 1, 5000, 10000]] })), /data-bld="fell"/);
+  const site = { id: 9, op: 'fell', type: null, x: 10, y: 20, lord: 7, crew: [{ lord: 7, resting: false, tools: 1 }], share: 0.5, left: 9000, ends_at: new Date(Date.now() + 9e6).toISOString(), starts_at: new Date().toISOString(),
+    jobs: [{ job: 'felling', work: 18000, share: 0.5, level: 10, tool: true, need: {} }], wood: trees };
+  const going = panel(eco({ sites: [site], unit: { ...unit, site: { id: 9, x: 10, y: 20, type: null, op: 'fell' } } }));
+  assert.match(going, /<b>Felling the trees<\/b> <small class="dim">the lord is here<\/small><p>50 % done/);
+  assert.match(going, /data-bld="cancel_build" data-n="9"/);
+  assert.doesNotMatch(going, /data-bld="build"|data-bld="fell"/);
+  const there = panel(eco({ sites: [{ ...site, x: 11, y: 20 }] }));
+  assert.match(there, /<b>Tree felling<\/b> <a href="[^"]+">/, 'на другом гексе — в списке строек');
+});
+
+test('снос: подсказка о возврате до 20 %; подписи вырубки на трёх языках', () => {
+  assert.match(panel(eco({ places: [[10, 20, 'yard', null]], care: [[10, 20, 1, 5000, 10000]], trees: {} })), /Up to 20 % of the building’s materials come back/);
+  for (const lang of ['en', 'uk', 'ru']) for (const k of ['fell.title', 'fell.gives', 'fell.start', 'fell.here', 'fell.site', 'works.op.fell', 'eco.err.no_trees', 'fell.raze.back']) assert.ok(DICT[lang][k], `${lang} ${k}`);
+  const sql = migration('felling_action');
+  assert.match(sql, /v_lack \/ 50000/, 'пятая часть при полном состоянии');
 });

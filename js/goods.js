@@ -18,7 +18,7 @@ export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/g
 
 // ---------- деревья на гексе (автор, 01.01.2027: «деревья тут также объекты на терейне как и здания»; docs/felling.md) ----------
 /** Работа вырубки деревьев гекса, как её добавит сервер (economy.felling): work — секунды по породе и стадии, нужный навык 10; null — рубить нечего. */
-export const fellingJob = (trees) => (trees?.n && trees.work > 0 ? { job: 'felling', n: Math.round(trees.work / 60) / 10, work: trees.work, level: 10, need: {} } : null);
+export const fellingJob = (trees) => (trees?.work > 0 ? { job: 'felling', n: Math.round(trees.work / 60) / 10, work: trees.work, level: 10, need: {} } : null);
 /** Постройка с вырубкой деревьев гекса первой работой; trees — ответ economy_hex (null или {} — деревьев нет). */
 export const withFelling = (b, trees) => { const f = fellingJob(trees); return f ? { ...b, jobs: [f, ...(b.jobs ?? [])] } : b; };
 
@@ -92,7 +92,7 @@ export function goodsRow({ eco, b, type = b.code ?? '', face = '', quality = nul
   if (pic || quality != null) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">▶</span>${hexTile({ face: pic || '<em></em>', bar: quality == null ? null : quality / 10000,
     label: [t(`eco.b.${to}`), quality != null && qualityTip(quality, true)].filter(Boolean).join('. '), attrs: `data-building="${to}" data-type="${type}"${quality == null ? '' : ` data-quality="${Math.round(quality)}"`}` })}</span>`);
   // и древесина вырубленных деревьев того же типа, что они (автор, 01.01.2027)
-  if (wood?.n && wood.good) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">+</span>${hexTile({ face: goodFace(wood.good), n: num(wood.wood), bar: wood.q / 10000,
+  if (wood?.good) row.push(`<span class="gx-end"><span class="gx-to" aria-hidden="true">+</span>${hexTile({ face: goodFace(wood.good), n: num(wood.wood), bar: wood.q / 10000,
     label: `${t('eco.job.felling')}: ${good(wood.good).toLowerCase()} ${num(wood.wood)}. ${qualityTip(wood.q)}` })}</span>`);
   return `<div class="gx-row">${row.join('')}</div>`;
 }

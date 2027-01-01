@@ -39,6 +39,7 @@ begin
     [100, 100, {"sp":"pine","stage":2,"dead":false,"n":1,"good":"pine_timber","wood":5000,"q":5000,"work":600}]]');
   assert public.economy_hex(104, 100)->'trees'->>'sp' = 'oak' and public.economy_hex(105, 100)->'trees' = '{}' and public.economy_hex(107, 100)->'trees' = '{}'
     and public.economy_hex(100, 100)->'trees' = '{}', 'trees of the domain; none on the square';
+  assert not (public.economy_hex(104, 100)->'trees' ? 'n'), 'no count of trees is kept';
   perform public.economy_trees(v_home, '[[104, 100, {"sp":"pine","stage":1,"dead":false,"n":1,"good":"pine_timber","wood":0,"q":0,"work":60}]]');
   assert public.economy_hex(104, 100)->'trees'->>'sp' = 'oak', 'once';
   assert economy.felling((select g from economy.plots g where g.x = 104 and g.y = 100)) = '{"n": 60, "job": "felling", "level": 10}', 'the work: its seconds';
@@ -55,10 +56,10 @@ begin
   perform pg_temp.sound('begun');
 
   perform pg_temp.hours(3); perform economy.sync(v_home);
-  assert pg_temp.all_of('timber') = v_t0 and (select trees->>'n' from economy.plots where x = 104 and y = 100) = '2', 'not yet';
+  assert pg_temp.all_of('timber') = v_t0 and (select trees->>'sp' from economy.plots where x = 104 and y = 100) = 'oak', 'not yet';
   -- cancelled before the trees are down: they stay
   perform pg_temp.act('cancel_build', jsonb_build_object('n', v_site));
-  assert not (select felled from economy.plots where x = 104 and y = 100) and public.economy_hex(104, 100)->'trees'->>'n' = '2', 'the trees stay';
+  assert not (select felled from economy.plots where x = 104 and y = 100) and public.economy_hex(104, 100)->'trees'->>'sp' = 'oak', 'the trees stay';
   perform pg_temp.sound('cancelled');
 
   -- again, to the end: 10 hours of felling with a rest (20 h of strength at most, 80 % → 20 %), then 110 minutes of earthworks
@@ -84,6 +85,60 @@ begin
   perform pg_temp.sound('birch');
   -- an upgrade and a hex without trees: no felling
   assert economy.felling((select g from economy.plots g where g.x = 105 and g.y = 100)) is null, 'no trees';
+end $$;
+-- Felling as an action of its own (migration `felling_action`): the last of the actions on a hex with trees.
+create function pg_temp.err(p_action text, p_args jsonb) returns text language plpgsql as $$
+begin perform pg_temp.act(p_action, p_args); return 'none'; exception when others then return replace(sqlerrm, 'economy: ', ''); end $$;
+do $$
+declare v_home bigint := pg_temp.home(); v_site economy.sites; v_t0 numeric; v_n0 numeric; j jsonb;
+begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000081', true);
+  perform pg_temp.fresh(); perform pg_temp.hours(24); perform economy.sync(v_home); -- the square of the birches is up
+  assert not exists (select 1 from economy.sites where settlement_id = v_home), 'all done';
+  update economy.plots set trees = '{"sp":"oak","stage":3,"dead":false,"good":"timber","wood":30000,"q":5200,"work":3600}' where x in (108, 109) and y = 100;
+  perform pg_temp.fresh(); perform pg_temp.stand(108, 100);
+  assert pg_temp.err('fell', '{"x":105,"y":100}') = 'not_here', 'in person';
+  perform pg_temp.stand(105, 100);
+  assert pg_temp.err('fell', '{"x":105,"y":100}') = 'no_trees', 'no trees here';
+  perform pg_temp.stand(108, 100); v_t0 := pg_temp.all_of('timber');
+  j := pg_temp.act('fell', '{"x":108,"y":100}');
+  select * into v_site from economy.sites where settlement_id = v_home and op = 'fell';
+  assert v_site.type is null and v_site.x = 108 and v_site.y = 100 and (select array_agg(job) from economy.jobs where site_id = v_site.id) = '{felling}'
+    and (select work from economy.jobs where site_id = v_site.id) = 3600, 'a felling with its hex';
+  assert exists (select 1 from jsonb_array_elements(j->'sites') e where (e->>'x')::int = 108 and e->>'op' = 'fell' and e->'type' = 'null'), 'on the page';
+  assert public.economy_settlement(v_home)->'unit'->'site'->>'x' = '108', 'the lord is at it';
+  assert pg_temp.err('build', pg_temp.at('yard', 108, 100)) = 'busy' and pg_temp.err('fell', '{"x":108,"y":100}') = 'busy', 'one work at a time';
+  perform pg_temp.sound('felling');
+  perform pg_temp.hours(1.1); perform economy.sync(v_home);
+  assert pg_temp.all_of('timber') = v_t0 + 30 and (select felled from economy.plots where x = 108 and y = 100)
+    and not exists (select 1 from economy.sites where settlement_id = v_home) and not exists (select 1 from economy.places where x = 108 and y = 100), 'felled, no building';
+  assert exists (select 1 from economy.history where op = 'fell' and type is null and x = 108 and done), 'in the history';
+  assert pg_temp.err('fell', '{"x":108,"y":100}') = 'no_trees', 'once';
+  perform pg_temp.sound('felled alone');
+  -- cancelled: the trees stay; resume after a pause
+  perform pg_temp.fresh(); perform pg_temp.stand(109, 100); perform pg_temp.act('fell', '{"x":109,"y":100}');
+  select * into v_site from economy.sites where settlement_id = v_home and op = 'fell';
+  perform pg_temp.act('pause', jsonb_build_object('n', v_site.id));
+  assert (select ends_at from economy.sites where id = v_site.id) is null, 'paused';
+  perform pg_temp.act('resume', '{"x":109,"y":100}');
+  assert (select ends_at from economy.sites where id = v_site.id) is not null, 'resumed';
+  perform pg_temp.act('cancel_build', jsonb_build_object('n', v_site.id));
+  assert not exists (select 1 from economy.sites where settlement_id = v_home) and (select trees->>'sp' from economy.plots where x = 109 and y = 100) = 'oak'
+    and not (select felled from economy.plots where x = 109 and y = 100), 'the trees stay';
+  perform pg_temp.sound('cancelled alone');
+
+  -- razing gives back up to a fifth of the materials, as much less as it is worn, of its quality
+  insert into economy.places(x, y, settlement_id, type, quality, condition, condition_day, made)
+    values (110, 100, v_home, 'square', 7000, 10000, economy.day_at(now()), '[{"job":"carpentry","need":{"timber":10000,"nails":5000}},{"job":"masonry","need":{"timber":5000}}]'),
+           (110, 101, v_home, 'square', 6000, 5000, economy.day_at(now()), '[{"job":"carpentry","need":{"timber":10000}}]');
+  update economy.works set count = count + 2 where settlement_id = v_home and type = 'square';
+  v_t0 := pg_temp.all_of('timber'); v_n0 := pg_temp.all_of('nails');
+  perform pg_temp.stand(110, 100); perform pg_temp.act('raze', '{"x":110,"y":100}');
+  assert pg_temp.all_of('timber') = v_t0 + 3 and pg_temp.all_of('nails') = v_n0 + 1, 'a fifth: ' || pg_temp.all_of('timber');
+  assert exists (select 1 from economy.batches where source = 'razed' and quality = 7000 and qty = 3000), 'of its quality';
+  perform pg_temp.stand(110, 101); perform pg_temp.act('raze', '{"x":110,"y":101}');
+  assert pg_temp.all_of('timber') = v_t0 + 4, 'worn by half: a tenth';
+  perform pg_temp.sound('razed');
 end $$;
 rollback;
 \echo felling: ok

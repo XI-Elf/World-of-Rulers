@@ -153,14 +153,14 @@ function residents() {
 
 function counters(o) {
   const c = (ico, n, label) => `<div class="stl-count" title="${esc(label)}"><span class="ico" aria-hidden="true">${ico}</span><b>${n == null ? '…' : fmt(n)}</b><small>${label}</small></div>`;
-  return `<div class="stl-counts">${c('🌳', o?.treeTotal, t('stl.count.trees'))}${c('🌲', o?.forestCells, t('stl.count.forest'))}${c('⛏', o?.deposits.length, t('stl.count.deposits'))}${c('🏠', eco.ready ? 1 + eco.count() : null, t('stl.count.buildings'))}</div>`;
+  return `<div class="stl-counts">${c('🌲', o?.forestCells, t('stl.count.forest'))}${c('⛏', o?.deposits.length, t('stl.count.deposits'))}${c('🏠', eco.ready ? 1 + eco.count() : null, t('stl.count.buildings'))}</div>`;
 }
 const cellsList = (cells) => `<details class="stl-cells"><summary>${t('stl.cells')}: ${fmt(cells.length)}</summary><p>${cells.map(({ x, y }) => cellLink(x, y)).join(' ')}</p></details>`;
 function treeRow(g) {
   const sp = TREES[g.species], url = encUrl(g.species, 'trees');
   return `<li class="stl-item"><img class="stl-thumb contain" src="${stageUrl(g.species, g.stage, g.dead)}" alt="" loading="lazy"><div>
     <b>${url ? `<a href="${url}">${esc(trl(sp.name))}</a>` : esc(trl(sp.name))}</b> <small>(${esc(stageLabel(g).toLowerCase())})</small>
-    <p>${t('stl.trees.row', { n: fmt(g.trees), trees: plural(g.trees, 'pl.tree'), k: fmt(g.cells.length), cells: plural(g.cells.length, 'pl.cellOn') })}</p>${cellsList(g.cells)}</div></li>`;
+    <p>${t('stl.dep.row', { k: fmt(g.cells.length), cells: plural(g.cells.length, 'pl.cellOn') })}</p>${cellsList(g.cells)}</div></li>`;
 }
 function depositRow(d) {
   const ore = d.resources.find((r) => ORE_PICTURES.includes(r));

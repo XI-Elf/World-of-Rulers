@@ -567,7 +567,7 @@ if (cell) {
     let now = null; // хозяйство после действия — ответ сервера
     try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' || kind === 'pause' ? { n: Number(n) } : { type, x, y, ...(to ? { to: Number(to) } : {}), ...(version ? { version: Number(version) } : {}), ...(type && swapOf(dom.id, type) ? { swap: swapOf(dom.id, type) } : {}) }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
-    if (kind === 'build' || kind === 'cancel_build') reloadPawns(); // песочные часы на пешке
+    if (kind === 'build' || kind === 'fell' || kind === 'cancel_build') reloadPawns(); // песочные часы на пешке
     if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
       hexAsk++;
       world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [], why: {} } : {}) } }; // на занятом гексе больше ничего не начать
