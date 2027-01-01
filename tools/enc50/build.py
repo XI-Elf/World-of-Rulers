@@ -31,6 +31,7 @@ META = {'r807', 'r1627', 'r1264', 'r834', 'r861', 'r868', 'r874', 'r1049', 'r107
 # Предложения о токенах, премиуме и «быть в сети» — правила чужого сайта, а не игры
 META_SENT = re.compile(r'токен|премиум|он-лайн|в сети')
 FANTASY |= META
+FANTASY |= H.DROP  # стороны север и юг, которых у гекса нет
 
 # Статьи, которые уже есть в энциклопедии: русское название в справочнике -> раздел/подраздел/ключ
 EXISTING = {
@@ -111,7 +112,7 @@ def main():
     names_re = E.Names(keep + [screws])
     titles_ru = {a['id']: E.full_title(a) for a in keep + [screws]}
     tm = {lang: H.migrate_tm(load(f'{lang}.json'), lang) for lang in ('en', 'uk')}
-    nm = load('names.json')
+    nm = H.names(load('names.json'))
 
     def tr_name(ru, lang):
         if lang == 'ru' or ru is None: return ru

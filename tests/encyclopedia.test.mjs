@@ -102,3 +102,14 @@ test('энциклопедия: правила под гексы — шесть 
     assert.match(readFileSync(new URL('notation-units.json', dir), 'utf8'), lang === 'en' ? /six neighbours/ : lang === 'uk' ? /Сусідів у гекса шість/ : /Соседей у гекса шесть/);
   }
 });
+
+test('энциклопедия: статей со сторонами север и юг нет, повёрнутые — на месте (автор, 01.01.2027)', async () => {
+  const { existsSync } = await import('node:fs');
+  const a = (lang, k) => existsSync(new URL(`../enc/${lang}/a/${k}.json`, import.meta.url));
+  for (const lang of ['en', 'uk', 'ru']) {
+    for (const k of ['north-gate', 'north-quarter', 'south-fork', 'north-south-street', 'north-to-southwest-street', 'south-to-northeast-street', 'north-south-boom', 'north-wall', 'south-arcades'])
+      assert.ok(!a(lang, k), `${lang}: ${k}`);
+    for (const k of ['northeast-wall', 'southeast-arcades', 'northeast-arcades-with-passage', 'southwest-arcades-with-passage', 'northeast-to-southeast-street', 'northwest-to-southwest-street', 'northeast-southwest-dormitory', 'northeast-southwest-backyards'])
+      assert.ok(a(lang, k), `${lang}: ${k}`);
+  }
+});
