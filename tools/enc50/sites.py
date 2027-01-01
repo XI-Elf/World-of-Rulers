@@ -85,7 +85,7 @@ def main():
     for lang in ('ru', 'en', 'uk'):
         dump(os.path.join(ROOT, 'enc', 'sites', f'{lang}.json'), {'land': {k: tr(names, n, lang) for n, k in LAND.items()}, 'list': [
             {'u': codes[c], 't': tr(names, r['title'], lang), 'land': r['land'], **({'base': r['base'] if r['base'] in BASE.values() else tr(names, r['base'], lang)} if r['base'] else {}),
-             **({'road': 1} if r['road'] else {}), **({'asks': [tr(names, n, lang) for n in r['asks']]} if r['asks'] else {}), **({'lacks': [tr(names, n, lang) for n in r['lacks']]} if r['lacks'] else {}), **({} if r['recipe'] else {'bare': 1})}
+             **({'road': 1} if r['road'] else {}), **({'apart': r['apart']} if r['apart'] else {}), **({'asks': [tr(names, n, lang) for n in r['asks']]} if r['asks'] else {}), **({'lacks': [tr(names, n, lang) for n in r['lacks']]} if r['lacks'] else {}), **({} if r['recipe'] else {'bare': 1})}
             for c, r in rules.items()]})
     print(len(rules), 'зданий')
     for lang in ('en', 'uk'):

@@ -7,6 +7,7 @@ import { TREE, parsePath, firstSentence } from './enctree.js';
 import { esc } from './common.js';
 import { t, initPage, onLangChange, DICT, getLang } from './i18n.js';
 import { dataItems, article, extraFor, loadMeta, writtenPics } from './encdata.js';
+import { fitBlock } from './encfit.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -89,6 +90,8 @@ async function render() {
     : sub ? back(`/encyclopedia/${sec}`, t(`enc.${sec}`))
       : link('/encyclopedia', 'enc-back', t('enc.back'));
   root.innerHTML = `${up}<h1 class="enc-h">${slug ? esc(title) : title}</h1>${item ? itemPage(item, ref) : slug ? dataPage(data) : sub ? subPage(sec, sub, extra) : sectionPage(sec)}`;
+  // постройка: можно ли строить там, где стоит пешка игрока (js/encfit.js)
+  if (sec === 'buildings' && (item || slug)) fitBlock(p.path).then((h) => { if (h && n === seq) root.insertAdjacentHTML('beforeend', h); }).catch(() => { /* без таблички */ });
 }
 
 root.addEventListener('click', (e) => {
