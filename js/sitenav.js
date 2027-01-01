@@ -1,10 +1,10 @@
 // Полоса вкладок для компьютера (шире 760 px): название игры, вкладки разделов подписями посередине
 // (открытая — с золотой чертой; вид — по образцу автора от 31.12.2026, theme.css, docs/look.md),
-// поиск (лупа), дата и время. На телефоне она
+// слева от вкладок — поиск по игре (лупа, js/searchbox.js), справа дата и время. На телефоне она
 // скрыта стилями (sitenav.css) — там остаётся прежняя узкая полоса кнопок.
 // Подключается отдельным <script type="module"> перед скриптом страницы (название «World of Rulers» — ссылка на начальную страницу,
 // выбора языка на нём больше нет).
-import { visibleTabs, activeTab, signedInNow } from './navstrings.js';
+import { barTabs, activeTab, signedInNow } from './navstrings.js';
 import { hasUnseen } from './news.js';
 
 // Гость не видит ссылок, ведущих туда, куда ему нельзя (карта, клетки): элементы с data-players скрыты (sitenav.css).
@@ -12,15 +12,10 @@ document.documentElement.classList.toggle('wor-guest', !signedInNow());
 import { t, getLang, locale, onLangChange } from './i18n.js';
 import { mountUserMenu } from './usermenu.js';
 import { mountGuestMenu } from './guestmenu.js';
-import { navigate } from './router.js';
-
-const ICON = {
-  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5" stroke-width="2.4"/>',
-};
-const svg = (key) => `<svg class="sn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICON[key]}</svg>`;
+import { boxHtml, mountSearchBox, mountPhoneSearch } from './searchbox.js';
 
 /** Вкладки, которые видит этот посетитель (here — открытая). */
-const tabsHtml = (here) => visibleTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''}><span data-i18n="nav.${key}">${t(`nav.${key}`)}</span></a>`).join('');
+const tabsHtml = (here) => barTabs().map(({ key, href }) => `<a class="sn-tab" href="${href}"${key === here ? ' aria-current="page"' : ''}><span data-i18n="nav.${key}">${t(`nav.${key}`)}</span></a>`).join('');
 /** Точка на вкладке «Что нового», пока есть изменения, которых игрок не видел (js/news.js). */
 function markNews(nav) {
   const a = nav.querySelector('.sn-tab[href="/news"]');
@@ -41,16 +36,10 @@ function build() {
   const here = activeTab(location.pathname);
   nav.innerHTML = `
     <span class="sn-brand brand"><a href="/">World of Rulers</a></span>
+    <div class="sn-search">${boxHtml('sn-search-b')}</div>
     <nav class="sn-tabs" data-i18n-aria-label="nav.aria" aria-label="${t('nav.aria')}">
       ${tabsHtml(here)}
     </nav>
-    <div class="sn-search">
-      <button type="button" class="sn-search-btn" aria-haspopup="dialog" aria-expanded="false" data-tip data-i18n-aria-label="search.title" aria-label="${t('search.title')}">${svg('search')}</button>
-      <div class="sn-search-pop" hidden>
-        <input type="search" class="sn-search-in" autocomplete="off" spellcheck="false" data-i18n-placeholder="search.ph" placeholder="${t('search.ph')}" data-i18n-aria-label="search.title" aria-label="${t('search.title')}">
-        <div class="sn-search-res" role="listbox"></div>
-      </div>
-    </div>
     <div class="sn-clock" aria-live="off"><span class="sn-date"></span><span class="sn-time"></span></div>`;
   return nav;
 }
@@ -62,40 +51,6 @@ function tick(nav) {
   const dm = now.toLocaleDateString(loc, { day: 'numeric', month: 'long' });
   nav.querySelector('.sn-date').textContent = `${dm} ${now.getFullYear()}`;
   nav.querySelector('.sn-time').textContent = now.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-}
-
-/** Поиск: кнопка-лупа открывает поле и список; модуль поиска грузится при первом открытии. */
-function mountSearch(nav) {
-  const btn = nav.querySelector('.sn-search-btn'), pop = nav.querySelector('.sn-search-pop');
-  const input = pop.querySelector('input'), list = pop.querySelector('.sn-search-res');
-  let mod = null, sel = 0, hits = [];
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const draw = () => {
-    if (!input.value.trim()) { list.innerHTML = `<div class="sn-hint">${esc(t('search.hint'))}</div>`; hits = []; return; }
-    hits = mod ? mod.search(input.value) : [];
-    sel = Math.min(sel, Math.max(0, hits.length - 1));
-    list.innerHTML = hits.length
-      ? hits.map((h, i) => `<a class="sn-hit" role="option" href="${h.href}"${i === sel ? ' aria-selected="true"' : ''}><b>${esc(h.title)}</b><span>${esc(h.where)}</span></a>`).join('')
-      : `<div class="sn-hint">${esc(t('search.none'))}</div>`;
-  };
-  const open = async () => {
-    pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
-    input.focus(); draw();
-    if (!mod) { mod = await import('./sitesearch.js'); draw(); mod.onReady?.(draw); }
-  };
-  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); if (pop.hidden) open(); else close(); });
-  input.addEventListener('input', () => { sel = 0; draw(); });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (hits.length) { sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; draw(); }
-    } else if (e.key === 'Enter' && hits[sel]) {
-      e.preventDefault(); close(); navigate(hits[sel].href);
-    } else if (e.key === 'Escape') { close(); btn.focus(); }
-  });
-  document.addEventListener('click', (e) => { if (!pop.hidden && !nav.querySelector('.sn-search').contains(e.target)) close(); });
-  onLangChange(() => { if (!pop.hidden) { draw(); mod?.onReady?.(draw); } });
 }
 
 /**
@@ -158,13 +113,14 @@ function mountTips() {
 
 const nav = build();
 mountTips();
-mountSearch(nav);
+mountSearchBox(nav.querySelector('.sn-search')); // лупа слева от вкладок (js/searchbox.js)
+mountPhoneSearch(); // и на телефоне — в узкой полосе раздела
 // переход в другой раздел без перезагрузки (js/router.js): отметить вкладку раздела; после входа
 // или выхода — показать или спрятать вкладки только для игроков (как при загрузке страницы)
 addEventListener('wor:navigate', () => {
   document.documentElement.classList.toggle('wor-guest', !signedInNow());
   const here = activeTab(location.pathname), tabs = nav.querySelector('.sn-tabs');
-  const want = visibleTabs().map((x) => x.href).join(), have = [...tabs.querySelectorAll('.sn-tab')].map((a) => a.getAttribute('href')).join();
+  const want = barTabs().map((x) => x.href).join(), have = [...tabs.querySelectorAll('.sn-tab')].map((a) => a.getAttribute('href')).join();
   if (want !== have) { tabs.innerHTML = tabsHtml(here); markNews(nav); return; }
   for (const a of tabs.querySelectorAll('.sn-tab')) {
     if (activeTab(a.getAttribute('href')) === here) a.setAttribute('aria-current', 'page');

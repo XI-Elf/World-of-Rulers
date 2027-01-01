@@ -214,6 +214,7 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async topic(id) { return (await rpc('forum_topic', { p_topic: id }, { auth: 'maybe' }))?.[0] ?? null; },
       async posts(id, page = 1) { return (await rpc('forum_posts_of', { p_topic: id, p_page: page }, { auth: 'maybe' })) ?? []; },
       async popular() { return (await rpc('forum_popular')) ?? []; },
+      async search(query, limit = 6) { return (await rpc('forum_search', { p_query: query, p_limit: limit })) ?? []; }, // поиск по игре, js/sitesearch.js
       async me() { return (await rpc('forum_me', {}, { auth: true }))?.[0] ?? null; },
       async start(section, lang, title, body) { return Number(await rpc('forum_start', { p_section: section, p_lang: lang, p_title: title, p_body: body }, { auth: true })); },
       async reply(id, body) { return Number(await rpc('forum_reply', { p_topic: id, p_body: body }, { auth: true })); },
