@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DICT } from '../js/i18n.js';
 import { stamp, buildBlock, siteDone, placeAt } from '../js/economy.js';
-import { forecast, workQuality, recipe, siteState, storagesHtml, historyHtml, workerRows, holdsGoods } from '../js/works.js';
+import { forecast, workQuality, recipe, siteState, storagesHtml, historyHtml, workerRows, spaceShort } from '../js/works.js';
 import { WORKS_STRINGS } from '../js/worksstrings.js';
 import { buildPanel, placeSection } from '../js/cellbuild.js';
 import { migration } from './sqlfile.mjs';
@@ -13,7 +13,7 @@ const hut = jobs(25, 25, 10);
 const unit = (over = {}) => ({ energy: 10000, health: 10000, resting: false, tools: [10000], skills: { surveying: 50, earthworks: 50, carpentry: 50, cladding: 50, joinery: 50, masonry: 50 }, site: null, ...over });
 const cat = { supply_bp: 12500, resources: ['timber', 'nails', 'tools'].map((code) => ({ code, price: 100000 })),
   buildings: [{ code: 'market', in: {}, jobs: [{ job: 'surveying', n: 5 }], labour: 50 }, { code: 'hut1', in: {}, housing: 10, store: 5, jobs: hut, labour: 600, wears: true, version: 1 }, { code: 'hut2', base: 'hut1', in: {}, housing: 20, store: 10, jobs: hut, labour: 600, wears: true, version: 2 }] };
-const store = { id: 4, kind: 'pantry', x: 10, y: 20, type: 'hut1', cap: 5e9, full: 2e9, coming: 0, goods: [] };
+const store = { id: 4, kind: 'general', cap: 105e9, full: 2e9, extra: 0, coming: 0, goods: [] };
 const eco = (over = {}) => ({ open: true, mine: true, ground: true, cash: 1e9, land: {}, works: { market: [1, 0], hut1: [1, 0] }, stocks: { timber: 12000, nails: 28000, tools: 2000 }, sites: [], places: [[10, 20, 'hut1', null]], fits: ['hut2'],
   unit: unit(), care: [[10, 20, 1, 5750, 9800]], storages: [store], gifts: false, history: [], held: {}, repair: { labour: 12, jobs: [{ job: 'carpentry', work: 720, level: 25, tool: true, need: { timber: 240 } }] }, ...over });
 const site = (over = {}) => ({ id: 9, type: 'hut2', was: 'hut1', op: 'upgrade', lord: 7, legacy: false, left: 18000, share: 0.5, starts_at: new Date(0).toISOString(), ends_at: new Date(1).toISOString(), crew: [{ lord: 7, resting: false, tools: 1 }],
@@ -65,23 +65,26 @@ test('стройка на гексе: доли работ, пауза и про�
   assert.equal(siteDone(stamp({ sites: [site({ ends_at: null })] }, 0).sites[0], 1e9), 0.5);
 });
 
-test('готовая постройка: состояние, ремонт; с товарами внутри не снести', () => {
+test('готовая постройка: состояние, ремонт; не снести, если без неё товары не поместятся', () => {
   const html = panel(eco());
   assert.match(html, /Condition 98 %, quality 58 %/); assert.match(html, /data-bld="repair"/); assert.match(html, /data-bld="raze"/); assert.match(html, /data-version="2"/);
   const poor = panel(eco({ stocks: {} }));
   assert.ok(!poor.includes('data-bld="repair"')); assert.match(poor, /data-bld="supply" data-to="125000"/);
-  const full = eco({ storages: [{ ...store, goods: [['bread', 1000, 0, 5000]] }] });
-  assert.ok(holdsGoods(full, 10, 20) && !panel(full).includes('data-bld="raze"'));
+  const at = (full) => eco({ storages: [{ ...store, full }] });
+  assert.ok(!spaceShort(cat, at(100e9), 'hut1') && panel(at(100e9)).includes('data-bld="raze"'));
+  assert.ok(spaceShort(cat, at(100.1e9), 'hut1') && !panel(at(100.1e9)).includes('data-bld="raze"'));
   assert.ok(!panel(eco({ repair: null })).includes('data-bld="repair"'));
   const fixing = eco({ places: [[10, 20, 'hut1', 9]], sites: [site({ op: 'repair', type: 'hut1' })] });
   assert.equal(placeAt(cat, fixing, 10, 20).op, 'repair'); assert.ok(placeSection(cat, fixing, 10, 20).includes('under repair'));
 });
 
-test('склады, законченные работы и лорд: разметка', () => {
+test('место для товаров, законченные работы и лорд: разметка', () => {
   const goods = [['timber', 400000, 12000, 5000]], name = (c) => DICT.en[`eco.b.${c}`];
-  const html = storagesHtml(cat, eco({ storages: [{ ...store, id: 1, kind: 'yard', type: 'yard', cap: 1200e9, full: 400e9, coming: 5e9, goods }, { ...store, id: 2, kind: 'reserve', type: null, x: null, y: null, cap: 0, goods }] }), name);
-  assert.match(html, /400 of 1,200 m³/); assert.match(html, /on the way: 5 m³/); assert.match(html, /12 set aside/); assert.match(html, /data-eco="stow" data-n="2"/); assert.ok(!html.includes('data-eco="stow" data-n="1"')); assert.match(html, /data-eco="gifts" data-n="1"/);
-  assert.ok(storagesHtml(cat, eco({ storages: [] }), name).includes(DICT.en['works.store.none']));
+  const html = storagesHtml(cat, eco({ works: { market: [1, 0], hut1: [2, 0] }, storages: [{ ...store, cap: 110e9, full: 40e9, extra: 488e9, coming: 5e9, goods }] }), name);
+  assert.match(html, /40 of 110 m³/); assert.match(html, /on the way: 5 m³/); assert.match(html, /12 set aside/); assert.match(html, /data-eco="gifts" data-n="1"/); assert.ok(!html.includes('data-eco="stow"'));
+  assert.match(html, /Without buildings<\/span><b>100 m³/); assert.match(html, /× 2<\/small><\/span><b>\+10 m³/); assert.match(html, /488 m³/);
+  const bare = storagesHtml(cat, eco({ works: {}, storages: [{ ...store, cap: 100e9, full: 0 }] }), name);
+  assert.match(bare, /0 of 100 m³/); assert.ok(!bare.includes('First supplies'));
   assert.match(historyHtml({ history: [{ x: 1, y: 2, op: 'build', type: 'hut1', at: '2027-01-01T00:00:00Z', done: false, quality: null, spent: { timber: 4000 } }] }, name, String), /cancelled.*timber 4/s);
   assert.match(workerRows(unit({ energy: 4210, tools: [2500] }), 'equipment'), /42 %[\s\S]*25 % left/);
   assert.match(workerRows(unit(), 'skills'), /Carpentry<\/span><span>50/);
