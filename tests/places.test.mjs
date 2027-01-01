@@ -21,12 +21,12 @@ const dom = { id: 3, name: '<b>Reed', mine: true, lord_id: 7 };
 const panel = (x, over = {}, e = eco()) => buildPanel({ hex: { state: 'ready', cat, eco: e }, dom, x, y: 20, lord: 7, ...over });
 
 test('что стоит на гексе: готовое, стройка с долей, пусто; чужой доли не видит', () => {
-  assert.deepEqual(placeAt(cat, eco(), 10, 20), { type: 'house', site: null, was: null, ends: null, done: null });
+  assert.deepEqual(placeAt(cat, eco(), 10, 20), { type: 'house', site: null, was: null, op: null, ends: null, done: null });
   const m = placeAt(cat, eco(), 11, 20);
   assert.ok(m.type === 'mill' && m.site === 5 && Math.abs(m.done - 0.25) < 0.001);
   assert.equal(placeAt(cat, eco(), 12, 20), null);
   assert.equal(placeAt(null, null, 1, 1), null);
-  assert.deepEqual(placeAt(cat, eco({ sites: undefined }), 11, 20), { type: 'mill', site: 5, was: null, ends: null, done: null });
+  assert.deepEqual(placeAt(cat, eco({ sites: undefined }), 11, 20), { type: 'mill', site: 5, was: null, op: null, ends: null, done: null });
   assert.equal(hasMarket(eco()), false);
   assert.match(placeSection(cat, eco(), 11, 20), /25 %/);
   assert.equal(placeSection(cat, eco(), 12, 20), '');

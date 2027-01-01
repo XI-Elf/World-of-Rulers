@@ -5,6 +5,7 @@ import { DICT, t, locale } from './i18n.js';
 import { esc } from './common.js';
 import { encUrl } from './enctree.js';
 import './economystrings.js'; // названия построек
+import './worksstrings.js'; // ремонт в журнале
 
 /** Вкладки по порядку; misc — движение и всё, что не вошло в другие. */
 export const ACT_TABS = ['misc', 'build', 'produce', 'train', 'titles', 'speech'];
@@ -70,7 +71,7 @@ export function logTime(at, now = new Date()) {
   return `${date} ${d.toLocaleTimeString('en-GB')}`;
 }
 
-const LOG_KINDS = ['arrive', 'depart', 'found', 'build', 'built', 'raze']; // за последние 7 дней (cell_log)
+const LOG_KINDS = ['arrive', 'depart', 'found', 'build', 'built', 'raze', 'repair', 'repaired']; // за последние 7 дней (cell_log)
 /** Журнал: state — 'away' | 'load' | 'offline' | список событий cell_log (новые сверху). */
 export function logHtml(state, now = new Date()) {
   const note = (key) => `<p class="log-note">${t(key)}</p>`;

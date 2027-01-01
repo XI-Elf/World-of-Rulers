@@ -494,3 +494,9 @@ body.enc-page main { flex:none; position:static; height:auto; } /* на теле
 @media (max-width:760px) { .map-arms { left:8px; top:8px; width:72px; height:72px; } .map-arms svg { width:60px; height:60px; } }
 /* значок автора к статье энциклопедии, пока нет полного фото (enc-img/icon, 96×96): в родном размере, без растяжения */
 .enc-icon { display:block; width:96px; height:96px; margin:0 auto; border-radius:3px; border:1px solid rgba(255,255,255,.15); object-fit:cover; }
+/* стройка по работам и склады (js/works.js) */
+.bld-works { margin:10px 0; padding:0; list-style:none; display:grid; gap:10px; font-size:13px; max-width:560px; }
+.bld-works li > div { display:flex; justify-content:space-between; gap:10px; } .bld-works p { margin:2px 0 0; }
+.bld-works progress, .eco-store progress { width:100%; height:8px; accent-color:#b8893a; }
+.bld-skill { flex-basis:100%; font-size:12px; } .bld-acts { display:flex; flex-wrap:wrap; gap:8px; }
+.eco-store + .eco-store { margin-top:16px; padding-top:12px; border-top:1px solid rgba(255,255,255,.14); } .eco-store h3 { margin:0 0 4px; }

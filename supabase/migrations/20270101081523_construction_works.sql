@@ -992,19 +992,20 @@ begin
       perform economy.plan(v_site.id);
     end loop;
   when 'supply' then -- the missing materials of a building or a repair, from the travelling merchant, in whole units: all or nothing
-    if v_x is not null then
+    if b.code is not null then v_recipe := b.jobs;
+    elsif v_x is null then perform economy.fail('bad_request');
+    else
       select * into v_place from economy.places q where q.x = v_x and q.y = v_y and q.settlement_id = p_id and q.site_id is null;
       if not found then perform economy.fail('gone'); end if;
       v_recipe := economy.repair_recipe(v_place.made, 10000 - economy.worn(v_place, economy.day_at(now())));
-    elsif b.code is null then perform economy.fail('bad_request');
-    else v_recipe := b.jobs; end if;
+    end if;
     if not economy.has_market(p_id) then perform economy.fail('no_market'); end if;
     v_money := 0;
     for v_need in select d.resource, x.price, ceil((d.qty - k.qty) / 1000.0)::bigint as units
       from economy.needs(v_recipe) d join economy.resources x on x.id = d.resource join economy.stocks k on k.settlement_id = p_id and k.resource = d.resource
      where d.qty > k.qty order by d.resource
     loop
-      v_i := ceil(v_need.units * v_need.price * 5 / 4.0); v_money := v_money + v_i;
+      v_i := v_need.units * v_need.price * 5 / 4; v_money := v_money + v_i;
       if v_to < v_money then perform economy.fail('stale'); end if;
       perform economy.spend(p_id, 'merchant', v_i, v_need.resource, v_need.units * 1000);
       perform economy.stow(p_id, v_need.resource, v_need.units * 1000, 5000, 'merchant');
@@ -1076,6 +1077,14 @@ begin
   return v_res;
 end $$;
 
+-- As in `places_map`; new: a building under repair is not one that is being built.
+create or replace function public.places_map(p_x int default null, p_y int default null, p_r int default null)
+returns jsonb language sql security definer set search_path = '' stable as $$
+  select coalesce(jsonb_agg(jsonb_build_array(q.x, q.y, q.type, s.id is not null and s.op <> 'repair') order by q.y, q.x), '[]'::jsonb)
+    from economy.places q left join economy.sites s on s.id = q.site_id
+   where p_x is null or p_y is null or p_r is null
+      or (q.x between p_x - p_r and p_x + p_r and private.cell_distance(q.x, q.y, p_x, p_y) <= p_r);
+$$;
 -- For the author and the tests: what does not add up; empty — everything is in order.
 create function economy.audit() returns setof text language sql stable set search_path = '' as $$
   select 'batch ' || b.id || ': set aside ' || b.reserved || ', in holds ' || coalesce(h.q, 0) from economy.batches b left join (select batch_id, sum(qty) q from economy.holds group by 1) h on h.batch_id = b.id where b.reserved <> coalesce(h.q, 0)

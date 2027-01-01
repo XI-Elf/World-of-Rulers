@@ -285,6 +285,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async act(id, action, args, key) { return rpc('economy_do', { p_id: id, p_action: action, p_args: args, p_command: key }, { auth: true }); },
       /** Открыть хозяйство: сервер считает землю домена. */
       async open(id) { await economyFn({ open: id }); },
+      /** Лорд игрока как работник: силы, инструмент, навыки, где занят (миграция construction_works). */
+      async worker() { return rpc('lord_work', {}, { auth: true }); },
       /** Дорога между поселениями по направлениям dirs (цифры 0–5). */
       async road(a, b, dirs) { await economyFn({ road: [a, b], dirs }); },
     },

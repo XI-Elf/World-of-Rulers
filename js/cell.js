@@ -550,13 +550,13 @@ if (cell) {
     world.hex = hex;
     world.redraw(); field();
   }
-  async function construct(kind, { type, n }) {
+  async function construct(kind, { type, n, to, version }) {
     const dom = ownerOf(world.settlements, x, y);
     if (kind === 'retry') { world.hex = { ...world.hex, state: 'load' }; renderActs(); readHex(); return; }
     if (kind === 'raze' && !razeAsk) { razeAsk = true; renderActs(); document.querySelector('[data-bld="raze"]')?.focus(); return; }
     busy = true; actMsg = ''; razeAsk = false; renderActs();
     let now = null; // хозяйство после действия — ответ сервера
-    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
+    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' || kind === 'pause' ? { n: Number(n) } : { type, x, y, ...(to ? { to: Number(to) } : {}), ...(version ? { version: Number(version) } : {}) }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
     if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
       hexAsk++;
@@ -701,7 +701,7 @@ if (cell) {
   // без деревьев. Площадь в центре поселения стоит всегда, даже пока список построек не пришёл.
   const field = () => {
     const square = world.settlements.some((s) => s.x === x && s.y === y), place = placeAt(world.hex.cat, world.hex.eco, x, y);
-    const area = builtAt(x, y) ?? (place ? { type: place.type, site: place.site != null } : square ? { type: 'market', site: false } : null);
+    const area = builtAt(x, y) ?? (place ? { type: place.type, site: place.site != null && place.op !== 'repair' } : square ? { type: 'market', site: false } : null);
     const iron = a?.revealed && a.ore === 'iron', ore = a?.ore && a.ore !== 'iron' && !area ? a.ore : null;
     const photo = iron ? orePhotoUrl(a.ore) : a?.tree && !area && !ore ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
     drawField(looksAs(terrain, a), x, y, a && a.surface, photo, area, ore);
