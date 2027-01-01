@@ -1,6 +1,7 @@
 -- Checks for the migration `construction`: the rules of the game itself, no test types (test database with the auth stub, see README «Аккаунты»).
 \set ON_ERROR_STOP 1
 begin;
+\ir fixture_goods.inc.sql
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000061', 'c1@test'), ('00000000-0000-0000-0000-000000000062', 'c2@test');
 insert into public.characters(user_id, name, house, sex, look) values
   ('00000000-0000-0000-0000-000000000061', 'Ada', 'Reed', 'f', '2aa'), ('00000000-0000-0000-0000-000000000062', 'Bor', 'Oak', 'm', '2cc');
@@ -12,9 +13,10 @@ create function pg_temp.login(p int) returns void language sql as $$ select set_
 create function pg_temp.hours(h numeric) returns void language plpgsql as $$
 declare d interval := make_interval(secs => (h * 3600)::float8);
 begin
-  update economy.world set at0 = at0 - d; update economy.events set due_at = due_at - d; update economy.sites set starts_at = starts_at - d, ends_at = ends_at - d;
+  update economy.world set at0 = at0 - d; update economy.events set due_at = due_at - d; perform pg_temp.past(d);
 end $$;
 create function pg_temp.stand(p_x int, p_y int) returns void language sql as $$
+  update economy.units set energy = 120000, tools = '{300000}'; -- rested, with a new tool: tiredness is checked in works_test.sql
   insert into public.pawns(character_id, x, y) values (pg_temp.lord(), p_x, p_y) on conflict (character_id) do update set x = p_x, y = p_y, path = '', arrives_at = null $$;
 create function pg_temp.walk(p_x int, p_y int) returns text language plpgsql as $$ begin perform pg_temp.stand(p_x, p_y); return 'went'; exception when others then return sqlerrm; end $$;
 create function pg_temp.act(p text, p_action text, p_args jsonb) returns jsonb language plpgsql as $$
@@ -69,7 +71,7 @@ begin
   j := pg_temp.act('Home', 'build', pg_temp.at('hut2', 101, 100));
   assert (j->>'housing')::int = 10 and j->'sites'->0->>'was' = 'hut1' and pg_temp.fits(101, 100) = '' and pg_temp.err('Home', 'raze', '{"x":101,"y":100}') = 'gone'; perform pg_temp.sound();
   perform pg_temp.hours(2.5); j := pg_temp.act('Home', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id'));
-  assert pg_temp.qty('timber,nails,screws') = '{385,68.75,8.25}' and j->'places' @> '[[101, 100, "hut1", null]]' and pg_temp.walk(101, 101) = 'went', 'three quarters come back, the hut stays: ' || pg_temp.qty('timber,nails,screws')::text; perform pg_temp.sound();
+  assert pg_temp.qty('timber,nails,screws') = '{385.6,75,9}' and j->'places' @> '[[101, 100, "hut1", null]]' and pg_temp.walk(101, 101) = 'went', 'what is not used yet comes back, the hut stays: ' || pg_temp.qty('timber,nails,screws')::text; perform pg_temp.sound();
   perform pg_temp.stand(101, 100); perform pg_temp.act('Home', 'build', pg_temp.at('hut2', 101, 100)); perform pg_temp.hours(10); j := public.economy_settlement(v_home);
   assert (j->>'housing')::int = 20 and j->'works'->'hut2' = '[1, 0]' and not j->'works' ? 'hut1' and jsonb_array_length(j->'places') = 2, 'replaced: ' || (j->'works')::text; perform pg_temp.sound();
 
@@ -80,15 +82,15 @@ begin
   -- barns: four yin apart, four stages, the merchant sells what is missing
   perform pg_temp.stand(106, 100); perform pg_temp.act('Home', 'build', pg_temp.at('barn1', 106, 100));
   assert pg_temp.fits(109, 100) = 'hut1,yard' and pg_temp.fits(110, 100) = 'hut1,yard,barn1', 'four yin'; perform pg_temp.hours(10);
-  assert pg_temp.fits(106, 100) = 'barn2' and pg_temp.err('Home', 'build', pg_temp.at('barn2', 106, 100)) = 'no_goods', 'nails';
+  assert pg_temp.fits(106, 100) = 'barn2' and pg_temp.err('Home', 'build', pg_temp.at('barn2', 106, 100)) = 'no_goods', 'nails: ' || pg_temp.fits(106, 100) || ' ' || pg_temp.err('Home', 'build', pg_temp.at('barn2', 106, 100));
   a := pg_temp.qty('nails,screws'); m := (select cash from economy.towns where settlement_id = v_home);
   j := pg_temp.act('Home', 'supply', '{"type":"barn2"}');
   assert m - (j->>'cash')::numeric = (ceil(80 - a[1]) + ceil(8 - a[2])) * 62500 and pg_temp.qty('nails,screws') = array[a[1] + ceil(80 - a[1]), a[2] + ceil(8 - a[2])], 'bought: ' || (m - (j->>'cash')::numeric);
   m := (j->>'cash')::numeric; j := pg_temp.act('Home', 'supply', '{"type":"barn2"}'); assert m = (j->>'cash')::numeric, 'nothing is missing';
   perform pg_temp.sound();
-  for i in 2..4 loop
+  for i in 2..4 loop perform pg_temp.stand(106, 100);
     perform pg_temp.act('Home', 'supply', jsonb_build_object('type', 'barn' || i)); perform pg_temp.act('Home', 'build', pg_temp.at('barn' || i, 106, 100));
-    perform pg_temp.hours(29); j := public.economy_settlement(v_home); assert j->'works'->('barn' || i) = '[1, 0]' and not j->'works' ? ('barn' || i - 1), 'barn' || i;
+    perform pg_temp.hours(34); j := public.economy_settlement(v_home); assert j->'works'->('barn' || i) = '[1, 0]' and not j->'works' ? ('barn' || i - 1), 'barn' || i || ': ' || (j->'sites')::text || (j->'unit')::text;
   end loop;
   assert pg_temp.fits(106, 100) = '' and jsonb_array_length(j->'places') = 3; perform pg_temp.sound();
   update economy.towns set cash = 0 where settlement_id = v_home; update economy.stocks set qty = 0 where settlement_id = v_home;
