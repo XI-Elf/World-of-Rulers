@@ -30,6 +30,7 @@ import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
 import { buildPanel, placeSection, tickSites } from './cellbuild.js';
+import { reload as pawnsAgain } from './pawns.js';
 import { buildingArt } from './buildingart.js';
 import { builtAt, treesGone, mergeBuilt, miniBuilt, fieldBuilt } from './builtarea.js';
 import { nm } from './translit.js';
@@ -566,6 +567,7 @@ if (cell) {
     } else await Promise.all([readHex(), readBuilt()]); // снос, отмена, отказ: показать, как на самом деле
     busy = false;
     if (signal?.aborted) return;
+    if (['pause', 'resume', 'repair', 'tool', 'equip'].includes(kind)) pawnsAgain(); // лорд начал или бросил работу: значок на пешке (pawn_works)
     logKey = null; readLog(); renderActs();
   }
   async function go() {
