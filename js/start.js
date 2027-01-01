@@ -12,7 +12,7 @@ import { lordPortrait, lordMiniature } from './lordart.js';
 import { esc, fmt } from './common.js';
 import { ACCOUNT_STRINGS } from './accountstrings.js';
 import { TURNSTILE_SITE_KEY } from './serverconfig.js';
-import { t, LANGS, getLang, setLang, locale, initPage, onLangChange } from './i18n.js';
+import { t, getLang, locale, initPage, onLangChange } from './i18n.js';
 import { navigate } from './router.js';
 import { newsBlockHtml } from './newspage.js';
 import { nm } from './translit.js';
@@ -276,16 +276,6 @@ for (const form of document.querySelectorAll('form[data-form]')) {
   });
 }
 
-// ---------- языки: внизу страницы (просьба автора, 31.12.2026; у вошедшего игрока язык есть и в настройках аккаунта) ----------
-function langs() {
-  document.querySelector('.st-langs').innerHTML = LANGS.map((l) =>
-    `<button type="button" data-lang="${l.code}" aria-pressed="${l.code === getLang()}"><b>${l.code.toUpperCase()}</b> ${esc(l.name)}</button>`).join('');
-}
-document.querySelector('.st-langs').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-lang]');
-  if (b) setLang(b.dataset.lang);
-});
-
 // ---------- день недели ----------
 function day() {
   const d = dayParts(new Date(), locale());
@@ -332,7 +322,7 @@ function renderNewsBlock() { $('news').innerHTML = newsBlockHtml(3); }
 addEventListener('wor:news', renderNewsBlock, { signal });
 
 function rerender() {
-  langs(); day(); renderNewsBlock(); renderLobby(); renderLord(); renderMyLord(); renderRename(); renderLife();
+  day(); renderNewsBlock(); renderLobby(); renderLord(); renderMyLord(); renderRename(); renderLife();
   const me = $('me-name'); if (me.dataset.name) me.textContent = t('acc.me.as', { name: me.dataset.name });
   for (const form of document.querySelectorAll('form[data-form], #rename')) {
     const p = form.querySelector('.st-msg');
