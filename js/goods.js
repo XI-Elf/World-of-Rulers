@@ -17,8 +17,8 @@ export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/g
   : ICONS[code] ? `<img src="/enc-img/icon/${ICONS[code]}.webp" alt="" width="96" height="96" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);
 
 // ---------- деревья на гексе (автор, 01.01.2027: «деревья тут также объекты на терейне как и здания»; docs/felling.md) ----------
-/** Работа вырубки деревьев гекса, как её добавит сервер (economy.felling): ×10 на дерево, нужный навык 10; null — рубить нечего. */
-export const fellingJob = (trees) => (trees?.n ? { job: 'felling', n: 10 * trees.n, level: 10, need: {} } : null);
+/** Работа вырубки деревьев гекса, как её добавит сервер (economy.felling): work — секунды по породе и стадии, нужный навык 10; null — рубить нечего. */
+export const fellingJob = (trees) => (trees?.n && trees.work > 0 ? { job: 'felling', n: Math.round(trees.work / 60) / 10, work: trees.work, level: 10, need: {} } : null);
 /** Постройка с вырубкой деревьев гекса первой работой; trees — ответ economy_hex (null или {} — деревьев нет). */
 export const withFelling = (b, trees) => { const f = fellingJob(trees); return f ? { ...b, jobs: [f, ...(b.jobs ?? [])] } : b; };
 

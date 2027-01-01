@@ -1,6 +1,7 @@
 -- Trees are objects on the terrain, as buildings are (the author, 01.01.2027: «при постройки на деревьях должно закладываться время на их
 -- вырубку… процес стройки принесёт не только здание но и соответсвенный тип дерева»; docs/felling.md). A building raised on a hex with
--- trees begins with the work «felling» (Вырубка деревьев ×10 of the reference book, for each tree), and when it is over the wood of that
+-- trees begins with the work «felling» (its time by the kind and age of the trees, the author: ancient larches 15 hours a tree, young ones 10),
+-- and when it is over the wood of that
 -- kind of tree comes to the storages and the trees are gone from the hex for good. Nothing is dropped. Apply after `almanac_places`.
 
 -- ---------- wood of each kind of tree ----------
@@ -15,7 +16,7 @@ update economy.units set skills = skills || '{"felling":50}' where not skills ? 
 
 -- ---------- trees of a hex ----------
 alter table economy.plots
-  add column trees jsonb,  -- { sp, stage, dead, n, good, wood, q }: what grows and what felling yields (wood: thousandths, q: 1/100 %); {}: none; null: not known yet
+  add column trees jsonb,  -- { sp, stage, dead, n, good, wood, q, work }: what grows and what felling yields (wood: thousandths, q: 1/100 %, work: seconds of felling); {}: none; null: not known yet
   add column felled boolean not null default false; -- felled by a player: no trees any more, also when the building is pulled down
 alter table economy.sites add column wood jsonb; -- the trees of the hex while they are still to be felled; null: none or already felled
 
@@ -29,6 +30,7 @@ begin
   update economy.plots p set trees = case when p.centre or p.land = 7 then '{}' else c.v end
     from (select (r->>0)::int x, (r->>1)::int y, r->2 v from jsonb_array_elements(p_cells) r
            where jsonb_typeof(r->2) = 'object' and (r->2->>'n')::int between 1 and 4 and (r->2->>'wood')::bigint >= 0 and (r->2->>'q')::int between 0 and 10000
+             and (r->2->>'work')::int between 60 and 4 * 86400 and (r->2->>'work')::int % 60 = 0
              and exists (select 1 from economy.resources g where g.code = r->2->>'good')) c
    where p.settlement_id = p_settlement and p.x = c.x and p.y = c.y and p.trees is null;
   update economy.plots p set trees = '{}' where p.settlement_id = p_settlement and p.trees is null;
@@ -36,10 +38,11 @@ end $$;
 revoke all on function public.economy_trees(bigint, jsonb) from public, anon, authenticated;
 grant execute on function public.economy_trees(bigint, jsonb) to service_role;
 
--- The work of felling the trees of a hex, or null: none, or not known yet. ×10 a tree (the reference book: «Вырубка деревьев x10»),
--- the skill asked for 10; as every work but surveying it needs a tool.
+-- The work of felling the trees of a hex, or null: none, or not known yet. Its seconds come with the trees (supabase/functions/_shared/trees.js,
+-- fellSeconds: larches 10 hours young, 15 ancient, other kinds by the weight of their wood), whole minutes; the skill asked for 10
+-- (the reference book: «Вырубка деревьев x10»); as every work but surveying it needs a tool.
 create function economy.felling(g economy.plots) returns jsonb language sql immutable set search_path = '' as $$
-  select case when not g.felled and g.trees ? 'n' then jsonb_build_object('job', 'felling', 'n', 10 * (g.trees->>'n')::int, 'level', 10) end;
+  select case when not g.felled and g.trees ? 'work' then jsonb_build_object('job', 'felling', 'n', (g.trees->>'work')::numeric / 600, 'level', 10) end;
 $$;
 
 -- The trees of a construction are down: their wood goes to the storages (what does not fit lies outside, it is the settlement's own),

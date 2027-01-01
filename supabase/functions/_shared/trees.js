@@ -41,19 +41,33 @@ export function woodPerTree(species, stage) {
 export const QUALITY_MAX = 100;
 export const treeQuality = (x, y, i) => Math.floor(hash01(x, y, i, 7331) * (QUALITY_MAX + 1));
 
+/**
+ * Плотность древесины породы, кг/м³: из справочника автора, где она есть («Масса - 715 кг/куб. инь» у «Древесины [Oak]», 465 у сосны,
+ * 405 у ели), иначе Engineering ToolBox, Wood Species – Densities: берёза европейская 670, лиственница 500–560 → 530, бук 700–900 → 800.
+ */
+export const DENSITY = { oak: 715, pine: 465, spruce: 405, birch: 670, larch: 530, beech: 800 };
+/**
+ * Время вырубки одного дерева (автор, 01.01.2027): «Вырубка лиственниц древних 15 часов», «Молодые 10 часов». Между этими точками
+ * время растёт прямо с объёмом дерева (средняя древесина молодой лиственницы — 5, древней — 310); для другой породы оно умножается на её
+ * плотность против лиственницы: дерево тяжелее рубить дольше. Секунды работы лорда с навыком 50.
+ */
+export const FELL = { young: 10 * 3600, ancient: 15 * 3600, from: 5, to: 310, density: DENSITY.larch };
+export const fellSeconds = (species, wood) => Math.round((FELL.young + ((FELL.ancient - FELL.young) * (wood - FELL.from)) / (FELL.to - FELL.from)) * (DENSITY[species] ?? FELL.density) / FELL.density);
+
 /** Товар, который даёт вырубка породы (economy.resources); другой породы в игре пока нет. */
 export const WOOD_GOOD = { oak: 'timber', birch: 'birch_timber', pine: 'pine_timber' };
 
 /**
  * Что даст вырубка деревьев клетки t ({ species, stage, dead, count }): wood — тысячные доли единицы (как у запасов), у каждого дерева
- * своё число из диапазона по хешу клетки; quality — среднее качество деревьев, 1/100 %. null — рубить нечего или породы нет в игре.
+ * своё число из диапазона по хешу клетки; quality — среднее качество деревьев, 1/100 %; work — секунды вырубки всех деревьев, до целой минуты вверх.
+ * null — породы нет в игре.
  */
 export function fellingYield(x, y, t) {
   if (!t || !WOOD_GOOD[t.species]) return null;
   const [a, b] = woodPerTree(t.species, t.stage);
-  let wood = 0, q = 0;
-  for (let i = 0; i < t.count; i++) { wood += a + Math.floor(hash01(x, y, i, 9157) * (b - a + 1)); q += treeQuality(x, y, i); }
-  return { good: WOOD_GOOD[t.species], wood: wood * 1000, quality: Math.round((q * 100) / t.count) };
+  let wood = 0, q = 0, work = 0;
+  for (let i = 0; i < t.count; i++) { const w = a + Math.floor(hash01(x, y, i, 9157) * (b - a + 1)); wood += w; work += fellSeconds(t.species, w); q += treeQuality(x, y, i); }
+  return { good: WOOD_GOOD[t.species], wood: wood * 1000, quality: Math.round((q * 100) / t.count), work: Math.ceil(work / 60) * 60 };
 }
 
 /** Слой лесов из распакованных байт data/trees.bin.gz: ряды хранятся как XOR с рядом ниже, здесь они раскрываются на месте. */
@@ -67,14 +81,14 @@ export function makeTrees(bytes, w, h, { species }) {
     return s ? treeCode(species[s - 1], bytes[N + i]) : null;
   } };
 }
-/** Деревья домена для economy_trees: [[x, y, { sp, stage, dead, n, good, wood, q }], …] — только клетки с деревьями (runs — отрезки рядов). */
+/** Деревья домена для economy_trees: [[x, y, { sp, stage, dead, n, good, wood, q, work }], …] — только клетки с деревьями (runs — отрезки рядов). */
 export function treeCells(trees, runs) {
   const out = [];
   for (const [y, a, b, water] of runs) {
     if (water) continue;
     for (let x = a; x <= b; x++) {
       const t = trees.at(x, y), f = t && fellingYield(x, y, t);
-      if (f) out.push([x, y, { sp: t.species, stage: t.stage, dead: t.dead, n: t.count, good: f.good, wood: f.wood, q: f.quality }]);
+      if (f) out.push([x, y, { sp: t.species, stage: t.stage, dead: t.dead, n: t.count, good: f.good, wood: f.wood, q: f.quality, work: f.work }]);
     }
   }
   return out;

@@ -34,35 +34,36 @@ begin
   assert (public.economy_hex(104, 100)->'trees') = 'null', 'not known yet';
 
   -- the function `economy` sends the trees once: an oak hex, a birch hex, a bad row; every other hex has none
-  perform public.economy_trees(v_home, '[[104, 100, {"sp":"oak","stage":4,"dead":false,"n":2,"good":"timber","wood":150000,"q":4550}],
-    [106, 100, {"sp":"birch","stage":5,"dead":false,"n":3,"good":"birch_timber","wood":400000,"q":6000}], [107, 100, {"sp":"elm","n":1,"good":"elm","wood":1,"q":1}],
-    [100, 100, {"sp":"pine","stage":2,"dead":false,"n":1,"good":"pine_timber","wood":5000,"q":5000}]]');
+  perform public.economy_trees(v_home, '[[104, 100, {"sp":"oak","stage":4,"dead":false,"n":2,"good":"timber","wood":150000,"q":4550,"work":36000}],
+    [106, 100, {"sp":"birch","stage":5,"dead":false,"n":3,"good":"birch_timber","wood":400000,"q":6000,"work":18000}], [107, 100, {"sp":"elm","n":1,"good":"elm","wood":1,"q":1,"work":60}],
+    [100, 100, {"sp":"pine","stage":2,"dead":false,"n":1,"good":"pine_timber","wood":5000,"q":5000,"work":600}]]');
   assert public.economy_hex(104, 100)->'trees'->>'sp' = 'oak' and public.economy_hex(105, 100)->'trees' = '{}' and public.economy_hex(107, 100)->'trees' = '{}'
     and public.economy_hex(100, 100)->'trees' = '{}', 'trees of the domain; none on the square';
-  perform public.economy_trees(v_home, '[[104, 100, {"sp":"pine","stage":1,"dead":false,"n":1,"good":"pine_timber","wood":0,"q":0}]]');
+  perform public.economy_trees(v_home, '[[104, 100, {"sp":"pine","stage":1,"dead":false,"n":1,"good":"pine_timber","wood":0,"q":0,"work":60}]]');
   assert public.economy_hex(104, 100)->'trees'->>'sp' = 'oak', 'once';
-  assert economy.felling((select g from economy.plots g where g.x = 104 and g.y = 100)) = '{"n": 20, "job": "felling", "level": 10}', 'the work: ×10 a tree';
+  assert economy.felling((select g from economy.plots g where g.x = 104 and g.y = 100)) = '{"n": 60, "job": "felling", "level": 10}', 'the work: its seconds';
+  assert (select count(*) from jsonb_array_elements(economy.recipe('[{"job":"felling","n":60.1,"level":10}]')) e where (e->>'work')::int = 36060 and (e->>'level')::int = 10 and (e->>'min')::int = 0) = 1, 'whole seconds';
 
-  -- an open storage on the oaks: felling first (20 × 10 minutes), then the earthworks
+  -- an open storage on the oaks: felling first (10 hours), then the earthworks
   v_t0 := pg_temp.all_of('timber');
   perform pg_temp.stand(104, 100); j := pg_temp.act('build', pg_temp.at('yard', 104, 100));
   select id into v_site from economy.sites where settlement_id = v_home;
   assert (select array_agg(job order by seq) from economy.jobs where site_id = v_site) = '{felling,earthworks}'
-    and (select work from economy.jobs where site_id = v_site and seq = 1) = 12000, 'felling comes first';
+    and (select work from economy.jobs where site_id = v_site and seq = 1) = 36000, 'felling comes first';
   assert (select skills->>'felling' from economy.units where character_id = pg_temp.lord()) = '50', 'the lord may fell';
   assert (select wood->>'good' from economy.sites where id = v_site) = 'timber', 'the wood is waiting';
   perform pg_temp.sound('begun');
 
-  perform pg_temp.hours(1); perform economy.sync(v_home);
+  perform pg_temp.hours(3); perform economy.sync(v_home);
   assert pg_temp.all_of('timber') = v_t0 and (select trees->>'n' from economy.plots where x = 104 and y = 100) = '2', 'not yet';
   -- cancelled before the trees are down: they stay
   perform pg_temp.act('cancel_build', jsonb_build_object('n', v_site));
   assert not (select felled from economy.plots where x = 104 and y = 100) and public.economy_hex(104, 100)->'trees'->>'n' = '2', 'the trees stay';
   perform pg_temp.sound('cancelled');
 
-  -- again, to the end: 200 minutes of felling, then 110 of earthworks
+  -- again, to the end: 10 hours of felling with a rest (20 h of strength at most, 80 % → 20 %), then 110 minutes of earthworks
   perform pg_temp.fresh(); perform pg_temp.act('build', pg_temp.at('yard', 104, 100)); select id into v_site from economy.sites where settlement_id = v_home;
-  perform pg_temp.hours(3.4); perform economy.sync(v_home);
+  perform pg_temp.hours(10.1); perform economy.sync(v_home);
   assert (select felled from economy.plots where x = 104 and y = 100) and pg_temp.all_of('timber') = v_t0 + 150, 'the wood has come: ' || pg_temp.all_of('timber');
   assert exists (select 1 from economy.batches b where b.settlement_id = v_home and b.resource = 6 and b.source = 'felled' and b.quality = 4550 and b.qty = 150000), 'of the quality of the trees';
   assert public.economy_hex(104, 100)->'trees' = '{}' and public.felled_map() = '[[104, 100]]' and public.felled_map(104, 100, 1) = '[[104, 100]]' and public.felled_map(50, 50, 3) = '[]', 'gone from the map';
@@ -77,7 +78,7 @@ begin
 
   -- birches: their own wood; what does not fit lies outside
   perform pg_temp.fresh(); perform pg_temp.stand(106, 100); perform pg_temp.act('build', pg_temp.at('square', 106, 100));
-  perform pg_temp.hours(5.5); perform economy.sync(v_home);
+  perform pg_temp.hours(5.1); perform economy.sync(v_home);
   assert pg_temp.all_of('birch_timber') = 400 and (select felled from economy.plots where x = 106 and y = 100), 'birch wood ' || pg_temp.all_of('birch_timber');
   perform pg_temp.sound('birch');
   -- an upgrade and a hex without trees: no felling

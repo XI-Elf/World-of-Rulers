@@ -8,7 +8,7 @@ import '../js/economystrings.js';
 import '../js/worksstrings.js';
 import { hash01 as cellHash } from '../js/cellinfo.js';
 import { decodeTrees, setTreeLayer, treeAt, woodPerTree as pageWood } from '../js/trees.js';
-import { hash01, woodPerTree, fellingYield, makeTrees, treeCells, WOOD_GOOD, treeCode } from '../supabase/functions/_shared/trees.js';
+import { hash01, woodPerTree, fellingYield, makeTrees, treeCells, WOOD_GOOD, treeCode, fellSeconds, DENSITY } from '../supabase/functions/_shared/trees.js';
 import { fellingJob, withFelling } from '../js/goods.js';
 import { forecast, workQuality } from '../js/works.js';
 import { buildPanel } from '../js/cellbuild.js';
@@ -34,9 +34,18 @@ test('что даёт вырубка: тип древесины по пород�
   assert.deepEqual(WOOD_GOOD, { oak: 'timber', birch: 'birch_timber', pine: 'pine_timber' });
   const sql = migration('felling');
   for (const code of Object.values(WOOD_GOOD).slice(1)) assert.match(sql, new RegExp(`'${code}', 600000`));
-  assert.match(sql, /'job', 'felling', 'n', 10 \* \(g\.trees->>'n'\)::int, 'level', 10/);
-  assert.deepEqual(fellingJob({ n: 3 }), { job: 'felling', n: 30, level: 10, need: {} });
+  assert.match(sql, /'job', 'felling', 'n', \(g\.trees->>'work'\)::numeric \/ 600, 'level', 10/);
+  assert.deepEqual(fellingJob({ n: 3, work: 18060 }), { job: 'felling', n: 30.1, work: 18060, level: 10, need: {} });
   assert.equal(fellingJob({}), null);
+  assert.equal(f.work % 60, 0); assert.ok(f.work >= 2 * fellSeconds('oak', 60) && f.work < 2 * fellSeconds('oak', 90) + 60);
+});
+
+test('время вырубки: лиственница молодая 10 ч, древняя 15 ч (автор), другие породы — по плотности', () => {
+  assert.equal(fellSeconds('larch', 5), 10 * 3600);
+  assert.equal(fellSeconds('larch', 310), 15 * 3600);
+  assert.equal(fellSeconds('oak', 310), Math.round(15 * 3600 * 715 / 530));
+  assert.ok(fellSeconds('pine', 310) < fellSeconds('birch', 270) && fellSeconds('birch', 270) < fellSeconds('oak', 310));
+  assert.deepEqual([DENSITY.oak, DENSITY.pine, DENSITY.birch, DENSITY.larch], [715, 465, 670, 530]);
 });
 
 test('слой лесов сервера читает то же, что страница', async () => {
@@ -62,7 +71,7 @@ test('слой лесов сервера читает то же, что стра
 const unit = { energy: 10000, health: 10000, resting: false, tools: [10000], skills: { earthworks: 50, felling: 50 }, site: null };
 const cat = { supply_bp: 12500, resources: ['timber', 'tools'].map((code) => ({ code, price: 100000 })),
   buildings: [{ code: 'yard', in: {}, store: 1200, jobs: [{ job: 'earthworks', n: 20 }], labour: 110, wears: true, version: 1 }] };
-const trees = { sp: 'birch', stage: 5, dead: false, n: 3, good: 'birch_timber', wood: 400000, q: 6000 };
+const trees = { sp: 'birch', stage: 5, dead: false, n: 3, good: 'birch_timber', wood: 400000, q: 6000, work: 18000 };
 const eco = (over = {}) => ({ open: true, mine: true, ground: true, cash: 1e9, land: {}, works: {}, stocks: { timber: 0, tools: 2000 }, sites: [], places: [], fits: ['yard'], unit, care: [], storages: [], history: [], held: {}, trees, ...over });
 const panel = (e) => buildPanel({ hex: { state: 'ready', cat, eco: e }, dom: { id: 3, name: 'Reed', x: 0, y: 0, mine: true, lord_id: 7 }, x: 10, y: 20, lord: 7 });
 
