@@ -26,6 +26,7 @@ import { setBuilt, maskGLTrees } from './builtarea.js';
 import { breath } from './breath.js';
 import { mountMapUi } from './mapui.js';
 import { mountGeoMode } from './geomode.js';
+import { busyBadge } from './pawnwork.js';
 
 // Тело функции без лишнего отступа — так правки других задач в этом файле не конфликтуют.
 /** hidden — собрать карту в фоне, не показывая; возвращает { show(url), hide() } для js/router.js. */
@@ -126,7 +127,7 @@ function renderBar() {
   const buttons = plan ? (ready ? btn('go', pawnBusy ? 'pawn.busy' : 'pawn.map.go', 'pb-go') : '') + btn('open', 'pawn.map.open', ready ? '' : 'pb-go') + btn('cancel', 'pawn.map.cancel')
     : (at ? btn('show', 'pawn.map.show') : '') + (at?.walking ? btn('stop', 'pawn.move.stop') : '')
       + `<button type="button" data-pb="unselect" aria-label="${t('pawn.map.unselect')}" title="${t('pawn.map.unselect')}">×</button>`;
-  bar.innerHTML = `<span class="pb-mini">${lordMiniature(p.look, p.sex) || ''}</span><span class="pb-text">${pawnText(p, at)}</span><span class="pb-btns">${buttons}</span>`;
+  bar.innerHTML = `<span class="pb-mini">${lordMiniature(p.look, p.sex) || ''}${busyBadge(p, pawnsState().at)}</span><span class="pb-text">${pawnText(p, at)}</span><span class="pb-btns">${buttons}</span>`;
 }
 bar.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pb]'), p = selMine();
