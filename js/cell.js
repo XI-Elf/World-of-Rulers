@@ -25,7 +25,7 @@ import { treeAt, treeSprites, STAGE_H, loadTrees, TREES, stageLabel, tr as trl, 
 import { SLOT_R } from './fieldslots.js';
 import { lordMiniature } from './lordart.js';
 import { watchPawns, pawnsState, pawnsAt, minePawn, whereIs, pawnDots, selectedPawn, selectPawn, setPendingMove, onSelect, movePawn, marchPawn, appearPawn, stopPawn, myLord, slotNear, sideOf, layoutOnField, PAWN_SLOTS, reload as reloadPawns } from './pawns.js';
-import { isWorking, hourglass } from './pawnwork.js';
+import { isWorking, hourglass, busyBadge } from './pawnwork.js';
 import { routeTo, landCode, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
@@ -400,7 +400,7 @@ if (cell) {
       const where = !at ? t('pawn.off') : at.walking ? t('pawn.walks', { code: formatCode(p.x, p.y), time: duration(at.left) }) : p.x === x && p.y === y ? t('pawn.here') : t('pawn.at', { code: formatCode(p.x, p.y) });
       const mini = lordMiniature(p.look, p.sex) || '';
       return `<button type="button" class="unit${p.id === sel ? ' sel' : ''}" data-unit="${p.id}" aria-pressed="${p.id === sel}" title="${esc(t(p.id === sel ? 'pawn.unpick' : 'pawn.pick', { name: nm(p.name) }))}">
-        <span class="unit-mini">${mini}${isWorking(p, st.at) ? `<svg class="unit-works" viewBox="-1.1 -1.1 2.2 2.2" role="img" aria-label="${t('pawn.works')}">${hourglass()}</svg>` : ''}</span><span class="unit-txt"><b>${esc(nm(p.name))}</b><span class="dim unit-where">${esc(where)}</span></span></button>`;
+        <span class="unit-mini">${mini}${busyBadge(p, st.at)}</span><span class="unit-txt"><b>${esc(nm(p.name))}</b><span class="dim unit-where">${esc(where)}</span></span></button>`;
     }).join('');
     box.innerHTML = `<h2>${t('pawn.chars.h')}</h2>${rows || `<p class="dim">${t(st.error && !st.loaded ? 'pawn.chars.offline' : st.loaded ? 'pawn.chars.none' : 'pawn.chars.load')}</p>`}`;
   }
@@ -409,7 +409,7 @@ if (cell) {
   const link = (c) => `<a href="${fieldPath(c.x, c.y)}">${formatCode(c.x, c.y)}</a>`;
   const moveCard = (p, sec, button, to = '') => `<div class="move-card" data-move="${p.id}">
     <div class="move-top"><b><a href="${encUrl('move')}">${t('pawn.move.h')}</a> <a class="move-help" href="${encUrl('move')}" title="${t('pawn.move.help')}" aria-label="${t('pawn.move.help')}">?</a>${to ? ` <span class="dim">${to}</span>` : ''}</b>
-      <span class="move-face" title="${esc(nm(p.name))}">${lordMiniature(p.look, p.sex) || ''}</span></div>
+      <span class="move-face" title="${esc(nm(p.name))}">${lordMiniature(p.look, p.sex) || ''}${busyBadge(p, pawnsState().at)}</span></div>
     <svg class="move-arrow" viewBox="0 0 100 80" aria-hidden="true"><path d="M4 78C14 44 34 26 62 22L58 6 96 26 72 56 67 40C42 42 22 54 4 78Z"/></svg>
     ${button}
     <div class="move-foot"><i class="move-fill" style="width:${f3(100 * walked(p))}%"></i><span title="${t('pawn.move.time')}" data-left>${duration(sec)}</span><span title="${t('pawn.move.arrival')}" data-at>${arrival(sec)}</span></div></div>`;
@@ -481,7 +481,7 @@ if (cell) {
     panel.classList.remove('has-move');
     const err = actMsg ? `<p class="neg" role="alert">${esc(actMsg)}</p>` : '';
     if (!p) { // на телефоне список персонажей скрыт за вкладкой, поэтому выбрать можно и здесь
-      const pick = pawnsState().mine.filter((q) => !q.walk).map((q) => `<button type="button" class="act-pick" data-pick="${q.id}" title="${esc(t('pawn.pick', { name: nm(q.name) }))}">${lordMiniature(q.look, q.sex) || ''}<b>${esc(nm(q.name))}</b></button>`).join('');
+      const pick = pawnsState().mine.filter((q) => !q.walk).map((q) => `<button type="button" class="act-pick" data-pick="${q.id}" title="${esc(t('pawn.pick', { name: nm(q.name) }))}"><span class="act-face">${lordMiniature(q.look, q.sex) || ''}${busyBadge(q, pawnsState().at)}</span><b>${esc(nm(q.name))}</b></button>`).join('');
       panel.innerHTML = t('act.none') + (pick && `<div class="act-picks">${pick}</div>`) + err;
       return;
     }

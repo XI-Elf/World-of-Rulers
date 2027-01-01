@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isWorking, hourglass } from '../js/pawnwork.js';
+import { isWorking, isBusy, busyBadge, hourglass } from '../js/pawnwork.js';
 import { PAWN_STRINGS } from '../js/pawnstrings.js';
 
 test('песочные часы: пока лорд строит и ни секундой дольше', () => {
@@ -13,4 +13,12 @@ test('песочные часы: пока лорд строит и ни секу
 test('песочные часы: перерисовка поля не сбивает оборот, подпись на трёх языках', () => {
   assert.match(hourglass(9500), /animation-delay:-1500ms/);
   for (const l of ['en', 'uk', 'ru']) assert.ok(PAWN_STRINGS[l]['pawn.works']);
+});
+
+test('песочные часы на портретах: стройка и дорога, свободный лорд без них', () => {
+  assert.equal(isBusy({ works: null, walk: { sec: 3 } }, 0, 0), true);
+  assert.equal(isBusy({ works: 60 }, 0, 0), true);
+  assert.equal(isBusy({ works: null, walk: null }, 0, 0), false);
+  assert.match(busyBadge({ walk: {} }, 0), /pawn-badge/);
+  assert.equal(busyBadge({}, 0), '');
 });
