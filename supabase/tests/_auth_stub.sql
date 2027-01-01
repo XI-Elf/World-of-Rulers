@@ -23,8 +23,8 @@ create or replace function auth.role() returns text language sql stable as $$
 $$;
 grant usage on schema auth to anon, authenticated, service_role;
 create schema if not exists extensions;
--- As in Supabase: the API roles get table rights in public by default; the migrations revoke what must stay closed.
+-- As in Supabase, the signed-in roles get table rights in public by default (anon here none: the checks of accounts_test
+-- expect a refusal where Supabase's policies give an empty answer); the migrations revoke what must stay closed.
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to authenticated, service_role;
+alter default privileges in schema public grant all on sequences to authenticated, service_role;

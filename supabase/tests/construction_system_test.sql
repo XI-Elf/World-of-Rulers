@@ -267,6 +267,10 @@ begin
   perform pg_temp.hours(0.1); perform public.economy_settlement(v_home);
   assert (pg_temp.proj(110, 100)).why = 'no_tool' and (select sum(done) from economy.project_jobs where project_id = p.id) = 30000000
     and (select count(*) from economy.tool_items where wear > 0 and unit_id <> u) = 0, 'U05: ' || row_to_json(pg_temp.proj(110, 100))::text;
+  assert pg_temp.err('Home', 'equip', jsonb_build_object('project', p.id)) = 'no_tools', 'U05 nothing to take';
+  perform economy.stock_set(v_home, pg_temp.rid('tools'), 2000); perform pg_temp.act('Home', 'equip', jsonb_build_object('project', p.id));
+  assert pg_temp.av('Home', 'tools') = 1 and (select count(*) from economy.tool_items where wear > 0 and unit_id <> u) = 1, 'U05 equipped by hand';
+  update economy.tool_items set wear = 0 where unit_id <> u; perform economy.stock_set(v_home, pg_temp.rid('tools'), 0);
   perform pg_temp.stand(110, 100, pg_temp.ch('Cyd')); insert into economy.assignments(project_id, unit_id) values (p.id, u);
   perform pg_temp.hours(0.1); perform public.economy_settlement(v_home);
   assert (pg_temp.proj(110, 100)).why is null and (select sum(done) from economy.project_jobs where project_id = p.id) = 30000000 + 360 * 13000 * 100, 'U03: Cyd works alone';

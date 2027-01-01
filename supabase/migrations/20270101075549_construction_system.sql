@@ -222,13 +222,17 @@ alter table economy.building_types
 update economy.building_types set store_class = case when code like 'hut%' then 'pantry' when code like 'barn%' then 'barn' when code = 'yard' then 'yard' end;
 update economy.building_types set wears = false, repairable = false where code = 'market';
 
+-- Minutes of work of a lord of skill 50 (labour of the type): the base seconds of its jobs (work, or n × 10 minutes, earthworks 5.5).
+create or replace function economy.minutes(p_jobs jsonb) returns bigint language sql immutable set search_path = '' as $$
+  select ceil(coalesce(sum(coalesce((j->>'work')::numeric / 60, (j->>'n')::numeric * case j->>'job' when 'earthworks' then 5.5 else 10 end)), 0))::bigint from jsonb_array_elements(p_jobs) j;
+$$;
 create function economy.recipe(p_jobs jsonb) returns jsonb language sql immutable set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('seq', o, 'job', j->>'job',
       'work', coalesce((j->>'work')::bigint, ceil((j->>'n')::numeric * case j->>'job' when 'earthworks' then 330 else 600 end)::bigint),
       'min_skill', coalesce((j->>'min_skill')::int, 0), 'max_workers', coalesce((j->>'max_workers')::int, 4),
       'tools', coalesce((j->>'tools')::int, case j->>'job' when 'surveying' then 0 else 1 end),
       'slots', coalesce(j->'slots', (select coalesce(jsonb_agg(jsonb_build_object('slot', n.key, 'required', true, 'alts', jsonb_build_object(n.key, n.value)) order by n.key), '[]')
-        from jsonb_each(coalesce(j->'need', '{}')) n))) order by o), '[]')
+        from jsonb_each(coalesce(j->'need', '{}')) n where n.value::bigint > 0))) order by o), '[]')
   from jsonb_array_elements(p_jobs) with ordinality x(j, o);
 $$;
 -- null, or what is wrong with the recipe of a type (the catalogue refuses it).
@@ -276,6 +280,14 @@ alter table economy.places
   add column project_id bigint;
 alter table economy.places add constraint places_id unique (id);
 update economy.places q set built = false where q.site_id is not null and not exists (select 1 from economy.sites s where s.id = q.site_id and s.was is not null);
+-- A place written with a construction begun before this file (economy_ground, 0016) is a new building under construction.
+create function economy.place_built() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.site_id is not null and not exists (select 1 from economy.sites s where s.id = new.site_id and s.was is not null) then new.built := false; end if;
+  if new.condition_day is null then new.condition_day := economy.day_at(now()); end if;
+  return new;
+end $$;
+create trigger places_built before insert on economy.places for each row execute function economy.place_built();
 
 -- ---------- projects ----------
 -- A construction, an upgrade or a repair on one hex: its recipe frozen when it began, jobs one after another, the materials
@@ -764,6 +776,18 @@ begin
   insert into economy.assignments(project_id, unit_id) values (p.id, u.id);
   update economy.projects set status = 'running', why = null, last_at = greatest(last_at, now() - interval '1 second') where id = p.id;
 end $$;
+-- A unit on a project whose tool broke takes another one from the stock (by hand: nothing is bought by itself).
+create function economy.equip(p_project bigint, p_lord bigint) returns void language plpgsql set search_path = '' as $$
+declare p economy.projects; u economy.units;
+begin
+  select * into p from economy.projects where id = p_project for update;
+  select * into u from economy.units where character_id = p_lord;
+  if p.status not in ('running', 'paused') or not exists (select 1 from economy.assignments a where a.project_id = p.id and a.unit_id = u.id and a.released_at is null) then perform economy.fail('gone'); end if;
+  if exists (select 1 from economy.tool_items t where t.unit_id = u.id and t.wear > 0) then return; end if;
+  if coalesce((select k.qty from economy.stocks k where k.settlement_id = p.settlement_id and k.resource = 9), 0) < 1000 then perform economy.fail('no_tools'); end if;
+  perform economy.take(p.settlement_id, 9::smallint, 1000);
+  insert into economy.tool_items(unit_id) values (u.id);
+end $$;
 -- A pause by hand: the units go free, the hex and the materials stay with the project.
 create function economy.pause(p_project bigint) returns void language plpgsql set search_path = '' as $$
 begin
@@ -1081,7 +1105,7 @@ begin
   select * into g from economy.plots where x = p_x and y = p_y;
   select * into q from economy.places where x = p_x and y = p_y;
   select coalesce(jsonb_agg(t.code order by t.sort), '[]') into v_fits from economy.building_types t
-   where g.x is not null and case when q.x is null then t.base is null and economy.suits(g, t) else q.built and t.base = q.type end;
+   where g.x is not null and case when q.x is null then t.base is null and economy.suits(g, t) else q.built and q.project_id is null and q.site_id is null and t.base = q.type end;
   j := j || jsonb_build_object('fits', v_fits);
   if not coalesce((j->>'mine')::boolean, false) or g.x is null then return j; end if;
   select s.character_id into v_lord from public.settlements s where s.id = v_id;
@@ -1164,7 +1188,8 @@ grant execute on function public.places_map(int, int, int) to authenticated;
 -- As in `construction`, and:
 -- * a command is kept with the digest of its request: the same id with other data is refused (bad_command);
 -- * build: begins a project (a new building or the next stage), picks: { "seq:slot": good }, version: of the type shown to
---   the player (stale_quote when the catalogue changed since); repair: x, y; pause, resume, cancel_build: project (n: a
+--   the player (stale_quote when the catalogue changed since); repair: x, y; pause, resume, equip (a tool from the stock
+--   for the lord whose tool broke), cancel_build: project (n: a
 --   construction begun before this file, cancelled as before); supply: buys what the project of type (or the repair at x, y)
 --   lacks, into the storages, all or nothing (no_space), at most `max` micros if given (stale_quote); raze: not while the
 --   building's storage holds goods (storage_busy) or there is a project on it.
@@ -1231,6 +1256,9 @@ begin
   when 'resume' then
     if p.id is null then perform economy.fail('bad_request'); end if;
     perform economy.resume(p.id, v_lord);
+  when 'equip' then
+    if p.id is null then perform economy.fail('bad_request'); end if;
+    perform economy.equip(p.id, v_lord);
   when 'cancel_build' then
     if p.id is not null then perform economy.cancel(p.id);
     else -- a construction begun before this file: the materials not used yet come back, by the time left

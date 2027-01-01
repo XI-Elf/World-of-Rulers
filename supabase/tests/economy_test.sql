@@ -15,7 +15,7 @@ insert into economy.building_types(code, sort, land, cells, workers, housing, in
   ('forge',      22, null,      0, 3,  0,    8,   4000,    6, 6000,  9,   2000, 40000, 40000,  16000, 30000),
   ('house',      23, null,      0, 0, 40, null,    0, null,    0, null,      0, 60000,     0,  12000,  10000);
 -- their materials and hours: four builders of the old rules worked `labour` / 4000 days
-update economy.building_types set labour = labour * 60 / 4000, jobs = jsonb_build_array(jsonb_build_object('job', 'carpentry', 'n', 1, 'need', jsonb_build_object('timber', timber, 'stone', stone))) where sort > 12;
+update economy.building_types set jobs = jsonb_build_array(jsonb_build_object('job', 'carpentry', 'n', 1, 'work', labour * 3600 / 4000, 'need', jsonb_build_object('timber', timber, 'stone', stone))) where sort > 12;
 do $$ begin assert economy.day_at(date_trunc('day', now(), 'UTC') + interval '47 hours') - economy.day_at(now()) = 1, 'a game day is a day'; end $$;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000041', 'e1@test'), ('00000000-0000-0000-0000-000000000042', 'e2@test');
 insert into public.characters(user_id, name, house, sex, look) values
@@ -44,7 +44,7 @@ begin
   end loop;
   if v_fields > 0 then insert into economy.works(settlement_id, type, count, crew) values (t.settlement_id, 'mill', 1, 2), (t.settlement_id, 'bakery', 1, 4); end if;
   insert into economy.works(settlement_id, type, count) values (t.settlement_id, 'house', ceil(t.persons * 1.2 / 40000)::int);
-  update economy.stocks set qty = t.persons * 10 where settlement_id = t.settlement_id and resource = 1 and v_fields > 0;
+  if v_fields > 0 then perform economy.stock_set(t.settlement_id, 1::smallint, t.persons * 10); end if; -- stocks follow the batches (construction_system)
 end $$;
 create function pg_temp.login(p int) returns void language sql as $$ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000004' || p, true) $$;
 -- so many game days go by: everything written with a time moves into the past
@@ -57,17 +57,28 @@ begin
   update economy.shipments set arrives_at = arrives_at - d;
   update economy.trades set at = at - d;
   update economy.sites set starts_at = starts_at - d, ends_at = ends_at - d;
+  update economy.projects set last_at = last_at - d, created_at = created_at - d; update economy.assignments set at = at - d; update economy.units set free_at = free_at - d;
 end $$;
 create function pg_temp.act(p text, p_action text, p_args jsonb, p_command uuid default gen_random_uuid()) returns jsonb language plpgsql as $$
-declare g economy.plots;
+declare g economy.plots; j jsonb; v_user uuid; v_hand bigint; v_unit bigint;
 begin
   delete from private.rate_limits;
   if p_action = 'build' and p_args ? 'type' and exists (select 1 from economy.building_types where code = p_args->>'type') then -- the lord goes to the nearest hex that suits
     select (economy.spot(pg_temp.id(p), b)).* into g from economy.building_types b where b.code = p_args->>'type';
-    update economy.sites set lord_id = null; -- one lord works on several buildings here
     insert into public.pawns(character_id, x, y) select character_id, g.x, g.y from public.settlements where id = pg_temp.id(p)
       on conflict (character_id) do update set x = excluded.x, y = excluded.y;
     p_args := p_args || jsonb_build_object('x', g.x, 'y', g.y);
+    -- every construction takes a tool from its settlement's stock (the lord's one would serve them all)
+    delete from economy.tool_items t using economy.units u, public.settlements s where t.unit_id = u.id and u.character_id = s.character_id and s.id = pg_temp.id(p);
+    j := public.economy_do(pg_temp.id(p), p_action, p_args, p_command);
+    -- one lord builds several things here: the work goes on with a hand of its own, standing on the hex, and the lord is free
+    insert into auth.users(id, email) values (gen_random_uuid(), 'hand@test') returning id into v_user;
+    insert into public.characters(user_id, name, house, sex, look) values (v_user, 'Hand', 'Hand' || translate(v_user::text, '0123456789-', 'abcdefghijk'), 'm', '2cc') returning id into v_hand;
+    insert into public.pawns(character_id, x, y) values (v_hand, g.x, g.y);
+    insert into economy.units(character_id) values (v_hand) returning id into v_unit;
+    update economy.assignments a set unit_id = v_unit from economy.projects x where x.id = a.project_id and x.x = g.x and x.y = g.y and x.status = 'running' and a.released_at is null;
+    insert into economy.tool_items(unit_id) values (v_unit);
+    return j;
   end if;
   return public.economy_do(pg_temp.id(p), p_action, p_args, p_command);
 end $$;
@@ -84,7 +95,8 @@ create function pg_temp.sync(p text) returns void language sql as $$ select econ
 create function pg_temp.print(p text) returns text language sql as $$
   select (to_jsonb(t) - 'settlement_id' - 'opened_at')::text || (select jsonb_object_agg(resource, qty)::text from economy.stocks where settlement_id = t.settlement_id)
     || (select jsonb_agg(jsonb_build_array(type, count, crew) order by type)::text from economy.works where settlement_id = t.settlement_id)
-    || coalesce((select jsonb_agg(jsonb_build_array(type, was) order by id)::text from economy.sites where settlement_id = t.settlement_id), '')
+    || coalesce((select jsonb_agg(jsonb_build_array(target_type, source_type, status, (select jsonb_agg(j.done order by j.seq) from economy.project_jobs j where j.project_id = x.id)) order by id)::text
+         from economy.projects x where x.settlement_id = t.settlement_id), '')
     || (select jsonb_agg(jsonb_build_array(month, reason, delta) order by month, reason)::text from economy.books where settlement_id = t.settlement_id)
     from economy.towns t where t.settlement_id = pg_temp.id(p) $$;
 create function pg_temp.sound(p_when text) returns void language plpgsql as $$
@@ -124,14 +136,14 @@ begin
 
   -- one day of the guide's mill: 2 workers turn 100 wheat into 80 flour; too few workers, proportionally less
   delete from economy.works where settlement_id = pg_temp.id('Second') and type not in ('mill', 'house');
-  update economy.stocks set qty = case resource when 1 then 1000000 else 0 end where settlement_id = pg_temp.id('Second');
+  perform economy.stock_set(pg_temp.id('Second'), r.id, case r.id when 1 then 1000000 else 0 end) from economy.resources r;
   update economy.resources set spoil = 0;
   perform pg_temp.pass(1); perform pg_temp.sync('Second');
   assert pg_temp.qty('Second', 'wheat') = 900 and pg_temp.qty('Second', 'flour') = 80, 'mill';
   update economy.works set crew = 1 where settlement_id = pg_temp.id('Second') and type = 'mill';
   perform pg_temp.pass(1); perform pg_temp.sync('Second');
   assert pg_temp.qty('Second', 'wheat') = 850 and pg_temp.qty('Second', 'flour') = 120, 'half a crew';
-  update economy.stocks set qty = 25000 where settlement_id = pg_temp.id('Second') and resource = 1;
+  perform economy.stock_set(pg_temp.id('Second'), 1::smallint, 25000);
   update economy.works set crew = 2 where settlement_id = pg_temp.id('Second') and type = 'mill';
   perform pg_temp.pass(1); perform pg_temp.sync('Second');
   assert pg_temp.qty('Second', 'wheat') = 0 and pg_temp.qty('Second', 'flour') = 140, 'not enough grain';
@@ -160,12 +172,13 @@ begin
   assert pg_temp.err('Twin', 'merchant', '{"resource":"timber","n":200}') = 'purse' and pg_temp.err('Twin', 'merchant', '{"resource":"tools","n":11}') in ('purse', 'no_goods');
   perform pg_temp.sound('merchant');
 
-  -- construction: land, materials, cancelling
+  -- construction: land, materials, cancelling (the fields have worn out the tools: one for the builder)
+  perform economy.stock_set(pg_temp.id('Grainstead'), 9::smallint, 1000);
   a := pg_temp.qty('Grainstead', 'timber');
   j := pg_temp.act('Grainstead', 'build', '{"type":"mill"}');
   assert pg_temp.qty('Grainstead', 'timber') = a - 60, 'materials leave the stock';
   perform pg_temp.pass(1);
-  j := pg_temp.act('Grainstead', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id'));
+  j := pg_temp.act('Grainstead', 'cancel_build', jsonb_build_object('project', j->'projects'->0->'id'));
   assert pg_temp.qty('Grainstead', 'timber') = a - 60 + 48, 'after a fifth of the work four fifths come back: ' || pg_temp.qty('Grainstead', 'timber');
   assert pg_temp.err('Grainstead', 'build', '{"type":"woodcutter"}') = 'no_land' and pg_temp.err('Grainstead', 'cancel_build', '{"n":1}') = 'gone';
   assert (pg_temp.act('Grainstead', 'crew', '{"type":"mill","n":50}')->'works'->'mill') = '[1, 2]', 'no more workers than places';
@@ -182,7 +195,7 @@ begin
   assert pg_temp.err('Grainstead', 'order', jsonb_build_object('to', pg_temp.id('Grainstead'), 'resource', 'wheat', 'side', 'buy', 'price', 900000000, 'n', 100000)) = 'no_money';
   assert pg_temp.err('Grainstead', 'order', jsonb_build_object('to', pg_temp.id('Grainstead'), 'resource', 'wheat', 'side', 'sell', 'price', 0, 'n', 1)) = 'bad_order'
     and pg_temp.err('Grainstead', 'order', jsonb_build_object('to', pg_temp.id('Grainstead'), 'resource', 'wheat', 'price', 5000, 'n', 1)) = 'bad_order';
-  update economy.stocks set qty = 1000000 where settlement_id = pg_temp.id('Grainstead') and resource = 1;
+  perform economy.stock_set(pg_temp.id('Grainstead'), 1::smallint, 1000000);
   perform pg_temp.act('Grainstead', 'order', jsonb_build_object('to', pg_temp.id('Grainstead'), 'resource', 'wheat', 'side', 'sell', 'price', 300000, 'n', 100));
   perform pg_temp.act('Grainstead', 'order', jsonb_build_object('to', pg_temp.id('Grainstead'), 'resource', 'wheat', 'side', 'sell', 'price', 200000, 'n', 100));
   perform pg_temp.act('Grainstead', 'order', jsonb_build_object('to', pg_temp.id('Grainstead'), 'resource', 'wheat', 'side', 'sell', 'price', 200000, 'n', 50));
@@ -212,7 +225,7 @@ begin
   perform pg_temp.sound('expiry');
 
   -- a foreign seller on somebody's market; cancelling
-  update economy.stocks set qty = 100000 where settlement_id = pg_temp.id('Woodstead') and resource = 6;
+  perform economy.stock_set(pg_temp.id('Woodstead'), 6::smallint, 100000);
   j := pg_temp.act('Woodstead', 'order', jsonb_build_object('to', pg_temp.id('Grainstead'), 'resource', 'timber', 'side', 'sell', 'price', 700000, 'n', 40));
   b := pg_temp.cash('Woodstead');
   j := pg_temp.act('Woodstead', 'cancel_order', jsonb_build_object('n', j->'orders'->0->'id'));
