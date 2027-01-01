@@ -132,12 +132,12 @@ test('start page does not show 0 players before the server answers', async () =>
   for (const id of ['players', 'online']) assert.doesNotMatch(html, new RegExp(`id="${id}"[^>]*>0<`));
 });
 
-test('signed-in start page (author, 31.12.2026): no left column, no sign-out button, newspaper on the right, languages in the footer', async () => {
+test('signed-in start page (author, 31.12.2026): no left column, no sign-out button, newspaper on the right', async () => {
   const fs = await import('node:fs');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('st-left') && !html.includes('id="sign-out"') && !html.includes('st-links'));
   assert.match(html, /class="st-right st-paper"/);
-  assert.match(html, /<footer class="st-foot">\s*<div class="st-langs"/);
+  assert.ok(!html.includes('st-langs') && !html.includes('st-foot'), 'no language switcher at the bottom (author, 01.01.2027)');
   assert.ok(html.indexOf('id="life"') > html.indexOf('st-paper'), 'world life is in the newspaper');
   const css = fs.readFileSync(new URL('../start.css', import.meta.url), 'utf8');
   assert.match(css, /\.st-form\[hidden\]/, 'the hidden rename form stays hidden');
