@@ -3,6 +3,7 @@
 begin;
 \ir fixture_goods.inc.sql
 -- The engine is checked on the types removed from the game on 30.12.2026 (migration only_squares): test fixtures, not the game.
+delete from economy.building_types where code like 'street\_%'; -- streets: streets_test.sql
 insert into economy.building_types(code, sort, land, cells, workers, housing, in1, in1_qty, in2, in2_qty, out, out_qty, timber, stone, labour, upkeep) values
   ('fishery',     14, 'water',  20, 3,  0, null,    0, null,    0,    5,   9000, 20000,     0,   6000, 30000),
   ('hunter',      15, 'forest', 40, 3,  0, null,    0, null,    0,    4,   8000, 10000,     0,   4000, 30000),

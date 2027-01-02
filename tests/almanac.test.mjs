@@ -49,11 +49,11 @@ test('причины: местность словами, расстояние, �
 test('здания альманаха, которых ещё нет: по местности и основанию; дорога — площадь на соседнем гексе', () => {
   const names = (kinds, on) => almanacFits(book, kinds, on).map((b) => b.t);
   assert.ok(names(['iron'], null).includes('Mine') && !names(['plain'], null).includes('Mine') && !names(['plain'], null).includes('Barn'));
-  assert.ok(names(['plain'], 'hut').length > 0 && names(['plain'], null).includes('Street'));
+  assert.ok(names(['plain'], 'hut').length > 0 && names(['plain'], null).includes('Crossing') && !names(['plain'], null).includes('Street'), 'streets are in the game');
   const at = { on: null, centre: { x: 50, y: 50 }, x: 51, y: 50 };
   assert.ok(besideRoad({ places: [] }, at.centre, 51, 50) && !besideRoad({ places: [] }, at.centre, 52, 50) && besideRoad({ places: [[53, 50, 'square', null]] }, at.centre, 52, 50) && !besideRoad({ places: [[53, 50, 'square', 7]] }, at.centre, 52, 50));
   const near = moreHtml({ terrain: ['plain'], places: [] }, book, at), far = moreHtml({ terrain: ['plain'], places: [] }, book, { ...at, x: 60 });
-  assert.ok(!near.includes(DICT.en['alm.road']) && far.includes(DICT.en['alm.road'])); assert.match(far, /Street<\/a>: not in the game yet: [^<]*glass/);
+  assert.ok(!near.includes(DICT.en['alm.road']) && far.includes(DICT.en['alm.road'])); assert.match(far, /Crossing<\/a>: [^<]*not in the game yet: [^<]*glass/); assert.ok(!far.includes('>Street<'));
   assert.equal(moreHtml({ terrain: null }, book, at), ''); assert.equal(moreHtml({ terrain: ['plain'] }, null, at), '');
 });
 

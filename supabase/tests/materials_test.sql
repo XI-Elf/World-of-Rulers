@@ -27,7 +27,7 @@ declare s text; j jsonb; v_cash bigint; v_offer bigint; v_best bigint; v_jobs js
 begin
   select jobs into v_jobs from economy.building_types where code = 'barn1';
   assert economy.swapped(v_jobs, null) = v_jobs and v_jobs->2->'need' = '{"timber":1000,"nails":3000}' and not exists (select 1 from economy.resources where code = 'screws') and not exists (select 1 from economy.building_types where jobs::text like '%screws%'), 'there are no screws';
-  assert (select bool_and(not v ? 'extra') from economy.building_types b, jsonb_array_elements(b.jobs) v where b.code not like 'barn%'), 'the almanac has no recipe of huts';
+  assert (select bool_and(not v ? 'extra') from economy.building_types b, jsonb_array_elements(b.jobs) v where b.code not like 'barn%' and b.code not like 'street%'), 'the almanac has no recipe of huts';
 
   perform pg_temp.login(1);
   insert into public.domain_cells(x, y, settlement_id) select gx, gy, pg_temp.id('Home') from generate_series(90, 110) gx, generate_series(90, 110) gy;
@@ -66,7 +66,7 @@ begin
   perform pg_temp.act('Home', 'supply', '{"type":"hut1","to":1000000}'); assert pg_temp.qty('Home', 'nails') = 28, 'three more nails'; perform pg_temp.sound();
 
   -- the author, 01.01.2027: no new buildings, only those of the encyclopedia and the almanac (docs/almanac-places.md says where each is described)
-  assert (select string_agg(code, ',' order by sort) from economy.building_types) = 'market,hut1,hut2,hut3,hut4,hut5,hut6,yard,barn1,barn2,barn3,barn4,square', 'a building that the encyclopedia does not have';
+  assert (select string_agg(code, ',' order by sort) from economy.building_types) = 'market,hut1,hut2,hut3,hut4,hut5,hut6,yard,barn1,barn2,barn3,barn4,square,street_ew1,street_ew2,street_ew3,street_ew4,street_ew5,street_enw1,street_enw2,street_enw3,street_enw4,street_enw5,street_esw1,street_esw2,street_esw3,street_esw4,street_wne1,street_wne2,street_wne3,street_wne4,street_wne5,street_wse1,street_wse2,street_wse3,street_wse4,street_wse5,street_nese1,street_nese2,street_nese3,street_nese4,street_nese5,street_nesw1,street_nesw2,street_nesw3,street_nesw4,street_nwse1,street_nwse2,street_nwse3,street_nwse4,street_nwse5,street_nwsw1,street_nwsw2,street_nwsw3,street_nwsw4,street_nwsw5', 'a building that the encyclopedia does not have';
   -- the lord has 50 in every skill: a lack of 30 only spoils the quality, a greater one asks for a specialist
   assert (select bool_and((v->>'min')::int <= 50) from economy.building_types b, jsonb_array_elements(economy.recipe(b.jobs)) v), 'the lord can build everything there is';
   assert economy.recipe('[{"job":"carpentry","n":80},{"job":"joinery","n":81},{"job":"cladding","n":10}]') @> '[{"job":"carpentry","min":50},{"job":"joinery","min":51},{"job":"cladding","min":0}]', 'thirty';

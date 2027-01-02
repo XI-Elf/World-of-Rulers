@@ -1,6 +1,7 @@
 // Тексты хозяйства поселений (js/economypage.js) на трёх языках: EN, UK, RU. К игроку — на «вы».
 // eco.b.* — постройки, eco.r.* — товары, eco.land.* — угодья, eco.m.* и eco.l.* — строки казны, eco.err.* — ошибки 'economy: <code>'.
 import { DICT } from './i18n.js';
+import './streetsstrings.js'; // улицы, песок, известь, глина: docs/streets.md
 
 const STRINGS = {
   en: {

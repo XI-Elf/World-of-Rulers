@@ -5,13 +5,14 @@ import { esc } from './common.js';
 import './goodsstrings.js';
 import { coins, needs, missing } from './economy.js';
 import { qualityTip } from './quality.js';
+import { STREET_ICONS, STREET_ARTICLES, STREET_GOODS } from './streets.js';
 
 const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/build_goods.py
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
 /** Товары работы по порядку альманаха: сначала главный — дерево; сервер хранит их без порядка. */
 const inOrder = (need) => Object.entries(need ?? {}).sort(([a], [b]) => (DRAWN.indexOf(a) + 99) % 99 - (DRAWN.indexOf(b) + 99) % 99);
 // Товары без своей текстуры, у которых есть значок автора в энциклопедии (enc-img/icon): древесина берёзы и сосны (миграция felling).
-const ICONS = { birch_timber: 'r37', pine_timber: 'r60' };
+const ICONS = { birch_timber: 'r37', pine_timber: 'r60', ...STREET_GOODS };
 /** Текстура товара; значок энциклопедии; у товара без рисунка — первые буквы названия. */
 export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/goods/${code}.webp" alt="" width="160" height="160" loading="lazy">`
   : ICONS[code] ? `<img src="/enc-img/icon/${ICONS[code]}.webp" alt="" width="96" height="96" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);
@@ -23,9 +24,9 @@ export const fellingJob = (trees) => (trees?.work > 0 ? { job: 'felling', n: Mat
 export const withFelling = (b, trees) => { const f = fellingJob(trees); return f ? { ...b, jobs: [f, ...(b.jobs ?? [])] } : b; };
 
 // Картинки построек — значки автора из энциклопедии (enc-img/icon, код статьи справочника).
-const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580' };
+const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580', ...STREET_ICONS };
 // Статьи энциклопедии о постройках (enc/*/buildings.json, тот же код статьи).
-const ARTICLES = { hut: 'farms/residential-area-2', yard: 'storage/open-storage', barn: 'storage/barn', market: 'public/market', square: 'public/square' };
+const ARTICLES = { hut: 'farms/residential-area-2', yard: 'storage/open-storage', barn: 'storage/barn', market: 'public/market', square: 'public/square', ...STREET_ARTICLES };
 /** Адрес статьи о постройке (hut3 → хижины); нет такой — ''. */
 export const buildingArticle = (code) => { const a = ARTICLES[code.replace(/\d+$/, '')]; return a ? `/encyclopedia/buildings/${a}` : ''; };
 /** Название постройки ссылкой на её статью в энциклопедии. */
