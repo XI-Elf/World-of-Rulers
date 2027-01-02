@@ -1,0 +1,7 @@
+{"taken_at":"2027-01-01T20:50Z","note":"Rows touched by migration trees_under_buildings, before it. plots trees null (re-sent later by the economy function).",
+"plots":[{"x":2527,"y":715,"land":6,"shore":false,"trees":null,"centre":true,"felled":false,"terrain":null,"settlement_id":4},
+{"x":5206,"y":927,"land":2,"shore":false,"trees":null,"centre":false,"felled":false,"terrain":["dunes"],"settlement_id":5},
+{"x":5206,"y":928,"land":2,"shore":false,"trees":null,"centre":true,"felled":false,"terrain":["dunes"],"settlement_id":5}],
+"places":[[2527,715,"market",4,1],[5206,928,"market",5,3],[5206,927,"yard",5,5]],
+"wood_batches":[[4,"timber",26000,5000,"migration",8],[5,"timber",390000,5000,"migration",9]],
+"room":{"4":105000000000,"5":1300000000000}}
