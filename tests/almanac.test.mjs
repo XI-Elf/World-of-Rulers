@@ -50,11 +50,12 @@ test('здания альманаха, которых ещё нет: по мес
   const names = (kinds, on) => almanacFits(book, kinds, on).map((b) => b.t);
   // все постройки альманаха со стадиями уже в игре (docs/almanac-buildings.md): в списке только те, у которых в альманахе нет работ
   assert.ok(!names(['iron'], null).includes('Mine') && !names(['plain'], null).includes('Crossing') && !names(['plain'], null).includes('Barn') && !names(['plain'], null).includes('Street'), 'in the game');
-  assert.ok(names(['plain'], null).includes('Tower of Law') && names(['plain'], 'hut').length === 0, 'no works, nothing to build');
+  // Башни закона и администратора убраны из игры (автор, 02.01.2027), остальные постройки альманаха в игре: не в игре нет ни одной
+  assert.ok(names(['plain'], null).length === 0 && names(['plain'], 'hut').length === 0 && !names(['plain'], null).includes('Tower of Law'), 'all in the game');
   const at = { on: null, centre: { x: 50, y: 50 }, x: 51, y: 50 };
   assert.ok(besideRoad({ places: [] }, at.centre, 51, 50) && !besideRoad({ places: [] }, at.centre, 52, 50) && besideRoad({ places: [[53, 50, 'square', null]] }, at.centre, 52, 50) && !besideRoad({ places: [[53, 50, 'square', 7]] }, at.centre, 52, 50));
   const near = moreHtml({ terrain: ['plain'], places: [] }, book, at), far = moreHtml({ terrain: ['plain'], places: [] }, book, { ...at, x: 60 });
-  assert.ok(near.length > 0 && !far.includes(DICT.en['alm.road']), 'nothing left that needs a road'); assert.match(far, /Tower of Law<\/a>: the almanac has no recipe/); assert.ok(!far.includes('>Street<') && !far.includes('>Crossing<'));
+  assert.ok(near === '' && far === '' && !far.includes(DICT.en['alm.road']), 'nothing left outside the game'); assert.ok(!far.includes('Tower of Law') && !far.includes('the almanac has no recipe')); assert.ok(!far.includes('>Street<') && !far.includes('>Crossing<'));
   assert.equal(moreHtml({ terrain: null }, book, at), ''); assert.equal(moreHtml({ terrain: ['plain'] }, null, at), '');
 });
 

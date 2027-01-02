@@ -1,5 +1,5 @@
 // Сваи (автор, 02.01.2027): из плотного дерева или из камня, там, где хижине и мастерской не устоять; на них — хижина, мастерская,
-// амбар, хижина траппера, охотничий приют и школа «на сваях». Миграция stilts, docs/stilts.md. Своих значков и статей у свай нет; у построек на сваях — значок и статья той же постройки без свай.
+// амбар, хижина траппера, охотничий приют и школа «на сваях». Миграция stilts, docs/stilts.md. Картинки свай — фото автора (02.01.2027, building-photos, как есть); статей у свай нет. У построек на сваях — значок и статья той же постройки без свай.
 import './stiltsstrings.js';
 
 // Постройки на сваях: код без «stilt_» и без номера → вид постройки игры, чьи значок и статья у неё
@@ -10,4 +10,6 @@ const KINDS = Object.entries(LIKE).flatMap(([k, v]) => [[`stilt_${k}_s`, v], [`s
 export const STILT_ICONS = Object.fromEntries(KINDS.map(([k, [c]]) => [k, c]));
 /** Вид постройки → адрес статьи в разделе «Здания». */
 export const STILT_ARTICLES = Object.fromEntries(KINDS.map(([k, [, u]]) => [k, u]));
+/** Сваи: вид постройки → картинка автора (файл как прислан, без пережатия). */
+export const STILT_FACES = { stilts_s: '/building-photos/stilts-wood.jpg', stone_stilts_s: '/building-photos/stilts-stone.jpg' };
 export const isStilts = (code) => /^(stone_)?stilts_s1$/.test(code ?? '');

@@ -7,7 +7,7 @@ import { coins, needs, missing, hasMarket } from './economy.js';
 import { qualityTip } from './quality.js';
 import { STREET_ICONS, STREET_ARTICLES, STREET_GOODS } from './streets.js';
 import { ALMANAC_ICONS, ALMANAC_ARTICLES, ALMANAC_GOODS, SPEC_ICONS, SPEC_ARTICLES } from './almanacbuildings.js';
-import { STILT_ICONS, STILT_ARTICLES } from './stilts.js';
+import { STILT_ICONS, STILT_ARTICLES, STILT_FACES } from './stilts.js';
 
 const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/build_goods.py
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
@@ -34,7 +34,8 @@ export const buildingArticle = (code) => { const a = ARTICLES[code.replace(/\d+$
 /** Название постройки ссылкой на её статью в энциклопедии. */
 export const buildingLink = (code) => { const u = buildingArticle(code), name = esc(t(`eco.b.${code}`)); return u ? `<a href="${u}">${name}</a>` : name; };
 /** Картинка постройки по коду (hut3 → хижины); нет такой — ''. */
-export const buildingFace = (code) => { const c = BUILDINGS[code.replace(/\d+$/, '')]; return c ? `<img src="/enc-img/icon/${c}.webp" alt="" width="96" height="96" loading="lazy">` : ''; };
+export const buildingFace = (code) => { const k = code.replace(/\d+$/, ''), f = STILT_FACES[k], c = BUILDINGS[k];
+  return f || c ? `<img src="${f || `/enc-img/icon/${c}.webp`}" alt="" width="96" height="96" loading="lazy">` : ''; };
 
 // ---------- выбранные замены ----------
 const picked = new Map(); // «поселение постройка» → { работа: { что: чем } }; до перезагрузки страницы

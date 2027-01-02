@@ -23,7 +23,7 @@ export function buildId(env = process.env) {
 const hashOf = (...bufs) => { const h = createHash('sha256'); for (const b of bufs) h.update(b); return h.digest('hex').slice(0, 12); };
 
 /** Папки, файлы которых sw.js хранит между выкладками (с подпапками). */
-export const FILE_DIRS = ['data', 'textures', 'field-photos', 'assets', 'js', 'supabase/functions/_shared']; // последнее — общий код игры и сервера
+export const FILE_DIRS = ['data', 'textures', 'field-photos', 'building-photos', 'assets', 'js', 'supabase/functions/_shared']; // последнее — общий код игры и сервера
 /**
  * Код и стили тоже хранятся между выкладками: после выкладки заново скачивается только то, что в ней
  * изменилось. Кроме js/buildinfo.js — его эта же сборка меняет после подсчёта отпечатков. Статьи энциклопедии
