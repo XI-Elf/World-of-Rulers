@@ -223,13 +223,13 @@ begin
   perform pg_temp.login(2); perform pg_temp.act('Away', 'gifts', '{"n":1}'); perform pg_temp.login(1); assert pg_temp.err('Home', 'ship', jsonb_build_object('to', v_away, 'resource', 'stone', 'n', 50)) = 'no_space';
   perform pg_temp.act('Home', 'ship', jsonb_build_object('to', v_away, 'resource', 'timber', 'n', 2)); perform pg_temp.sound('cart'); perform pg_temp.hours(1); perform economy.sync(v_away); assert (select sum(qty) from economy.batches where settlement_id = v_away and resource = 6) = 2000 and not exists (select 1 from economy.inbound); perform pg_temp.sound('came');
   -- S07: no room for what is made: nothing is used up
-  insert into economy.building_types(code, sort, workers, in1, in1_qty, out, out_qty, upkeep, labour, jobs) values ('sawpit', 90, 1, 7, 1000, 6, 1000, 0, 10, '[{"job":"carpentry","n":1}]');
+  insert into economy.building_types(code, sort, workers, in1, in1_qty, out, out_qty, upkeep, labour, jobs) values ('sawpit', 990, 1, 7, 1000, 6, 1000, 0, 10, '[{"job":"carpentry","n":1}]');
   insert into economy.works(settlement_id, type, count, crew) values (v_home, 'sawpit', 1, 1); insert into economy.places(x, y, settlement_id, type) values (97, 97, v_home, 'sawpit');
   perform set_config('test.space', (pg_temp.used() * 1e9)::bigint::text, true); a := array[pg_temp.all_of('timber'), pg_temp.all_of('stone')]; perform pg_temp.hours(24); perform pg_temp.look(); assert a = array[pg_temp.all_of('timber'), pg_temp.all_of('stone')], 'S07';
   perform set_config('test.space', 'true', true); perform pg_temp.hours(24); perform pg_temp.look(); assert pg_temp.all_of('timber') = a[1] + 1 and pg_temp.all_of('stone') = a[2] - 1, 'made'; perform pg_temp.sound('S07');
 
   -- two goods made in one day share the space by volume: 60 wheat are 0.6 m³, 1.2 timber are 1.2 m³
-  insert into economy.building_types(code, sort, workers, out, out_qty, upkeep, labour, jobs) values ('glean', 89, 1, 1, 50000, 0, 10, '[{"job":"carpentry","n":1}]');
+  insert into economy.building_types(code, sort, workers, out, out_qty, upkeep, labour, jobs) values ('glean', 989, 1, 1, 50000, 0, 10, '[{"job":"carpentry","n":1}]');
   insert into economy.works(settlement_id, type, count, crew) values (v_home, 'glean', 1, 1); insert into economy.places(x, y, settlement_id, type) values (95, 97, v_home, 'glean');
   perform set_config('test.space', (pg_temp.used() * 1e9 + 1.7e9)::bigint::text, true); a := array[pg_temp.all_of('timber'), pg_temp.all_of('wheat')]; perform pg_temp.hours(24); perform pg_temp.look(); assert pg_temp.all_of('timber') = a[1] and pg_temp.all_of('wheat') > a[2] + 49, 'room for the grain only';
   perform set_config('test.space', (pg_temp.used() * 1e9 + 2e9)::bigint::text, true); a := array[pg_temp.all_of('timber'), pg_temp.all_of('wheat')]; perform pg_temp.hours(24); perform pg_temp.look(); assert pg_temp.all_of('timber') = a[1] + 1 and pg_temp.all_of('wheat') > a[2] + 49, 'room for both'; perform pg_temp.sound('two goods');

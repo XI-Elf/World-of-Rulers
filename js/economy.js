@@ -3,6 +3,7 @@
 import { t, locale } from './i18n.js';
 import './economystrings.js';
 import './worksstrings.js';
+import { isMarket } from './almanacbuildings.js'; // рыночная площадь и её стадии: docs/almanac-buildings.md
 
 /** Монеты из микромонет: «1 498,25». */
 export const coins = (micros, digits = 2) => (micros / 1e6).toLocaleString(locale(), { minimumFractionDigits: 0, maximumFractionDigits: digits });
@@ -99,20 +100,20 @@ export async function loadHex(api, x, y, first = api.hex(x, y)) {
   return stamp(await api.hex(x, y));
 }
 
-/** Что стоит на гексе: { type, site, was, op, ends, done } или null. site — номер стройки, type — что строится, was — что здесь было
+/** Что стоит на гексе: { type, site, spec, was, op, ends, done } или null; spec — специализация (ремесло) постройки. site — номер стройки, type — что строится, was — что здесь было
  * и пока служит; ends и done (доля 0–1) известны только лорду поселения. */
 export function placeAt(cat, eco, x, y) {
   const p = eco?.places?.find((q) => q[0] === x && q[1] === y);
   if (!p) return null;
   const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]);
-  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, op: site?.op ?? null, ends: site?.ends ?? null, off: !!site?.jobs?.length && !site.crew?.length, done: siteDone(site) };
+  return { type: site?.type ?? p[2], site: p[3], spec: p[4] ?? null, was: site?.was ?? null, op: site?.op ?? null, ends: site?.ends ?? null, off: !!site?.jobs?.length && !site.crew?.length, done: siteDone(site) };
 }
 
 /** Рыночные площади не в центре (в центре — сама площадь, перестроенная): [[x, y], …]. */
-export const farMarkets = (eco, s) => (eco.places ?? []).filter((q) => q[2] === 'market' && q[3] == null && !(q[0] === s.x && q[1] === s.y));
+export const farMarkets = (eco, s) => (eco.places ?? []).filter((q) => isMarket(q[2]) && q[3] == null && !(q[0] === s.x && q[1] === s.y));
 
 /** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */
-export const hasMarket = (eco) => !!eco.works.market;
+export const hasMarket = (eco) => Object.keys(eco.works ?? {}).some(isMarket); // и стадии альманаха market2, market3
 
 /** Чего не хватает: еды меньше чем на 10 дней или сырья постройкам меньше чем на 3 дня. [{ code, days }] */
 export function shortages(cat, eco) {

@@ -48,12 +48,13 @@ test('причины: местность словами, расстояние, �
 
 test('здания альманаха, которых ещё нет: по местности и основанию; дорога — площадь на соседнем гексе', () => {
   const names = (kinds, on) => almanacFits(book, kinds, on).map((b) => b.t);
-  assert.ok(names(['iron'], null).includes('Mine') && !names(['plain'], null).includes('Mine') && !names(['plain'], null).includes('Barn'));
-  assert.ok(names(['plain'], 'hut').length > 0 && names(['plain'], null).includes('Crossing') && !names(['plain'], null).includes('Street'), 'streets are in the game');
+  // все постройки альманаха со стадиями уже в игре (docs/almanac-buildings.md): в списке только те, у которых в альманахе нет работ
+  assert.ok(!names(['iron'], null).includes('Mine') && !names(['plain'], null).includes('Crossing') && !names(['plain'], null).includes('Barn') && !names(['plain'], null).includes('Street'), 'in the game');
+  assert.ok(names(['plain'], null).includes('Tower of Law') && names(['plain'], 'hut').length === 0, 'no works, nothing to build');
   const at = { on: null, centre: { x: 50, y: 50 }, x: 51, y: 50 };
   assert.ok(besideRoad({ places: [] }, at.centre, 51, 50) && !besideRoad({ places: [] }, at.centre, 52, 50) && besideRoad({ places: [[53, 50, 'square', null]] }, at.centre, 52, 50) && !besideRoad({ places: [[53, 50, 'square', 7]] }, at.centre, 52, 50));
   const near = moreHtml({ terrain: ['plain'], places: [] }, book, at), far = moreHtml({ terrain: ['plain'], places: [] }, book, { ...at, x: 60 });
-  assert.ok(!near.includes(DICT.en['alm.road']) && far.includes(DICT.en['alm.road'])); assert.match(far, /Crossing<\/a>: [^<]*not in the game yet: [^<]*glass/); assert.ok(!far.includes('>Street<'));
+  assert.ok(near.length > 0 && !far.includes(DICT.en['alm.road']), 'nothing left that needs a road'); assert.match(far, /Tower of Law<\/a>: the almanac has no recipe/); assert.ok(!far.includes('>Street<') && !far.includes('>Crossing<'));
   assert.equal(moreHtml({ terrain: null }, book, at), ''); assert.equal(moreHtml({ terrain: ['plain'] }, null, at), '');
 });
 
