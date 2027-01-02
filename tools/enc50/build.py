@@ -31,6 +31,10 @@ META = {'r807', 'r1627', 'r1264', 'r834', 'r861', 'r868', 'r874', 'r1049', 'r107
 # Предложения о токенах, премиуме и «быть в сети» — правила чужого сайта, а не игры
 META_SENT = re.compile(r'токен|премиум|он-лайн|в сети')
 FANTASY |= META
+# Административные здания, которые не строятся (автор 02.01.2027: «Башня закона и Башню администратора не игровые объекты они не
+# строятся . Это административные здания. Убери их вообще из игры»)
+ADMIN = {'r267', 'r268'}
+FANTASY |= ADMIN
 FANTASY |= H.DROP  # стороны север и юг, которых у гекса нет
 
 # Статьи, которые уже есть в энциклопедии: русское название в справочнике -> раздел/подраздел/ключ
@@ -191,11 +195,17 @@ def main():
         return re.sub(rf', "?{SCREW}"?(?=[,.]|$)|"?{SCREW}"?, ', '', s)
 
     def drop_sentinel(s):
+        """Убирает из перечисления исключённые статьи: элементы через «, » и варианты через « / »; без перечисления — всю фразу."""
         if SENT not in s: return s
         m = re.match(r'^(.*?(?::| - ))(.+?)([.]?)$', s)
-        if not m or SENT in m.group(1): return ''
-        items = [x for x in m.group(2).split(', ') if SENT not in x]
-        return m.group(1) + ', '.join(items) + m.group(3) if items else ''
+        if m and SENT in m.group(1): return ''
+        head, body, tail = m.groups() if m else ('', s[:-1] if s.endswith('.') else s, '.' if s.endswith('.') else '')
+        if not m and ', ' not in body and ' / ' not in body: return ''
+        items = []
+        for x in body.split(', '):
+            alts = [a for a in x.split(' / ') if SENT not in a]
+            if alts: items.append(' / '.join(alts))
+        return head + ', '.join(items) + tail if items else ''
 
     missing = set()
     echo = [0]

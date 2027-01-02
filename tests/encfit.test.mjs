@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fitRows, fitHtml, nearestRoad, GAME } from '../js/encfit.js';
+import { fitRows, fitHtml, nearestRoad, GAME, ruleRows } from '../js/encfit.js';
 import { ENCFIT_STRINGS } from '../js/encfitstrings.js';
 import { setLang } from '../js/i18n.js';
 
@@ -41,4 +41,17 @@ test('табличка: постройки игры проверяет серв�
   assert.ok(ok.every((r) => r.ok));
   const bad = fitRows({ site: barn, code: 'barn', eco: { mine: true, terrain: ['sea'], places: [], why: { barn: 'terrain' } }, dom, land: sites.land, x: 2, y: 0 });
   assert.equal(bad[0].ok, false);
+});
+
+test('условия стройки без пешки: те же строки без отметок, местность — ссылками на её статьи (02.01.2027)', () => {
+  setLang('ru');
+  const mine = sites.list.find((b) => b.u.endsWith('/diamond-mine'));
+  assert.ok(GAME[mine.u], 'a building of the almanac is in the game');
+  assert.equal(GAME['/encyclopedia/buildings/farms/oat-field'], 'oat_field_s1');
+  const rows = ruleRows({ site: mine, code: GAME[mine.u], land: sites.land, links: sites.lu });
+  assert.ok(rows.every((r) => r.ok === null && !r.note));
+  assert.match(rows[0].text, /<a href="\/encyclopedia\/resources\/ores\/diamond-deposit" data-nav>/);
+  const html = fitHtml({ rows });
+  assert.doesNotMatch(html, /fit-yes|fit-no/);
+  assert.ok(!rows.some((r) => r.text === 'Есть в игре'), 'the game row only for what is not in the game');
 });
