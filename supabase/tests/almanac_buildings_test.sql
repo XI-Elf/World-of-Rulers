@@ -34,11 +34,11 @@ do $$
 declare j jsonb; v_err text; v_cells jsonb;
 begin
   -- the catalogue
-  assert (select count(*) from economy.building_types where code ~ '_s\d+$' or code ~ '^(square|market)\d') = 270 and not exists (select 1 from economy.catalog_faults()), '126 buildings and 270 stages';
+  assert (select count(*) from economy.building_types where code ~ '_s\d+$' or code ~ '^(square|market)\d') = 276 and not exists (select 1 from economy.catalog_faults()), '132 buildings and 276 stages';
   assert not exists (select 1 from economy.building_types b where b.base is not null and not exists (select 1 from economy.building_types p where p.code = b.base)), 'every base is a building of the game';
   assert (select bool_and(road) from economy.building_types where code in ('square2', 'market2', 'market3', 'great_square_s1', 'crossing_s1', 'bridge_s1')), 'squares, crossings and bridges are a road';
   assert (select array_agg(sort::int order by sort) from economy.building_types) = (select array_agg(g) from generate_series(1, (select count(*)::int from economy.building_types)) g), 'sorts without gaps';
-  assert (select count(*) from economy.resources) = 89 and (select max(id) from economy.resources) = 89, 'the new goods, ids without gaps';
+  assert (select count(*) from economy.resources) = 95 and (select max(id) from economy.resources) = 95, 'the new goods, ids without gaps';
   assert (select jobs->0 = '{"n":25,"job":"surveying","need":{}}' and jobs->6->'need' = '{"ropes":1000,"arrows":100000,"buckets":10000,"pavises":10000}' and labour = 10110 from economy.building_types where code = 'gate_s1'),
     'the gate of the almanac: 25 surveying, then the furnishing of 1 rope, 100 arrows, 10 buckets, 10 pavises';
   assert (select base from economy.building_types where code = 'tower_s4') = 'tower_s1' and (select base from economy.building_types where code = 'tower_s3') = 'tower_s2', 'a stage on the stage that the almanac names';
@@ -105,6 +105,15 @@ begin
   assert pg_temp.qty('wheat') >= 50 and pg_temp.build('wheat_field_s1', 107, 107) = 'ok', 'sown: ' || v_err; perform pg_temp.hours(24);
   assert (select type = 'wheat_field_s1' and site_id is null from economy.places where x = 107 and y = 107), 'the wheat field grows';
   assert pg_temp.qty('wheat') <= v_err::numeric - 50, 'the seed went into the field: ' || v_err || ' -> ' || pg_temp.qty('wheat');
+  assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
+  -- the six fields without a recipe in the almanac: the encyclopedia's work, the real seed; hemp seeds spoil too
+  assert (select count(*) from economy.building_types where code in ('oat_field_s1', 'barley_field_s1', 'clover_field_s1', 'hemp_field_s1', 'rice_field_s1', 'cassava_field_s1') and base = 'field_s1') = 6, 'six fields on a ploughed field';
+  assert (select jobs = '[{"job":"planting","n":20,"need":{"rice":45000,"water":200000}}]' from economy.building_types where code = 'rice_field_s1'), 'rice is planted, with water';
+  update economy.building_types set jobs = '[{"job":"surveying","n":1,"need":{}}]' where code = 'field_s1';
+  assert pg_temp.build('field_s1', 108, 108) = 'ok'; perform pg_temp.hours(2);
+  update economy.stocks set qty = qty + 60000 where settlement_id = pg_temp.id() and resource = (select id from economy.resources where code = 'hemp_seeds');
+  assert pg_temp.build('hemp_field_s1', 108, 108) = 'ok', 'hemp sown'; perform pg_temp.hours(24);
+  assert (select type = 'hemp_field_s1' and site_id is null from economy.places where x = 108 and y = 108), 'the hemp field grows';
   assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
   update economy.building_types set jobs = '[{"job":"masonry","n":1,"need":{"wheat":1000}}]' where code = 'field_s1';
   assert exists (select 1 from economy.catalog_faults() f where f like 'field_s1: a material that spoils%'), 'masonry with wheat is still a fault';
