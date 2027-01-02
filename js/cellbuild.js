@@ -7,7 +7,7 @@ import { duration, arrival } from './march.js';
 import './pawnstrings.js'; // подписи времени
 import { buildingIcon } from './buildingart.js';
 import { fieldPath, formatCode } from './coords.js';
-import { whyHtml, moreHtml } from './almanac.js';
+import { moreHtml } from './almanac.js';
 import { nm } from './translit.js';
 import { goodsRow, swapOf, withSwap, withFelling, buildingLink } from './goods.js';
 import { effort, experts, skillNote, startRow, workQuality, sitePanel, carePanel, careAt, careLine, spaceShort } from './works.js';
@@ -84,7 +84,8 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false, b
   if (hex.state === 'offline' || !hex.eco?.mine || hex.eco.ground === false) return `${t('eco.offline')} <button type="button" class="btn pawn-go" data-bld="retry">${t('eco.retry')}</button>`;
   const { cat, eco } = hex, p = placeAt(cat, eco, x, y), off = busy ? ' disabled' : '';
   const centre = x === dom.x && y === dom.y;
-  const more = (on) => (p ? '' : whyHtml(cat, eco, book, bld)) + moreHtml(eco, book, { on, centre: dom, x, y });
+  // что здесь нельзя и почему — в статье энциклопедии о постройке (автор, 02.01.2027: «Не нужен этот список на гексе», js/encfit.js)
+  const more = (on) => moreHtml(eco, book, { on, centre: dom, x, y });
   const all = `<p class="small"><a href="/settlement/${dom.id}/buildings">${t('eco.hex.all')}</a></p>`;
   const sitesList = (here = '') => { const all = here + otherSites(cat, eco, x, y) + fellOthers(eco, x, y); return all && `<h3 class="act-h">${t('works.all')}</h3><ul class="bld-list">${all}</ul>`; };
   const rows = (codes, verb, last = '') => `<ul class="bld-list">${codes.map((b) => {

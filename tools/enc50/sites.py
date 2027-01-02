@@ -56,6 +56,9 @@ def needed(stage):
 def main():
     text = gzip.open(os.path.join(HERE, 'source.md.gz'), 'rt', encoding='utf-8').read().replace('Гвозди / Винты', 'Гвозди').replace('Винты', 'Гвозди')
     text = H.apply_source(text)  # под гексы, как в build.py; винтов в игре нет, как в enc50.no_screws
+    from buildings import with_fields  # поля без рецепта в альманахе — их условия и стадия (buildings.FIELDS)
+    text = with_fields(text)
+    heads = {re.sub(r'\s*\[.*', '', m[2]).strip(): m[1] for m in re.finditer(r'<a id="(r\d+)"></a>\s*\n+### (.*?)\n', text)}
     names = H.names(json.load(open(os.path.join(HERE, 'tm', 'names.json'), encoding='utf-8')))
     codes = json.load(open(os.path.join(HERE, 'codes.json'), encoding='utf-8'))
     text = re.sub(r'\]\(#\w+\)', ']', text)
@@ -82,8 +85,15 @@ def main():
     dump = lambda p, v: open(p, 'w', encoding='utf-8').write(json.dumps(v, ensure_ascii=False, separators=(',', ':')) + '\n')
     dump(os.path.join(HERE, 'sites.json'), rules)
     os.makedirs(os.path.join(ROOT, 'enc', 'sites'), exist_ok=True)  # build.py собирает enc/ заново
+    # статья каждой местности: «… - местность» раньше одноимённого ресурса (известняк — скалы, а не камень)
+    from build import EXISTING
+    lu = {}
+    for n, k in LAND.items():
+        for cand in (f'{n} - местность', n):
+            if cand in EXISTING: lu[k] = '/encyclopedia/' + EXISTING[cand]; break
+            if cand in heads and heads[cand] in codes: lu[k] = codes[heads[cand]]; break
     for lang in ('ru', 'en', 'uk'):
-        dump(os.path.join(ROOT, 'enc', 'sites', f'{lang}.json'), {'land': {k: tr(names, n, lang) for n, k in LAND.items()}, 'list': [
+        dump(os.path.join(ROOT, 'enc', 'sites', f'{lang}.json'), {'land': {k: tr(names, n, lang) for n, k in LAND.items()}, 'lu': lu, 'list': [
             {'u': codes[c], 't': tr(names, r['title'], lang), 'land': r['land'], **({'base': r['base'] if r['base'] in BASE.values() else tr(names, r['base'], lang)} if r['base'] else {}),
              **({'road': 1} if r['road'] else {}), **({'apart': r['apart']} if r['apart'] else {}), **({'asks': [tr(names, n, lang) for n in r['asks']]} if r['asks'] else {}), **({'lacks': [tr(names, n, lang) for n in r['lacks']]} if r['lacks'] else {}), **({} if r['recipe'] else {'bare': 1})}
             for c, r in rules.items()]})
@@ -93,4 +103,5 @@ def main():
         if miss: print(lang, 'без перевода:', miss)
 
 
-main()
+if __name__ == '__main__':
+    main()
