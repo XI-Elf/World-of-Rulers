@@ -140,7 +140,8 @@ export function mountUserMenu(nav) {
   addEventListener('wor:mail', mail);
   addEventListener('wor:news', draw); // «Что нового» прочитано
   place();
-  document.addEventListener('click', (e) => { for (const b of boxes) if (!b.box.contains(e.target)) close(b); });
+  // касание вне меню закрывает его; кнопка внутри меню могла уже перерисоваться (выбор, карандаш) — это не «вне»
+  document.addEventListener('click', (e) => { if (!e.target.isConnected) return; for (const b of boxes) if (!b.box.contains(e.target)) close(b); });
   addEventListener('wor:navigate', () => { place(); mail(); });
   addEventListener('wor:lord', ask); // лорда переименовали
   account.onChange((s) => { if (!s) asked = null; place(); });

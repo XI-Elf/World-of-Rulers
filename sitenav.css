@@ -58,6 +58,7 @@
 /* меню лорда: имя и дом слева, роза ветров справа (к лорду на карте) */
 .um-head { display:flex; align-items:center; gap:6px; margin-bottom:4px; border-bottom:1px solid var(--edge); }
 /* строки меню лорда по образцу автора (02.01.2027): имя или поселение, справа квадрат выбора, карандаш и место на карте */
+.um .um-pop { min-width:min(300px, 88vw); }
 .um-row { display:flex; align-items:center; gap:2px; border-bottom:1px solid var(--edge); }
 .um .um-pop .um-row > a:first-child { flex:1; min-width:0; }
 .um .um-pop .um-ico { flex:none; display:flex; align-items:center; justify-content:center; width:36px; height:36px; padding:0; border-radius:50%; color:#cfc8b8; }
