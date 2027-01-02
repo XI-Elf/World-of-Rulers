@@ -12,3 +12,8 @@
 .e50-t th, .e50-t td { padding:6px 8px; border:1px solid var(--edge); text-align:left; vertical-align:top; }
 .e50-t th { color:#f3eee2; background:#332b23; }
 div.enc-text { overflow-wrap:anywhere; }
+
+/* праздники альманаха: дата по обычному календарю и «сегодня» (js/holidays.js) */
+.enc-row-t .enc-hol { color:#d9c59a; font-size:13px; -webkit-line-clamp:1; }
+.enc-hol-now { font-style:normal; color:#1c1710; background:#d9c59a; border-radius:4px; padding:0 5px; margin-left:4px; font-size:12px; }
+.enc-hol-line .enc-hol { color:#d9c59a; }

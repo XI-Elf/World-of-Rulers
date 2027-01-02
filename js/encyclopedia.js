@@ -5,9 +5,10 @@
 import { ALMANAC, SECTIONS } from './encsections.js';
 import { TREE, parsePath, firstSentence } from './enctree.js';
 import { esc } from './common.js';
-import { t, initPage, onLangChange, DICT, getLang } from './i18n.js';
+import { t, initPage, onLangChange, DICT, getLang, locale } from './i18n.js';
 import { dataItems, article, extraFor, loadMeta, writtenPics } from './encdata.js';
 import { fitBlock } from './encfit.js';
+import { loadRules, isToday, dateText } from './holidays.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -41,8 +42,11 @@ function sectionPage(sec) {
 
 // строки списка: написанные статьи (ключи словаря) и статьи справочника (готовый текст, js/encdata.js)
 const row = (sec, sub, i) => link(`/encyclopedia/${sec}/${sub.key}/${i.key}`, 'enc-row', i.data
-  ? `${pic(i)}<span class="enc-row-t"><b>${esc(i.title)}</b><span>${esc(i.short || '')}</span></span>`
+  ? `${pic(i)}<span class="enc-row-t"><b>${esc(i.title)}</b>${i.rule ? holRow(i.rule) : ''}<span>${esc(i.short || '')}</span></span>`
   : `${pic(i)}<span class="enc-row-t"><b>${t(i.title)}</b><span>${firstSentence(t(i.text), t(i.title))}</span></span>`);
+// праздник альманаха: дата по обычному календарю и «сегодня» (js/holidays.js)
+const holRow = (rule) => `<span class="enc-hol">${esc(dateText(rule, t, locale()))}${isToday(rule) ? ` <em class="enc-hol-now">${t('hol.today')}</em>` : ''}</span>`;
+const holLine = (rule) => (rule ? `<p class="enc-text enc-hol-line"><b>${t('hol.date')}:</b> ${holRow(rule)}</p>` : '');
 // у написанной статьи без своей картинки в списке — значок автора из справочника (enc/written.json)
 let pics = {};
 const withPic = (sec, sub, i) => (i.thumb || i.data || !pics[`${sec}/${sub.key}/${i.key}`]?.thumb ? i : { ...i, thumb: pics[`${sec}/${sub.key}/${i.key}`].thumb });
@@ -57,7 +61,7 @@ const art = (a) => (a?.img ? `<img class="enc-photo" src="${a.img}" alt="" loadi
   : a?.icon ? `<img class="enc-icon" src="${a.icon}" alt="" width="96" height="96">` : '');
 // у написанной статьи своя картинка; если её нет — картинка автора из справочника
 const itemPage = (item, ref) => `${item.img || !(ref?.img || ref?.icon) ? pic(item, true) : art(ref)}<p class="enc-text">${t(item.text)}</p>${refBlock(ref?.html)}`;
-const dataPage = (a) => `${art(a)}<div class="enc-text e50">${a.html}</div>`;
+const dataPage = (a, rule) => `${art(a)}${holLine(rule)}<div class="enc-text e50">${a.html}</div>`;
 
 let seq = 0;
 async function render() {
@@ -65,11 +69,12 @@ async function render() {
   let p = parsePath(location.pathname);
   // статья справочника: адрес /encyclopedia/<раздел>/<подраздел>/<адрес статьи>
   const lang = getLang();
-  const [extra, data, , wp] = await Promise.all([
+  const [extra, data, , wp, hol] = await Promise.all([
     p.sub?.data ? dataItems(p.section, p.sub.key, lang) : [],
     p.slug ? article(p.slug, lang) : null,
     p.section === 'skills' && !p.sub ? loadMeta(lang) : null,
     p.sub ? writtenPics() : null,
+    p.section === ALMANAC ? loadRules() : {},
   ]);
   pics = wp || {};
   const ref = p.item ? await extraFor(p.section, p.sub.key, p.item.key, lang) : null;
@@ -89,7 +94,7 @@ async function render() {
   const up = item || slug ? back(`/encyclopedia/${sec}/${sub.key}`, t(`enc.sub.${sub.key}`))
     : sub ? back(`/encyclopedia/${sec}`, t(`enc.${sec}`))
       : link('/encyclopedia', 'enc-back', t('enc.back'));
-  root.innerHTML = `${up}<h1 class="enc-h">${slug ? esc(title) : title}</h1>${item ? itemPage(item, ref) : slug ? dataPage(data) : sub ? subPage(sec, sub, extra) : sectionPage(sec)}`;
+  root.innerHTML = `${up}<h1 class="enc-h">${slug ? esc(title) : title}</h1>${item ? itemPage(item, ref) : slug ? dataPage(data, hol?.[slug]) : sub ? subPage(sec, sub, extra) : sectionPage(sec)}`;
   // постройка: можно ли строить там, где стоит пешка игрока (js/encfit.js)
   if (sec === 'buildings' && (item || slug)) fitBlock(p.path).then((h) => { if (h && n === seq) root.insertAdjacentHTML('beforeend', h); }).catch(() => { /* без таблички */ });
 }

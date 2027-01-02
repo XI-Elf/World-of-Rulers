@@ -6,6 +6,7 @@ import { DICT, getLang, locale } from './i18n.js';
 import { TREE } from './enctree.js';
 import { rankOf } from './encorder.js';
 import './enc50strings.js';
+import { loadRules, sortKey } from './holidays.js';
 
 /** Раздел -> подразделы справочника (key; existing — подраздел уже есть в дереве, к нему добавляются статьи). */
 export const DATA_SUBS = {
@@ -53,6 +54,8 @@ export async function listOf(sec, lang = getLang()) {
   if (!DATA_SUBS[sec]) return [];
   const raw = await get(sec, lang);
   if (!raw) return [];
+  // праздники альманаха — по календарю (js/holidays.js, data/holidays.json)
+  const rules = sec === 'almanac' ? await loadRules() : {};
   if (!raw.sorted) {
     const coll = new Intl.Collator(locale());
     const keep = new Map(raw.map((x, i) => [x, i]));
@@ -61,12 +64,13 @@ export async function listOf(sec, lang = getLang()) {
     raw.sort((a, b) => {
       if (a.s !== b.s) return subs.indexOf(a.s) - subs.indexOf(b.s);
       if (['notation', 'attributes'].includes(a.s)) return keep.get(a) - keep.get(b);
+      if (a.s === 'holidays') return (sortKey(rules[a.k]) - sortKey(rules[b.k])) || coll.compare(a.t, b.t);
       const ra = rankOf(a.s, a.k), rb = rankOf(b.s, b.k);
       return ra === rb ? coll.compare(a.t, b.t) : ra - rb;
     });
     raw.sorted = true;
   }
-  return raw.map((x) => ({ key: x.k, sub: x.s, title: x.t, short: x.d, swatch: SWATCH[sec], data: true, ...picsOf(x) }));
+  return raw.map((x) => ({ key: x.k, sub: x.s, title: x.t, short: x.d, swatch: SWATCH[sec], data: true, rule: rules[x.k] || null, ...picsOf(x) }));
 }
 
 /** Статьи справочника в подразделе. */

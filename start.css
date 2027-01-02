@@ -139,3 +139,8 @@ body.start-page aside { position:static; width:auto; max-height:none; padding:0;
   .st-pill { font-size:clamp(13px, .85vw, 16px); }
   .st-topics-h { font-size:clamp(20px, 1.4vw, 26px); }
 }
+
+/* праздники альманаха сегодня (js/holidays.js) */
+.st-day { flex-wrap:wrap; }
+.st-day-hol { flex-basis:100%; margin-top:6px; color:#b9b2a3; font-size:14px; line-height:1.35; }
+.st-day-hol a { color:#d9c59a; }

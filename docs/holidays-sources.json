@@ -1,0 +1,905 @@
+[
+ {
+  "key": "epiphany",
+  "rule": "01-06",
+  "who": "Epiphany of the Lord",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "world-sun-day",
+  "rule": "05-03",
+  "who": "International Sun Day (Sun Day, first held in the US on 3 May 1978, international since 1994)",
+  "source": "https://ecology.pskovlib.ru/8393-3-maya-mezhdunarodnyj-den-solntsa-sun-day",
+  "note": "Also https://en.wikipedia.org/wiki/Sun_Day"
+ },
+ {
+  "key": "world-theatre-day",
+  "rule": "03-27",
+  "who": "World Theatre Day",
+  "source": "https://en.wikipedia.org/wiki/World_Theatre_Day",
+  "note": ""
+ },
+ {
+  "key": "blue-monday",
+  "rule": "nth:3:0:01",
+  "who": "Blue Monday (2005 press-release date)",
+  "source": "https://en.wikipedia.org/wiki/Blue_Monday_(date)",
+  "note": "Usually 3rd Monday of January; some reports use 2nd or 4th"
+ },
+ {
+  "key": "caps-lock-day",
+  "rule": "10-22",
+  "who": "International Caps Lock Day",
+  "source": "https://en.wikipedia.org/wiki/International_Caps_Lock_Day",
+  "note": "Observed twice: 28 June and 22 October"
+ },
+ {
+  "key": "architecture-day",
+  "rule": "nth:1:0:10",
+  "who": "World Architecture Day (UIA, 1985), first Monday of October",
+  "source": "https://nationaldaycalendar.com/world-architecture-day-first-monday-in-october/",
+  "note": "Russian Architect's Day is 1 July (not checked)"
+ },
+ {
+  "key": "meatless-day",
+  "rule": "11-25",
+  "who": "International Meatless Day (Sadhu Vaswani's birthday)",
+  "source": "https://www.sadhuvaswani.org/post/sadhu-vaswani-s-142nd-birthday-celebration-2021",
+  "note": "Not the same as weekly Meatless Monday"
+ },
+ {
+  "key": "thanksgiving-day",
+  "rule": "nth:4:3:11",
+  "who": "Thanksgiving (United States), 4th Thursday of November",
+  "source": "https://en.wikipedia.org/wiki/Thanksgiving",
+  "note": "Canada: 2nd Monday of October (nth:2:0:10)"
+ },
+ {
+  "key": "day-of-prayer",
+  "rule": null,
+  "who": "Unclear which day of prayer",
+  "source": "https://en.wikipedia.org/wiki/National_Day_of_Prayer",
+  "note": "No single real day. Options: US National Day of Prayer = 1st Thursday of May (nth:1:3:05); Danish Great Prayer Day = 4th Friday after Easter (easter+26, not verified here)"
+ },
+ {
+  "key": "music-day",
+  "rule": "10-01",
+  "who": "International Music Day (International Music Council, 1975)",
+  "source": "https://en.wikipedia.org/wiki/International_Music_Day",
+  "note": "Alternatives: Fete de la Musique / World Music Day 21 June; some countries 22 Nov (St Cecilia)"
+ },
+ {
+  "key": "day-of-the-dead",
+  "rule": "11-02",
+  "who": "Day of the Dead (Dia de Muertos) / All Souls' Day",
+  "source": "https://en.wikipedia.org/wiki/Day_of_the_Dead",
+  "note": "Celebrated 1-2 November (some places 31 Oct-6 Nov); 2 Nov is All Souls"
+ },
+ {
+  "key": "education-day",
+  "rule": "01-24",
+  "who": "International Day of Education (UN)",
+  "source": "https://en.wikipedia.org/wiki/International_Day_of_Education",
+  "note": ""
+ },
+ {
+  "key": "open-house-day",
+  "rule": null,
+  "who": "Open house / open day (no fixed date)",
+  "source": "https://en.wikipedia.org/wiki/Open_house_(school)",
+  "note": "Held by each school or institution on its own date; no common calendar day"
+ },
+ {
+  "key": "beer-day",
+  "rule": "nth:1:4:08",
+  "who": "International Beer Day, 1st Friday of August",
+  "source": "https://en.wikipedia.org/wiki/International_Beer_Day",
+  "note": "Was 5 August in 2007-2012; US National Beer Day is 7 April (not checked)"
+ },
+ {
+  "key": "saint-valentines-day",
+  "rule": "02-14",
+  "who": "Saint Valentine",
+  "source": "https://en.wikipedia.org/wiki/Saint_Valentine",
+  "note": "Removed from GRC 1969, still in Roman Martyrology 14 Feb"
+ },
+ {
+  "key": "neighbours-day",
+  "rule": "nth:-1:4:05",
+  "who": "European Neighbours' Day, usually last Friday of May",
+  "source": "https://www.awarenessdays.com/awareness-days-calendar/european-neighbours-day/",
+  "note": "Date set each year by organiser; calend.ru says \"one of the Fridays of May\""
+ },
+ {
+  "key": "happiness-day",
+  "rule": "03-20",
+  "who": "International Day of Happiness (UN)",
+  "source": "https://en.wikipedia.org/wiki/International_Day_of_Happiness",
+  "note": ""
+ },
+ {
+  "key": "labour-day",
+  "rule": "05-01",
+  "who": "International Workers' Day / May Day",
+  "source": "https://en.wikipedia.org/wiki/International_Workers%27_Day",
+  "note": "US/Canada Labor Day: 1st Monday of September (nth:1:0:09)"
+ },
+ {
+  "key": "womens-day",
+  "rule": "03-08",
+  "who": "International Women's Day",
+  "source": "https://en.wikipedia.org/wiki/International_Women%27s_Day",
+  "note": ""
+ },
+ {
+  "key": "shrove-tuesday",
+  "rule": "easter-47",
+  "who": "Shrove Tuesday (Mardi Gras)",
+  "source": "https://en.wikipedia.org/wiki/Shrove_Tuesday",
+  "note": "Western Easter"
+ },
+ {
+  "key": "mens-day",
+  "rule": "11-19",
+  "who": "International Men's Day",
+  "source": "https://en.wikipedia.org/wiki/International_Men%27s_Day",
+  "note": "23 Feb (Defender of the Fatherland Day) is sometimes called men's day in ex-USSR; not checked"
+ },
+ {
+  "key": "new-year",
+  "rule": "01-01",
+  "who": "New Year's Day (Gregorian)",
+  "source": "https://en.wikipedia.org/wiki/New_Year%27s_Day",
+  "note": "Medieval Europe also began the year on 25 Dec, 1 Mar, 25 Mar or Easter"
+ },
+ {
+  "key": "easter",
+  "rule": "easter+0",
+  "who": "Easter Sunday (Western computus)",
+  "source": "https://en.wikipedia.org/wiki/Shrove_Tuesday",
+  "note": "Easter is movable; page gives Shrove Tuesday = Easter-47"
+ },
+ {
+  "key": "friday-the-13th",
+  "rule": "friday13",
+  "who": "Any Friday that falls on the 13th of a month",
+  "source": "https://en.wikipedia.org/wiki/Friday_the_13th",
+  "note": "Special rule: every month where day 13 is a Friday; 1 to 3 times a year"
+ },
+ {
+  "key": "christmas",
+  "rule": "12-25",
+  "who": "Nativity of the Lord",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-agatha",
+  "rule": "02-05",
+  "who": "Agatha of Sicily",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of bakers and bell makers per https://en.wikipedia.org/wiki/List_of_patron_saints_by_occupation_and_activity"
+ },
+ {
+  "key": "saint-agnes",
+  "rule": "01-21",
+  "who": "Agnes of Rome",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Gardeners patronage not checked"
+ },
+ {
+  "key": "saint-anne",
+  "rule": "07-26",
+  "who": "Anne, mother of Mary (with Joachim)",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of menuisiers per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons"
+ },
+ {
+  "key": "saint-barbara",
+  "rule": "12-04",
+  "who": "Barbara",
+  "source": "https://en.wikipedia.org/wiki/Saint_Barbara",
+  "note": "Removed from GRC 1969, still in Roman Martyrology; patron of artillerymen, miners, explosives"
+ },
+ {
+  "key": "saint-gertrude",
+  "rule": "03-17",
+  "who": "Gertrude of Nivelles",
+  "source": "https://en.wikipedia.org/wiki/Gertrude_of_Nivelles",
+  "note": "Patron of spinners (fileuses) and gardeners per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons; not Gertrude the Great (16 Nov)"
+ },
+ {
+  "key": "saint-dorothea",
+  "rule": "02-06",
+  "who": "Dorothea of Caesarea",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Patron of brewers, gardeners/florists"
+ },
+ {
+  "key": "saint-catherine",
+  "rule": "11-25",
+  "who": "Catherine of Alexandria",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of wheelwrights; not Catherine of Siena (29 Apr)"
+ },
+ {
+  "key": "saint-helena",
+  "rule": "08-18",
+  "who": "Helena, mother of Constantine",
+  "source": "https://en.wikipedia.org/wiki/Helena,_mother_of_Constantine_I",
+  "note": "Nail makers link via the Holy Nails; Orthodox 21 May"
+ },
+ {
+  "key": "saint-genevieve",
+  "rule": "01-03",
+  "who": "Genevieve of Paris",
+  "source": "https://en.wikipedia.org/wiki/Genevieve",
+  "note": "Patron of Paris, tapissiers, chandlers"
+ },
+ {
+  "key": "saint-zita",
+  "rule": "04-27",
+  "who": "Zita of Lucca",
+  "source": "https://en.wikipedia.org/wiki/Zita",
+  "note": "Patron of domestic servants"
+ },
+ {
+  "key": "saint-lucy",
+  "rule": "12-13",
+  "who": "Lucy of Syracuse",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-mary-magdalene",
+  "rule": "07-22",
+  "who": "Mary Magdalene",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of perfumers/penitent women"
+ },
+ {
+  "key": "saint-martha",
+  "rule": "07-29",
+  "who": "Martha of Bethany",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of cooks, servants, innkeepers"
+ },
+ {
+  "key": "saint-rose",
+  "rule": "08-30",
+  "who": "Rose of Lima",
+  "source": "https://en.wikipedia.org/wiki/Rose_of_Lima",
+  "note": "Traditional date 30 Aug (1729-1969); current GRC 23 Aug; patron of gardeners"
+ },
+ {
+  "key": "saint-cecilia",
+  "rule": "11-22",
+  "who": "Cecilia",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of musicians"
+ },
+ {
+  "key": "saint-eustella",
+  "rule": "05-11",
+  "who": "Eustella (Estelle) of Saintes, virgin martyr",
+  "source": "https://en.wikipedia.org/wiki/Saint_Estelle",
+  "note": "Doubtful: Estelle/Eustelle name day is 11 May (also https://www.rdb.mg/en/credo-en/saint-of-the-day/2763-sainte-estelle-de-saintes.html); older lists give 30 April or 21 May"
+ },
+ {
+  "key": "saint-adrian",
+  "rule": "09-08",
+  "who": "Adrian of Nicomedia",
+  "source": "https://en.wikipedia.org/wiki/Adrian_of_Nicomedia",
+  "note": "Roman Catholic 8 Sep (Tridentine too); Orthodox 26 Aug Julian"
+ },
+ {
+  "key": "saint-albert-the-great",
+  "rule": "11-15",
+  "who": "Albert the Great",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of natural scientists"
+ },
+ {
+  "key": "saint-albin",
+  "rule": "03-01",
+  "who": "Albinus (Aubin) of Angers",
+  "source": "https://en.wikipedia.org/wiki/Albinus_of_Angers",
+  "note": "Doubtful identity: bakers/confectioners patronage not confirmed for Aubin"
+ },
+ {
+  "key": "saint-amand",
+  "rule": "02-06",
+  "who": "Amand of Maastricht",
+  "source": "https://en.wikipedia.org/wiki/Amandus",
+  "note": "Patron of brewers, innkeepers, vintners; same day as Dorothea"
+ },
+ {
+  "key": "saint-ambrose",
+  "rule": "12-07",
+  "who": "Ambrose of Milan",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of beekeepers, chandlers"
+ },
+ {
+  "key": "saint-andrew",
+  "rule": "11-30",
+  "who": "Andrew the Apostle",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of fishermen"
+ },
+ {
+  "key": "saint-anthony-the-great",
+  "rule": "01-17",
+  "who": "Anthony the Abbot (the Great)",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of butchers, swineherds, basket makers"
+ },
+ {
+  "key": "saint-anthony-of-padua",
+  "rule": "06-13",
+  "who": "Anthony of Padua",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-arnold",
+  "rule": "08-14",
+  "who": "Arnold (Arnulf) of Soissons",
+  "source": "https://en.wikipedia.org/wiki/Arnold_of_Soissons",
+  "note": "Patron of brewers; alt. Arnulf of Metz (18 Jul, not checked)"
+ },
+ {
+  "key": "saint-benedict",
+  "rule": "03-21",
+  "who": "Benedict of Nursia",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Traditional 21 Mar; current GRC 11 Jul"
+ },
+ {
+  "key": "saint-bernard",
+  "rule": "01-23",
+  "who": "Barnard (Bernard) of Vienne",
+  "source": "https://en.wikipedia.org/wiki/Barnard_of_Vienne",
+  "note": "Doubtful: chosen because https://fr.wikipedia.org/wiki/Liste_de_saints_patrons names saint Barnard for bouviers (cattle drovers); if the famous Bernard of Clairvaux is meant: 08-20 (GRC)"
+ },
+ {
+  "key": "saint-bonitus",
+  "rule": "01-15",
+  "who": "Bonitus (Bonnet) of Clermont",
+  "source": "https://en.wikipedia.org/wiki/Bonitus_(bishop)",
+  "note": "Patron of potters per https://fr.wikipedia.org/wiki/Bonnet_de_Clermont; 15 Jan per 1914 Roman Martyrology (https://anastpaul.com/2024/01/15/saint-of-the-day-15-january-saint-bonitus-of-clermont-c623-706-bishop-confessor); Clermont diocese 16 Jan"
+ },
+ {
+  "key": "saint-boniface",
+  "rule": "06-05",
+  "who": "Boniface of Mainz",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Not Boniface of Tarsus (14 May, Ice Saint)"
+ },
+ {
+  "key": "saint-barnabas",
+  "rule": "06-11",
+  "who": "Barnabas the Apostle",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-bartholomew",
+  "rule": "08-24",
+  "who": "Bartholomew the Apostle",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of tanners, butchers"
+ },
+ {
+  "key": "saint-werner",
+  "rule": "04-19",
+  "who": "Werner of Oberwesel",
+  "source": "https://en.wikipedia.org/wiki/Werner_of_Oberwesel",
+  "note": "Patron of winemakers; cult suppressed by Trier 1963 (antisemitic blood-libel cult)"
+ },
+ {
+  "key": "saint-vincent",
+  "rule": "01-22",
+  "who": "Vincent of Saragossa",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of winemakers"
+ },
+ {
+  "key": "saint-vincent-ferrer",
+  "rule": "04-05",
+  "who": "Vincent Ferrer",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of roofers (couvreurs) per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons"
+ },
+ {
+  "key": "saint-victor",
+  "rule": "07-21",
+  "who": "Victor of Marseilles",
+  "source": "https://en.wikipedia.org/wiki/Victor_of_Marseilles",
+  "note": "Patron of millers and cabinetmakers"
+ },
+ {
+  "key": "saint-blaise",
+  "rule": "02-03",
+  "who": "Blaise of Sebaste",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of stonemasons per patron list; weavers not checked"
+ },
+ {
+  "key": "saint-wolfgang",
+  "rule": "10-31",
+  "who": "Wolfgang of Regensburg",
+  "source": "https://en.wikipedia.org/wiki/Wolfgang_of_Regensburg",
+  "note": "Patron of woodcutters; same day as Halloween"
+ },
+ {
+  "key": "saint-guido",
+  "rule": "09-12",
+  "who": "Guy (Guido) of Anderlecht",
+  "source": "https://en.wikipedia.org/wiki/Guy_of_Anderlecht",
+  "note": "Patron of labourers, horned animals, work horses"
+ },
+ {
+  "key": "saint-genesius",
+  "rule": "08-25",
+  "who": "Genesius of Rome",
+  "source": "https://en.wikipedia.org/wiki/Genesius_of_Rome",
+  "note": "Patron of actors and comedians; same day as Louis"
+ },
+ {
+  "key": "saint-george",
+  "rule": "04-23",
+  "who": "George",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-gildas",
+  "rule": "01-29",
+  "who": "Gildas",
+  "source": "https://en.wikipedia.org/wiki/Gildas",
+  "note": "Patron of bell founders"
+ },
+ {
+  "key": "saint-honoratus",
+  "rule": "05-16",
+  "who": "Honoratus (Honore) of Amiens",
+  "source": "https://en.wikipedia.org/wiki/Honoratus_of_Amiens",
+  "note": "Patron of bakers, confectioners, pastry chefs"
+ },
+ {
+  "key": "saint-gregory",
+  "rule": "03-12",
+  "who": "Pope Gregory I the Great",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Traditional 12 Mar; current GRC 3 Sep; patron of musicians/luthiers per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons"
+ },
+ {
+  "key": "saint-hubert",
+  "rule": "11-03",
+  "who": "Hubert of Liege",
+  "source": "https://en.wikipedia.org/wiki/Hubertus",
+  "note": "Patron of hunters"
+ },
+ {
+  "key": "saint-dismas",
+  "rule": "03-25",
+  "who": "Dismas, the Penitent Thief",
+  "source": "https://en.wikipedia.org/wiki/Penitent_thief",
+  "note": "Roman Martyrology 25 Mar (same day as Annunciation); Orthodox: Good Friday"
+ },
+ {
+  "key": "saint-dominic",
+  "rule": "08-04",
+  "who": "Dominic de Guzman",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Traditional 4 Aug; current GRC 8 Aug"
+ },
+ {
+  "key": "saint-drogo",
+  "rule": "04-16",
+  "who": "Drogo of Sebourg",
+  "source": "https://en.wikipedia.org/wiki/Saint_Drogo",
+  "note": "Patron of shepherds"
+ },
+ {
+  "key": "saint-eulogius",
+  "rule": "03-11",
+  "who": "Eulogius of Cordoba (guess)",
+  "source": "https://en.wikipedia.org/wiki/Eulogius_of_C%C3%B3rdoba",
+  "note": "Doubtful: no source ties any Eulogius to carpenters; could be another Eulogius"
+ },
+ {
+  "key": "saint-ignatius",
+  "rule": "07-31",
+  "who": "Ignatius of Loyola",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Soldier-saint, fits musketeers; not Ignatius of Antioch (17 Oct)"
+ },
+ {
+  "key": "saint-john",
+  "rule": "12-27",
+  "who": "John the Apostle and Evangelist",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Tanners patronage per List_of_patron_saints_by_occupation; papermaker/wine links not checked"
+ },
+ {
+  "key": "saint-john-gualbert",
+  "rule": "07-12",
+  "who": "John Gualbert",
+  "source": "https://en.wikipedia.org/wiki/John_Gualbert",
+  "note": "Patron of foresters"
+ },
+ {
+  "key": "saint-john-the-baptist",
+  "rule": "06-24",
+  "who": "Nativity of John the Baptist",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Also Beheading 29 Aug"
+ },
+ {
+  "key": "saint-joseph",
+  "rule": "03-19",
+  "who": "Joseph, spouse of Mary",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of carpenters; also Joseph the Worker 1 May"
+ },
+ {
+  "key": "saint-isidore-the-farmer",
+  "rule": "05-15",
+  "who": "Isidore the Laborer (of Madrid)",
+  "source": "https://en.wikipedia.org/wiki/Isidore_the_Laborer",
+  "note": "Not Isidore of Seville (4 Apr)"
+ },
+ {
+  "key": "saint-claude",
+  "rule": "06-06",
+  "who": "Claudius of Besancon",
+  "source": "https://en.wikipedia.org/wiki/Claudius_of_Besan%C3%A7on",
+  "note": "Patron of stonecutters (tailleurs de pierre, 6 juin) per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons"
+ },
+ {
+  "key": "saint-clement",
+  "rule": "11-23",
+  "who": "Pope Clement I",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of stonecutters"
+ },
+ {
+  "key": "saint-crispin",
+  "rule": "10-25",
+  "who": "Crispin (and Crispinian)",
+  "source": "https://en.wikipedia.org/wiki/Saints_Crispin_and_Crispinian",
+  "note": "Patron of shoemakers, leather workers"
+ },
+ {
+  "key": "saint-lawrence",
+  "rule": "08-10",
+  "who": "Lawrence of Rome",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of cooks, comedians"
+ },
+ {
+  "key": "saint-leodegar",
+  "rule": "10-02",
+  "who": "Leodegar (Leger) of Autun",
+  "source": "https://en.wikipedia.org/wiki/Saint_Leodegar",
+  "note": "Patron of millers"
+ },
+ {
+  "key": "saint-leonard",
+  "rule": "11-06",
+  "who": "Leonard of Noblac",
+  "source": "https://en.wikipedia.org/wiki/Leonard_of_Noblac",
+  "note": "Patron of prisoners, farmers, cattle"
+ },
+ {
+  "key": "saint-luke",
+  "rule": "10-18",
+  "who": "Luke the Evangelist",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of painters"
+ },
+ {
+  "key": "saint-lupus",
+  "rule": "07-29",
+  "who": "Lupus (Loup) of Troyes",
+  "source": "https://en.wikipedia.org/wiki/Lupus_of_Troyes",
+  "note": "Shepherds patronage per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons; same day as Martha; alt. Lupus of Sens 1 Sep (not checked)"
+ },
+ {
+  "key": "saint-louis",
+  "rule": "08-25",
+  "who": "Louis IX of France",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-maurus",
+  "rule": "01-15",
+  "who": "Maurus, disciple of Benedict",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Patron of charcoal burners (15 Jan) per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons"
+ },
+ {
+  "key": "saint-maurice",
+  "rule": "09-22",
+  "who": "Maurice and the Theban Legion",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Patronages not checked"
+ },
+ {
+  "key": "saint-mamertus",
+  "rule": "05-11",
+  "who": "Mamertus of Vienne (Ice Saint)",
+  "source": "https://en.wikipedia.org/wiki/Ice_Saints",
+  "note": ""
+ },
+ {
+  "key": "saint-marinus",
+  "rule": "09-03",
+  "who": "Marinus of San Marino",
+  "source": "https://en.wikipedia.org/wiki/Saint_Marinus",
+  "note": "Stonemason by trade"
+ },
+ {
+  "key": "saint-mark",
+  "rule": "04-25",
+  "who": "Mark the Evangelist",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of glaziers (vitriers) per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons"
+ },
+ {
+  "key": "saint-marcellus",
+  "rule": "01-16",
+  "who": "Pope Marcellus I",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Traditional date; grooms patronage not checked"
+ },
+ {
+  "key": "saint-martin",
+  "rule": "11-11",
+  "who": "Martin of Tours",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Martinmas"
+ },
+ {
+  "key": "saint-martial",
+  "rule": "06-30",
+  "who": "Martial of Limoges",
+  "source": "https://en.wikipedia.org/wiki/Martial_of_Limoges",
+  "note": "Same day as Theobald"
+ },
+ {
+  "key": "saint-mathurin",
+  "rule": "11-01",
+  "who": "Maturinus (Mathurin)",
+  "source": "https://en.wikipedia.org/wiki/Maturinus",
+  "note": "Same day as All Saints; patron of comic actors, plumbers"
+ },
+ {
+  "key": "saint-matthew",
+  "rule": "09-21",
+  "who": "Matthew the Apostle",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of perfumers per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons"
+ },
+ {
+  "key": "saint-matthias",
+  "rule": "02-24",
+  "who": "Matthias the Apostle",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Traditional 24 Feb; current GRC 14 May"
+ },
+ {
+  "key": "saint-medard",
+  "rule": "06-08",
+  "who": "Medard of Noyon",
+  "source": "https://en.wikipedia.org/wiki/Saint_Medard",
+  "note": "Patron of peasants, vineyards, brewers; weather saint"
+ },
+ {
+  "key": "saint-michael",
+  "rule": "09-29",
+  "who": "Michael the Archangel (Michaelmas)",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-nicholas",
+  "rule": "12-06",
+  "who": "Nicholas of Myra",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-paul",
+  "rule": "06-29",
+  "who": "Paul the Apostle (Saints Peter and Paul)",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Own feasts: Conversion 25 Jan (GRC); Commemoration of Paul 30 Jun (Tridentine); 29 Jun shared with Peter"
+ },
+ {
+  "key": "saint-paul-the-hermit",
+  "rule": "01-15",
+  "who": "Paul of Thebes, the First Hermit",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Traditional 15 Jan (same day as Maurus, Bonitus); basket makers"
+ },
+ {
+  "key": "saint-pancras",
+  "rule": "05-12",
+  "who": "Pancras of Rome (Ice Saint)",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-patrick",
+  "rule": "03-17",
+  "who": "Patrick of Ireland",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Same day as Gertrude"
+ },
+ {
+  "key": "saint-peter",
+  "rule": "06-29",
+  "who": "Peter the Apostle (Saints Peter and Paul)",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Also Chair of Peter 22 Feb"
+ },
+ {
+  "key": "saint-roch",
+  "rule": "08-16",
+  "who": "Roch",
+  "source": "https://en.wikipedia.org/wiki/Saint_Roch",
+  "note": "Patron of plague sufferers, grave-diggers, tile-makers"
+ },
+ {
+  "key": "saint-sebastian",
+  "rule": "01-20",
+  "who": "Sebastian",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of archers"
+ },
+ {
+  "key": "saint-servatius",
+  "rule": "05-13",
+  "who": "Servatius of Tongeren (Ice Saint)",
+  "source": "https://en.wikipedia.org/wiki/Ice_Saints",
+  "note": ""
+ },
+ {
+  "key": "saint-sylvester",
+  "rule": "12-31",
+  "who": "Pope Sylvester I",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-simon",
+  "rule": "10-28",
+  "who": "Simon the Zealot (with Jude)",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Patron of sawyers (scieurs de long) per https://fr.wikipedia.org/wiki/Liste_de_saints_patrons"
+ },
+ {
+  "key": "saint-stephen",
+  "rule": "12-26",
+  "who": "Stephen the First Martyr",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": "Stephen patronages not checked"
+ },
+ {
+  "key": "saint-theobald",
+  "rule": "06-30",
+  "who": "Theobald of Provins",
+  "source": "https://en.wikipedia.org/wiki/Theobald_of_Provins",
+  "note": "Patron of charcoal burners, winegrowers, farmers"
+ },
+ {
+  "key": "saint-fiacre",
+  "rule": "08-30",
+  "who": "Fiacre",
+  "source": "https://en.wikipedia.org/wiki/Saint_Fiacre",
+  "note": "Roman Martyrology 30 Aug; some sources 1 Sep"
+ },
+ {
+  "key": "saint-phocas",
+  "rule": "09-22",
+  "who": "Phocas the Gardener",
+  "source": "https://en.wikipedia.org/wiki/Phocas_the_Gardener",
+  "note": "Page lists 5 Mar, 3 Jul and 22 Sep without saying which church uses which; 22 Sep chosen (usual Western date, not confirmed)"
+ },
+ {
+  "key": "saint-thomas",
+  "rule": "12-21",
+  "who": "Thomas the Apostle",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Traditional 21 Dec; current GRC 3 Jul; patron of architects"
+ },
+ {
+  "key": "saint-francis",
+  "rule": "10-04",
+  "who": "Francis of Assisi",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-clodoald",
+  "rule": "09-07",
+  "who": "Clodoald (Cloud)",
+  "source": "https://en.wikipedia.org/wiki/Clodoald",
+  "note": "Patron of nail makers"
+ },
+ {
+  "key": "saint-christopher",
+  "rule": "07-25",
+  "who": "Christopher",
+  "source": "https://en.wikipedia.org/wiki/Saint_Christopher",
+  "note": "Roman Martyrology 25 Jul (dropped from GRC 1970); German dioceses 24 Jul; Orthodox 9 May"
+ },
+ {
+  "key": "saint-edmund",
+  "rule": "11-20",
+  "who": "Edmund the Martyr",
+  "source": "https://en.wikipedia.org/wiki/Edmund_the_Martyr",
+  "note": "Killed by arrows (fits longbowmen); not Edmund Rich (16 Nov)"
+ },
+ {
+  "key": "saint-eligius",
+  "rule": "12-01",
+  "who": "Eligius (Eloi)",
+  "source": "https://en.wikipedia.org/wiki/Saint_Eligius",
+  "note": "Patron of goldsmiths, metalworkers"
+ },
+ {
+  "key": "saint-erasmus",
+  "rule": "06-02",
+  "who": "Erasmus of Formia (Elmo)",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": ""
+ },
+ {
+  "key": "saint-julian",
+  "rule": "02-12",
+  "who": "Julian the Hospitaller",
+  "source": "https://en.wikipedia.org/wiki/Julian_the_Hospitaller",
+  "note": "Patron of innkeepers, knights, musicians"
+ },
+ {
+  "key": "saints-abdon-and-sennen",
+  "rule": "07-30",
+  "who": "Abdon and Sennen",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": ""
+ },
+ {
+  "key": "saints-cosmas-and-damian",
+  "rule": "09-27",
+  "who": "Cosmas and Damian",
+  "source": "https://en.wikipedia.org/wiki/Tridentine_calendar",
+  "note": "Traditional 27 Sep; current GRC 26 Sep"
+ },
+ {
+  "key": "candlemas",
+  "rule": "02-02",
+  "who": "Presentation of the Lord (Candlemas)",
+  "source": "https://en.wikipedia.org/wiki/General_Roman_Calendar",
+  "note": ""
+ },
+ {
+  "key": "new-wine-festival",
+  "rule": "11-11",
+  "who": "Martinmas, traditional first tasting of the new wine",
+  "source": "https://en.wikipedia.org/wiki/Martinmas",
+  "note": "Alternative: Beaujolais Nouveau, 3rd Thursday of November (nth:3:3:11, not checked)"
+ },
+ {
+  "key": "halloween",
+  "rule": "10-31",
+  "who": "Halloween (All Hallows' Eve)",
+  "source": "https://en.wikipedia.org/wiki/Halloween",
+  "note": ""
+ }
+]

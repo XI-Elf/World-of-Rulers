@@ -20,6 +20,7 @@ import './legalstrings.js'; // галочка «мне 18, принимаю до
 import { TERMS_VERSION } from './legaltext.js';
 import { mountWorldLife } from './worldlife.js';
 import { fieldPath } from './coords.js';
+import { todayHolidays } from './holidays.js';
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -291,6 +292,13 @@ function day() {
   el.setAttribute('aria-label', t('start.day.aria', { date: d.full }));
   el.innerHTML = `<div class="st-cal" aria-hidden="true"><span class="st-cal-m">${esc(d.month)}</span><span class="st-cal-d">${d.day}</span></div>
     <div class="st-day-t" aria-hidden="true"><b>${esc(d.weekday)}</b></div>`;
+  // праздники альманаха этого игрового дня (js/holidays.js) — ссылками на их статьи
+  const lang = getLang();
+  todayHolidays(lang).then((list) => {
+    if (!list.length || lang !== getLang() || !el.isConnected) return;
+    el.insertAdjacentHTML('beforeend', `<div class="st-day-hol">${esc(t('hol.todayIs'))}: ${list.map((h) =>
+      `<a href="/encyclopedia/almanac/holidays/${h.key}" data-nav>${esc(h.title)}</a>`).join(', ')}</div>`);
+  }).catch(() => { /* без праздников */ });
 }
 function scheduleMidnight() {
   const now = new Date();
