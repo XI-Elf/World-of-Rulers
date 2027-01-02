@@ -93,6 +93,12 @@ def stages(md, code):
         s = m[3]
         num = lambda r: int((re.search(r, s) or [0, 0])[1])
         out.append({'n': int(m[1]), 'en': m[2], 'store': num(r'склад (\d+) куб'), 'housing': num(r'жильё (\d+) жител'), 'jobs': stage_jobs(s, missing)})
+    if not out and '**Стадии и варианты**' in part:  # стадии по названиям, без «Вариант N» (склад: малый, средний, большой); по порядку
+        for i, m in enumerate(re.finditer(r'\* \*\*([^*\[\]]+?) \[(.*?)\]\*\* - (.*)', part.split('**Стадии и варианты**', 1)[1]), 1):
+            s = m[3]
+            num = lambda r: int((re.search(r, s) or [0, 0])[1])
+            out.append({'n': i, 'en': m[2], 'ru': m[1], 'store': num(r'склад (\d+) куб'), 'housing': num(r'жильё (\d+) жител'), 'jobs': stage_jobs(s, missing),
+                        'base_ru': (re.search(r'Основание - ([^.]*)\.', s) or [None, None])[1]})
     return out, missing
 
 
