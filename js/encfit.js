@@ -87,7 +87,7 @@ export async function fitBlock(path) {
   const data = await almanacReady();
   const site = data?.list.find((b) => b.u === path);
   if (!site) return '';
-  const code = GAME[path] ?? null, baseName = site.base === 'square' ? t('eco.b.square') : site.base === 'hut' ? t('eco.b.hut1') : site.base;
+  const code = GAME[path] ?? null, baseName = site.base === 'square' ? t('eco.b.square') : site.base === 'hut' ? t('eco.b.hut1') : site.base === 'stilts' ? `${t('eco.b.stilts_s1')} / ${t('eco.b.stone_stilts_s1')}` : site.base;
   const rules = () => fitHtml({ rows: ruleRows({ site: { ...site, baseName }, code, land: data.land, links: data.lu ?? {} }) });
   if (!signedIn()) return rules();
   const mine = await account.pawns.mine().catch(() => []);

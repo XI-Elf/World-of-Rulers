@@ -8,13 +8,15 @@ import { qualityTip } from './quality.js';
 import { STREET_ICONS, STREET_ARTICLES, STREET_GOODS } from './streets.js';
 import { ALMANAC_ICONS, ALMANAC_ARTICLES, ALMANAC_GOODS, SPEC_ICONS, SPEC_ARTICLES } from './almanacbuildings.js';
 import { STILT_ICONS, STILT_ARTICLES, STILT_FACES } from './stilts.js';
+import { STONES, STONE_ICONS } from './stones.js';
 
-const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/build_goods.py
+const DRAWN = ['timber', 'nails', 'tools']; // textures/goods, tools/build_goods.py
+const ORDER = [...DRAWN, ...STONES]; // порядок товаров работы: дерево, гвозди, инструмент, камень в порядке альманаха
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
 /** Товары работы по порядку альманаха: сначала главный — дерево; сервер хранит их без порядка. */
-const inOrder = (need) => Object.entries(need ?? {}).sort(([a], [b]) => (DRAWN.indexOf(a) + 99) % 99 - (DRAWN.indexOf(b) + 99) % 99);
+const inOrder = (need) => Object.entries(need ?? {}).sort(([a], [b]) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99);
 // Товары без своей текстуры, у которых есть значок автора в энциклопедии (enc-img/icon): древесина берёзы и сосны (миграция felling).
-const ICONS = { birch_timber: 'r37', pine_timber: 'r60', ...STREET_GOODS, ...ALMANAC_GOODS };
+const ICONS = { birch_timber: 'r37', pine_timber: 'r60', ...STREET_GOODS, ...ALMANAC_GOODS, ...STONE_ICONS };
 /** Текстура товара; значок энциклопедии; у товара без рисунка — первые буквы названия. */
 export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/goods/${code}.webp" alt="" width="160" height="160" loading="lazy">`
   : ICONS[code] ? `<img src="/enc-img/icon/${ICONS[code]}.webp" alt="" width="96" height="96" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);

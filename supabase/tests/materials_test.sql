@@ -50,19 +50,19 @@ begin
   perform pg_temp.act('Home', 'buy', '{"resource":"nails","n":40,"to":2500000}');
   assert pg_temp.cash('Home') = v_cash - 2500000 and pg_temp.qty('Home', 'nails') = v_nails + 40, 'forty nails'; perform pg_temp.sound();
 
-  -- a replacement (the recipes have none since there are no screws: a made-up one, stone for the nails of joinery)
-  update economy.building_types b set jobs = jsonb_set(b.jobs, '{2,alt}', '{"nails":["stone"]}') where b.code = 'hut1';
-  v_nails := pg_temp.qty('Home', 'nails'); v_stone := pg_temp.qty('Home', 'stone');
+  -- a replacement (the recipes have none since there are no screws: a made-up one, granite for the nails of joinery)
+  update economy.building_types b set jobs = jsonb_set(b.jobs, '{2,alt}', '{"nails":["granite"]}') where b.code = 'hut1';
+  v_nails := pg_temp.qty('Home', 'nails'); v_stone := pg_temp.qty('Home', 'granite');
   assert pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":{"nails":"tools"}}}') = 'bad_request'
-    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"cladding":{"nails":"stone"}}}') = 'bad_request'
-    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"masonry":{"nails":"stone"}}}') = 'bad_request'
-    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":["stone"]}}') = 'bad_request' and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":5}') = 'bad_request', 'only what the recipe allows';
-  j := pg_temp.act('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":{"nails":"stone"}}}');
-  assert pg_temp.qty('Home', 'nails') = v_nails - 25 and pg_temp.qty('Home', 'stone') = v_stone - 3 and j->'sites'->0->'jobs'->2->'need' = '{"timber":[1000,0],"stone":[3000,0]}', 'the hut took stone'; perform pg_temp.sound();
-  perform pg_temp.act('Home', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id')); assert pg_temp.qty('Home', 'nails') = v_nails and pg_temp.qty('Home', 'stone') = v_stone, 'and gave it back';
+    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"cladding":{"nails":"granite"}}}') = 'bad_request'
+    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"masonry":{"nails":"granite"}}}') = 'bad_request'
+    and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":["granite"]}}') = 'bad_request' and pg_temp.err('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":5}') = 'bad_request', 'only what the recipe allows';
+  j := pg_temp.act('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":{"nails":"granite"}}}');
+  assert pg_temp.qty('Home', 'nails') = v_nails - 25 and pg_temp.qty('Home', 'granite') = v_stone - 3 and j->'sites'->0->'jobs'->2->'need' = '{"timber":[1000,0],"granite":[3000,0]}', 'the hut took granite'; perform pg_temp.sound();
+  perform pg_temp.act('Home', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id')); assert pg_temp.qty('Home', 'nails') = v_nails and pg_temp.qty('Home', 'granite') = v_stone, 'and gave it back';
   -- what is missing is counted with the replacement too
   perform economy.take(pg_temp.id('Home'), 10::smallint, ((v_nails - 25) * 1000)::bigint);
-  v_cash := pg_temp.cash('Home'); perform pg_temp.act('Home', 'supply', '{"type":"hut1","to":0,"swap":{"joinery":{"nails":"stone"}}}'); assert pg_temp.cash('Home') = v_cash, 'nothing is missing';
+  v_cash := pg_temp.cash('Home'); perform pg_temp.act('Home', 'supply', '{"type":"hut1","to":0,"swap":{"joinery":{"nails":"granite"}}}'); assert pg_temp.cash('Home') = v_cash, 'nothing is missing';
   perform pg_temp.act('Home', 'supply', '{"type":"hut1","to":1000000}'); assert pg_temp.qty('Home', 'nails') = 28, 'three more nails'; perform pg_temp.sound();
 
   -- the author, 01.01.2027: no new buildings, only those of the encyclopedia and the almanac (docs/almanac-places.md says where each is described)
@@ -85,9 +85,9 @@ begin
   begin perform public.economy_offers(pg_temp.id('Home'), 'nails'); assert false; exception when sqlstate '22023' then null; end;
   perform pg_temp.login(1);
   j := public.economy_offers(pg_temp.id('Home'), 'nails');
-  assert jsonb_array_length(j) = 2 and j->0->>'quality' = '3000' and j->1->>'id' = v_best::text and j->1->>'units' = '6' and j->1->>'road' = '100' and j->1->>'way' = '0' and public.economy_offers(pg_temp.id('Home'), 'stone') = '[]', 'offers';
+  assert jsonb_array_length(j) = 2 and j->0->>'quality' = '3000' and j->1->>'id' = v_best::text and j->1->>'units' = '6' and j->1->>'road' = '100' and j->1->>'way' = '0' and public.economy_offers(pg_temp.id('Home'), 'granite') = '[]', 'offers';
   v_cash := pg_temp.cash('Home');
-  assert pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'nails', 'n', 7, 'to', 1000000000, 'offer', v_best)) = 'gone' and pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'stone', 'n', 1, 'to', 1000000000, 'offer', v_best)) = 'gone'
+  assert pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'nails', 'n', 7, 'to', 1000000000, 'offer', v_best)) = 'gone' and pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'granite', 'n', 1, 'to', 1000000000, 'offer', v_best)) = 'gone'
     and pg_temp.err('Home', 'buy', jsonb_build_object('resource', 'nails', 'n', 4, 'to', 479999, 'offer', v_best)) = 'stale', 'refusals of an offer';
   j := pg_temp.act('Home', 'buy', jsonb_build_object('resource', 'nails', 'n', 4, 'to', 480000, 'offer', v_best)); -- (90000 + 100 × 300) × 4
   assert pg_temp.cash('Home') = v_cash - 480000 and jsonb_array_length(j->'carts') = 1 and pg_temp.qty('Home', 'nails') = 28, 'the cart is on its way'; perform pg_temp.sound();

@@ -36,7 +36,7 @@ begin
   assert (select bool_and(road and kind = 'general' and 'plain' = any(terrain)) from economy.building_types where code like 'street\_%'), 'a street is a road';
   assert (select string_agg(code, ',' order by code) from economy.building_types where code like 'street%' and needs_road) = 'street_esw1,street_nesw1', 'two of the almanac need a road beside';
   select jobs into v_jobs from economy.building_types where code = 'street_ew1';
-  assert v_jobs->1->'need' = '{"stone":8000,"sand":750,"lime":250}' and v_jobs->1->'alt' = '{"lime":["clay"]}' and (select base from economy.building_types where code = 'street_ew2') = 'street_ew1', 'the recipe of the almanac';
+  assert v_jobs->1->'need' = '{"granite":8000,"sand":750,"lime":250}' and v_jobs->1->'alt' = '{"lime":["clay"],"granite":["bricks","limestone","sandstone","basalt","marble"]}' and (select base from economy.building_types where code = 'street_ew2') = 'street_ew1', 'the recipe of the almanac';
   assert (select labour from economy.building_types where code = 'street_ew1') = 1150, '115 works of ten minutes';
   assert (select count(*) from economy.resources where id <= 22) = 22 and (select count(*) from economy.resources) = (select max(id) from economy.resources), 'the new goods, ids without gaps';
 
@@ -55,7 +55,7 @@ begin
   assert (select skills->>'roofing' = '50' and skills->>'parquet' = '50' and skills->>'glazing' = '50' and skills->>'furnishing' = '50' from economy.units where character_id is not null), 'a lord can roof and lay parquet';
   perform pg_temp.hours(48);
   assert (select site_id is null from economy.places where x = 101 and y = 100), 'built';
-  assert pg_temp.qty('sand') = 0 and pg_temp.qty('lime') = 0 and pg_temp.qty('stone') = 92, 'used';
+  assert pg_temp.qty('sand') = 0 and pg_temp.qty('lime') = 0 and pg_temp.qty('granite') = 92, 'used';
   j := public.economy_settlement(pg_temp.id()); assert (j->>'housing')::int = 20 and j->'works'->'street_ew1'->>0 = '1', 'twenty people live there: ' || (j->>'works');
   assert pg_temp.why(102, 100, 'street_esw1') is null, 'a street is a road for the next one';
 

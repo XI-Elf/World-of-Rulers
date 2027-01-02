@@ -4,7 +4,8 @@ import './stiltsstrings.js';
 
 // Постройки на сваях: код без «stilt_» и без номера → вид постройки игры, чьи значок и статья у неё
 const LIKE = { hut: ['r757', 'farms/residential-area-2'], workshop: ['r485', 'workshops/workshop'], barn: ['r243', 'storage/barn'],
-  trappers_cabin: ['r756', 'farms/trappers-cabin'], hunter_shelter: ['r755', 'farms/hunter-shelter'], school: ['r780', 'public/school'] };
+  trappers_cabin: ['r756', 'farms/trappers-cabin'], hunter_shelter: ['r755', 'farms/hunter-shelter'], school: ['r780', 'public/school'],
+  houses: ['r347', 'residences/stilt-houses'] }; // «Дома на сваях» альманаха на каменных сваях (миграция stilt_homes)
 const KINDS = Object.entries(LIKE).flatMap(([k, v]) => [[`stilt_${k}_s`, v], [`stone_stilt_${k}_s`, v]]);
 /** Вид постройки (код без номера) → код статьи справочника для значка. */
 export const STILT_ICONS = Object.fromEntries(KINDS.map(([k, [c]]) => [k, c]));

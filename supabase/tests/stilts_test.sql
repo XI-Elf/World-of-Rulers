@@ -47,9 +47,15 @@ begin
   for i in 1..2 loop perform public.economy_terrain(pg_temp.id(), '[[],["plain"],["marsh"]]', v_cells); end loop;
   assert pg_temp.fits(105, 105, 'stilts_s1') and pg_temp.why(105, 104, 'stilts_s1') = 'terrain', 'stilts on the marsh, not on the plain';
   assert pg_temp.why(105, 105, 'stilt_hut_s1') = 'base', 'a hut on stilts only on stilts';
+  -- the almanac's stilt houses: on stilts only, wooden or stone, the piles are the stilts (migration stilt_homes)
+  assert pg_temp.why(105, 105, 'stilt_houses_s1') = 'base' and pg_temp.why(105, 105, 'stone_stilt_houses_s1') = 'base', 'stilt houses only on stilts';
+  assert (select base = 'stilts_s1' and (jobs->0->'need'->>'timber')::int = 8000 from economy.building_types where code = 'stilt_houses_s1')
+    and (select base = 'stone_stilts_s1' and housing = 20 from economy.building_types where code = 'stone_stilt_houses_s1')
+    and (select base = 'stone_stilt_houses_s4' and housing = 105 from economy.building_types where code = 'stone_stilt_houses_s5'), 'five stages on either stilts';
   update economy.building_types set jobs = '[{"job":"surveying","n":1,"need":{}}]' where code in ('stilts_s1', 'stilt_workshop_s1', 'pottery_sp');
   perform pg_temp.hire(); assert pg_temp.build('stilts_s1', 105, 105) = 'ok', 'stilts'; perform pg_temp.hours(2);
   assert pg_temp.why(105, 105, 'stilt_workshop_s1') is null and pg_temp.why(105, 105, 'stone_stilt_hut_s1') = 'base', 'on wooden stilts a workshop on wooden stilts';
+  assert pg_temp.why(105, 105, 'stilt_houses_s1') is null and pg_temp.why(105, 105, 'stone_stilt_houses_s1') = 'base', 'and the stilt houses';
   assert pg_temp.build('stilt_workshop_s1', 105, 105) = 'ok', 'a workshop on stilts'; perform pg_temp.hours(2);
   assert (select type = 'stilt_workshop_s1' and site_id is null from economy.places where x = 105 and y = 105), 'it stands';
   j := public.economy_settlement(pg_temp.id()); assert j->'works'->'stilt_workshop_s1'->>0 = '1' and coalesce(j->'works'->'stilts_s1'->>0, '0') = '0', 'the workshop instead of the stilts: ' || (j->>'works');

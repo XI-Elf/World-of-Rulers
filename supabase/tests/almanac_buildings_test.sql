@@ -34,11 +34,11 @@ do $$
 declare j jsonb; v_err text; v_cells jsonb;
 begin
   -- the catalogue
-  assert (select count(*) from economy.building_types where code ~ '_s\d+$' or code ~ '^(square|market)\d') = 290 and not exists (select 1 from economy.catalog_faults()), '132 buildings and 276 stages, and 14 of the stilts';
+  assert (select count(*) from economy.building_types where code ~ '_s\d+$' or code ~ '^(square|market)\d') = 295 and not exists (select 1 from economy.catalog_faults()), '132 buildings and 276 stages, 14 of the stilts and 5 stages of the stilt houses on stone stilts';
   assert not exists (select 1 from economy.building_types b where b.base is not null and not exists (select 1 from economy.building_types p where p.code = b.base)), 'every base is a building of the game';
   assert (select bool_and(road) from economy.building_types where code in ('square2', 'market2', 'market3', 'great_square_s1', 'crossing_s1', 'bridge_s1')), 'squares, crossings and bridges are a road';
   assert (select array_agg(sort::int order by sort) from economy.building_types) = (select array_agg(g) from generate_series(1, (select count(*)::int from economy.building_types)) g), 'sorts without gaps';
-  assert (select count(*) from economy.resources) = 95 and (select max(id) from economy.resources) = 95, 'the new goods, ids without gaps';
+  assert (select count(*) from economy.resources) = 100 and (select max(id) from economy.resources) = 100, 'the new goods, ids without gaps (and five stones, migration stones)';
   assert (select jobs->0 = '{"n":25,"job":"surveying","need":{}}' and jobs->6->'need' = '{"ropes":1000,"arrows":100000,"buckets":10000,"pavises":10000}' and labour = 10110 from economy.building_types where code = 'gate_s1'),
     'the gate of the almanac: 25 surveying, then the furnishing of 1 rope, 100 arrows, 10 buckets, 10 pavises';
   assert (select base from economy.building_types where code = 'tower_s4') = 'tower_s1' and (select base from economy.building_types where code = 'tower_s3') = 'tower_s2', 'a stage on the stage that the almanac names';

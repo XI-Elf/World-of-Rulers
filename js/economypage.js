@@ -102,7 +102,7 @@ export function economyPage({ s, root, render, signal, first }) {
       + `<p>${c.come ? t('eco.come.rate', { n: coins(c.come * 1000) }) : t('eco.come.none')}</p>`);
   }
 
-  const ICONS = { wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌', food: '🍽' };
+  const ICONS = { wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', granite: '🪨', ore: '⛏', tools: '🔨', nails: '📌', food: '🍽' };
   const icon = (code) => `<span class="stl-thumb eco-ico" aria-hidden="true">${ICONS[code] || ''}</span>`;
   const hexLink = (x, y) => `<a href="${fieldPath(x, y)}">${formatCode(x, y)}</a>`;
   /** Готовые постройки: строки списка после площади (рыночная площадь — она сама, перестроенная). Сносит лорд на месте: js/cell.js. */

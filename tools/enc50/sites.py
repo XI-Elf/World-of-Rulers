@@ -24,7 +24,9 @@ LAND = {
     'Месторождение алмазов': 'diamonds', 'Месторождение изумрудов': 'emeralds', 'Месторождение рубинов': 'rubies', 'Месторождение сапфиров': 'sapphires',
     'Река': 'river', 'Пруд': 'pond', 'Канал': 'canal', 'Плотина': 'dam', 'Море': 'sea', 'Вулкан': 'volcano',
 }
-BASE = {'свободный гекс': None, 'свободный участок': None, 'Площадь': 'square', 'Хижины': 'hut'}  # на чём стоит; прочее — названием
+BASE = {'свободный гекс': None, 'свободный участок': None, 'Площадь': 'square', 'Хижины': 'hut', 'Сваи': 'stilts'}  # на чём стоит; прочее — названием
+# Условия игры, отличные от альманаха: Дома на сваях стоят на сваях (автор, 02.01.2027: «Ну не логично»; миграция stilt_homes) — там, где сваи
+OWN = {'r347': {'base': 'stilts', 'land': ['marsh', 'saltmarsh', 'silt', 'bank', 'coast', 'dunes', 'river', 'pond', 'sea']}}
 # Что в игре уже есть как товар: любая древесина, любой строительный камень, гвозди, инструменты, железная руда; с миграции streets — песок, известь, глина.
 HAVE = re.compile(r'древесина|^(Гвозди|Известняк|Гранит|Песчаник|Базальт|Мрамор|Инструменты|Железная руда|Пшеница|Мука|Песок|Известь|Глина)$', re.I)
 MORE = {'Великий Маяк': ('Great lighthouse', 'Великий маяк'), 'Любая древесина': ('Any wood', 'Будь-яка деревина'), 'Места поклонения': ('Places of worship', 'Місця поклоніння'),
@@ -82,6 +84,7 @@ def main():
                        'road': 'Нужна дорога' in cond, 'far': int(one(r'центра домена до (\d+)') or 0), 'asks': (one(r'Требуется ([^.]*)\.') or '').split(' / ') if 'Требуется' in cond else [], 'lacks': need, 'recipe': bool(stage and '] x' in stage[1])}
     if unknown:
         raise SystemExit(f'неизвестная местность: {sorted(unknown)}')
+    for code, own in OWN.items(): rules[code].update(own)
     dump = lambda p, v: open(p, 'w', encoding='utf-8').write(json.dumps(v, ensure_ascii=False, separators=(',', ':')) + '\n')
     dump(os.path.join(HERE, 'sites.json'), rules)
     os.makedirs(os.path.join(ROOT, 'enc', 'sites'), exist_ok=True)  # build.py собирает enc/ заново

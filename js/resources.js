@@ -13,11 +13,11 @@ export const QUALITY_MAX = 100;
  * null в min/max — реальных данных не нашлось (медь: исторического содержания в руде нет в найденных источниках).
  */
 export const RESOURCE_YIELD = {
-  granite: { product: 'stone', unit: 'share', min: 1, max: 1 },
-  basalt: { product: 'stone', unit: 'share', min: 1, max: 1 },
-  limestone: { product: 'stone', unit: 'share', min: 1, max: 1 },
-  sandstone: { product: 'stone', unit: 'share', min: 1, max: 1 },
-  marble: { product: 'stone', unit: 'share', min: 1, max: 1 },
+  granite: { product: 'granite', unit: 'share', min: 1, max: 1 },
+  basalt: { product: 'basalt', unit: 'share', min: 1, max: 1 },
+  limestone: { product: 'limestone', unit: 'share', min: 1, max: 1 },
+  sandstone: { product: 'sandstone', unit: 'share', min: 1, max: 1 },
+  marble: { product: 'marble', unit: 'share', min: 1, max: 1 },
   iron: { product: 'bloom', unit: 'share', min: 0.10, max: 0.25 }, // крица 10–25 % веса руды (Wealden Iron; Kiel)
   copper: { product: 'copper', unit: 'share', min: null, max: null }, // нет данных; в чистом халькопирите 35 %, малахите 57 %
   tin: { product: 'tin', unit: 'share', min: 0.0016, max: 0.01 }, // россыпь 2–3 кг касситерита (79 % Sn) на т … жила ~1 % Sn (BGS)

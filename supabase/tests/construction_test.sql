@@ -43,7 +43,7 @@ begin
     perform public.economy_open(pg_temp.id(s), v_land);
     perform public.economy_ground(pg_temp.id(s), (select jsonb_agg(jsonb_build_array(q.y - 16 + i, q.x - 16, repeat(case i when 32 then '7' when 0 then '2' else '1' end, 33))) from generate_series(0, 32) i, public.settlements q where q.name = s));
   end loop;
-  assert pg_temp.qty('timber,stone,nails') = '{400,100,112}', 'opening';
+  assert pg_temp.qty('timber,granite,nails') = '{400,100,112}', 'opening';
 
   -- where: any suitable hex, near the centre or far from it (`build_anywhere`)
   assert pg_temp.fits(100, 100) = 'market' and pg_temp.fits(110, 116) = '', 'places';
@@ -53,7 +53,7 @@ begin
 
   -- the market square: fifty minutes of surveying, no materials
   perform pg_temp.stand(100, 100); j := pg_temp.act('Home', 'build', pg_temp.at('market', 100, 100));
-  assert (j->'sites'->0->>'left')::numeric = 3000 and pg_temp.qty('timber,stone') = '{400,100}', 'market';
+  assert (j->'sites'->0->>'left')::numeric = 3000 and pg_temp.qty('timber,granite') = '{400,100}', 'market';
   perform pg_temp.hours(0.8); assert public.economy_settlement(v_home)->'works'->'market' is null; perform pg_temp.sound();
   perform pg_temp.hours(0.1); assert public.economy_settlement(v_home)->'works'->'market' = '[1, 0]'; perform pg_temp.sound();
 
