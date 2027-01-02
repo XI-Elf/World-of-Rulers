@@ -30,14 +30,15 @@ begin
   assert (select count(*) from economy.building_types where code like 'street\_%') = 43 and not exists (select 1 from economy.catalog_faults()), 'nine streets of four or five stages';
   assert (select array_agg(sort::int order by sort) from economy.building_types) = (select array_agg(g) from generate_series(1, (select count(*)::int from economy.building_types)) g), 'sorts without gaps';
   assert not exists (select 1 from economy.building_types b, jsonb_array_elements(b.jobs) v where b.code ~ '^street_[a-z]+[12]$' and v->>'job' in ('glazing', 'furnishing')), 'no glass and no furniture in the first two stages';
-  assert (select jobs->7->'need' = '{"glass":40000,"lead":10,"lime":4,"linseed":1000}' and jobs->8->'need' = '{"beds":4000,"tables":1000,"chairs":4000}' from economy.building_types where code = 'street_ew3'), 'two houses: glass and furniture, as the almanac says';
+  assert (select jobs->7->'need' = '{"glass":40000,"timber":17,"lime":4,"linseed":1000}' and jobs->8->'need' = '{"beds":4000,"tables":1000,"chairs":4000}' from economy.building_types where code = 'street_ew3'), 'two houses: glass and furniture, as the almanac says';
   assert (select base from economy.building_types where code = 'street_ew5') = 'street_ew4' and not exists (select 1 from economy.building_types where code = 'street_esw5'), 'as many stages as the article has';
+  assert (select jobs->4->'need' = '{"tiles":75000,"nails":15000}' and jobs->4->'alt' = '{"tiles":["slate"]}' from economy.building_types where code = 'street_wne5'), 'a roof of tiles or slate where the almanac names no wood';
   assert (select bool_and(road and kind = 'general' and 'plain' = any(terrain)) from economy.building_types where code like 'street\_%'), 'a street is a road';
   assert (select string_agg(code, ',' order by code) from economy.building_types where code like 'street%' and needs_road) = 'street_esw1,street_nesw1', 'two of the almanac need a road beside';
   select jobs into v_jobs from economy.building_types where code = 'street_ew1';
   assert v_jobs->1->'need' = '{"stone":8000,"sand":750,"lime":250}' and v_jobs->1->'alt' = '{"lime":["clay"]}' and (select base from economy.building_types where code = 'street_ew2') = 'street_ew1', 'the recipe of the almanac';
   assert (select labour from economy.building_types where code = 'street_ew1') = 1150, '115 works of ten minutes';
-  assert (select count(*) from economy.resources) = 21 and (select max(id) from economy.resources) = 21, 'the new goods, ids without gaps';
+  assert (select count(*) from economy.resources) = 22 and (select max(id) from economy.resources) = 22, 'the new goods, ids without gaps';
 
   -- the first settlers
   perform public.economy_open(pg_temp.id(), '{"arable":900,"forest":80,"rough":80,"water":40,"stone":33,"iron":33}');

@@ -10,10 +10,12 @@ import { buildingFace, buildingArticle, goodFace } from '../js/goods.js';
 import { besideRoad } from '../js/almanac.js';
 import { buildingGives } from '../js/cellbuild.js';
 
-const sql = fs.readFileSync(new URL('../supabase/migrations/20270101205513_streets.sql', import.meta.url), 'utf8');
+const sql = fs.readFileSync(new URL('../supabase/migrations/20270102055947_streets.sql', import.meta.url), 'utf8');
 
 test('девять улиц со всеми стадиями альманаха, как в миграции', () => {
-  const rows = [...sql.matchAll(/\('(street_[a-z]+)(\d)', \d+, [^,]+, \d+, \d+, (?:true|false), '([^']*)'\)/g)], codes = rows.map((m) => m[1] + m[2]);
+  const recipes = Object.fromEntries([...sql.matchAll(/^ {2}\((\d+), '([^']*)'\)/gm)].map((m) => [m[1], m[2]]));
+  const rows = [...sql.matchAll(/\('(street_[a-z]+)(\d)', \d+, [^,]+, \d+, \d+, (?:true|false), (\d+)\)/g)].map((m) => [m[0], m[1], m[2], recipes[m[3]]]), codes = rows.map((m) => m[1] + m[2]);
+  assert.ok(rows.every((m) => m[3]), 'every stage has its recipe');
   assert.deepEqual([...new Set(rows.map((m) => m[1]))], STREETS.map(([k]) => k));
   assert.equal(codes.length, 43, 'five stages, or four where the article has four');
   for (const m of rows) if (m[2] <= 3) assert.equal(/glazing|furnishing/.test(m[3]), m[2] === '3', `${m[1]}${m[2]}: no glass and no furniture in the first two stages; two houses as the almanac says`);

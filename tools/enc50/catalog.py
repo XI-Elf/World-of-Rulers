@@ -20,8 +20,10 @@ JOBS = {'Землемерие': 'surveying', 'Земляные работы': 'e
 STONE = {'Кирпичи', 'Известняк', 'Гранит', 'Песчаник', 'Базальт', 'Мрамор'}
 # товар игры и единица: 'm3' — кубический инь, тысячная — литр; 't' — тонна, тысячная — кг; 'pc' — штука; 'l' — литр
 GOODS = {'Песок': ('sand', 't'), 'Известь': ('lime', 't'), 'Глина': ('clay', 't'), 'Свинец': ('lead', 't'), 'Гвозди': ('nails', 'pc'), 'Стекло': ('glass', 'pc'),
-         'Льняное масло': ('linseed', 'l'), 'Воск': ('wax', 'l'), 'Столы': ('tables', 'pc'), 'Стулья': ('chairs', 'pc'), 'Кровати': ('beds', 'pc')}
-IN_GAME = {'stone', 'timber', 'sand', 'lime', 'clay', 'lead', 'nails', 'glass', 'linseed', 'tables', 'chairs', 'beds'}
+         'Льняное масло': ('linseed', 'l'), 'Воск': ('wax', 'l'), 'Столы': ('tables', 'pc'), 'Стулья': ('chairs', 'pc'), 'Кровати': ('beds', 'pc'),
+         'Черепица': ('tiles', 'sq'), 'Кровельный сланец': ('slate', 'sq')}
+# что делают или добывают в игре: это берётся главным, если альманах даёт выбор (остальное — замена, если число то же)
+MADE = ['timber', 'stone', 'sand', 'lime', 'clay', 'nails']
 SQ = 56  # тысячных м³ древесины на кв. инь обшивки, кровли, паркета: 7 м³ на 125 (допущение амбара, docs/construction.md)
 WOOD_KG = 600  # кг в м³ древесины, если альманах меряет её килограммами (столярная древесина вместо свинца при остеклении)
 
@@ -41,6 +43,7 @@ def good(name, amount):
     code, kind = GOODS[name]
     if kind == 't': return code, round(n * (1000000 if unit == 'т' else 1000) / 1000) if unit in ('т', 'кг') else None
     if kind == 'l': return (code, round(n * 1000)) if unit == 'л' else None
+    if kind == 'sq': return (code, round(n * 1000)) if unit.startswith('кв') else None
     return code, round(n * 1000)
 
 
@@ -57,10 +60,13 @@ def stage_jobs(text, missing):
             if not mm: continue
             got = [g for g in (good(n.strip(), mm[2]) for n in mm[1].split(' / ')) if g]
             got = [g for i, g in enumerate(got) if g[0] not in [x[0] for x in got[:i]]]
-            if not got: missing.add(mm[1]); continue
+            if not got:
+                if not opt: missing.add(mm[1])
+                continue
             if opt:
                 extra += [g[0] for g in got if g[0] not in extra]; continue
-            (code, q), rest = got[0], got[1:]
+            got.sort(key=lambda g: MADE.index(g[0]) if g[0] in MADE else 99)
+            (code, q), rest = got[0], [g for g in got[1:] if g[1] == got[0][1]]  # замена — тем же числом тысячных
             j['need'][code] = j['need'].get(code, 0) + q
             if rest: alt[code] = [g[0] for g in rest]
         if 'timber' in j['need'] and 'timber' not in alt: alt['timber'] = ['birch_timber', 'pine_timber']  # любая древесина: и берёзовая, и сосновая
@@ -82,19 +88,24 @@ def stages(md, code):
     return out, missing
 
 
-def sql(pairs):
-    """Строки VALUES (code, n, base, store, housing, needs_road, jobs) для kind=статья …: стадии — kind1, kind2…; основание — прежняя стадия."""
-    md, rows, i = H.apply_source(E.read_source()), [], 0
+def sql(pairs):  # noqa: C901
+    """Две части миграции: r(k, jobs) — разные рецепты стадий, v(code, n, base, store, housing, needs_road, k) — стадии; kind=статья …:
+    стадии — kind1, kind2…; основание — прежняя стадия. Одинаковые рецепты (у улиц их всего шесть) пишутся один раз."""
+    md, recipes, rows, i = H.apply_source(E.read_source()), {}, [], 0
     for pair in pairs:
         kind, c = pair.split('=')
-        st, _ = stages(md, c)
+        st, missing = stages(md, c)
+        if missing: raise SystemExit(f'{c}: в игре нет {", ".join(sorted(missing))}: рецепт был бы легче альманаха')
         start = md.index(f'<a id="{c}"></a>'); cond = ' '.join(re.findall(r'Предварительные условия:\*? ?\*?(.*)', md[start:md.index('<a id=', start + 10)]))
         for s in st:
+            j = json.dumps(s['jobs'], ensure_ascii=False, separators=(',', ':'))
+            k = recipes.setdefault(j, len(recipes) + 1)
             base = 'null' if s['n'] == 1 else f"'{kind}{s['n'] - 1}'"
             road = 'true' if s['n'] == 1 and 'Нужна дорога' in cond else 'false'
-            rows.append(f"  ('{kind}{s['n']}', {i}, {base}, {s['store']}, {s['housing']}, {road}, '{json.dumps(s['jobs'], ensure_ascii=False, separators=(',', ':'))}')")
+            rows.append(f"('{kind}{s['n']}', {i}, {base}, {s['store']}, {s['housing']}, {road}, {k})")
             i += 1
-    print(',\n'.join(rows))
+    print('r(k, jobs) as (values\n' + ',\n'.join(f"  ({k}, '{j}')" for j, k in recipes.items()) + '\n),')
+    print('v(code, n, base, store, housing, needs_road, k) as (values\n' + ',\n'.join('  ' + ', '.join(rows[x:x + 3]) for x in range(0, len(rows), 3)) + '\n)')
 
 
 def main(codes):

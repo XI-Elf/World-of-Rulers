@@ -17,5 +17,5 @@ export const STREET_ARTICLES = Object.fromEntries(STREETS.map(([k, , u]) => [k, 
 export const STREET_URLS = STREETS.map(([, , u]) => `/encyclopedia/buildings/${u}`);
 /** Улица ли это (любая стадия): по ней ходят, она — дорога для соседних гексов. */
 export const isStreet = (code) => /^street_[a-z]+\d$/.test(code ?? '');
-/** Значки новых товаров — статьи автора: песок, известь, глина, стекло, свинец, льняное масло, столы, стулья, кровати. */
-export const STREET_GOODS = { sand: 'r154', lime: 'r80', clay: 'r26', glass: 'r199', lead: 'r179', linseed: 'r475', tables: 'r700', chairs: 'r703', beds: 'r444' };
+/** Значки новых товаров — статьи автора: песок, известь, глина, стекло, льняное масло, столы, стулья, кровати, черепица, кровельный сланец. */
+export const STREET_GOODS = { sand: 'r154', lime: 'r80', clay: 'r26', glass: 'r199', linseed: 'r475', tables: 'r700', chairs: 'r703', beds: 'r444', tiles: 'r224', slate: 'r101' };
