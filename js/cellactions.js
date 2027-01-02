@@ -10,6 +10,7 @@ import './worksstrings.js'; // ремонт в журнале
 /** Вкладки по порядку; misc — движение и всё, что не вошло в другие. */
 export const ACT_TABS = ['misc', 'build', 'produce', 'train', 'titles', 'speech'];
 import { nm } from './translit.js';
+import { MORE_KINDS, logKey } from './celllogmore.js';
 
 const gear = (() => { // шестерня: восемь зубцов
   const p = [];
@@ -71,7 +72,7 @@ export function logTime(at, now = new Date()) {
   return `${date} ${d.toLocaleTimeString('en-GB')}`;
 }
 
-const LOG_KINDS = ['arrive', 'depart', 'found', 'build', 'built', 'raze', 'repair', 'repaired']; // за последние 7 дней (cell_log)
+const LOG_KINDS = ['arrive', 'depart', 'found', 'build', 'built', 'raze', 'repair', 'repaired', ...MORE_KINDS]; // за последние 7 дней (cell_log)
 /** Журнал: state — 'away' | 'load' | 'offline' | список событий cell_log (новые сверху). */
 export function logHtml(state, now = new Date()) {
   const note = (key) => `<p class="log-note">${t(key)}</p>`;
@@ -81,6 +82,6 @@ export function logHtml(state, now = new Date()) {
   return `${head}<ol>${state.filter((e) => LOG_KINDS.includes(e.kind)).map((e) => {
     const name = `<a href="/lord/${Number(e.lord)}">${esc(nm(e.name))}</a>`, title = `<a href="/settlement/${Number(e.settlement)}">${esc(nm(e.title ?? ''))}</a>`;
     const help = e.kind === 'arrive' || e.kind === 'depart' ? `<a class="move-help more" href="${encUrl('move')}" title="${t('log.help')}" aria-label="${t('log.help')}">?</a>` : '';
-    return `<li><div><time datetime="${esc(e.at)}">${logTime(e.at, now)}</time><br>${t(`log.${e.kind}`, { name, title, building: e.building ? esc(t(`eco.b.${e.building}`).toLowerCase()) : '' })}</div>${help}</li>`;
+    return `<li><div><time datetime="${esc(e.at)}">${logTime(e.at, now)}</time><br>${t(logKey(e), { name, title, building: e.building ? esc(t(`eco.b.${e.building}`).toLowerCase()) : '' })}</div>${help}</li>`;
   }).join('')}</ol>`;
 }

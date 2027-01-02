@@ -82,9 +82,11 @@ HEAD = """-- Stone by its kind (the author, 02.01.2027: «Какой камен�
 
 
 def sql(res, codes):
-    rows = [(c, i, n, a) for c in sorted(codes) for i, n, a in (OWN.get(c) or res[c])]
-    js = lambda v: json.dumps(v, separators=(',', ':'))
-    vals = ',\n'.join(f"  ('{c}', {i}, '{js(n)}'::jsonb, '{js(a)}'::jsonb)" for c, i, n, a in rows)
+    rows = [(c, i, k, q, a.get(k, [])) for c in sorted(codes) for i, n, a in (OWN.get(c) or res[c]) for k, q in n.items()]
+    kinds = {}  # списки замен: коротко, буквой
+    for *_r, a in rows: kinds.setdefault(json.dumps(a, separators=(',', ':')), chr(ord('a') + len(kinds)))
+    alts = ',\n'.join(f"  ('{k}', '{j}'::jsonb)" for j, k in kinds.items())
+    vals = ',\n'.join(', '.join(f"('{c}', {i}, '{k}', {q}, '{kinds[json.dumps(a, separators=(',', ':'))]}')" for c, i, k, q, a in rows[x:x + 3]) for x in range(0, len(rows), 3))
     goods = ', '.join(f"({i}, '{c}')" for i, c, _ in NEW)
     return HEAD + f"""
 create function pg_temp.patch(f regprocedure, a text, b text) returns void language plpgsql as $$
@@ -98,10 +100,16 @@ update economy.resources set code = 'granite' where id = 7 and code = 'stone';
 insert into economy.resources(id, code, price, bulk, spoil, food, vol, step, stores)
   select n.id, n.code, r.price, r.bulk, r.spoil, r.food, r.vol, r.step, r.stores from (values {goods}) n(id, code), economy.resources r where r.id = 7;
 
--- code, the number of the work, the stones it needs (two in a few works: limestone and marble), what replaces each
-create temp table s(code text, i int, need jsonb, alts jsonb);
-insert into s values
+-- the lists of replacements
+create temp table a(k text, alts jsonb);
+insert into a values
+{alts};
+-- code, the number of the work, a stone it needs (two in a few works: granite and marble), how much, its replacements
+create temp table r(code text, i int, good text, qty bigint, k text);
+insert into r values
 {vals};
+create temp table s as select r.code, r.i, jsonb_object_agg(r.good, r.qty) need, jsonb_object_agg(r.good, a.alts) filter (where a.alts <> '[]') alts
+  from r join a using (k) group by r.code, r.i;
 do $$ declare v text; begin -- the almanac's stones add up to the stone of the work, and every work with stone is here
   select string_agg(b.code || ' ' || (o - 1), ', ') into v from economy.building_types b cross join lateral jsonb_array_elements(b.jobs) with ordinality e(j, o)
     left join s on s.code = b.code and s.i = o - 1
@@ -111,7 +119,7 @@ end $$;
 with w as (
   select b.code, jsonb_agg(case when s.code is null then j else
       jsonb_set(j, '{{need}}', (j->'need') - 'stone' || s.need)
-      || case when s.alts <> '{{}}' then jsonb_build_object('alt', coalesce(j->'alt', '{{}}') || s.alts) else '{{}}' end
+      || case when s.alts is not null then jsonb_build_object('alt', coalesce(j->'alt', '{{}}') || s.alts) else '{{}}' end
     end order by o) jobs
   from economy.building_types b cross join lateral jsonb_array_elements(b.jobs) with ordinality e(j, o) left join s on s.code = b.code and s.i = o - 1
   where b.code in (select code from s) group by b.code
@@ -119,7 +127,7 @@ with w as (
 update economy.building_types b set jobs = w.jobs from w where w.code = b.code;
 update economy.building_types b set -- for the pages opened before this change: stone of any kind
   stone = coalesce((select sum(d.qty) from economy.needs(b.jobs) d where d.resource in (7, {', '.join(str(i) for i, _, _ in NEW)})), 0)
-  where b.code in ({', '.join(f"'{c}'" for c in sorted(codes))});
+  where b.code in (select code from s);
 
 -- the settlers' 100 m³ of stone are granite
 select pg_temp.patch('economy_open(bigint,jsonb)', $a$when 'stone' then 100000$a$, $b$when 'granite' then 100000$b$);
@@ -129,7 +137,7 @@ do $$ declare v text; begin
   select string_agg(a, '; ') into v from economy.audit() a;
   if v is not null then raise exception 'stones: %', v; end if;
 end $$;
-drop table s;
+-- the temporary tables s, r, a go with the session
 """
 
 

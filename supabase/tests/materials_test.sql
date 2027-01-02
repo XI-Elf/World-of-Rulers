@@ -60,6 +60,7 @@ begin
   j := pg_temp.act('Home', 'build', '{"type":"hut1","x":104,"y":100,"swap":{"joinery":{"nails":"granite"}}}');
   assert pg_temp.qty('Home', 'nails') = v_nails - 25 and pg_temp.qty('Home', 'granite') = v_stone - 3 and j->'sites'->0->'jobs'->2->'need' = '{"timber":[1000,0],"granite":[3000,0]}', 'the hut took granite'; perform pg_temp.sound();
   perform pg_temp.act('Home', 'cancel_build', jsonb_build_object('n', j->'sites'->0->'id')); assert pg_temp.qty('Home', 'nails') = v_nails and pg_temp.qty('Home', 'granite') = v_stone, 'and gave it back';
+  assert exists (select 1 from public.cell_events where x = 104 and y = 100 and kind = 'cancel' and building = 'hut1') and not exists (select 1 from public.cell_events where x = 104 and y = 100 and kind = 'built'), 'the log: cancelled, no end (migration cell_log_more)';
   -- what is missing is counted with the replacement too
   perform economy.take(pg_temp.id('Home'), 10::smallint, ((v_nails - 25) * 1000)::bigint);
   v_cash := pg_temp.cash('Home'); perform pg_temp.act('Home', 'supply', '{"type":"hut1","to":0,"swap":{"joinery":{"nails":"granite"}}}'); assert pg_temp.cash('Home') = v_cash, 'nothing is missing';

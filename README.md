@@ -198,6 +198,7 @@ npm test
 - **Все постройки альманаха** по алфавиту, со всеми стадиями, работами и товарами (02.01.2027): [docs/almanac-buildings.md](docs/almanac-buildings.md).
 - Сваи: деревянные и каменные, постройки и Дома на сваях на них — [docs/stilts.md](docs/stilts.md).
 - Камень по видам: гранит, кирпичи, известняк, песчаник, базальт, мрамор — [docs/stones.md](docs/stones.md).
+- Журнал гекса: отмена, остановка и возобновление работ, рубка деревьев — [docs/cell-log-more.md](docs/cell-log-more.md).
 - **Материалы гексами, замены и покупка** — [docs/materials.md](docs/materials.md).
 - **Песочные часы на пешке**, пока лорд занят делом: [docs/pawn-works.md](docs/pawn-works.md).
 - **Только площадь и рыночная площадь** (автор, 30.12.2026): придуманные Claude постройки убраны из списка и из игры: [docs/only-squares.md](docs/only-squares.md).

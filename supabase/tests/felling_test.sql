@@ -128,6 +128,10 @@ begin
   perform pg_temp.act('cancel_build', jsonb_build_object('n', v_site.id));
   assert not exists (select 1 from economy.sites where settlement_id = v_home) and (select trees->>'sp' from economy.plots where x = 109 and y = 100) = 'oak'
     and not (select felled from economy.plots where x = 109 and y = 100), 'the trees stay';
+  -- the log of the hex (migration cell_log_more): begun, paused, resumed, cancelled; the end that will not come is gone
+  assert (select string_agg(kind, ',' order by id) from public.cell_events where x = 109 and y = 100 and kind <> 'arrive' and kind <> 'depart') = 'fell,pause,resume,cancel'
+    and (select bool_and(building is null and character_id = pg_temp.lord()) from public.cell_events where x = 109 and y = 100 and kind in ('fell', 'pause', 'resume', 'cancel')), 'in the log';
+  assert (select count(*) from public.cell_events where x = 108 and y = 100 and kind in ('fell', 'felled') and at <= now()) = 2, 'a felling begun and done';
   perform pg_temp.sound('cancelled alone');
 
   -- razing gives back up to a fifth of the materials, as much less as it is worn, of its quality
