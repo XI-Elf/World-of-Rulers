@@ -3,7 +3,7 @@
 import { account } from './account.js';
 import { miniatureOf } from './lordface.js';
 import { t, onLangChange } from './i18n.js';
-import { selectPawn, selectedPawn, onSelect } from './pawns.js';
+import { selectPawn, selectedPawn, onSelect, reload as reloadPawns } from './pawns.js';
 import { mySettlements } from './mydomains.js';
 import './accountstrings.js'; // acc.err.* для смены имени
 import { formatCode } from './coords.js';
@@ -63,7 +63,7 @@ export function mountUserMenu(nav) {
       const name = cleanName(e.target.elements.name.value);
       if (!latinNameOk(name)) { editMsg = t('acc.err.bad_char_name'); draw(); return; }
       e.target.querySelector('button[type=submit]').disabled = true;
-      try { await account.setLordName(name); editing = false; editMsg = ''; dispatchEvent(new Event('wor:lord')); }
+      try { await account.setLordName(name); editing = false; editMsg = ''; dispatchEvent(new Event('wor:lord')); reloadPawns().catch(() => {}); }
       catch (err) { editMsg = t(`acc.err.${err.code}`) !== `acc.err.${err.code}` ? t(`acc.err.${err.code}`) : t('um.name.fail'); draw(); }
     });
     return b;
