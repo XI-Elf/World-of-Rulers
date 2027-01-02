@@ -3,6 +3,7 @@
 import { t, locale } from './i18n.js';
 import './economystrings.js';
 import './worksstrings.js';
+import { isMarket } from './almanacbuildings.js'; // рыночная площадь и её стадии: docs/almanac-buildings.md
 
 /** Монеты из микромонет: «1 498,25». */
 export const coins = (micros, digits = 2) => (micros / 1e6).toLocaleString(locale(), { minimumFractionDigits: 0, maximumFractionDigits: digits });
@@ -109,10 +110,10 @@ export function placeAt(cat, eco, x, y) {
 }
 
 /** Рыночные площади не в центре (в центре — сама площадь, перестроенная): [[x, y], …]. */
-export const farMarkets = (eco, s) => (eco.places ?? []).filter((q) => q[2] === 'market' && q[3] == null && !(q[0] === s.x && q[1] === s.y));
+export const farMarkets = (eco, s) => (eco.places ?? []).filter((q) => isMarket(q[2]) && q[3] == null && !(q[0] === s.x && q[1] === s.y));
 
 /** Есть ли в поселении рыночная площадь: без неё на его рынке не подают заявок. */
-export const hasMarket = (eco) => !!eco.works.market;
+export const hasMarket = (eco) => Object.keys(eco.works ?? {}).some(isMarket); // и стадии альманаха market2, market3
 
 /** Чего не хватает: еды меньше чем на 10 дней или сырья постройкам меньше чем на 3 дня. [{ code, days }] */
 export function shortages(cat, eco) {

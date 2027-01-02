@@ -25,6 +25,7 @@ GOODS = {'Песок': ('sand', 't'), 'Известь': ('lime', 't'), 'Глин
 # что делают или добывают в игре: это берётся главным, если альманах даёт выбор (остальное — замена, если число то же)
 MADE = ['timber', 'stone', 'sand', 'lime', 'clay', 'nails']
 SQ = 56  # тысячных м³ древесины на кв. инь обшивки, кровли, паркета: 7 м³ на 125 (допущение амбара, docs/construction.md)
+SHEET_KG = {'Свинец': 22.7, 'Медь': 9.0}  # лист свинца 2 мм, меди 1 мм: кг на кв. инь
 WOOD_KG = 600  # кг в м³ древесины, если альманах меряет её килограммами (столярная древесина вместо свинца при остеклении)
 
 
@@ -41,7 +42,14 @@ def good(name, amount):
         return None
     if name not in GOODS: return None
     code, kind = GOODS[name]
-    if kind == 't': return code, round(n * (1000000 if unit == 'т' else 1000) / 1000) if unit in ('т', 'кг') else None
+    if kind == 't':
+        if unit.startswith('кв') and name in SHEET_KG: return code, round(n * SHEET_KG[name])  # листы металла: кг на кв. инь
+        return (code, round(n * (1000 if unit == 'т' else 1))) if unit.rstrip('.') in ('т', 'кг') else None
+    if kind == 'len': return (code, round(n * 1000)) if unit.startswith('ин') or unit == '' else None  # «Ткань 100» — тоже ини
+    if kind == 'kg1': return (code, round(n * 1000)) if unit == 'кг' else None  # товар игры, единица — кг
+    if kind == 'kg':  # килограмм, тысячная — грамм; унция — тройская, 31,1 г; литр семян — 0,7 кг
+        k = {'кг': 1000, 'т': 1000000, 'унц': 31.1, 'л': 700}.get(unit.rstrip('.'))
+        return (code, round(n * k)) if k else None
     if kind == 'l': return (code, round(n * 1000)) if unit == 'л' else None
     if kind == 'sq': return (code, round(n * 1000)) if unit.startswith('кв') else None
     return code, round(n * 1000)

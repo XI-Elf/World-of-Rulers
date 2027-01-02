@@ -38,7 +38,7 @@ begin
   select jobs into v_jobs from economy.building_types where code = 'street_ew1';
   assert v_jobs->1->'need' = '{"stone":8000,"sand":750,"lime":250}' and v_jobs->1->'alt' = '{"lime":["clay"]}' and (select base from economy.building_types where code = 'street_ew2') = 'street_ew1', 'the recipe of the almanac';
   assert (select labour from economy.building_types where code = 'street_ew1') = 1150, '115 works of ten minutes';
-  assert (select count(*) from economy.resources) = 22 and (select max(id) from economy.resources) = 22, 'the new goods, ids without gaps';
+  assert (select count(*) from economy.resources where id <= 22) = 22 and (select count(*) from economy.resources) = (select max(id) from economy.resources), 'the new goods, ids without gaps';
 
   -- the first settlers
   perform public.economy_open(pg_temp.id(), '{"arable":900,"forest":80,"rough":80,"water":40,"stone":33,"iron":33}');

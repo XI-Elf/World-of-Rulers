@@ -3,16 +3,17 @@
 import { t } from './i18n.js';
 import { esc } from './common.js';
 import './goodsstrings.js';
-import { coins, needs, missing } from './economy.js';
+import { coins, needs, missing, hasMarket } from './economy.js';
 import { qualityTip } from './quality.js';
 import { STREET_ICONS, STREET_ARTICLES, STREET_GOODS } from './streets.js';
+import { ALMANAC_ICONS, ALMANAC_ARTICLES, ALMANAC_GOODS } from './almanacbuildings.js';
 
 const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/build_goods.py
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
 /** Товары работы по порядку альманаха: сначала главный — дерево; сервер хранит их без порядка. */
 const inOrder = (need) => Object.entries(need ?? {}).sort(([a], [b]) => (DRAWN.indexOf(a) + 99) % 99 - (DRAWN.indexOf(b) + 99) % 99);
 // Товары без своей текстуры, у которых есть значок автора в энциклопедии (enc-img/icon): древесина берёзы и сосны (миграция felling).
-const ICONS = { birch_timber: 'r37', pine_timber: 'r60', ...STREET_GOODS };
+const ICONS = { birch_timber: 'r37', pine_timber: 'r60', ...STREET_GOODS, ...ALMANAC_GOODS };
 /** Текстура товара; значок энциклопедии; у товара без рисунка — первые буквы названия. */
 export const goodFace = (code) => (DRAWN.includes(code) ? `<img src="/textures/goods/${code}.webp" alt="" width="160" height="160" loading="lazy">`
   : ICONS[code] ? `<img src="/enc-img/icon/${ICONS[code]}.webp" alt="" width="96" height="96" loading="lazy">` : `<b>${esc(good(code).slice(0, 3))}</b>`);
@@ -24,9 +25,9 @@ export const fellingJob = (trees) => (trees?.work > 0 ? { job: 'felling', n: Mat
 export const withFelling = (b, trees) => { const f = fellingJob(trees); return f ? { ...b, jobs: [f, ...(b.jobs ?? [])] } : b; };
 
 // Картинки построек — значки автора из энциклопедии (enc-img/icon, код статьи справочника).
-const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580', ...STREET_ICONS };
+const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580', ...STREET_ICONS, ...ALMANAC_ICONS };
 // Статьи энциклопедии о постройках (enc/*/buildings.json, тот же код статьи).
-const ARTICLES = { hut: 'farms/residential-area-2', yard: 'storage/open-storage', barn: 'storage/barn', market: 'public/market', square: 'public/square', ...STREET_ARTICLES };
+const ARTICLES = { hut: 'farms/residential-area-2', yard: 'storage/open-storage', barn: 'storage/barn', market: 'public/market', square: 'public/square', ...STREET_ARTICLES, ...ALMANAC_ARTICLES };
 /** Адрес статьи о постройке (hut3 → хижины); нет такой — ''. */
 export const buildingArticle = (code) => { const a = ARTICLES[code.replace(/\d+$/, '')]; return a ? `/encyclopedia/buildings/${a}` : ''; };
 /** Название постройки ссылкой на её статью в энциклопедии. */
@@ -110,7 +111,7 @@ export function roomFor(cat, eco, code) {
 /** Все предложения товара: купец (только если в поселении есть рыночная площадь) и другие лорды; unit — цена единицы с доставкой. */
 export function offers(cat, eco, code, others = []) {
   const r = cat.resources.find((v) => v.code === code);
-  return [...(eco.works.market ? [{ id: null, unit: (r.price * cat.supply_bp) / 1e4, price: (r.price * cat.supply_bp) / 1e4, freight: 0, quality: 5000, units: 1e6, sec: 0 }] : []),
+  return [...(hasMarket(eco) ? [{ id: null, unit: (r.price * cat.supply_bp) / 1e4, price: (r.price * cat.supply_bp) / 1e4, freight: 0, quality: 5000, units: 1e6, sec: 0 }] : []),
     ...others.filter((o) => o.road != null).map((o) => { const freight = o.road * cat.freight * r.bulk; return { ...o, freight, unit: o.price + freight, sec: 3 * (o.road + (o.way ?? 0)) }; })];
 }
 export const RANKS = ['value', 'price', 'quality', 'route'];
