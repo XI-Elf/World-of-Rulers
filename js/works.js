@@ -10,6 +10,7 @@ import { ALMANAC_JOBS } from './almanacbuildings.js';
 import { qualityBar } from './quality.js';
 import { duration, arrival } from './march.js';
 import { fieldPath, formatCode } from './coords.js';
+import { rushBlock } from './tokens.js'; // ускорение за жетоны: docs/tokens.md
 
 const FULL = 120000, LOW = 24000, HIGH = 96000, TOOL = 300000; // силы и инструмент в секундах работы, как в economy.units
 const GAP = 30; // навыка не хватает больше чем на столько — нужен специалист (economy.recipe)
@@ -107,7 +108,7 @@ export const pauseText = (s) => (s.op === 'repair' ? 'works.pause.repair' : 'wor
 export function sitePanel({ cat, eco, site, off = '' }) {
   const state = siteState(site), button = (kind, text, more = '') => `<button type="button" class="btn pawn-go" data-bld="${kind}" data-n="${site.id}"${more}${off}>${t(text)}</button>`;
   const away = eco.unit?.site && eco.unit.site.id !== site.id;
-  return `${siteStatus(site, eco, true)}${(state === 'paused' && !eco.unit?.tools.length) || state === 'notool' || state === 'short' ? `<p class="bld-acts">${toolButtons(cat, eco, off)}</p>` : state === 'paused' ? '' : `<p class="dim small">${t('works.stay')}</p>`}
+  return `${siteStatus(site, eco, true)}${site.ends ? rushBlock('site', site.id, (site.ends - Date.now()) / 1000, { off }) : ''}${(state === 'paused' && !eco.unit?.tools.length) || state === 'notool' || state === 'short' ? `<p class="bld-acts">${toolButtons(cat, eco, off)}</p>` : state === 'paused' ? '' : `<p class="dim small">${t('works.stay')}</p>`}
     ${siteJobs(site, eco)}<p class="bld-acts">${state === 'paused' ? (away ? `<span class="neg small">${t('eco.err.busy')}</span>` : button('resume', 'works.resume')) : button('pause', pauseText(site))} ${button('cancel_build', 'works.cancel')}</p>`;
 }
 

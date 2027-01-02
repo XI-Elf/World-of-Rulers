@@ -568,3 +568,4 @@ button.gx:focus-visible { outline:2px solid #f3eee2; outline-offset:1px; }
 .gw select, .gw input[type="text"] { min-height:44px; padding:6px 10px; border:1px solid rgba(255,255,255,.3); border-radius:4px; background:#1c1a16; color:#f3eee2; font:16px var(--font); } .gw input[type="text"] { width:110px; text-align:right; }
 .gw input[type="range"] { width:100%; height:36px; accent-color:#d9a514; } .gw-ok { display:block; margin:6px auto; min-height:46px; min-width:150px; background:#3a8f45; } .gw-ok:hover { background:#46a753; } .gw-ok:disabled { opacity:.5; } .gw-foot { padding-top:8px; border-top:1px solid rgba(255,255,255,.2); } .gw-foot a { color:var(--link); }
 .bld-ico > img { width:48px; height:48px; object-fit:contain; } /* вырубка: js/felling.js */
+.rush { margin:8px 0 0; } .rush > p { margin:4px 0; } .move-card .rush { position:relative; z-index:1; margin-right:110px; } .rush-go:disabled { opacity:.55; cursor:default; } /* жетоны: js/tokens.js */
