@@ -13,6 +13,8 @@ import { SLOTS, SKILLS, UNIT_TABS, unitTab } from './unitstrings.js';
 import './encsections.js'; // подпись «Карта» для кнопки «←» на телефоне
 import './settlestrings.js';
 import './mailstrings.js';
+import './economystrings.js'; // названия построек
+import { workerRows } from './works.js';
 import { t, locale, plural, initPage, onLangChange } from './i18n.js';
 import { nm } from './translit.js';
 
@@ -28,7 +30,7 @@ const manage = path === '/lord/unit';
 const other = /^\/lord\/(\d{1,15})$/.exec(path)?.[1]; // номер в адресе; свой лорд по номеру — та же своя страница
 if (other) document.body.dataset.open = ''; // конец сессии не уводит гостя (js/presence.js)
 const BASE_HAPPINESS = 50;
-let lord = null, got = 0, status = 'unit.loading', world = null, portraits = [], pNote = '';
+let lord = null, got = 0, status = 'unit.loading', world = null, portraits = [], pNote = '', worker = null; // worker — силы, инструмент и навыки стройки (lord_work)
 
 const date = (d) => new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const link = (c, text = formatCode(c.x, c.y)) => `<a href="${fieldPath(c.x, c.y)}">${esc(text)}</a>`;
@@ -68,8 +70,8 @@ const temp = (w) => (w.temp > 0 ? `+${w.temp}` : w.temp);
 const row = (name, value, cls = '') => `<li class="${cls}"><span>${name}</span><span>${value}</span></li>`;
 
 const PANELS = {
-  equipment: () => `<p class="dim">${t('unit.equipment.note')}</p><ul class="ld-rows">${SLOTS.map((k) => row(`<i class="ld-slot"></i>${t(`slot.${k}`)}`, `<span class="dim">${t('unit.empty')}</span>`)).join('')}</ul>`,
-  skills: () => `<p class="dim">${t('unit.skills.note')}</p><ul class="ld-rows">${SKILLS.map((k) => row(t(`skill.${k}`), 0)).join('')}</ul>`,
+  equipment: () => `${workerRows(worker, 'equipment')}<p class="dim">${t('unit.equipment.note')}</p><ul class="ld-rows">${SLOTS.map((k) => row(`<i class="ld-slot"></i>${t(`slot.${k}`)}`, `<span class="dim">${t('unit.empty')}</span>`)).join('')}</ul>`,
+  skills: () => `${workerRows(worker, 'skills')}<p class="dim">${t('unit.skills.note')}</p><ul class="ld-rows">${SKILLS.map((k) => row(t(`skill.${k}`), 0)).join('')}</ul>`,
   auto: () => `<ul class="ld-rows">${row(`<span><b>${t('unit.auto.retreat')}</b><br><span class="dim">${t('unit.auto.retreat.d')}</span></span>`, `<span class="dim">${t('unit.auto.off')}</span>`)}</ul><p class="dim">${t('unit.auto.note')}</p>`,
   happiness: (at, w) => {
     if (at && !w) return `<p class="dim">${t(world === false ? 'unit.offline' : 'unit.loading')}</p>`;
@@ -134,6 +136,7 @@ const refresh = () => load().then(() => { status = other ? 'unit.gone' : 'unit.n
   if (location.hash === '#portraits') document.getElementById('portraits')?.scrollIntoView({ block: 'start' });
 });
 refresh();
+if (manage) account.economy.worker().then((w) => { worker = w; if (!signal?.aborted) render(); }, () => { /* без сведений о работе страница прежняя */ });
 if (manage) loadWorld().then((w) => { world = w; }, () => { world = false; }).then(() => { if (!signal?.aborted) render(); });
 const timer = setInterval(() => { // лорд идёт: обновить место, а на новой клетке — и погоду
   if (!lord?.walk) return;

@@ -16,6 +16,8 @@ import { oreThumbUrl } from './fieldart.js';
 import { ORE_PICTURES } from './hidden.js';
 import { economyPage } from './economypage.js';
 import { amount } from './economy.js';
+import { buildingFace } from './goods.js';
+import { buildingLinks } from './buildingpics.js';
 import { LATIN_NAME_RE, nameBanned, cleanName } from './namerule.js';
 import './settlestrings.js'; // settle.level.*, settle.map
 import './settlementstrings.js';
@@ -90,14 +92,13 @@ function header() {
 }
 const row = (label, items) => `<section class="stl-row"><h3>${label}</h3><div class="stl-tiles">${items || '<p class="stl-note">—</p>'}</div></section>`;
 const lordTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'residents')}">${portrait('stl-face')}<b>${esc(nm(s.lord))}</b><small>${t('stl.head')}</small></a>`;
-const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buildings')}"><span class="stl-swatch square" aria-hidden="true"></span><b>${eco.square()}</b><small>1</small></a>`;
+const squareTile = () => `<a class="stl-tile" href="${settlementPath(s.id, 'buildings')}"><span class="stl-swatch stl-pic" aria-hidden="true">${buildingFace(eco.squareCode())}</span><b>${eco.square()}</b><small>1</small></a>`;
 
 // обзор по образцу автора (26.12.2026): щит, тип и название, дата, государство и материк, площадь, население,
 // ключевые фигуры; ниже — члены, вассальное дерево, мирные специалисты, постройки и ресурсы. Военных видит только владелец
 // (автор, 26.12.2026; войск в игре пока нет, сервер их никому не отдаёт); чужому — только то, чем домен торгует, владельцу — все запасы.
-const ECO_ICON = { market: '⚖️', hut: '🛖', yard: '🪵', barn: '🌾', // постройки: по документу автора о строительстве (30.12.2026), hut1–hut6 и barn1–barn4 — стадии
-  wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌', screws: '🔩' };
-const tile = (ico, name, n, href = null) => { const inner = `<span class="stl-swatch stl-ico" aria-hidden="true">${ECO_ICON[ico] || ''}</span><b title="${esc(name)}">${esc(name)}</b><small>${n}</small>`;
+const ECO_ICON = { wheat: '🌾', flour: '🥣', bread: '🍞', meat: '🍖', fish: '🐟', timber: '🪵', stone: '🪨', ore: '⛏', tools: '🔨', nails: '📌' };
+const tile = (ico, name, n, href = null) => { const pic = buildingFace(ico), inner = `<span class="stl-swatch ${pic ? 'stl-pic' : 'stl-ico'}" aria-hidden="true">${pic || ECO_ICON[ico] || ''}</span><b title="${esc(name)}">${esc(name)}</b><small>${n}</small>`;
   return href ? `<a class="stl-tile" href="${href}">${inner}</a>` : `<div class="stl-tile">${inner}</div>`; };
 const ECO_ORDER = ['market', 'hut', 'yard', 'barn'], kindOf = (code) => code.replace(/\d+$/, '');
 function staffRow() {
@@ -152,14 +153,14 @@ function residents() {
 
 function counters(o) {
   const c = (ico, n, label) => `<div class="stl-count" title="${esc(label)}"><span class="ico" aria-hidden="true">${ico}</span><b>${n == null ? '…' : fmt(n)}</b><small>${label}</small></div>`;
-  return `<div class="stl-counts">${c('🌳', o?.treeTotal, t('stl.count.trees'))}${c('🌲', o?.forestCells, t('stl.count.forest'))}${c('⛏', o?.deposits.length, t('stl.count.deposits'))}${c('🏠', eco.ready ? 1 + eco.count() : null, t('stl.count.buildings'))}</div>`;
+  return `<div class="stl-counts">${c('🌲', o?.forestCells, t('stl.count.forest'))}${c('⛏', o?.deposits.length, t('stl.count.deposits'))}${c('🏠', eco.ready ? 1 + eco.count() : null, t('stl.count.buildings'))}</div>`;
 }
 const cellsList = (cells) => `<details class="stl-cells"><summary>${t('stl.cells')}: ${fmt(cells.length)}</summary><p>${cells.map(({ x, y }) => cellLink(x, y)).join(' ')}</p></details>`;
 function treeRow(g) {
   const sp = TREES[g.species], url = encUrl(g.species, 'trees');
   return `<li class="stl-item"><img class="stl-thumb contain" src="${stageUrl(g.species, g.stage, g.dead)}" alt="" loading="lazy"><div>
     <b>${url ? `<a href="${url}">${esc(trl(sp.name))}</a>` : esc(trl(sp.name))}</b> <small>(${esc(stageLabel(g).toLowerCase())})</small>
-    <p>${t('stl.trees.row', { n: fmt(g.trees), trees: plural(g.trees, 'pl.tree'), k: fmt(g.cells.length), cells: plural(g.cells.length, 'pl.cellOn') })}</p>${cellsList(g.cells)}</div></li>`;
+    <p>${t('stl.dep.row', { k: fmt(g.cells.length), cells: plural(g.cells.length, 'pl.cellOn') })}</p>${cellsList(g.cells)}</div></li>`;
 }
 function depositRow(d) {
   const ore = d.resources.find((r) => ORE_PICTURES.includes(r));
@@ -178,7 +179,7 @@ function buildings() {
   if (fresh) body = eco.build();
   else if (!land) {
     const url = encUrl('square');
-    body = `${eco.ready ? eco.says() : ''}<ul class="stl-list"><li class="stl-item"><span class="stl-thumb stl-swatch square" aria-hidden="true"></span><div>
+    body = `${eco.ready ? eco.says() : ''}<ul class="stl-list"><li class="stl-item">${buildingLinks(eco.squareCode(), [[s.x, s.y]])}<div>
       <b>${url ? `<a href="${url}">${eco.square()}</a>` : eco.square()}</b><p>${t('stl.centre')}: ${cellLink(s.x, s.y)}</p></div></li>${eco.works()}</ul>${eco.sites()}`;
   } else if (!o) body = `<p class="stl-note">${t('stl.land.counting')}</p>`;
   else if (!o.trees.length && !o.deposits.length) body = `<p class="stl-empty">${t('stl.land.none')}</p>`;

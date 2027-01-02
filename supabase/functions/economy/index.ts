@@ -1,14 +1,16 @@
 // Edge Function "economy" (World of Rulers): what the economy of settlements needs from the map.
 // { open: id } counts the land of the domain (data/landuse.bin.gz) and opens the economy of the settlement, once; then sends
-// the land of every hex (0016_places.sql), also once: buildings stand on hexes.
+// the land of every hex (0016_places.sql) and its terrain in the words of the almanac (data/sites.bin.gz, almanac_places.sql), also once;
+// then the trees of every hex, what felling them yields for the whole hex (data/trees.bin.gz, migrations felling, trees_per_hex; docs/felling.md), also once.
 // { road: [a, b], dirs: "0123…" } checks a road between two settlements found by the browser (directions of the steps, as
 // for a pawn) and keeps its cost: freight and the time of carts. The rules and the rest are in migrations 0015_economy.sql and 0016_places.sql.
 // Deploy without the gateway's JWT check (as settle and march): the player's token is verified below.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { cors, jsonFor, originAllowed, readBody, SERVICE_ROLE_KEY, SUPABASE_URL } from "../_shared/http.ts";
 import { makeGround } from "../_shared/domainshape.js";
-import { countLand, landCells, makeLanduse } from "../_shared/landuse.js";
+import { countLand, landCells, makeLanduse, makeSites, siteCells } from "../_shared/landuse.js";
 import { checkRoute } from "../_shared/march.js";
+import { makeTrees, treeCells } from "../_shared/trees.js";
 
 const DATA = Deno.env.get("GROUND_URL") ?? "https://raw.githubusercontent.com/XI-Elf/World-of-Rulers/main/data";
 const READY = !!(SUPABASE_URL && SERVICE_ROLE_KEY);
@@ -17,16 +19,16 @@ const admin = createClient(SUPABASE_URL || "http://missing-supabase-url.invalid"
 });
 
 // Each file is read once per running copy of the function; a failed load is tried again next time.
-function once<T>(name: string, make: (bytes: Uint8Array, w: number, h: number) => T) {
+function once<T>(name: string, make: (bytes: Uint8Array, w: number, h: number, meta: { kinds: string[][] }) => T) {
   let loading: Promise<T> | null = null;
   return () => loading ??= (async () => {
     const [m, b] = await Promise.all([fetch(`${DATA}/${name}.json`), fetch(`${DATA}/${name}.bin.gz`)]);
     if (!m.ok || !b.ok || !b.body) throw new Error(`${name}: ${m.status} ${b.status}`);
-    const { w, h } = await m.json();
-    return make(new Uint8Array(await new Response(b.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), w, h);
+    const meta = await m.json();
+    return make(new Uint8Array(await new Response(b.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), meta.w, meta.h, meta);
   })().catch((e) => { loading = null; throw e; });
 }
-const loadLand = once("landuse", makeLanduse), loadGround = once("ground", makeGround);
+const loadLand = once("landuse", makeLanduse), loadGround = once("ground", makeGround), loadSites = once("sites", makeSites), loadTrees = once("trees", makeTrees);
 
 const MAX_BODY = 100_000; // as in march: the longest roads are about ten thousand steps
 const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
@@ -34,7 +36,7 @@ const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numbe
 Deno.serve(async (req) => {
   const json = jsonFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
-  if (req.method === "GET") return json({ version: 2, ready: READY });
+  if (req.method === "GET") return json({ version: 5, ready: READY });
   if (req.method !== "POST") return json({ code: "method" }, 405);
   if (!READY) return json({ code: "server" }, 503);
   const origin = req.headers.get("origin");
@@ -59,6 +61,14 @@ Deno.serve(async (req) => {
       const land = await loadLand();
       saved = await admin.rpc("economy_open", { p_settlement: ids[0], p_land: countLand(land, rows[0].runs) });
       if (!saved.error) saved = await admin.rpc("economy_ground", { p_settlement: ids[0], p_cells: landCells(land, rows[0].runs) });
+      if (!saved.error) {
+        const sites = await loadSites();
+        saved = await admin.rpc("economy_terrain", { p_settlement: ids[0], p_kinds: sites.kinds, p_cells: siteCells(sites, rows[0].runs) });
+      }
+      if (!saved.error) {
+        const trees = await loadTrees();
+        saved = await admin.rpc("economy_trees", { p_settlement: ids[0], p_cells: treeCells(trees, rows[0].runs) });
+      }
     } else {
       const [a, b] = ids.map((id) => rows.find((r) => r.id === id)!);
       const road = checkRoute(await loadGround(), a.x, a.y, body.dirs as string);

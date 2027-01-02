@@ -231,6 +231,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async map(near = null) { return rpc('settlements_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true }); },
       /** Постройки на гексах для карты: [[x, y, type, стройка]] — все или не дальше r клеток (js/builtarea.js, 20261230082530_places_map.sql). */
       async places(near = null) { return (await rpc('places_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true })) ?? []; },
+      /** Гексы, где деревья вырублены: [[x, y]] — все или не дальше r клеток (js/builtarea.js, миграция felling). */
+      async felled(near = null) { return (await rpc('felled_map', near ? { p_x: near.x, p_y: near.y, p_r: near.r } : {}, { auth: true })) ?? []; },
       /** { lord, count, limit, next_at } — что может лорд игрока. */
       async me() { return rpc('settlement_me', {}, { auth: true }); },
       /** Новое название своего поселения, если старое не подходит под правило имён; миграция 0007. */
@@ -283,8 +285,12 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async market(id) { return rpc('market_view', { p_id: id }, { auth: true }); },
       /** Действие лорда; key — номер команды (uuid): повтор с тем же номером ничего не меняет. Возвращает хозяйство после действия. */
       async act(id, action, args, key) { return rpc('economy_do', { p_id: id, p_action: action, p_args: args, p_command: key }, { auth: true }); },
+      /** Что продают другие лорды: [{ id, price, quality, units, seller, market, road, way }] (миграция construction_works). */
+      async offers(id, code) { return rpc('economy_offers', { p_id: id, p_resource: code }, { auth: true }); },
       /** Открыть хозяйство: сервер считает землю домена. */
       async open(id) { await economyFn({ open: id }); },
+      /** Лорд игрока как работник: силы, инструмент, навыки, где занят (миграция construction_works). */
+      async worker() { return rpc('lord_work', {}, { auth: true }); },
       /** Дорога между поселениями по направлениям dirs (цифры 0–5). */
       async road(a, b, dirs) { await economyFn({ road: [a, b], dirs }); },
     },

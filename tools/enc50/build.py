@@ -8,6 +8,7 @@ enc/<язык>/a/<адрес>.json — статья: { t: название, h: h
 import html, json, os, re, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import enc50 as E
+import hexgrid as H
 from groups import regroup
 
 ROOT = os.path.dirname(os.path.dirname(E.HERE))
@@ -33,6 +34,7 @@ FANTASY |= META
 # Современные праздники, которых нет в средневековье (автор 01.01.2027: «убрать»): День электросвязи, День эмодзи, Чёрная пятница
 MODERN = {'r1352', 'r1353', 'r1653'}
 FANTASY |= MODERN
+FANTASY |= H.DROP  # стороны север и юг, которых у гекса нет
 
 # Статьи, которые уже есть в энциклопедии: русское название в справочнике -> раздел/подраздел/ключ
 EXISTING = {
@@ -106,13 +108,14 @@ def place(a):
 
 
 def main():
-    arts, extra = E.parse(E.read_source())
+    arts, extra = E.parse(H.apply_source(E.read_source()))  # текст под гексы: hexgrid.py
     gods = {a['id'] for a in arts if E.is_god_article(a)}
     keep = [a for a in arts if a['id'] not in gods]
-    names_re = E.Names(keep)
-    titles_ru = {a['id']: E.full_title(a) for a in keep}
-    tm = {'en': load('en.json'), 'uk': load('uk.json')}
-    nm = load('names.json')
+    screws = {'id': E.SCREWS, 'title': 'Винты', 'suffix': None}  # статьи нет, но слово в чужих статьях надо узнать
+    names_re = E.Names(keep + [screws])
+    titles_ru = {a['id']: E.full_title(a) for a in keep + [screws]}
+    tm = {lang: H.migrate_tm(load(f'{lang}.json'), lang) for lang in ('en', 'uk')}
+    nm = H.names(load('names.json'))
 
     def tr_name(ru, lang):
         if lang == 'ru' or ru is None: return ru
@@ -167,7 +170,7 @@ def main():
         if k not in title_cache: title_cache[k] = title_of(rid, lang)
         return title_cache[k]
 
-    SENT = '\x00X\x00'
+    SENT, SCREW = '\x00X\x00', '\x02'
 
     def render_slot(lang):
         def r(kind, v):
@@ -176,11 +179,19 @@ def main():
             if kind == 'E':
                 return f'[{v}]\x01'  # английский термин в скобках; \x01 — не ссылка
             rid, low = (v if kind == 'L' else (v, False))
+            if rid == E.SCREWS: return SCREW
             if rid in FANTASY: return SENT
             t = tt(rid, lang) or ''
             if low: t = t[:1].lower() + t[1:]
             return f'[{t}](#{rid})'
         return r
+
+    def no_screws(s, lang):
+        """«Гвозди / Винты 3» — «Гвозди 3», «Винты 4» — «Гвозди 4», а в перечислениях без количества винты выпадают."""
+        if SCREW not in s: return s
+        s = re.sub(rf'(\[[^\]]*\]\(#{E.NAILS}\)) / {SCREW}', r'\1', s)
+        s = re.sub(rf'{SCREW}(?= \d)', lambda m: f'[{tt(E.NAILS, lang)}](#{E.NAILS})', s)
+        return re.sub(rf', "?{SCREW}"?(?=[,.]|$)|"?{SCREW}"?, ', '', s)
 
     def drop_sentinel(s):
         if SENT not in s: return s
@@ -203,7 +214,7 @@ def main():
                 if t is None: missing.add(tpl); t = tpl
             else:
                 t = tpl
-            t = drop_sentinel(E.fill(t, slots, render_slot(lang)))
+            t = drop_sentinel(no_screws(E.fill(t, slots, render_slot(lang)), lang))
             if t: out.append(t)
         return ' '.join(out)
 
@@ -320,7 +331,7 @@ def main():
             slug = ['notation-numbers', 'notation-units', 'notation-demand'][i]
             rows, h = [], []
             for raw in blk['lines']:
-                ln = text(raw, lang, False)
+                ln = H.units_line(raw, lang) or text(raw, lang, False)
                 if raw.startswith('|'):
                     if raw.startswith('|---'): continue
                     rows.append([c.strip() for c in ln.strip().strip('|').split('|')]); continue

@@ -21,12 +21,12 @@ const dom = { id: 3, name: '<b>Reed', mine: true, lord_id: 7 };
 const panel = (x, over = {}, e = eco()) => buildPanel({ hex: { state: 'ready', cat, eco: e }, dom, x, y: 20, lord: 7, ...over });
 
 test('что стоит на гексе: готовое, стройка с долей, пусто; чужой доли не видит', () => {
-  assert.deepEqual(placeAt(cat, eco(), 10, 20), { type: 'house', site: null, was: null, ends: null, done: null });
+  assert.deepEqual(placeAt(cat, eco(), 10, 20), { type: 'house', site: null, was: null, op: null, ends: null, off: false, done: null });
   const m = placeAt(cat, eco(), 11, 20);
   assert.ok(m.type === 'mill' && m.site === 5 && Math.abs(m.done - 0.25) < 0.001);
   assert.equal(placeAt(cat, eco(), 12, 20), null);
   assert.equal(placeAt(null, null, 1, 1), null);
-  assert.deepEqual(placeAt(cat, eco({ sites: undefined }), 11, 20), { type: 'mill', site: 5, was: null, ends: null, done: null });
+  assert.deepEqual(placeAt(cat, eco({ sites: undefined }), 11, 20), { type: 'mill', site: 5, was: null, op: null, ends: null, off: false, done: null });
   assert.equal(hasMarket(eco()), false);
   assert.match(placeSection(cat, eco(), 11, 20), /25 %/);
   assert.equal(placeSection(cat, eco(), 12, 20), '');
@@ -38,11 +38,11 @@ test('вкладка: строит только лорд поселения; з�
   assert.match(panel(10), /data-bld="raze"/);
   assert.match(panel(11), /data-bld="cancel_build" data-n="5"/);
   const free = panel(12);
-  assert.match(free, /data-type="house">/, 'на дома материалов хватает');
-  assert.match(free, /data-type="mill" disabled/, 'на мельницу камня нет');
+  assert.match(free, /data-bld="build" data-type="house"[^>]*"Build here">/, 'на дома материалов хватает');
+  assert.match(free, /data-bld="build" data-type="mill"[^>]* disabled/, 'на мельницу камня нет');
   assert.ok(!free.includes('data-type="market"'), 'рыночная площадь — только в центре');
-  assert.ok(!panel(10, {}, eco({ places: [[10, 20, 'market', null]], fits: [] })).includes('data-bld'), 'площадь не сносят');
-  assert.match(panel(12, { busy: true }), /data-type="house" disabled/);
+  assert.ok(!panel(10, { dom: { ...dom, x: 10, y: 20 } }, eco({ places: [[10, 20, 'market', null]], fits: [] })).includes('data-bld'), 'площадь не сносят');
+  assert.match(panel(12, { busy: true }), /data-bld="build" data-type="house"[^>]* disabled/);
   assert.match(buildPanel({ hex: { state: 'offline' }, dom, x: 1, y: 1, lord: 7 }), /data-bld="retry"/);
 });
 

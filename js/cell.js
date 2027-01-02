@@ -30,9 +30,15 @@ import { routeTo, landCode, duration, arrival } from './march.js';
 import { pawnError } from './pawnstrings.js';
 import { ACT_TABS, tabsHtml, logHtml } from './cellactions.js';
 import { command as economyDo, economyError, loadHex, placeAt, hasMarket } from './economy.js';
+import { miniatureOf } from './lordface.js';
+import { goodClick } from './goodswin.js';
+import { qualityTip } from './quality.js';
+import { swapOf } from './goods.js';
 import { buildPanel, placeSection, tickSites } from './cellbuild.js';
+import { almanac, keepOpen } from './almanac.js';
+import { reload as pawnsAgain } from './pawns.js';
 import { buildingArt } from './buildingart.js';
-import { builtAt, treesGone, mergeBuilt, miniBuilt, fieldBuilt } from './builtarea.js';
+import { builtAt, treesGone, mergeBuilt, mergeCleared, isCleared, miniBuilt, fieldBuilt } from './builtarea.js';
 import { nm } from './translit.js';
 import { inParts } from './breath.js';
 
@@ -69,7 +75,8 @@ try {
   if (cell.canonical !== raw) history.replaceState(null, '', `/map/${cell.canonical}`);
 } catch (e) { showError(raw, e); onLangChange(() => showError(raw, e), signal); }
 
-const stars = (q) => `<div class="stars" style="--q:${q}" title="${t('stars', { q })}">${'<span>★</span>'.repeat(5)}</div>`;
+/** Качество поверхности 1–5: шкала, проценты — в подсказке (js/quality.js). */
+const stars = (q) => `<div class="stars" style="--q:${q}" tabindex="0" role="img" aria-label="${esc(qualityTip(q * 2000))}" data-q="${esc(qualityTip(q * 2000))}">${'<span aria-hidden="true">★</span>'.repeat(5)}</div>`;
 const signed = (v) => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</span>`;
 
 function terrainAt(world, x, y) {
@@ -166,8 +173,8 @@ function drawPawnDots(world, x, y) {
   }
 }
 
-/** Подпись застроенного гекса: код, постройка и «строится». */
-const builtTitle = (b, code = '') => `${code ? `${code} · ` : ''}${t(`eco.b.${b.type}`)}${b.site ? ` (${t('eco.hex.site')})` : ''}`;
+/** Подпись застроенного гекса: код, постройка и «не достроено»: идёт стройка или отложена, сервер всем не говорит. */
+const builtTitle = (b, code = '') => `${code ? `${code} · ` : ''}${t(`eco.b.${b.type}`)}${b.site ? ` (${t('works.unfinished')})` : ''}`;
 
 // Картинка поля для типа поверхности: фото, а где его нет — процедурный рисунок клетки.
 const fieldArt = (terrain, x, y, bank) => fieldPhotoUrl(terrain) ?? paintField(terrain, x, y, 720, bank || 'plain').toDataURL('image/jpeg', 0.86);
@@ -297,11 +304,11 @@ function info(world, x, y, terrain, a, w) {
     const det = [];
     for (const d of a.deposits) det.push(`${t('mining')}${d.resources.map((r) => esc(RESOURCE_NAMES[r])).join(', ')} <span class="dim">(${'●'.repeat(d.richness)}${'○'.repeat(3 - d.richness)})</span>`);
     // дерево растёт над почвой: его блок — первым (автор, 23.12.2026)
-    if (a.tree) {
+    if (a.tree && !isCleared(x, y)) { // вырубленные деревья — уже не объект гекса (docs/felling.md)
       // как в правом меню Lands of Lords (образец автора, 23.12.2026): без фото, коротко и «[…]» — статья в энциклопедии
-      const sp = TREES[a.tree.species], n = a.tree.count, url = encUrl(a.tree.species, 'trees');
+      const sp = TREES[a.tree.species], url = encUrl(a.tree.species, 'trees'); // без числа деревьев (автор, 01.01.2027)
       parts.push(`<section class="trees">
-        <h2>${trl(sp.name)} <small>(${stageLabel(a.tree).toLowerCase()}, ${n} ${plural(n, 'pl.tree')})</small></h2>
+        <h2>${trl(sp.name)} <small>(${stageLabel(a.tree).toLowerCase()})</small></h2>
         <p class="desc">${firstSentence(trl(sp.text))}${url ? ` <a class="more" href="${url}">[…]</a>` : ''}</p>
         <div class="box"><span class="ico">🌡</span>${t('trees.climate', { a: sp.tmin, b: '+' + sp.tmax })}</div>
       </section>`);
@@ -447,7 +454,7 @@ if (cell) {
   function tabPanel(p, at, standsHere) {
     const name = esc(nm(p.name)), dom = ownerOf(world.settlements, x, y);
     const text = !at ? t('acts.off', { name }) : at.walking ? t('acts.walks', { name }) : !standsHere ? t('acts.away', { name })
-      : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy })
+      : actTab === 'build' && dom ? buildPanel({ hex: world.hex, dom, x, y, lord: p.id, raze: razeAsk, busy, face: miniatureOf(p), book: world.hex.state === 'ready' ? almanac(() => { if (!signal?.aborted) renderActs(); }) : null })
       : actTab === 'build' && $('found') ? `${t('acts.found')}<br><button type="button" class="btn pawn-go" id="to-found">${t('acts.found.btn')}</button>` : t(`acts.${actTab}.none`);
     return `<h2 class="act-h">${t(`acts.${actTab}`)}</h2>${text}`;
   }
@@ -552,23 +559,24 @@ if (cell) {
     world.hex = hex;
     world.redraw(); field();
   }
-  async function construct(kind, { type, n }) {
+  async function construct(kind, { type, n, to, version }) {
     const dom = ownerOf(world.settlements, x, y);
     if (kind === 'retry') { world.hex = { ...world.hex, state: 'load' }; renderActs(); readHex(); return; }
     if (kind === 'raze' && !razeAsk) { razeAsk = true; renderActs(); document.querySelector('[data-bld="raze"]')?.focus(); return; }
     busy = true; actMsg = ''; razeAsk = false; renderActs();
     let now = null; // хозяйство после действия — ответ сервера
-    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' ? { n: Number(n) } : { type, x, y }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
+    try { now = await economyDo(account.economy, dom.id, kind, kind === 'cancel_build' || kind === 'pause' ? { n: Number(n) } : { type, x, y, ...(to ? { to: Number(to) } : {}), ...(version ? { version: Number(version) } : {}), ...(type && swapOf(dom.id, type) ? { swap: swapOf(dom.id, type) } : {}) }); } catch (err) { actMsg = economyError(err.code) || accountError(err.code); }
     if (signal?.aborted) return;
-    if (kind === 'build' || kind === 'cancel_build') reloadPawns(); // песочные часы на пешке
+    if (kind === 'build' || kind === 'fell' || kind === 'cancel_build') reloadPawns(); // песочные часы на пешке
     if (now?.open && (kind === 'build' || kind === 'supply')) { // всё нужное уже в ответе, второй раз не спрашиваем
       hexAsk++;
-      world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [] } : {}) } }; // на занятом гексе больше ничего не начать
+      world.hex = { ...world.hex, state: 'ready', eco: { ...world.hex.eco, ...now, ...(kind === 'build' ? { fits: [], why: {} } : {}) } }; // на занятом гексе больше ничего не начать
       if (kind === 'build') readBuilt();
       busy = false; world.redraw(); field();
     } else await Promise.all([readHex(), readBuilt()]); // снос, отмена, отказ: показать, как на самом деле
     busy = false;
     if (signal?.aborted) return;
+    if (['pause', 'resume', 'repair', 'tool', 'equip'].includes(kind)) pawnsAgain(); // лорд начал или бросил работу: значок на пешке (pawn_works)
     logKey = null; readLog(); renderActs();
   }
   async function go() {
@@ -576,11 +584,15 @@ if (cell) {
     if (!p || busy || !way?.dirs || !document.getElementById('move-go')) return;
     if (await command(() => marchPawn(p.id, { x, y }, way))) selectPawn(null); // в пути действовать нельзя — выбор снимается
   }
+  document.querySelector('.actions').addEventListener('toggle', (e) => { if (e.target.matches?.('.alm-more')) keepOpen(e.target.open); }, true);
   document.querySelector('.actions').addEventListener('click', (e) => {
     const p = selectedMine(), stop = e.target.closest('[data-stop]');
     if (busy) return;
     const pick = e.target.closest('[data-pick]');
     if (pick) { actMsg = ''; selectPawn(Number(pick.dataset.pick)); return; }
+    const dom = ownerOf(world.settlements, x, y);
+    if (dom && world.hex.state === 'ready' && goodClick(e, { api: account.economy, home: dom, cat: world.hex.cat, eco: () => world.hex.eco, signal, changed: renderActs,
+      got: (now) => { hexAsk++; if (now) world.hex = { ...world.hex, eco: { ...world.hex.eco, ...now } }; renderActs(); } })) return;
     const bld = e.target.closest('[data-bld]');
     if (bld) { construct(bld.dataset.bld, bld.dataset); return; }
     if (e.target.closest('#to-found')) { setTab('info'); $('found').scrollIntoView({ behavior: 'smooth', block: 'center' }); ($('found-name') ?? $('found').querySelector('button')).focus({ preventScroll: true }); return; }
@@ -704,17 +716,19 @@ if (cell) {
   // без деревьев. Площадь в центре поселения стоит всегда, даже пока список построек не пришёл.
   const field = () => {
     const square = world.settlements.some((s) => s.x === x && s.y === y), place = placeAt(world.hex.cat, world.hex.eco, x, y);
-    const area = builtAt(x, y) ?? (place ? { type: place.type, site: place.site != null } : square ? { type: 'market', site: false } : null);
+    const area = builtAt(x, y) ?? (place ? { type: place.type, site: place.site != null && place.op !== 'repair' } : square ? { type: 'market', site: false } : null);
     const iron = a?.revealed && a.ore === 'iron', ore = a?.ore && a.ore !== 'iron' && !area ? a.ore : null;
-    const photo = iron ? orePhotoUrl(a.ore) : a?.tree && !area && !ore ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
+    const photo = iron ? orePhotoUrl(a.ore) : a?.tree && !area && !ore && !isCleared(x, y) ? fieldTreeUrl(a.tree.species, a.tree.stage, a.tree.dead) : null;
     drawField(looksAs(terrain, a), x, y, a && a.surface, photo, area, ore);
     drawPawns();
   };
   // постройки вокруг клетки (её и двух колец мини-карты): после стройки и сноса — заново
-  const readBuilt = () => account.settlements.places({ x, y, r: 3 }).then((list) => {
-    if (signal?.aborted || !mergeBuilt(list, { x, y }, 3)) return;
-    drawMini(world, x, y, w); drawPawnDots(world, x, y); field();
-  }).catch(() => { /* сервер недоступен — без построек */ });
+  const redraw = () => { drawMini(world, x, y, w); drawPawnDots(world, x, y); field(); };
+  const readBuilt = () => {
+    account.settlements.places({ x, y, r: 3 }).then((list) => { if (!signal?.aborted && mergeBuilt(list, { x, y }, 3)) redraw(); }).catch(() => { /* сервер недоступен — без построек */ });
+    // вырубленные деревья: мини-карта, поле и блок деревьев в сведениях (docs/felling.md)
+    account.settlements.felled({ x, y, r: 3 }).then((list) => { if (!signal?.aborted && mergeCleared(list, { x, y }, 3)) { redraw(); world.redraw(); } }).catch(() => { /* старый сервер — без вырубки */ });
+  };
   field(); readBuilt();
   people.then(([map, me]) => {
     Object.assign(world, { settlements: map.settlements, total: map.total, me });
