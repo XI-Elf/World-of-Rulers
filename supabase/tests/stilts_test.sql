@@ -34,7 +34,8 @@ do $$
 declare j jsonb; v_cells jsonb;
 begin
   assert not exists (select 1 from economy.catalog_faults()) and not exists (select 1 from economy.audit()), 'the catalogue';
-  assert (select count(*) from economy.building_types where code ~ '^(stone_)?(stilts|stilt_hut|stilt_workshop)_s1$') = 6, 'two stilts, a hut and a workshop on each';
+  assert (select count(*) from economy.building_types where code ~ '^(stone_)?(stilts|stilt_(hut|workshop|barn|trappers_cabin|hunter_shelter|school))_s1$') = 14, 'two stilts; a hut, a workshop, a barn, a trapper''s cabin, a hunter''s shelter and a school on each';
+  assert (select store = 150 and kind = 'barn' and base = 'stone_stilts_s1' from economy.building_types where code = 'stone_stilt_barn_s1') and (select housing = 5 from economy.building_types where code = 'stilt_trappers_cabin_s1'), 'as the buildings without stilts';
   assert (select base from economy.building_types where code = 'stone_stilt_workshop_s1') = 'stone_stilts_s1' and (select base from economy.building_types where code = 'stilt_hut_s1') = 'stilts_s1', 'on the stilts';
   assert (select jobs->2 = '{"n":30,"job":"carpentry","need":{"timber":8000}}' from economy.building_types where code = 'stilts_s1'), 'oak only: no replacement by birch or pine';
   assert not exists (select 1 from economy.building_types b, jsonb_array_elements(b.jobs) w where b.code = 'stilt_workshop_s1' and w->>'job' = 'masonry'), 'the stilts are the foundation';

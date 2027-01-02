@@ -34,7 +34,7 @@ do $$
 declare j jsonb; v_err text; v_cells jsonb;
 begin
   -- the catalogue
-  assert (select count(*) from economy.building_types where code ~ '_s\d+$' or code ~ '^(square|market)\d') = 282 and not exists (select 1 from economy.catalog_faults()), '132 buildings and 276 stages, and six of the stilts';
+  assert (select count(*) from economy.building_types where code ~ '_s\d+$' or code ~ '^(square|market)\d') = 290 and not exists (select 1 from economy.catalog_faults()), '132 buildings and 276 stages, and 14 of the stilts';
   assert not exists (select 1 from economy.building_types b where b.base is not null and not exists (select 1 from economy.building_types p where p.code = b.base)), 'every base is a building of the game';
   assert (select bool_and(road) from economy.building_types where code in ('square2', 'market2', 'market3', 'great_square_s1', 'crossing_s1', 'bridge_s1')), 'squares, crossings and bridges are a road';
   assert (select array_agg(sort::int order by sort) from economy.building_types) = (select array_agg(g) from generate_series(1, (select count(*)::int from economy.building_types)) g), 'sorts without gaps';
