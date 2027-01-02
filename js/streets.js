@@ -1,4 +1,4 @@
-// Улицы альманаха в игре (docs/streets.md): девять статей гексовой карты, стадии «Улица» и «Дом» (миграция streets). Здесь — какая
+// Улицы альманаха в игре (docs/streets.md): девять статей гексовой карты со всеми стадиями (миграция streets). Здесь — какая
 // статья энциклопедии и какой значок автора у каждой улицы; названия — js/streetsstrings.js. Без DOM.
 import './streetsstrings.js';
 
@@ -17,5 +17,5 @@ export const STREET_ARTICLES = Object.fromEntries(STREETS.map(([k, , u]) => [k, 
 export const STREET_URLS = STREETS.map(([, , u]) => `/encyclopedia/buildings/${u}`);
 /** Улица ли это (любая стадия): по ней ходят, она — дорога для соседних гексов. */
 export const isStreet = (code) => /^street_[a-z]+\d$/.test(code ?? '');
-/** Значки новых товаров — статьи автора: песок, известь, глина. */
-export const STREET_GOODS = { sand: 'r154', lime: 'r80', clay: 'r26' };
+/** Значки новых товаров — статьи автора: песок, известь, глина, стекло, свинец, льняное масло, столы, стулья, кровати. */
+export const STREET_GOODS = { sand: 'r154', lime: 'r80', clay: 'r26', glass: 'r199', lead: 'r179', linseed: 'r475', tables: 'r700', chairs: 'r703', beds: 'r444' };

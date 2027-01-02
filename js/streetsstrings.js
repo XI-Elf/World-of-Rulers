@@ -1,5 +1,6 @@
 // Названия улиц, песка, извести, глины и двух новых работ (EN, UK, RU): docs/streets.md. Названия улиц — из перевода справочника
-// (tools/enc50/tm/names.json); «Улица» справочника — это улица с востока на запад. Вторая стадия — «Дом» альманаха.
+// (tools/enc50/tm/names.json); «Улица» справочника — это улица с востока на запад. Стадии 2–5 — «Дом», «Два дома»… альманаха.
+// Новые товары и работы — для стадий с двумя–четырьмя домами.
 import { DICT } from './i18n.js';
 
 export const STREETS_STRINGS = {
@@ -17,6 +18,20 @@ export const STREETS_STRINGS = {
     'eco.r.clay': 'Clay, t', 'eco.job.roofing': 'Roofing',
     'eco.job.parquet': 'Parquet laying', 'works.trade.roofing': 'Roofing',
     'works.trade.parquet': 'Parquetry', 'eco.street.gives': 'A road for the neighbouring hexes; housing for {n} residents',
+    'eco.b.street_ew3': 'East-West Street: two houses', 'eco.b.street_ew4': 'East-West Street: three houses', 'eco.b.street_ew5': 'East-West Street: four houses',
+    'eco.b.street_enw3': 'East to Northwest Street: two houses', 'eco.b.street_enw4': 'East to Northwest Street: three houses', 'eco.b.street_enw5': 'East to Northwest Street: four houses',
+    'eco.b.street_esw3': 'East to Southwest Street: two houses', 'eco.b.street_esw4': 'East to Southwest Street: three houses', 'eco.b.street_esw5': 'East to Southwest Street: four houses',
+    'eco.b.street_wne3': 'West to Northeast Street: two houses', 'eco.b.street_wne4': 'West to Northeast Street: three houses', 'eco.b.street_wne5': 'West to Northeast Street: four houses',
+    'eco.b.street_wse3': 'West to Southeast Street: two houses', 'eco.b.street_wse4': 'West to Southeast Street: three houses', 'eco.b.street_wse5': 'West to Southeast Street: four houses',
+    'eco.b.street_nese3': 'Northeast to Southeast Street: two houses', 'eco.b.street_nese4': 'Northeast to Southeast Street: three houses', 'eco.b.street_nese5': 'Northeast to Southeast Street: four houses',
+    'eco.b.street_nesw3': 'Northeast to Southwest Street: two houses', 'eco.b.street_nesw4': 'Northeast to Southwest Street: three houses', 'eco.b.street_nesw5': 'Northeast to Southwest Street: four houses',
+    'eco.b.street_nwse3': 'Northwest to Southeast Street: two houses', 'eco.b.street_nwse4': 'Northwest to Southeast Street: three houses', 'eco.b.street_nwse5': 'Northwest to Southeast Street: four houses',
+    'eco.b.street_nwsw3': 'Northwest to Southwest Street: two houses', 'eco.b.street_nwsw4': 'Northwest to Southwest Street: three houses', 'eco.b.street_nwsw5': 'Northwest to Southwest Street: four houses',
+    'eco.r.glass': 'Glass, pcs', 'eco.r.lead': 'Lead, t',
+    'eco.r.linseed': 'Linseed oil, l', 'eco.r.tables': 'Tables',
+    'eco.r.chairs': 'Chairs', 'eco.r.beds': 'Beds',
+    'eco.job.glazing': 'Glazing', 'eco.job.furnishing': 'Furnishing',
+    'works.trade.glazing': 'Glazing', 'works.trade.furnishing': 'Furnishing',
   },
   uk: {
     'eco.b.street_ew1': 'Вулиця зі сходу на захід', 'eco.b.street_ew2': 'Вулиця зі сходу на захід: будинок',
@@ -32,6 +47,20 @@ export const STREETS_STRINGS = {
     'eco.r.clay': 'Глина, т', 'eco.job.roofing': 'Покрівельні роботи',
     'eco.job.parquet': 'Укладання паркету', 'works.trade.roofing': 'Покрівельні роботи',
     'works.trade.parquet': 'Укладання паркету', 'eco.street.gives': 'Дорога для сусідніх гексів; житло для {n} мешканців',
+    'eco.b.street_ew3': 'Вулиця зі сходу на захід: два будинки', 'eco.b.street_ew4': 'Вулиця зі сходу на захід: три будинки', 'eco.b.street_ew5': 'Вулиця зі сходу на захід: чотири будинки',
+    'eco.b.street_enw3': 'Вулиця зі сходу на північний захід: два будинки', 'eco.b.street_enw4': 'Вулиця зі сходу на північний захід: три будинки', 'eco.b.street_enw5': 'Вулиця зі сходу на північний захід: чотири будинки',
+    'eco.b.street_esw3': 'Вулиця зі сходу на південний захід: два будинки', 'eco.b.street_esw4': 'Вулиця зі сходу на південний захід: три будинки', 'eco.b.street_esw5': 'Вулиця зі сходу на південний захід: чотири будинки',
+    'eco.b.street_wne3': 'Вулиця із заходу на північний схід: два будинки', 'eco.b.street_wne4': 'Вулиця із заходу на північний схід: три будинки', 'eco.b.street_wne5': 'Вулиця із заходу на північний схід: чотири будинки',
+    'eco.b.street_wse3': 'Вулиця із заходу на південний схід: два будинки', 'eco.b.street_wse4': 'Вулиця із заходу на південний схід: три будинки', 'eco.b.street_wse5': 'Вулиця із заходу на південний схід: чотири будинки',
+    'eco.b.street_nese3': 'Вулиця з північного сходу на південний схід: два будинки', 'eco.b.street_nese4': 'Вулиця з північного сходу на південний схід: три будинки', 'eco.b.street_nese5': 'Вулиця з північного сходу на південний схід: чотири будинки',
+    'eco.b.street_nesw3': 'Вулиця з північного сходу на південний захід: два будинки', 'eco.b.street_nesw4': 'Вулиця з північного сходу на південний захід: три будинки', 'eco.b.street_nesw5': 'Вулиця з північного сходу на південний захід: чотири будинки',
+    'eco.b.street_nwse3': 'Вулиця з північного заходу на південний схід: два будинки', 'eco.b.street_nwse4': 'Вулиця з північного заходу на південний схід: три будинки', 'eco.b.street_nwse5': 'Вулиця з північного заходу на південний схід: чотири будинки',
+    'eco.b.street_nwsw3': 'Вулиця з північного заходу на південний захід: два будинки', 'eco.b.street_nwsw4': 'Вулиця з північного заходу на південний захід: три будинки', 'eco.b.street_nwsw5': 'Вулиця з північного заходу на південний захід: чотири будинки',
+    'eco.r.glass': 'Скло, шт.', 'eco.r.lead': 'Свинець, т',
+    'eco.r.linseed': 'Лляна олія, л', 'eco.r.tables': 'Столи',
+    'eco.r.chairs': 'Стільці', 'eco.r.beds': 'Ліжка',
+    'eco.job.glazing': 'Засклення', 'eco.job.furnishing': 'Умеблювання',
+    'works.trade.glazing': 'Засклення', 'works.trade.furnishing': 'Умеблювання',
   },
   ru: {
     'eco.b.street_ew1': 'Улица с востока на запад', 'eco.b.street_ew2': 'Улица с востока на запад: дом',
@@ -47,6 +76,20 @@ export const STREETS_STRINGS = {
     'eco.r.clay': 'Глина, т', 'eco.job.roofing': 'Кровельные работы',
     'eco.job.parquet': 'Укладка паркета', 'works.trade.roofing': 'Кровельные работы',
     'works.trade.parquet': 'Укладка паркета', 'eco.street.gives': 'Дорога для соседних гексов; жильё для {n} жителей',
+    'eco.b.street_ew3': 'Улица с востока на запад: два дома', 'eco.b.street_ew4': 'Улица с востока на запад: три дома', 'eco.b.street_ew5': 'Улица с востока на запад: четыре дома',
+    'eco.b.street_enw3': 'Улица с востока на северо-запад: два дома', 'eco.b.street_enw4': 'Улица с востока на северо-запад: три дома', 'eco.b.street_enw5': 'Улица с востока на северо-запад: четыре дома',
+    'eco.b.street_esw3': 'Улица с востока на юго-запад: два дома', 'eco.b.street_esw4': 'Улица с востока на юго-запад: три дома', 'eco.b.street_esw5': 'Улица с востока на юго-запад: четыре дома',
+    'eco.b.street_wne3': 'Улица с запада на северо-восток: два дома', 'eco.b.street_wne4': 'Улица с запада на северо-восток: три дома', 'eco.b.street_wne5': 'Улица с запада на северо-восток: четыре дома',
+    'eco.b.street_wse3': 'Улица с запада на юго-восток: два дома', 'eco.b.street_wse4': 'Улица с запада на юго-восток: три дома', 'eco.b.street_wse5': 'Улица с запада на юго-восток: четыре дома',
+    'eco.b.street_nese3': 'Улица с северо-востока на юго-восток: два дома', 'eco.b.street_nese4': 'Улица с северо-востока на юго-восток: три дома', 'eco.b.street_nese5': 'Улица с северо-востока на юго-восток: четыре дома',
+    'eco.b.street_nesw3': 'Улица с северо-востока на юго-запад: два дома', 'eco.b.street_nesw4': 'Улица с северо-востока на юго-запад: три дома', 'eco.b.street_nesw5': 'Улица с северо-востока на юго-запад: четыре дома',
+    'eco.b.street_nwse3': 'Улица с северо-запада на юго-восток: два дома', 'eco.b.street_nwse4': 'Улица с северо-запада на юго-восток: три дома', 'eco.b.street_nwse5': 'Улица с северо-запада на юго-восток: четыре дома',
+    'eco.b.street_nwsw3': 'Улица с северо-запада на юго-запад: два дома', 'eco.b.street_nwsw4': 'Улица с северо-запада на юго-запад: три дома', 'eco.b.street_nwsw5': 'Улица с северо-запада на юго-запад: четыре дома',
+    'eco.r.glass': 'Стекло, шт.', 'eco.r.lead': 'Свинец, т',
+    'eco.r.linseed': 'Льняное масло, л', 'eco.r.tables': 'Столы',
+    'eco.r.chairs': 'Стулья', 'eco.r.beds': 'Кровати',
+    'eco.job.glazing': 'Остекление', 'eco.job.furnishing': 'Меблировка',
+    'works.trade.glazing': 'Остекление', 'works.trade.furnishing': 'Меблировка',
   },
 };
 for (const [lang, s] of Object.entries(STREETS_STRINGS)) Object.assign(DICT[lang], s);

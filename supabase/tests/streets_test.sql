@@ -27,15 +27,17 @@ do $$
 declare j jsonb; v_jobs jsonb; v_err text;
 begin
   -- the catalogue
-  assert (select count(*) from economy.building_types where code like 'street\_%') = 18 and not exists (select 1 from economy.catalog_faults()), 'nine streets of two stages';
+  assert (select count(*) from economy.building_types where code like 'street\_%') = 43 and not exists (select 1 from economy.catalog_faults()), 'nine streets of four or five stages';
   assert (select array_agg(sort::int order by sort) from economy.building_types) = (select array_agg(g) from generate_series(1, (select count(*)::int from economy.building_types)) g), 'sorts without gaps';
-  assert not exists (select 1 from economy.building_types b, jsonb_array_elements(b.jobs) v where b.code like 'street%' and v->>'job' in ('glazing', 'furnishing')), 'no glass and no furniture';
+  assert not exists (select 1 from economy.building_types b, jsonb_array_elements(b.jobs) v where b.code ~ '^street_[a-z]+[12]$' and v->>'job' in ('glazing', 'furnishing')), 'no glass and no furniture in the first two stages';
+  assert (select jobs->7->'need' = '{"glass":40000,"lead":10,"lime":4,"linseed":1000}' and jobs->8->'need' = '{"beds":4000,"tables":1000,"chairs":4000}' from economy.building_types where code = 'street_ew3'), 'two houses: glass and furniture, as the almanac says';
+  assert (select base from economy.building_types where code = 'street_ew5') = 'street_ew4' and not exists (select 1 from economy.building_types where code = 'street_esw5'), 'as many stages as the article has';
   assert (select bool_and(road and kind = 'general' and 'plain' = any(terrain)) from economy.building_types where code like 'street\_%'), 'a street is a road';
   assert (select string_agg(code, ',' order by code) from economy.building_types where code like 'street%' and needs_road) = 'street_esw1,street_nesw1', 'two of the almanac need a road beside';
   select jobs into v_jobs from economy.building_types where code = 'street_ew1';
   assert v_jobs->1->'need' = '{"stone":8000,"sand":750,"lime":250}' and v_jobs->1->'alt' = '{"lime":["clay"]}' and (select base from economy.building_types where code = 'street_ew2') = 'street_ew1', 'the recipe of the almanac';
   assert (select labour from economy.building_types where code = 'street_ew1') = 1150, '115 works of ten minutes';
-  assert (select count(*) from economy.resources) = 15 and (select max(id) from economy.resources) = 15, 'sand, lime and clay, ids without gaps';
+  assert (select count(*) from economy.resources) = 21 and (select max(id) from economy.resources) = 21, 'the new goods, ids without gaps';
 
   -- the first settlers
   perform public.economy_open(pg_temp.id(), '{"arable":900,"forest":80,"rough":80,"water":40,"stone":33,"iron":33}');
@@ -49,7 +51,7 @@ begin
   -- one street with the goods of the settlers, the second one not
   assert pg_temp.build('street_ew1', 101, 100) = 'ok', 'a street'; assert pg_temp.qty('sand') = 0 and pg_temp.qty('lime') = 0, 'set aside for it';
   perform pg_temp.hire(); v_err := pg_temp.build('street_wne1', 110, 110); assert v_err = 'no_goods', 'the sand is for one street: ' || v_err;
-  assert (select skills->>'roofing' = '50' and skills->>'parquet' = '50' from economy.units where character_id is not null), 'a lord can roof and lay parquet';
+  assert (select skills->>'roofing' = '50' and skills->>'parquet' = '50' and skills->>'glazing' = '50' and skills->>'furnishing' = '50' from economy.units where character_id is not null), 'a lord can roof and lay parquet';
   perform pg_temp.hours(48);
   assert (select site_id is null from economy.places where x = 101 and y = 100), 'built';
   assert pg_temp.qty('sand') = 0 and pg_temp.qty('lime') = 0 and pg_temp.qty('stone') = 92, 'used';

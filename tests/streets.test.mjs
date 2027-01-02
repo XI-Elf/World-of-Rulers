@@ -12,10 +12,12 @@ import { buildingGives } from '../js/cellbuild.js';
 
 const sql = fs.readFileSync(new URL('../supabase/migrations/20270101205513_streets.sql', import.meta.url), 'utf8');
 
-test('девять улиц по две стадии, как в миграции', () => {
-  const codes = [...sql.matchAll(/\('(street_[a-z]+\d)'/g)].map((m) => m[1]);
-  assert.deepEqual(codes, STREETS.flatMap(([k]) => [`${k}1`, `${k}2`]));
-  assert.ok(!/glazing|furnishing|glass|tables|chairs/.test(sql.split('with v(')[1]), 'no glass and no furniture in the recipes');
+test('девять улиц со всеми стадиями альманаха, как в миграции', () => {
+  const rows = [...sql.matchAll(/\('(street_[a-z]+)(\d)', \d+, [^,]+, \d+, \d+, (?:true|false), '([^']*)'\)/g)], codes = rows.map((m) => m[1] + m[2]);
+  assert.deepEqual([...new Set(rows.map((m) => m[1]))], STREETS.map(([k]) => k));
+  assert.equal(codes.length, 43, 'five stages, or four where the article has four');
+  for (const m of rows) if (m[2] <= 3) assert.equal(/glazing|furnishing/.test(m[3]), m[2] === '3', `${m[1]}${m[2]}: no glass and no furniture in the first two stages; two houses as the almanac says`);
+  for (const l of ['en', 'uk', 'ru']) for (const c of codes) assert.ok(DICT[l][`eco.b.${c}`], `${l} ${c}`);
   assert.ok(codes.every(isStreet) && !isStreet('square') && !isStreet('street') && !isStreet('hut1'));
 });
 
@@ -28,7 +30,7 @@ test('названия на трёх языках, значки и статьи 
     for (const l of ['en', 'uk', 'ru']) assert.ok(fs.existsSync(`enc/${l}/a/${u.split('/').pop()}.json`), `${l} ${u}`);
   }
   for (const [g, c] of Object.entries(STREET_GOODS)) { assert.ok(goodFace(g).includes(`${c}.webp`) && fs.existsSync(`enc-img/icon/${c}.webp`)); for (const l of ['en', 'uk', 'ru']) assert.ok(DICT[l][`eco.r.${g}`]); }
-  for (const l of ['en', 'uk', 'ru']) for (const j of ['roofing', 'parquet']) assert.ok(DICT[l][`eco.job.${j}`] && DICT[l][`works.trade.${j}`], `${l} ${j}`);
+  for (const l of ['en', 'uk', 'ru']) for (const j of ['roofing', 'parquet', 'glazing', 'furnishing']) assert.ok(DICT[l][`eco.job.${j}`] && DICT[l][`works.trade.${j}`], `${l} ${j}`);
   assert.match(buildingGives({ code: 'street_ew1', housing: 20, store: 10 }), /road/i);
   assert.equal(STREET_URLS.length, 9);
 });
