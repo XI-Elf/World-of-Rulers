@@ -41,6 +41,7 @@ import { buildingArt } from './buildingart.js';
 import { builtAt, treesGone, mergeBuilt, mergeCleared, isCleared, miniBuilt, fieldBuilt } from './builtarea.js';
 import { nm } from './translit.js';
 import { inParts } from './breath.js';
+import { rushBlock, rushClick, wallet } from './tokens.js'; // ускорение за жетоны: docs/tokens.md
 
 // Страница — функция mount: её вызывает js/router.js при каждом заходе в раздел (переходы без перезагрузки).
 // signal отменяется, когда игрок уходит из раздела: им снимаются подписки на window/document и язык.
@@ -478,12 +479,13 @@ if (cell) {
   function renderActs() {
     const panel = document.querySelector('.act-panel'), going = document.getElementById('marches');
     if (!panel) return;
+    wallet.load(account.tokens, renderActs);
     panel.removeAttribute('data-i18n');
     const p = selectedMine(), at = whereIs(p), standsHere = !!at && !at.walking && p.x === x && p.y === y;
     findRoad(p);
     // идущие сюда — и выбранный, куда бы ни шёл, — над вкладками действий
     going.innerHTML = pawnsState().mine.filter((q) => q.walk && (q === p || (q.x === x && q.y === y))).map((q) => moveCard(q, whereIs(q).left,
-      `<button type="button" class="btn move-stop" data-stop="${q.id}" title="${esc(t('pawn.move.stop.t', { name: nm(q.name) }))}"${busy ? ' disabled' : ''}>${t('pawn.move.stop')}</button>`,
+      `<button type="button" class="btn move-stop" data-stop="${q.id}" title="${esc(t('pawn.move.stop.t', { name: nm(q.name) }))}"${busy ? ' disabled' : ''}>${t('pawn.move.stop')}</button>${rushBlock('march', q.id, whereIs(q).left, { off: busy ? ' disabled' : '' })}`,
       q.x === x && q.y === y ? '' : t('pawn.move.to', { code: link(q) }))).join('');
     panel.classList.remove('has-move');
     const err = actMsg ? `<p class="neg" role="alert">${esc(actMsg)}</p>` : '';
@@ -593,6 +595,8 @@ if (cell) {
     const dom = ownerOf(world.settlements, x, y);
     if (dom && world.hex.state === 'ready' && goodClick(e, { api: account.economy, home: dom, cat: world.hex.cat, eco: () => world.hex.eco, signal, changed: renderActs,
       got: (now) => { hexAsk++; if (now) world.hex = { ...world.hex, eco: { ...world.hex.eco, ...now } }; renderActs(); } })) return;
+    if (rushClick(e, { api: account.tokens, busy: (on) => { busy = on; if (on) actMsg = ''; renderActs(); }, failed: (text, code) => { actMsg = text || accountError(code); renderActs(); },
+      done: ({ kind }) => { reloadPawns(); if (kind !== 'march') readHex().then(readBuilt).then(renderActs); } })) return; // часы на пешке, гекс после стройки
     const bld = e.target.closest('[data-bld]');
     if (bld) { construct(bld.dataset.bld, bld.dataset); return; }
     if (e.target.closest('#to-found')) { setTab('info'); $('found').scrollIntoView({ behavior: 'smooth', block: 'center' }); ($('found-name') ?? $('found').querySelector('button')).focus({ preventScroll: true }); return; }

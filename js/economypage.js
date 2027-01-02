@@ -1,7 +1,7 @@
 // Разделы хозяйства на странице поселения (js/settlement.js): разметка и действия. Данные — economy_settlement,
 // economy_catalog и market_view (миграции 0015 и 0016), решения принимает сервер; здесь только то, что он ответил.
 import { $, esc, fmt } from './common.js';
-import { t } from './i18n.js';
+import { t, plural } from './i18n.js';
 import { account } from './account.js';
 import { accountError } from './accountstrings.js';
 import { routeTo, arrival } from './march.js';
@@ -15,6 +15,7 @@ import { buildingLinks } from './buildingpics.js';
 import { buildingGives, buildCard, siteClock, tickSites } from './cellbuild.js';
 import { hasMarket, farMarkets, coins, amount, parsePrice, parseWhole, foodDays, buildBlock, shortages, moodParts, newcomers, merchantPays, command, loadEconomy, economyError, siteDone } from './economy.js';
 import { nm } from './translit.js';
+import { rushBlock, rushClick, wallet } from './tokens.js'; // ускорение за жетоны: docs/tokens.md
 import { pauseText, storagesHtml, historyHtml, siteStatus, siteJobs } from './works.js';
 
 const good = (code) => t(`eco.r.${code}`), bld = (code) => t(`eco.b.${code}`);
@@ -33,7 +34,7 @@ export function economyPage({ s, root, render, signal, first }) {
   const draft = {}; // что игрок ввёл в формах: перерисовка этого не стирает
 
   // ---------- загрузка ----------
-  const fresh = async (asked) => { eco = await loadEconomy(account.economy, s.id, asked); clock(); };
+  const fresh = async (asked) => { eco = await loadEconomy(account.economy, s.id, asked); clock(); if (eco?.mine) wallet.load(account.tokens, () => { if (!signal?.aborted) render(); }); };
   async function load(asked) {
     state = 'load';
     try { [cat] = await Promise.all([account.economy.catalog(), fresh(asked)]); state = 'ready'; } catch { state = 'offline'; }
@@ -119,7 +120,7 @@ export function economyPage({ s, root, render, signal, first }) {
     if (!eco.mine) return '';
     const list = eco.sites.map((x) => {
       const done = siteDone(x) ?? 0, at = x.op === 'fell' ? [x.x, x.y] : (eco.places ?? []).find((p) => p[3] === x.id);
-      return `<li class="stl-item">${x.type ? buildingLinks(x.type, at ? [at] : [], eco) : ''}<div><b>${x.type ? bld(x.type) : t('fell.site')}</b>${x.op === 'repair' ? ` <small>(${t('works.repairing')})</small>` : ''}<p>${t('eco.sites.done', { n: Math.floor(100 * done) })}${at ? `, ${hexLink(at[0], at[1])}` : ''}</p><progress max="1" value="${done.toFixed(3)}"></progress>${x.jobs?.length ? `${siteStatus(x, eco)}<details><summary>${t('works.list')}</summary>${siteJobs(x, eco)}</details>` : x.ends ? siteClock(x.ends) : ''}
+      return `<li class="stl-item">${x.type ? buildingLinks(x.type, at ? [at] : [], eco) : ''}<div><b>${x.type ? bld(x.type) : t('fell.site')}</b>${x.op === 'repair' ? ` <small>(${t('works.repairing')})</small>` : ''}<p>${t('eco.sites.done', { n: Math.floor(100 * done) })}${at ? `, ${hexLink(at[0], at[1])}` : ''}</p><progress max="1" value="${done.toFixed(3)}"></progress>${x.jobs?.length ? `${siteStatus(x, eco)}${x.ends ? rushBlock('site', x.id, (x.ends - Date.now()) / 1000) : ''}<details><summary>${t('works.list')}</summary>${siteJobs(x, eco)}</details>` : x.ends ? siteClock(x.ends) : ''}
         <p class="eco-tools"><button type="button" class="eco-btn quiet" data-eco="cancel_build" data-n="${x.id}">${t(x.jobs?.length ? 'works.cancel' : 'eco.sites.cancel')}</button>${x.crew?.length ? ` <button type="button" class="eco-btn quiet" data-eco="pause" data-n="${x.id}">${t(pauseText(x))}</button>` : ''}</p></div></li>`;
     }).join('');
     return `<h2 class="eco-h">${t('eco.sites')}</h2>${list ? `<ul class="stl-list">${list}</ul>` : `<p class="stl-note">${t('eco.sites.none')}</p>`}${eco.history?.length ? `<h2 class="eco-h">${t('works.history')}</h2>${card('', historyHtml(eco, bld, logTime))}` : ''}`;
@@ -138,7 +139,7 @@ export function economyPage({ s, root, render, signal, first }) {
   const options = (list, cur) => list.map(([v, name]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${esc(name)}</option>`).join('');
   function carts() {
     if (!eco.carts.length) return '';
-    return card(t('eco.carts'), `<ul class="eco-lines">${eco.carts.map((c) => `<li>${t(c.out ? 'eco.carts.out' : 'eco.carts.in', { goods: good(c.resource), n: amount(c.qty), name: esc(nm(c.name ?? '—')) })}<time datetime="${esc(c.arrives_at)}">${logTime(c.arrives_at)}</time></li>`).join('')}</ul>`);
+    return card(t('eco.carts'), `<ul class="eco-lines">${eco.carts.map((c) => `<li>${t(c.out ? 'eco.carts.out' : 'eco.carts.in', { goods: good(c.resource), n: amount(c.qty), name: esc(nm(c.name ?? '—')) })}<time datetime="${esc(c.arrives_at)}">${logTime(c.arrives_at)}</time>${rushBlock('cart', c.id, (new Date(c.arrives_at) - Date.now()) / 1000)}</li>`).join('')}</ul>`);
   }
   function stock() {
     if (!eco.mine) return foreign();
@@ -225,6 +226,9 @@ export function economyPage({ s, root, render, signal, first }) {
   }
 
   root.addEventListener('click', (e) => {
+    if (state === 'ready' && !busy && rushClick(e, { api: account.tokens, busy: (on) => { busy = on; for (const b of root.querySelectorAll('.rush-go')) b.disabled = on; },
+      failed: (text, code) => { note = { bad: true, text: text || accountError(code) }; fresh().catch(() => {}).then(() => { if (!signal?.aborted) render(); }); },
+      done: ({ res }) => { note = res?.spent ? { text: t('tokens.done', { cost: `${res.spent} ${plural(res.spent, 'pl.token')}` }) } : null; fresh().catch(() => {}).then(() => { if (!signal?.aborted) render(); }); } })) return;
     if (state === 'ready' && !busy && goodClick(e, { api: account.economy, home: s, cat, eco: () => eco, signal, changed: render, got: (now) => { if (now) { eco = now; market = null; clock(); } render(); } })) return;
     const b = e.target.closest('[data-eco]');
     if (!b || b.disabled) return;

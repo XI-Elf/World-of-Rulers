@@ -104,6 +104,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     if (mail) throw new AccountError(`mail_${mail[1]}`, status);
     const eco = /^economy: (\w+)$/.exec(msg);
     if (eco) throw new AccountError(`eco_${eco[1]}`, status);
+    const tok = /^tokens: (\w+)$/.exec(msg); // жетоны: js/tokens.js
+    if (tok) throw new AccountError(`tokens_${tok[1]}`, status);
     if (msg.includes('too many')) throw new AccountError('rate', status);
     if (msg.includes('unknown action') || msg.includes('bad payload')) throw new AccountError('bad_action', status);
     throw new AccountError('server', status);
@@ -293,6 +295,13 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
       async worker() { return rpc('lord_work', {}, { auth: true }); },
       /** Дорога между поселениями по направлениям dirs (цифры 0–5). */
       async road(a, b, dirs) { await economyFn({ road: [a, b], dirs }); },
+    },
+    /** Жетоны игрока и ускорение за них (миграция tokens, docs/tokens.md); ошибки — tokens_<код>. */
+    tokens: {
+      /** { balance, minute } — сколько жетонов и сколько стоит минута. */
+      async me() { return rpc('tokens_me', {}, { auth: true }); },
+      /** Ускорить: kind 'site' | 'march' | 'cart', ref — номер, minutes — на сколько минут (null — до конца), key — номер команды (uuid). */
+      async rush(kind, ref, minutes, key) { return rpc('tokens_rush', { p_kind: kind, p_ref: ref, p_minutes: minutes, p_command: key }, { auth: true }); },
     },
     /** Страницы лорда (миграция 0013). */
     lord: {
