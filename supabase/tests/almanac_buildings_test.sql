@@ -34,7 +34,7 @@ do $$
 declare j jsonb; v_err text; v_cells jsonb;
 begin
   -- the catalogue
-  assert (select count(*) from economy.building_types where code ~ '_s\d+$' or code ~ '^(square|market)\d') = 266 and not exists (select 1 from economy.catalog_faults()), '124 buildings and 266 stages';
+  assert (select count(*) from economy.building_types where code ~ '_s\d+$' or code ~ '^(square|market)\d') = 270 and not exists (select 1 from economy.catalog_faults()), '126 buildings and 270 stages';
   assert not exists (select 1 from economy.building_types b where b.base is not null and not exists (select 1 from economy.building_types p where p.code = b.base)), 'every base is a building of the game';
   assert (select bool_and(road) from economy.building_types where code in ('square2', 'market2', 'market3', 'great_square_s1', 'crossing_s1', 'bridge_s1')), 'squares, crossings and bridges are a road';
   assert (select array_agg(sort::int order by sort) from economy.building_types) = (select array_agg(g) from generate_series(1, (select count(*)::int from economy.building_types)) g), 'sorts without gaps';
@@ -80,7 +80,7 @@ begin
   assert economy.has_market(pg_temp.id()), 'a market of the second stage is a market'; delete from economy.works where type = 'market2';
 
   -- a specialization: the hut stays a hut (its housing), takes the craft, and goes with it
-  assert (select count(*) from economy.building_types where bases is not null) = 32 and (select 'hut1' = any(bases) and 'workshop_s2' = any(bases) from economy.building_types where code = 'pottery_sp'), 'crafts on the buildings the almanac names';
+  assert (select count(*) from economy.building_types where bases is not null) = 36 and (select 'hut1' = any(bases) and 'workshop_s2' = any(bases) from economy.building_types where code = 'pottery_sp'), 'crafts on the buildings the almanac names';
   update economy.building_types set jobs = '[{"job":"surveying","n":1,"need":{}}]' where code in ('hut1', 'pottery_sp');
   assert pg_temp.why(106, 106, 'pottery_sp') = 'base' and pg_temp.build('hut1', 106, 106) = 'ok'; perform pg_temp.hours(2);
   j := public.economy_settlement(pg_temp.id()); v_err := j->>'housing';
@@ -91,6 +91,23 @@ begin
   assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
   assert pg_temp.raze(106, 106) = 'ok' and not (public.economy_settlement(pg_temp.id())->'works' ? 'pottery_sp'), 'razed with its hut';
   assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
+
+  -- the warehouse (02.01.2027): small, medium, large, each on the one before; its four crafts stand on it
+  assert (select array_agg(base order by sort) = '{NULL,warehouse_s1,warehouse_s2}' and array_agg(store order by sort) = '{500,1500,2500}' and bool_and(kind = 'general')
+    from economy.building_types where code ~ '^warehouse_s\d$'), 'the stages of the warehouse';
+  assert (select count(*) from economy.building_types where bases = '{warehouse_s1,warehouse_s2,warehouse_s3}') = 4, 'the depots on the warehouse';
+  -- the wheat field: sowing takes the seed grain, though wheat spoils; spoiling is still a fault in other works
+  assert (select jobs = '[{"job":"sowing","n":5,"need":{"wheat":50000}}]' and base = 'field_s1' from economy.building_types where code = 'wheat_field_s1'), 'a wheat field of the almanac';
+  update economy.building_types set jobs = '[{"job":"surveying","n":1,"need":{}}]' where code = 'field_s1';
+  assert pg_temp.build('field_s1', 107, 107) = 'ok'; perform pg_temp.hours(2);
+  update economy.stocks set qty = qty + 200000 where settlement_id = pg_temp.id() and resource = 1; -- 200 kg of wheat in the barns
+  v_err := pg_temp.qty('wheat')::text;
+  assert pg_temp.qty('wheat') >= 50 and pg_temp.build('wheat_field_s1', 107, 107) = 'ok', 'sown: ' || v_err; perform pg_temp.hours(24);
+  assert (select type = 'wheat_field_s1' and site_id is null from economy.places where x = 107 and y = 107), 'the wheat field grows';
+  assert pg_temp.qty('wheat') <= v_err::numeric - 50, 'the seed went into the field: ' || v_err || ' -> ' || pg_temp.qty('wheat');
+  assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
+  update economy.building_types set jobs = '[{"job":"masonry","n":1,"need":{"wheat":1000}}]' where code = 'field_s1';
+  assert exists (select 1 from economy.catalog_faults() f where f like 'field_s1: a material that spoils%'), 'masonry with wheat is still a fault';
   raise notice 'almanac_a_v: ok';
 end $$;
 rollback;

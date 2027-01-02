@@ -65,7 +65,11 @@ NEW_GOODS = {
 # Так же в игре, другим названием: винтов нет (автор, 01.01.2027) — гвозди; пшеница — товар wheat (единица — кг)
 SAME = {'Винты': ('nails', 'pc'), 'Пшеница': ('wheat', 'kg1')}
 # Не переносятся, с причиной
-SKIP = {'r606': 'пшеница портится, а в стройку идут только товары, которые не портятся (economy.catalog_faults)'}
+SKIP = {}
+# Перенесены после частей по алфавиту (автор, 02.01.2027: «Все, склад и две башни, и поля тоже выкладывай»): склад — его стадии в альманахе
+# названы (малый, средний, большой), а не «Вариант N»; пшеничное поле — семенное зерно в стройке (сев), хоть пшеница и портится.
+LATER = {'r675', 'r606'}
+LATER_FILE = '20270102081902_almanac_more.sql'
 
 
 RU_STAGE, EN_STAGE, UK_STAGE = 'стадия {n}', 'stage {n}', 'стадія {n}'
@@ -127,6 +131,12 @@ def main(argv):
         variants = [(int(a), b) for a, b in re.findall(r'\* \*\*Вариант (\d+) \[(.*?)\]\*\*', plain)]
         vbase = {int(a): b for a, b in re.findall(r'\* \*\*Вариант (\d+) \[[^\]]*\]\*\* - .*?Основание - ([^.]*)\.', plain)}
         st, missing = C.stages(md, code)
+        if st and 'ru' in st[0]:  # стадии по названиям: основание — прежняя стадия того же названия (Средний склад на Малом)
+            variants = [(x['n'], x['en']) for x in st]
+            named = {x['ru'].lower(): x['n'] for x in st}
+            vbase = {x['n']: x['base_ru'] for x in st if x['base_ru']}
+            for x in st:
+                if x['base_ru'] and x['base_ru'].lower() in named: BASES.setdefault(x['base_ru'], f"{slug(code, codes)}_s{named[x['base_ru'].lower()]}")
         land = re.search(r'Допустимая местность - ([^.]*)\.', cond)
         kind = slug(code, codes)
         why = []
@@ -189,7 +199,8 @@ def in_part(title, lo, hi):
 
 def part_no(plan):
     """Номер части каждой статьи: по первой букве, но не раньше части, где её основание (Главная площадь стоит на мощёной площади)."""
-    no = {p['article']: next(i for i, (lo, hi, _f) in enumerate(PARTS) if in_part(p['title'], lo, hi)) for p in plan if not p['why']}
+    no = {p['article']: len(PARTS) if p['article'] in LATER else next(i for i, (lo, hi, _f) in enumerate(PARTS) if in_part(p['title'], lo, hi))
+          for p in plan if not p['why']}
     where = {x['code']: p['article'] for p in plan if not p['why'] for x in p['stages']}
     for _ in range(len(no)):
         moved = False
@@ -203,12 +214,13 @@ def part_no(plan):
 
 
 _NO = {}
+ALL_PARTS = [*PARTS, ('+', '+', LATER_FILE)]  # последняя — то, что перенесено после букв (LATER)
 
 
 def chosen(plan, parts):
     """Статьи частей parts (пары букв из PARTS), в порядке альманаха."""
     if id(plan) not in _NO: _NO.clear(); _NO[id(plan)] = part_no(plan)
-    no, want = _NO[id(plan)], {i for i, (lo, hi, _f) in enumerate(PARTS) if (lo, hi) in parts}
+    no, want = _NO[id(plan)], {i for i, (lo, hi, _f) in enumerate(ALL_PARTS) if (lo, hi) in parts}
     return [p for p in plan if not p['why'] and no[p['article']] in want]
 
 
@@ -246,9 +258,28 @@ HEAD = """-- Buildings of the almanac in the game, part {n} of the alphabet: {lo
 """
 
 
-def sql(plan, idx):
-    """Миграция части idx (PARTS): текст, постройки, новые товары, новые работы."""
-    lo, hi, _file = PARTS[idx]
+LATER_HEAD = """-- Buildings of the almanac in the game after the parts by the alphabet (the author, 02.01.2027: «Все, склад и две башни, и поля тоже выкладывай»;
+-- docs/almanac-buildings.md): {b} buildings with all their stages, {g} goods the merchant sells, {w} works, and the specializations that stand on them.
+-- Made by `python3 -I tools/enc50/buildings.py --write` from the encyclopedia (tools/enc50/source.md.gz), as the parts before it.
+-- The warehouse: its stages are named in the almanac (small, medium, large), not «Вариант N». The wheat field: wheat spoils, and the seed
+-- grain of the sowing goes into the work all the same (what spoils is only what lies free in the stores, not what a work holds).
+"""
+# Сев и посадка берут семена, а они (пшеница) портятся: в остальных работах портящееся по-прежнему ошибка каталога
+SPOILS = {'wheat'}  # товары игры, что портятся (economy.resources.spoil > 0), из тех, что берёт сев
+FAULTS_SQL = """create function pg_temp.patch(f regprocedure, a text, b text) returns void language plpgsql as $$
+declare d text := replace(pg_get_functiondef(f), E'\\r\\n', E'\\n');
+begin
+  if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'almanac_more: % differs at «%»', f, left(a, 60); end if;
+  execute replace(d, a, b);
+end $$;
+select pg_temp.patch('economy.catalog_faults()', $a$join economy.resources r on r.code = q.key where r.spoil > 0$a$,
+  $b$join economy.resources r on r.code = q.key where r.spoil > 0 and j->>'job' not in ('sowing', 'planting')$b$);"""
+_SPEC_HAVE = []  # товары специализаций, уже выложенных (SPEC_FILE): после товаров частей
+
+
+def sql(plan, idx, tail=''):
+    """Миграция части idx (ALL_PARTS): текст, постройки, новые товары, новые работы."""
+    lo, hi, _file = ALL_PARTS[idx]
     ps = chosen(plan, [(lo, hi)])
     # основание из той же части — раньше стоящего на нём (Главная площадь после площади); иначе по алфавиту
     mine = {x['code']: p['article'] for p in ps for x in p['stages']}
@@ -262,15 +293,18 @@ def sql(plan, idx):
         order.append(p)
     for p in ps: put(p)
     ps = order
-    before = chosen(plan, [(a, b) for a, b, _f in PARTS[:idx]])
-    have = {g for g, *_ in goods_of(before)}
+    before = chosen(plan, [(a, b) for a, b, _f in ALL_PARTS[:idx]])
+    have = {g for g, *_ in goods_of(before)} | (set(_SPEC_HAVE) if idx == len(PARTS) else set())
     first_id = FIRST_ID + len(have)
     new = [x for x in goods_of(ps) if x[0] not in have]
     jobs = [x for x in jobs_of(ps) if x not in jobs_of(before)]
     known = OLD | STREETS | {x['code'] for p in [*before, *ps] for x in p['stages']}
     bad = [f"{x['code']} <- {x['base']}" for p in ps for x in p['stages'] if x['base'] and x['base'] not in known]
     if bad: raise SystemExit('основания, которых нет в игре и в этой части: ' + ', '.join(bad))
-    out = [HEAD.format(n=idx + 1, lo=lo, hi=hi, b=len(ps), g=len(new), w=len(jobs))]
+    out = [(LATER_HEAD if idx == len(PARTS) else HEAD).format(n=idx + 1, lo=lo, hi=hi, b=len(ps), g=len(new), w=len(jobs))]
+    if idx == len(PARTS) and any(g in SPOILS for p in ps for x in p['stages'] for j in x['jobs'] for g in j['need']):
+        out.append('-- ---------- seed that spoils ----------')
+        out.append(FAULTS_SQL)
     if new:
         out.append('-- ---------- goods ----------')
         out.append('insert into economy.resources(id, code, price, bulk, spoil, food, vol, step, stores) values')
@@ -315,6 +349,7 @@ def sql(plan, idx):
 update economy.building_types b set -- for the pages opened before this change, as in `construction`
   timber = coalesce((select d.qty from economy.needs(b.jobs) d where d.resource = 6), 0), stone = coalesce((select d.qty from economy.needs(b.jobs) d where d.resource = 7), 0)
   where b.code in (select code from v);""".replace('where b.code in (select code from v);', "where b.code in (" + ', '.join(f"'{x['code']}'" for p in ps for x in p['stages']) + ");"))
+    if tail: out.append(tail)
     out.append(f"""
 do $$ declare v text; begin
   select string_agg(a, '; ') into v from economy.audit() a;
@@ -324,11 +359,11 @@ end $$;""")
 
 
 def all_jobs(plan):
-    return jobs_of(chosen(plan, [(a, b) for a, b, _f in PARTS]))
+    return jobs_of(chosen(plan, [(a, b) for a, b, _f in ALL_PARTS]))
 
 
 def js(plan, names, specs=()):
-    ps = chosen(plan, [(a, b) for a, b, _f in PARTS])
+    ps = chosen(plan, [(a, b) for a, b, _f in ALL_PARTS])
     data = [[p['kind'], p['article'], p['url'].split('/buildings/')[1], [s['code'] for s in p['stages']]] for p in ps]
     sdata = [[s['code'], s['article'], s['url'].split('/buildings/')[1]] for s in specs]
     fake = [*ps, *[{'stages': [{'jobs': s['jobs']}]} for s in specs]]
@@ -409,12 +444,21 @@ def emit(argv):
         with open(os.path.join(ROOT, 'supabase', 'migrations', f), 'w', encoding='utf-8') as fh: fh.write(body)
         print(f'{f}: {len(ps)} построек, {sum(len(p["stages"]) for p in ps)} стадий, {len(new)} новых товаров, {len(jobs)} новых работ, {len(body) // 1024} КБ', file=sys.stderr)
     specs = specialties(plan)
-    body, sps, new, jobs = spec_sql(plan, specs)
+    done = [s for s in specs if s['code'] not in SPEC_LATER]
+    body, sps, new, jobs = spec_sql(plan, done)
+    _SPEC_HAVE[:] = [g for g, *_ in new]
+    later_specs = [s for s in specs if s['code'] in SPEC_LATER and not s['why']]
+    # новые товары специализаций после склада — после товаров построек части LATER
+    _b, lps, lnew, _j = sql(plan, len(PARTS))
+    tail, ls_new = spec_rows(plan, later_specs, [*_SPEC_HAVE, *[g for g, *_ in lnew]])
+    lbody, lps, lnew, ljobs = sql(plan, len(PARTS), tail)
+    with open(os.path.join(ROOT, 'supabase', 'migrations', LATER_FILE), 'w', encoding='utf-8') as fh: fh.write(lbody)
+    print(f'{LATER_FILE}: {len(lps)} построек, {sum(len(p["stages"]) for p in lps)} стадий, {len(later_specs)} специализаций, {len(lnew) + len(ls_new)} новых товаров, {len(ljobs)} новых работ, {len(lbody) // 1024} КБ', file=sys.stderr)
     with open(os.path.join(ROOT, 'supabase', 'migrations', SPEC_FILE), 'w', encoding='utf-8') as fh: fh.write(body)
     print(f'{SPEC_FILE}: {len(sps)} специализаций, {len(new)} новых товаров, {len(jobs)} новых работ, {len(body) // 1024} КБ', file=sys.stderr)
     for s in specs:
         if s['why'] or s['lost']: print('  ', s['title'], '; '.join(s['why']), ('без оснований: ' + ' / '.join(s['lost'])) if s['lost'] else '', file=sys.stderr)
-    js(plan, names, [s for s in specs if not s['why']])
+    js(plan, names, [s for s in done if not s['why']] + later_specs)
 
 
 
@@ -426,7 +470,10 @@ SPEC_FILE = '20270102075804_almanac_specialties.sql'
 SPEC_BASES = {'Мастерская': ['workshop'], 'Кузница': ['forge'], 'Водяная мельница': ['watermill'], 'Ветряная мельница': ['windmill'],
               'Перекрёсток': ['crossing'], 'Крыло': ['wing'], 'Перегонка': ['distillery'], 'Хижины': ['hut'], 'Улица': ['street'],
               'Развилка': ['fork', 'east_fork', 'southeast_fork', 'southwest_fork'],
-              'Аркады': ['east_arcades', 'west_arcades_with_passage', 'northeast_arcades_with_passage', 'southwest_arcades_with_passage']}
+              'Аркады': ['east_arcades', 'west_arcades_with_passage', 'northeast_arcades_with_passage', 'southwest_arcades_with_passage'],
+              'Склад': ['warehouse']}
+# Специализации, чьё основание пришло позже (склад, LATER): в LATER_FILE, не в SPEC_FILE
+SPEC_LATER = {'provision_store_sp', 'materials_depot_sp', 'equipment_depot_sp', 'goods_warehouse_sp'}
 
 
 def specialties(plan):
@@ -559,6 +606,37 @@ do $$ declare v text; begin
   if v is not null then raise exception 'almanac_specialties: %', v; end if;
 end $$;""")
     return '\n'.join(out) + '\n', ps, new, jobs
+
+
+
+
+def spec_rows(plan, specs, have):
+    """Строки специализаций для LATER_FILE (механика уже есть): новые товары после have и постройки; (текст, новые товары)."""
+    fake = [{'stages': [{'jobs': s['jobs']}]} for s in specs]
+    have = set(have) | {g for g, *_ in goods_of(chosen(plan, [(a, b) for a, b, _f in ALL_PARTS]))}
+    new = [x for x in goods_of(fake) if x[0] not in have]
+    if not specs: return '', new
+    out = []
+    if new:
+        first = FIRST_ID + len(have)
+        out.append('-- ---------- goods of the specializations ----------\ninsert into economy.resources(id, code, price, bulk, spoil, food, vol, step, stores) values')
+        rows = [(f"  ({first + i}, '{code}', {round(price * 1000000)}, {bulk}, 0, false, {max(1, round(vol * 1000000))}, {1000 if kind == 'pc' else 1}, '{{general}}')", f" -- {ru}: {price} за {UNIT[kind][2]}")
+                for i, (code, ru, (_, kind, price, vol, bulk)) in enumerate(new)]
+        out.append('\n'.join(r + (';' if i == len(rows) - 1 else ',') + c for i, (r, c) in enumerate(rows)))
+    recipes, terrains, rows = {}, {}, []
+    for n, s in enumerate(specs):
+        t = '{' + ','.join(s['terrain']) + '}' if s['terrain'] else None
+        tk = terrains.setdefault(t, len(terrains) + 1)
+        k = recipes.setdefault(json.dumps(s['jobs'], ensure_ascii=False, separators=(',', ':')), len(recipes) + 1)
+        rows.append(f"('{s['code']}', {n}, '{{{','.join(s['bases'])}}}', {tk}, {k})")
+    out.append('\n-- ---------- specializations of the warehouse ----------')
+    out.append('with r(k, jobs) as (values\n' + ',\n'.join(f"  ({k}, '{j}')" for j, k in recipes.items()) + '\n),')
+    out.append('t(tk, terrain) as (values\n' + ',\n'.join(f"  ({k}, {('$$' + v + '$$') if v else 'null'}::text[])" for v, k in terrains.items()) + '\n),')
+    out.append('v(code, n, bases, tk, k) as (values\n' + ',\n'.join('  ' + r for r in rows) + '\n)')
+    out.append("""insert into economy.building_types(code, sort, bases, store, housing, wears, terrain, labour, upkeep, jobs)
+  select v.code, (select max(sort) from economy.building_types) + 1 + v.n, v.bases::text[], 0, 0, false, t.terrain, economy.minutes(r.jobs::jsonb), 0, r.jobs::jsonb
+    from v join r using (k) join t using (tk);""")
+    return '\n'.join(out), new
 
 
 if __name__ == '__main__' and sys.argv[1:] == ['--write']:
