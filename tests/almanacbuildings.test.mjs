@@ -19,8 +19,8 @@ const OLD = new Set(['market', 'square', 'yard', 'hut1', 'hut2', 'hut3', 'hut4',
   ...['ew', 'enw', 'esw', 'wne', 'wse', 'nese', 'nesw', 'nwse', 'nwsw'].flatMap((d) => [1, 2, 3, 4, 5].map((i) => `street_${d}${i}`))]);
 const LAND = new Set(Object.values(JSON.parse(fs.readFileSync(new URL('../tools/enc50/sites.json', import.meta.url), 'utf8'))).flatMap((r) => r.land ?? []));
 
-test('пять частей по алфавиту и то, что перенесено после них (склад, пшеничное поле), все стадии всех построек, каждая стадия — на уже построенном основании', () => {
-  assert.equal(files.length, 6);
+test('пять частей по алфавиту и то, что перенесено после них (склад, пшеничное поле, шесть полей без рецепта), все стадии всех построек, каждая стадия — на уже построенном основании', () => {
+  assert.equal(files.length, 7);
   const codes = rows.map((r) => r.code), seen = new Set(OLD);
   assert.equal(new Set(codes).size, codes.length, 'codes are unique');
   assert.deepEqual([...new Set(ALMANAC_BUILDINGS.flatMap(([, , , s]) => s))].sort(), [...codes].sort(), 'the page knows every stage of the server');
@@ -69,7 +69,7 @@ test('значки, статьи, товары, работы и рынок', () 
 
 test('специализации: ремесло на постройках, которые есть в игре; названия, значки, статьи', () => {
   const known = new Set([...OLD, ...rows.map((r) => r.code)]);
-  const specs = [...(specSql + parts.at(-1)).matchAll(/^ {2}\('([a-z_]+_sp)', \d+, '\{([^}]*)\}', \d+, \d+\)/gm)].map((m) => [m[1], m[2].split(',')]);
+  const specs = [...(specSql + parts.join('')).matchAll(/^ {2}\('([a-z_]+_sp)', \d+, '\{([^}]*)\}', \d+, \d+\)/gm)].map((m) => [m[1], m[2].split(',')]);
   assert.equal(specs.length, ALMANAC_SPECS.length);
   for (const [code, bases] of specs) {
     assert.ok(isSpec(code) && bases.length && bases.every((b) => known.has(b)), `${code}: ${bases.filter((b) => !known.has(b))}`);

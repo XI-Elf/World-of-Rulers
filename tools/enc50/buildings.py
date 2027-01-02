@@ -61,6 +61,11 @@ NEW_GOODS = {
     'Хлопок': ('cotton', 't', 60, 4, 2),
     'Ножницы': ('scissors', 'pc', 0.3, 0.0005, 1), 'Топоры': ('axes', 'pc', 0.5, 0.003, 1), 'Пилы': ('saws', 'pc', 0.5, 0.005, 1),
     'Ткацкий станок': ('looms', 'pc', 10, 2, 5), 'Котлы': ('cauldrons', 'pc', 2, 0.05, 1), 'Бутылки': ('bottles', 'pc', 0.05, 0.001, 1),
+    # семена полей без рецепта в альманахе (FIELDS); шестое — порча за день, ppm, из альманаха («Порча - -1% в день»); масса — альманаха, у овса,
+    # ячменя и риса её там нет: насыпная плотность зерна — овёс 430, ячмень 620, рис-сырец 580 кг/м³ (допущение по справочникам)
+    'Овёс': ('oats', 'kg', 0.15, 1 / 430, 1), 'Ячмень': ('barley', 'kg', 0.2, 1 / 620, 1), 'Рис': ('rice', 'kg', 0.3, 1 / 580, 1),
+    'Конопляные семена': ('hemp_seeds', 'kg', 0.05, 1 / 750, 1, 10000), 'Клевер': ('clover', 'kg', 0.05, 1 / 100, 1, 10000),
+    'Маниок': ('cassava', 't', 5, 1000 / 600, 2, 70000),
 }
 # Так же в игре, другим названием: винтов нет (автор, 01.01.2027) — гвозди; пшеница — товар wheat (единица — кг)
 SAME = {'Винты': ('nails', 'pc'), 'Пшеница': ('wheat', 'kg1')}
@@ -70,6 +75,32 @@ SKIP = {}
 # названы (малый, средний, большой), а не «Вариант N»; пшеничное поле — семенное зерно в стройке (сев), хоть пшеница и портится.
 LATER = {'r675', 'r606'}
 LATER_FILE = '20270102081902_almanac_more.sql'
+# Поля, у которых в альманахе нет стадий (автор, 02.01.2027: «Найди там альтернативный способ … время … есть в энциклопедии»). Работа и её
+# ×N — из энциклопедии: сев ×5 (статья «Посев»: сырьё — ячмень, конопляные семена, овёс…; пшеничное, льняное поле), посадка ×20 с 200 л
+# воды (рис и маниок — сырьё «Посадки»; картофельное поле). Семена — реальная норма высева, пересчитанная к полю игры так же, как пшеница:
+# 50 кг пшеницы — её норма 60–75 фунтов на акр (Kansas Crop Planting Guide L818), овёс 64–96 → 60 кг, ячмень 72–96 → 60 кг, клевер 8–10 → 7 кг;
+# конопля на волокно 45 кг/га (OMAFRA) → 30 кг; рис рассадой 71 кг/га (PhilRice) → 45 кг; маниок — черенки 20–25 см, 12 300 на га (IITA),
+# около 1,8 т/га — как семенной картофель 2–2,5 т/га, поэтому 40 кг против 50 кг картофеля. Местность и основание — как у пшеничного поля.
+FIELDS = {'r531': ('Oat Field', 'Посев', 'x5', 'Овёс 60 кг'), 'r805': ('Barley Field', 'Посев', 'x5', 'Ячмень 60 кг'),
+          'r400': ('Clover Field', 'Посев', 'x5', 'Клевер 7 кг'), 'r421': ('Hemp Field', 'Посев', 'x5', 'Конопляные семена 30 кг'),
+          'r617': ('Rice Field', 'Посадка', 'x20', 'Рис 45 кг (основной ингредиент), Питьевая вода 200 л'),
+          'r480': ('Cassava Field', 'Посадка', 'x20', 'Маниок 40 кг (основной ингредиент), Питьевая вода 200 л')}
+FIELDS_FILE = '20270102084422_almanac_fields.sql'
+
+
+def with_fields(md):
+    """Дописывает полям без рецепта (FIELDS) условия пшеничного поля и стадию в словах альманаха: дальше их читают как любые другие."""
+    wheat = md[md.index('<a id="r606"></a>'):]
+    land = re.search(r'Допустимая местность - ([^.]*)\.', wheat)[1]
+    for code, (en, job, n, need) in FIELDS.items():
+        a = md.index(f'<a id="{code}"></a>'); b = md.index('<a id=', a + 10)
+        need = need if '(' in need else need + ' (основной ингредиент)'
+        add = (f"* **Как создать / получить / активировать (вход):**\n  * *Место / интерфейс:* Строительство и развитие участка.\n"
+               f"  * *Предварительные условия:* Допустимая местность - {land}. Основание - Вспаханное поле.\n"
+               f"  * *Стоимость / рецепт:* Материалы и требования приведены ниже по стадиям.\n\n**Стадии и варианты**\n\n"
+               f"* **Вариант 1 [{en}]** - прочность 40, срок службы 350. [{job}] {n}: {need}. Перевозка зависит от ресурсов. Основание - Вспаханное поле.\n\n")
+        md = md[:b] + add + md[b:]
+    return md
 
 
 RU_STAGE, EN_STAGE, UK_STAGE = 'стадия {n}', 'stage {n}', 'стадія {n}'
@@ -118,7 +149,7 @@ def resolve(base, variants, n, kind, title, en_title):
 
 
 def main(argv):
-    md = H.apply_source(E.read_source())
+    md = with_fields(H.apply_source(E.read_source()))
     codes = json.load(open(os.path.join(HERE, 'codes.json'), encoding='utf-8'))
     names = H.names(json.load(open(os.path.join(HERE, 'tm', 'names.json'), encoding='utf-8')))
     C.JOBS.update(JOBS)
@@ -199,7 +230,7 @@ def in_part(title, lo, hi):
 
 def part_no(plan):
     """Номер части каждой статьи: по первой букве, но не раньше части, где её основание (Главная площадь стоит на мощёной площади)."""
-    no = {p['article']: len(PARTS) if p['article'] in LATER else next(i for i, (lo, hi, _f) in enumerate(PARTS) if in_part(p['title'], lo, hi))
+    no = {p['article']: len(PARTS) if p['article'] in LATER else len(PARTS) + 1 if p['article'] in FIELDS else next(i for i, (lo, hi, _f) in enumerate(PARTS) if in_part(p['title'], lo, hi))
           for p in plan if not p['why']}
     where = {x['code']: p['article'] for p in plan if not p['why'] for x in p['stages']}
     for _ in range(len(no)):
@@ -214,7 +245,7 @@ def part_no(plan):
 
 
 _NO = {}
-ALL_PARTS = [*PARTS, ('+', '+', LATER_FILE)]  # последняя — то, что перенесено после букв (LATER)
+ALL_PARTS = [*PARTS, ('+', '+', LATER_FILE), ('++', '++', FIELDS_FILE)]  # после букв: LATER, затем поля FIELDS
 
 
 def chosen(plan, parts):
@@ -264,6 +295,11 @@ LATER_HEAD = """-- Buildings of the almanac in the game after the parts by the a
 -- The warehouse: its stages are named in the almanac (small, medium, large), not «Вариант N». The wheat field: wheat spoils, and the seed
 -- grain of the sowing goes into the work all the same (what spoils is only what lies free in the stores, not what a work holds).
 """
+FIELDS_HEAD = """-- The fields that the almanac gives no stages (the author, 02.01.2027: «Найди там альтернативный способ и время выращивания культур», «время
+-- сколько это займёт есть в … энциклопедии»; docs/almanac-buildings.md): {b} fields, {g} goods (their seed) the merchant sells, {w} works.
+-- The work and its ×N are the encyclopedia's (sowing ×5, planting ×20 with 200 l of water, as the wheat, flax and potato fields); the seed
+-- is the real seed rate, scaled to a field of the game as the wheat is (FIELDS in tools/enc50/buildings.py). Terrain and base: as the wheat field.
+"""
 # Сев и посадка берут семена, а они (пшеница) портятся: в остальных работах портящееся по-прежнему ошибка каталога
 SPOILS = {'wheat'}  # товары игры, что портятся (economy.resources.spoil > 0), из тех, что берёт сев
 FAULTS_SQL = """create function pg_temp.patch(f regprocedure, a text, b text) returns void language plpgsql as $$
@@ -294,14 +330,14 @@ def sql(plan, idx, tail=''):
     for p in ps: put(p)
     ps = order
     before = chosen(plan, [(a, b) for a, b, _f in ALL_PARTS[:idx]])
-    have = {g for g, *_ in goods_of(before)} | (set(_SPEC_HAVE) if idx == len(PARTS) else set())
+    have = {g for g, *_ in goods_of(before)} | (set(_SPEC_HAVE) if idx >= len(PARTS) else set())
     first_id = FIRST_ID + len(have)
     new = [x for x in goods_of(ps) if x[0] not in have]
     jobs = [x for x in jobs_of(ps) if x not in jobs_of(before)]
     known = OLD | STREETS | {x['code'] for p in [*before, *ps] for x in p['stages']}
     bad = [f"{x['code']} <- {x['base']}" for p in ps for x in p['stages'] if x['base'] and x['base'] not in known]
     if bad: raise SystemExit('основания, которых нет в игре и в этой части: ' + ', '.join(bad))
-    out = [(LATER_HEAD if idx == len(PARTS) else HEAD).format(n=idx + 1, lo=lo, hi=hi, b=len(ps), g=len(new), w=len(jobs))]
+    out = [(FIELDS_HEAD if idx == len(PARTS) + 1 else LATER_HEAD if idx == len(PARTS) else HEAD).format(n=idx + 1, lo=lo, hi=hi, b=len(ps), g=len(new), w=len(jobs))]
     if idx == len(PARTS) and any(g in SPOILS for p in ps for x in p['stages'] for j in x['jobs'] for g in j['need']):
         out.append('-- ---------- seed that spoils ----------')
         out.append(FAULTS_SQL)
@@ -309,9 +345,9 @@ def sql(plan, idx, tail=''):
         out.append('-- ---------- goods ----------')
         out.append('insert into economy.resources(id, code, price, bulk, spoil, food, vol, step, stores) values')
         rows = []
-        for i, (code, ru, (_, kind, price, vol, bulk)) in enumerate(new):
+        for i, (code, ru, (_, kind, price, vol, bulk, *spoil)) in enumerate(new):
             step = 1000 if kind == 'pc' else 1
-            rows.append((f"  ({first_id + i}, '{code}', {round(price * 1000000)}, {bulk}, 0, false, {max(1, round(vol * 1000000))}, {step}, '{{general}}')", f" -- {ru}: {price} за {UNIT[kind][2]}"))
+            rows.append((f"  ({first_id + i}, '{code}', {round(price * 1000000)}, {bulk}, {spoil[0] if spoil else 0}, false, {max(1, round(vol * 1000000))}, {step}, '{{general}}')", f" -- {ru}: {price} за {UNIT[kind][2]}"))
         out.append('\n'.join(r + (';' if i == len(rows) - 1 else ',') + c for i, (r, c) in enumerate(rows)))
     if jobs:
         every = ['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry', 'felling', 'roofing', 'parquet', 'glazing', 'furnishing', *jobs_of([*before, *ps])]
@@ -453,6 +489,9 @@ def emit(argv):
     tail, ls_new = spec_rows(plan, later_specs, [*_SPEC_HAVE, *[g for g, *_ in lnew]])
     lbody, lps, lnew, ljobs = sql(plan, len(PARTS), tail)
     with open(os.path.join(ROOT, 'supabase', 'migrations', LATER_FILE), 'w', encoding='utf-8') as fh: fh.write(lbody)
+    fbody, fps, fnew, fjobs = sql(plan, len(PARTS) + 1)
+    with open(os.path.join(ROOT, 'supabase', 'migrations', FIELDS_FILE), 'w', encoding='utf-8') as fh: fh.write(fbody)
+    print(f'{FIELDS_FILE}: {len(fps)} полей, {len(fnew)} новых товаров, {len(fjobs)} новых работ', file=sys.stderr)
     print(f'{LATER_FILE}: {len(lps)} построек, {sum(len(p["stages"]) for p in lps)} стадий, {len(later_specs)} специализаций, {len(lnew) + len(ls_new)} новых товаров, {len(ljobs)} новых работ, {len(lbody) // 1024} КБ', file=sys.stderr)
     with open(os.path.join(ROOT, 'supabase', 'migrations', SPEC_FILE), 'w', encoding='utf-8') as fh: fh.write(body)
     print(f'{SPEC_FILE}: {len(sps)} специализаций, {len(new)} новых товаров, {len(jobs)} новых работ, {len(body) // 1024} КБ', file=sys.stderr)
@@ -580,7 +619,7 @@ def spec_sql(plan, specs):
         first = FIRST_ID + len(have)
         out.append('-- ---------- goods ----------\ninsert into economy.resources(id, code, price, bulk, spoil, food, vol, step, stores) values')
         rows = [(f"  ({first + i}, '{code}', {round(price * 1000000)}, {bulk}, 0, false, {max(1, round(vol * 1000000))}, {1000 if kind == 'pc' else 1}, '{{general}}')", f" -- {ru}: {price} за {UNIT[kind][2]}")
-                for i, (code, ru, (_, kind, price, vol, bulk)) in enumerate(new)]
+                for i, (code, ru, (_, kind, price, vol, bulk, *_s)) in enumerate(new)]
         out.append('\n'.join(r + (';' if i == len(rows) - 1 else ',') + c for i, (r, c) in enumerate(rows)))
     if jobs:
         every = ['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry', 'felling', 'roofing', 'parquet', 'glazing', 'furnishing', *jobs_of([*parts_ps, *fake])]
@@ -621,7 +660,7 @@ def spec_rows(plan, specs, have):
         first = FIRST_ID + len(have)
         out.append('-- ---------- goods of the specializations ----------\ninsert into economy.resources(id, code, price, bulk, spoil, food, vol, step, stores) values')
         rows = [(f"  ({first + i}, '{code}', {round(price * 1000000)}, {bulk}, 0, false, {max(1, round(vol * 1000000))}, {1000 if kind == 'pc' else 1}, '{{general}}')", f" -- {ru}: {price} за {UNIT[kind][2]}")
-                for i, (code, ru, (_, kind, price, vol, bulk)) in enumerate(new)]
+                for i, (code, ru, (_, kind, price, vol, bulk, *_s)) in enumerate(new)]
         out.append('\n'.join(r + (';' if i == len(rows) - 1 else ',') + c for i, (r, c) in enumerate(rows)))
     recipes, terrains, rows = {}, {}, []
     for n, s in enumerate(specs):
