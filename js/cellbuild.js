@@ -13,6 +13,7 @@ import { goodsRow, swapOf, withSwap, withFelling, buildingLink } from './goods.j
 import { effort, experts, skillNote, startRow, workQuality, sitePanel, carePanel, careAt, careLine, spaceShort } from './works.js';
 import { fellCard, fellSiteAt, fellHere, fellOthers } from './felling.js';
 import { isStreet } from './streets.js';
+import { isSpec } from './almanacbuildings.js'; // специализации построек: docs/almanac-buildings.md
 
 const bld = (code) => t(`eco.b.${code}`), good = (code) => t(`eco.r.${code}`), milli = (q) => coins(q * 1000, 1);
 const typeOf = (cat, code) => cat.buildings.find((b) => b.code === code);
@@ -101,7 +102,7 @@ export function buildPanel({ hex, dom, x, y, lord, raze = false, busy = false, b
     const full = p.site == null && spaceShort(cat, eco, p.type);
     const tools = full ? `<p class="dim small">${t('works.raze.full')}</p>` : p.site != null ? button('cancel_build', 'eco.sites.cancel') : p.type === 'market' && centre ? '' : button('raze', raze ? 'eco.raze.sure' : 'eco.raze') + `<p class="dim small">${t('fell.raze.back')}</p>`;
     const work = p.site == null ? '' : `${p.was ? `<p>${t('eco.was', { name: bld(p.was) })}</p>` : ''}${p.ends ? siteClock(p.ends) : ''}<p class="dim">${t('eco.stay')}</p>`;
-    return `<p><b>${buildingLink(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${work}${p.site == null ? carePanel({ cat, eco, x, y, off, face }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : 'eco.hex.upgrade'))}` : ''}${tools}${sitesList()}${p.site == null ? more(p.type.replace(/\d+$/, '')) : ''}${all}`;
+    return `<p><b>${buildingLink(p.type)}</b>${p.site == null ? '' : `: ${progress(p)}`}</p>${p.spec ? `<p>${t('spec.has', { name: buildingLink(p.spec) })}</p>` : ''}${work}${p.site == null ? carePanel({ cat, eco, x, y, off, face }) : ''}${list.length ? `<h3 class="act-h">${t('eco.next')}</h3>${rows(list, (b) => (b.code === 'market' ? 'eco.hex.rebuild' : isSpec(b.code) ? 'spec.do' : 'eco.hex.upgrade'))}` : ''}${tools}${sitesList()}${p.site == null ? more(p.type.replace(/\d+$/, '')) : ''}${all}`;
   }
   if (!list.length) return `${fell ? `${sitesList()}<h3 class="act-h">${t('works.can')}</h3><ul class="bld-list">${fell}</ul>` : `${t('eco.hex.none')}${sitesList()}`}${more(centre ? 'square' : null)}${all}`;
   const open = sitesList();

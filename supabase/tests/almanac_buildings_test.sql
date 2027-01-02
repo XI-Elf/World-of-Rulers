@@ -19,6 +19,13 @@ begin
   perform public.economy_do(pg_temp.id(), 'build', jsonb_strip_nulls(jsonb_build_object('type', p, 'x', p_x, 'y', p_y, 'swap', p_swap)), gen_random_uuid()); return 'ok';
 exception when others then return replace(sqlerrm, 'economy: ', '');
 end $$;
+create function pg_temp.raze(p_x int, p_y int) returns text language plpgsql as $$
+begin
+  delete from private.rate_limits;
+  insert into public.pawns(character_id, x, y) select id, p_x, p_y from public.characters where name = 'Ada' on conflict (character_id) do update set x = p_x, y = p_y, path = '', arrives_at = null;
+  perform public.economy_do(pg_temp.id(), 'raze', jsonb_build_object('x', p_x, 'y', p_y), gen_random_uuid()); return 'ok';
+exception when others then return replace(sqlerrm, 'economy: ', '');
+end $$;
 create function pg_temp.hours(h int) returns void language plpgsql as $$
 declare d interval := make_interval(hours => h);
 begin update economy.world set at0 = at0 - d; update economy.events set due_at = due_at - d; perform pg_temp.past(d); perform public.economy_settlement(pg_temp.id()); end $$;
@@ -31,7 +38,7 @@ begin
   assert not exists (select 1 from economy.building_types b where b.base is not null and not exists (select 1 from economy.building_types p where p.code = b.base)), 'every base is a building of the game';
   assert (select bool_and(road) from economy.building_types where code in ('square2', 'market2', 'market3', 'great_square_s1', 'crossing_s1', 'bridge_s1')), 'squares, crossings and bridges are a road';
   assert (select array_agg(sort::int order by sort) from economy.building_types) = (select array_agg(g) from generate_series(1, (select count(*)::int from economy.building_types)) g), 'sorts without gaps';
-  assert (select count(*) from economy.resources) = 83 and (select max(id) from economy.resources) = 83, 'the new goods, ids without gaps';
+  assert (select count(*) from economy.resources) = 89 and (select max(id) from economy.resources) = 89, 'the new goods, ids without gaps';
   assert (select jobs->0 = '{"n":25,"job":"surveying","need":{}}' and jobs->6->'need' = '{"ropes":1000,"arrows":100000,"buckets":10000,"pavises":10000}' and labour = 10110 from economy.building_types where code = 'gate_s1'),
     'the gate of the almanac: 25 surveying, then the furnishing of 1 rope, 100 arrows, 10 buckets, 10 pavises';
   assert (select base from economy.building_types where code = 'tower_s4') = 'tower_s1' and (select base from economy.building_types where code = 'tower_s3') = 'tower_s2', 'a stage on the stage that the almanac names';
@@ -71,6 +78,18 @@ begin
   -- the market keeps its merchant when it grows: a paved market is a market
   insert into economy.works(settlement_id, type, count) values (pg_temp.id(), 'market2', 1);
   assert economy.has_market(pg_temp.id()), 'a market of the second stage is a market'; delete from economy.works where type = 'market2';
+
+  -- a specialization: the hut stays a hut (its housing), takes the craft, and goes with it
+  assert (select count(*) from economy.building_types where bases is not null) = 32 and (select 'hut1' = any(bases) and 'workshop_s2' = any(bases) from economy.building_types where code = 'pottery_sp'), 'crafts on the buildings the almanac names';
+  update economy.building_types set jobs = '[{"job":"surveying","n":1,"need":{}}]' where code in ('hut1', 'pottery_sp');
+  assert pg_temp.why(106, 106, 'pottery_sp') = 'base' and pg_temp.build('hut1', 106, 106) = 'ok'; perform pg_temp.hours(2);
+  j := public.economy_settlement(pg_temp.id()); v_err := j->>'housing';
+  assert pg_temp.why(106, 106, 'pottery_sp') is null and pg_temp.why(106, 106, 'hut2') is null and pg_temp.build('pottery_sp', 106, 106) = 'ok', 'a pottery in the hut'; perform pg_temp.hours(2);
+  assert (select type = 'hut1' and spec = 'pottery_sp' and site_id is null from economy.places where x = 106 and y = 106), 'the hut with its craft';
+  j := public.economy_settlement(pg_temp.id()); assert j->>'housing' = v_err and j->'works'->'pottery_sp'->>0 = '1' and j->'works'->'hut1'->>0 = '1', 'the hut houses as before: ' || (j->>'works');
+  assert j->'places' @> '[[106, 106, "hut1", null, "pottery_sp"]]' and pg_temp.why(106, 106, 'pottery_sp') = 'base', 'one craft a building';
+  assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
+  assert pg_temp.raze(106, 106) = 'ok' and not (public.economy_settlement(pg_temp.id())->'works' ? 'pottery_sp'), 'razed with its hut';
   assert not exists (select 1 from economy.audit()), (select string_agg(a, '; ') from economy.audit() a);
   raise notice 'almanac_a_v: ok';
 end $$;

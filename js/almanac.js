@@ -5,9 +5,9 @@ import { esc } from './common.js';
 import { neighbors } from './coords.js';
 import './almanacstrings.js';
 import { STREET_URLS, isStreet } from './streets.js';
-import { ALMANAC_URLS, ALMANAC_ROADS } from './almanacbuildings.js';
+import { ALMANAC_URLS, ALMANAC_ROADS, SPEC_URLS } from './almanacbuildings.js';
 
-const IN_GAME = new Set(['/encyclopedia/buildings/storage/barn', '/encyclopedia/buildings/storage/open-storage', '/encyclopedia/buildings/public/square', '/encyclopedia/buildings/public/market', ...STREET_URLS, ...ALMANAC_URLS]);
+const IN_GAME = new Set(['/encyclopedia/buildings/storage/barn', '/encyclopedia/buildings/storage/open-storage', '/encyclopedia/buildings/public/square', '/encyclopedia/buildings/public/market', ...STREET_URLS, ...ALMANAC_URLS, ...SPEC_URLS]);
 const ROADS = ['square', 'market'];
 const cache = new Map();
 let shown = false; // список раскрыт: вкладка перерисовывается и не должна его закрывать

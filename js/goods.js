@@ -6,7 +6,7 @@ import './goodsstrings.js';
 import { coins, needs, missing, hasMarket } from './economy.js';
 import { qualityTip } from './quality.js';
 import { STREET_ICONS, STREET_ARTICLES, STREET_GOODS } from './streets.js';
-import { ALMANAC_ICONS, ALMANAC_ARTICLES, ALMANAC_GOODS } from './almanacbuildings.js';
+import { ALMANAC_ICONS, ALMANAC_ARTICLES, ALMANAC_GOODS, SPEC_ICONS, SPEC_ARTICLES } from './almanacbuildings.js';
 
 const DRAWN = ['timber', 'nails', 'tools', 'stone']; // textures/goods, tools/build_goods.py
 const good = (code) => t(`eco.r.${code}`), num = (q) => coins(q * 1000, Math.abs(q) < 1000 ? 3 : 1);
@@ -25,9 +25,9 @@ export const fellingJob = (trees) => (trees?.work > 0 ? { job: 'felling', n: Mat
 export const withFelling = (b, trees) => { const f = fellingJob(trees); return f ? { ...b, jobs: [f, ...(b.jobs ?? [])] } : b; };
 
 // Картинки построек — значки автора из энциклопедии (enc-img/icon, код статьи справочника).
-const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580', ...STREET_ICONS, ...ALMANAC_ICONS };
+const BUILDINGS = { hut: 'r757', yard: 'r545', barn: 'r243', market: 'r628', square: 'r580', ...STREET_ICONS, ...ALMANAC_ICONS, ...SPEC_ICONS };
 // Статьи энциклопедии о постройках (enc/*/buildings.json, тот же код статьи).
-const ARTICLES = { hut: 'farms/residential-area-2', yard: 'storage/open-storage', barn: 'storage/barn', market: 'public/market', square: 'public/square', ...STREET_ARTICLES, ...ALMANAC_ARTICLES };
+const ARTICLES = { hut: 'farms/residential-area-2', yard: 'storage/open-storage', barn: 'storage/barn', market: 'public/market', square: 'public/square', ...STREET_ARTICLES, ...ALMANAC_ARTICLES, ...SPEC_ARTICLES };
 /** Адрес статьи о постройке (hut3 → хижины); нет такой — ''. */
 export const buildingArticle = (code) => { const a = ARTICLES[code.replace(/\d+$/, '')]; return a ? `/encyclopedia/buildings/${a}` : ''; };
 /** Название постройки ссылкой на её статью в энциклопедии. */

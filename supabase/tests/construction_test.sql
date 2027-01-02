@@ -25,7 +25,7 @@ create function pg_temp.err(p text, p_action text, p_args jsonb) returns text la
 begin perform pg_temp.act(p, p_action, p_args); return 'none'; exception when others then return replace(sqlerrm, 'economy: ', ''); end $$;
 create function pg_temp.at(p_type text, p_x int, p_y int) returns jsonb language sql as $$ select jsonb_build_object('type', p_type, 'x', p_x, 'y', p_y) $$;
 create function pg_temp.qty(p text) returns numeric[] language sql as $$ select array_agg(s.qty / 1000.0 order by r.id) from economy.stocks s join economy.resources r on r.id = s.resource where s.settlement_id = pg_temp.id('Home') and r.code = any (string_to_array(p, ',')) $$;
-create function pg_temp.fits(p_x int, p_y int) returns text language sql as $$ select coalesce(string_agg(v, ',' order by o), '') from jsonb_array_elements_text(public.economy_hex(p_x, p_y)->'fits') with ordinality f(v, o) where v not like 'street\_%' and v !~ '_s\d+$' and v !~ '^(square|market)\d' $$; -- streets: streets_test.sql; the almanac: almanac_a_v_test.sql
+create function pg_temp.fits(p_x int, p_y int) returns text language sql as $$ select coalesce(string_agg(v, ',' order by o), '') from jsonb_array_elements_text(public.economy_hex(p_x, p_y)->'fits') with ordinality f(v, o) where v not like 'street\_%' and v !~ '_s\d+$' and v !~ '^(square|market)\d' and v !~ '_sp$' $$; -- streets: streets_test.sql; the almanac: almanac_a_v_test.sql
 create function pg_temp.sound() returns void language plpgsql as $$
 begin
   assert not exists (select 1 from (select q.settlement_id, coalesce(s.was, q.type) type, count(*) filter (where q.site_id is null or s.was is not null) n from economy.places q left join economy.sites s on s.id = q.site_id group by 1, 2) q
@@ -105,8 +105,8 @@ begin
   assert (select level from public.settlements where name = 'Away') = 2, 'a village';
   -- the quick `spots` of the page are those of economy.spot; a market square has its own place: on a square (almanac_test.sql)
   for v_spots_of in select t.settlement_id from economy.towns t loop
-    assert economy.spots(v_spots_of) - 'market' - 'square2' = (select coalesce(jsonb_object_agg(b.code, jsonb_build_array((v.g).x, (v.g).y)), '{}') from economy.building_types b
-      cross join lateral (select economy.spot(v_spots_of, b) g offset 0) v where (v.g).x is not null and b.code not in ('market', 'square2')), 'spots'; -- both on the square of the centre
+    assert coalesce((select jsonb_object_agg(k, v) from jsonb_each(economy.spots(v_spots_of)) e(k, v) where k not in ('market', 'square2') and k !~ '_sp$'), '{}') = (select coalesce(jsonb_object_agg(b.code, jsonb_build_array((v.g).x, (v.g).y)), '{}') from economy.building_types b
+      cross join lateral (select economy.spot(v_spots_of, b) g offset 0) v where (v.g).x is not null and b.code not in ('market', 'square2') and b.code !~ '_sp$'), 'spots'; -- both on the square of the centre; a craft on a building: economy.spots alone
   end loop;
   delete from public.settlements where id = v_home;
 end $$;

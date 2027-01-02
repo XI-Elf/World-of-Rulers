@@ -59,6 +59,8 @@ NEW_GOODS = {
     'Азурит': ('azurite', 'kg', 2, 0.0003, 1), 'Аурипигмент': ('orpiment', 'kg', 2, 0.0003, 1), 'Гематит': ('hematite', 'kg', 0.5, 0.0002, 1), 'Малахит': ('malachite', 'kg', 2, 0.00025, 1),
     'Льняные семена': ('flaxseed', 'kg', 0.01, 0.0015, 1), 'Картофель': ('potatoes', 't', 5, 1.5, 2), 'Свёкла': ('beets', 't', 5, 1.5, 2), 'Хмель': ('hops', 't', 50, 8, 2),
     'Хлопок': ('cotton', 't', 60, 4, 2),
+    'Ножницы': ('scissors', 'pc', 0.3, 0.0005, 1), 'Топоры': ('axes', 'pc', 0.5, 0.003, 1), 'Пилы': ('saws', 'pc', 0.5, 0.005, 1),
+    'Ткацкий станок': ('looms', 'pc', 10, 2, 5), 'Котлы': ('cauldrons', 'pc', 2, 0.05, 1), 'Бутылки': ('bottles', 'pc', 0.05, 0.001, 1),
 }
 # Так же в игре, другим названием: винтов нет (автор, 01.01.2027) — гвозди; пшеница — товар wheat (единица — кг)
 SAME = {'Винты': ('nails', 'pc'), 'Пшеница': ('wheat', 'kg1')}
@@ -325,9 +327,11 @@ def all_jobs(plan):
     return jobs_of(chosen(plan, [(a, b) for a, b, _f in PARTS]))
 
 
-def js(plan, names):
+def js(plan, names, specs=()):
     ps = chosen(plan, [(a, b) for a, b, _f in PARTS])
     data = [[p['kind'], p['article'], p['url'].split('/buildings/')[1], [s['code'] for s in p['stages']]] for p in ps]
+    sdata = [[s['code'], s['article'], s['url'].split('/buildings/')[1]] for s in specs]
+    fake = [*ps, *[{'stages': [{'jobs': s['jobs']}]} for s in specs]]
     with open(os.path.join(ROOT, 'js', 'almanacbuildings.js'), 'w', encoding='utf-8') as f:
         f.write('// Постройки альманаха в игре (docs/almanac-buildings.md), части по алфавиту; файл пишет tools/enc50/buildings.py — руками не править.\n')
         f.write("// [вид, код статьи справочника (значок), адрес статьи в разделе «Здания», коды стадий]. Названия — js/almanacbuildingsstrings.js. Без DOM.\n")
@@ -346,7 +350,14 @@ def js(plan, names):
         f.write('export const ALMANAC_ROADS = new Set(' + json.dumps(roads).replace('"', "'") + ');\n')
         f.write('/** Новые работы (навык поселенца 50, как у прочих): список навыков в окне поселенца. */\n')
         f.write('export const ALMANAC_JOBS = ' + json.dumps(all_jobs(plan)).replace('"', "'") + ';\n')
-        icons = {code: names_code(ru) for code, ru, _ in goods_of(ps)}
+        f.write('/** Специализации [код, статья (значок), адрес]: постройка остаётся собой и получает ремесло (places.spec, пятое у места). */\n')
+        f.write('export const ALMANAC_SPECS = ' + json.dumps(sdata, ensure_ascii=False).replace('"', "'") + ';\n')
+        f.write('export const isSpec = (code) => ALMANAC_SPECS.some(([c]) => c === code);\n')
+        f.write('/** Значок и статья специализации по её коду. */\n')
+        f.write('export const SPEC_ICONS = Object.fromEntries(ALMANAC_SPECS.map(([k, c]) => [k, c]));\n')
+        f.write('export const SPEC_ARTICLES = Object.fromEntries(ALMANAC_SPECS.map(([k, , u]) => [k, u]));\n')
+        f.write("export const SPEC_URLS = ALMANAC_SPECS.map(([, , u]) => `/encyclopedia/buildings/${u}`);\n")
+        icons = {code: names_code(ru) for code, ru, _ in goods_of(fake)}
         f.write('/** Значки новых товаров — статьи автора. */\n')
         f.write('export const ALMANAC_GOODS = ' + json.dumps({k: v for k, v in icons.items() if v}, ensure_ascii=False).replace('"', "'") + ';\n')
     langs = {'en': {}, 'uk': {}, 'ru': {}}
@@ -355,7 +366,11 @@ def js(plan, names):
         for s in p['stages']:
             for lang, pat in (('en', EN_STAGE), ('uk', UK_STAGE), ('ru', RU_STAGE)):
                 langs[lang][f"eco.b.{s['code']}"] = t[lang] if len(p['stages']) == 1 else f"{t[lang]}: {pat.format(n=s['n'])}"
-    for code, ru, (_, kind, *_r) in goods_of(ps):
+    for sp in specs:
+        for lang in langs: langs[lang][f"eco.b.{sp['code']}"] = names.get(sp['title'], {}).get(lang, sp['title']) if lang != 'ru' else sp['title']
+    for lang, v in (('en', ('Add the craft', '{name}: the craft of this building')), ('uk', ('Додати ремесло', '{name}: ремесло цієї будівлі')), ('ru', ('Добавить ремесло', '{name}: ремесло этой постройки'))):
+        langs[lang]['spec.do'], langs[lang]['spec.has'] = v
+    for code, ru, (_, kind, *_r) in goods_of(fake):
         t = {'ru': ru, 'en': names.get(ru, {}).get('en', ru), 'uk': names.get(ru, {}).get('uk', ru)}
         for i, lang in enumerate(('en', 'uk', 'ru')):
             langs[lang][f'eco.r.{code}'] = f'{t[lang]}, {UNIT[kind][i]}'
@@ -393,7 +408,157 @@ def emit(argv):
         body, ps, new, jobs = sql(plan, idx)
         with open(os.path.join(ROOT, 'supabase', 'migrations', f), 'w', encoding='utf-8') as fh: fh.write(body)
         print(f'{f}: {len(ps)} построек, {sum(len(p["stages"]) for p in ps)} стадий, {len(new)} новых товаров, {len(jobs)} новых работ, {len(body) // 1024} КБ', file=sys.stderr)
-    js(plan, names)
+    specs = specialties(plan)
+    body, sps, new, jobs = spec_sql(plan, specs)
+    with open(os.path.join(ROOT, 'supabase', 'migrations', SPEC_FILE), 'w', encoding='utf-8') as fh: fh.write(body)
+    print(f'{SPEC_FILE}: {len(sps)} специализаций, {len(new)} новых товаров, {len(jobs)} новых работ, {len(body) // 1024} КБ', file=sys.stderr)
+    for s in specs:
+        if s['why'] or s['lost']: print('  ', s['title'], '; '.join(s['why']), ('без оснований: ' + ' / '.join(s['lost'])) if s['lost'] else '', file=sys.stderr)
+    js(plan, names, [s for s in specs if not s['why']])
+
+
+
+
+# ---------- специализации (статьи «Специализация постройки»: парусная мастерская, таверна, лавки) ----------
+# Постройка остаётся собой (жильё, склад, стадии) и получает ремесло: places.spec. Рецепт — строка «Стоимость / рецепт».
+SPEC_FILE = '20270102071900_almanac_specialties.sql'
+# «Базовая постройка» альманаха -> виды построек игры (все их стадии); None — такой постройки в игре нет
+SPEC_BASES = {'Мастерская': ['workshop'], 'Кузница': ['forge'], 'Водяная мельница': ['watermill'], 'Ветряная мельница': ['windmill'],
+              'Перекрёсток': ['crossing'], 'Крыло': ['wing'], 'Перегонка': ['distillery'], 'Хижины': ['hut'], 'Улица': ['street'],
+              'Развилка': ['fork', 'east_fork', 'southeast_fork', 'southwest_fork'],
+              'Аркады': ['east_arcades', 'west_arcades_with_passage', 'northeast_arcades_with_passage', 'southwest_arcades_with_passage']}
+
+
+def specialties(plan):
+    md = _md_applied()
+    codes = json.load(open(os.path.join(HERE, 'codes.json'), encoding='utf-8'))
+    fam = {}
+    for p in plan:
+        if not p['why']: fam.setdefault(p['kind'], []).extend(x['code'] for x in p['stages'])
+    fam['hut'] = [f'hut{i}' for i in range(1, 7)]
+    fam['street'] = sorted(STREETS)
+    out = []
+    for m in re.finditer(r'<a id="(r\d+)"></a>\s*\n+### (.*?)\n(.*?)(?=\n<a id=|\Z)', md, re.S):
+        if 'Специализация постройки' not in m[3] or m[1] not in codes: continue
+        plain = re.sub(r'\]\(#r\d+\)', ']', m[3])
+        title = re.sub(r'\s*\[.*', '', m[2]).strip()
+        rec = re.search(r'Стоимость / рецепт:\*? ?(.*)', plain)
+        cond = ' '.join(re.findall(r'Предварительные условия:\*? ?\*?(.*)', plain))
+        land = re.search(r'Допустимая местность - ([^.]*)\.', cond)
+        names = [x.strip() for x in (re.search(r'Базовая постройка - ([^.]*)\.', cond) or [None, ''])[1].split(' / ') if x.strip()]
+        missing = set()
+        jobs = C.stage_jobs(rec[1], missing) if rec else []
+        bases = [c for n in dict.fromkeys(names) for k in SPEC_BASES.get(n, []) for c in fam.get(k, [])]
+        why = []
+        if not jobs: why.append('нет рецепта')
+        if missing: why.append('нет в игре: ' + ', '.join(sorted(missing)))
+        if not bases: why.append('основания нет в игре: ' + ' / '.join(names))
+        out.append({'title': title, 'article': m[1], 'kind': slug(m[1], codes), 'code': slug(m[1], codes) + '_sp', 'url': codes[m[1]], 'jobs': jobs,
+                    'bases': bases, 'names': names, 'lost': [n for n in names if n not in SPEC_BASES],
+                    'terrain': [LAND[k] for k in (land[1].split(' / ') if land else []) if k in LAND] or None, 'why': why})
+    return sorted(out, key=lambda a: a['title'].lower().replace('ё', 'е'))
+
+
+_MDA = []
+
+
+def _md_applied():
+    if not _MDA: _MDA.append(H.apply_source(E.read_source()))
+    return _MDA[0]
+
+
+SPEC_HEAD = """-- Specializations of the almanac (the author, 02.01.2027: «полный и полноценный перенос»; docs/almanac-buildings.md): a building stays
+-- itself (its stage, housing and storage) and takes a craft, as «Специализация постройки» of the almanac: the sail loft on a workshop, a tavern
+-- on a street. Made by `python3 -I tools/enc50/buildings.py --write`. The recipe is the line «Стоимость / рецепт»; the buildings it may stand on
+-- are every stage of the kinds that «Базовая постройка» names and the game has (bases). The crafts themselves (what a sail loft makes) are not
+-- in the game yet: the specialization is built, it stands, it is razed with its building.
+
+-- ---------- the mechanic ----------
+alter table economy.building_types add column bases text[]; -- a specialization: the buildings it is added to; null: an ordinary building
+alter table economy.places add column spec text references economy.building_types(code); -- the specialization of the building, if any
+alter table economy.sites drop constraint sites_op_check;
+alter table economy.sites add constraint sites_op_check check (op in ('build', 'upgrade', 'repair', 'fell', 'specialize'));
+
+create function pg_temp.patch(f regprocedure, a text, b text) returns void language plpgsql as $$
+declare d text := replace(pg_get_functiondef(f), E'\\r\\n', E'\\n');
+begin
+  if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'almanac_specialties: % differs at «%»', f, left(a, 60); end if;
+  execute replace(d, a, b);
+end $$;
+
+-- where: on a building of its bases that has no specialization yet, on its terrain; nothing else
+select pg_temp.patch('economy.why(economy.plots, economy.building_types)', $a$  select case
+    when g.land = 7 then 'terrain'$a$, $b$  select case
+    when b.bases is not null then case
+      when not exists (select 1 from economy.places q where q.x = g.x and q.y = g.y and q.type = any (b.bases) and q.site_id is null and q.spec is null) then 'base'
+      when b.terrain is not null and g.terrain is not null and not g.terrain && b.terrain then 'terrain' end
+    when g.land = 7 then 'terrain'$b$);
+select pg_temp.patch('economy.spots(bigint)', $a$    if b.base is not null then$a$, $b$    if b.bases is not null then
+      select array_agg(f order by private.cell_distance(s.x, s.y, f.x, f.y), f.y, f.x) into v_some from economy.plots f
+       where f.settlement_id = p_id and exists (select 1 from economy.places q where q.x = f.x and q.y = f.y and q.type = any (b.bases));
+    elsif b.base is not null then$b$);
+-- build: a specialization is added to the building of the hex, which stands and serves meanwhile
+select pg_temp.patch('public.economy_do(bigint, text, jsonb, uuid)', $a$(v_place.id is not null and v_place.type is distinct from b.base)$a$,
+  $b$(v_place.id is not null and v_place.type is distinct from b.base and not v_place.type = any (coalesce(b.bases, '{}')))$b$);
+select pg_temp.patch('public.economy_do(bigint, text, jsonb, uuid)', $a$v_op := case when v_place.id is null then 'build' else 'upgrade' end;$a$,
+  $b$v_op := case when v_place.id is null then 'build' when b.bases is not null then 'specialize' else 'upgrade' end;$b$);
+-- razed with its building
+select pg_temp.patch('public.economy_do(bigint, text, jsonb, uuid)', $a$    update economy.works set count = count - 1, crew = least(crew, (count - 1) * b.workers) where settlement_id = p_id and type = b.code and count > 0;
+$a$, $b$    update economy.works set count = count - 1, crew = least(crew, (count - 1) * b.workers) where settlement_id = p_id and type = b.code and count > 0;
+    if v_place.spec is not null then update economy.works set count = count - 1, crew = 0 where settlement_id = p_id and type = v_place.spec and count > 0; end if;
+$b$);
+-- over: the building takes the specialization; its works are added to what it was made of
+select pg_temp.patch('economy.finish(bigint)', $a$  if s.op = 'repair' then$a$, $b$  if s.op = 'specialize' then
+    update economy.places set spec = s.type, site_id = null, made = made || v_made where id = q.id;
+  elsif s.op = 'repair' then$b$);
+select pg_temp.patch('economy.sync(bigint)', $a$        if v_site.was is not null then$a$, $b$        if v_site.was is not null and v_site.op <> 'specialize' then$b$);
+-- the audit counts the specializations as buildings
+select pg_temp.patch('economy.audit()', $a$where q.site_id is null or s.was is not null group by 1, 2) p$a$,
+  $b$where q.site_id is null or s.was is not null group by 1, 2
+      union all select q.settlement_id, q.spec, count(*) from economy.places q where q.spec is not null group by 1, 2) p$b$);
+-- the page: the specialization is the fifth of a place
+select pg_temp.patch('economy.page(bigint, boolean)', $a$jsonb_build_array(q.x, q.y, q.type, q.site_id)$a$, $b$jsonb_build_array(q.x, q.y, q.type, q.site_id, q.spec)$b$);
+"""
+
+
+def spec_sql(plan, specs):
+    ps = [s for s in specs if not s['why']]
+    parts_ps = chosen(plan, [(a, b) for a, b, _f in PARTS])
+    have = {g for g, *_ in goods_of(parts_ps)}
+    fake = [{'stages': [{'jobs': s['jobs']}]} for s in ps]
+    new = [x for x in goods_of(fake) if x[0] not in have]
+    jobs = [x for x in jobs_of(fake) if x not in jobs_of(parts_ps)]
+    out = [SPEC_HEAD]
+    if new:
+        first = FIRST_ID + len(have)
+        out.append('-- ---------- goods ----------\ninsert into economy.resources(id, code, price, bulk, spoil, food, vol, step, stores) values')
+        rows = [(f"  ({first + i}, '{code}', {round(price * 1000000)}, {bulk}, 0, false, {max(1, round(vol * 1000000))}, {1000 if kind == 'pc' else 1}, '{{general}}')", f" -- {ru}: {price} за {UNIT[kind][2]}")
+                for i, (code, ru, (_, kind, price, vol, bulk)) in enumerate(new)]
+        out.append('\n'.join(r + (';' if i == len(rows) - 1 else ',') + c for i, (r, c) in enumerate(rows)))
+    if jobs:
+        every = ['surveying', 'earthworks', 'carpentry', 'cladding', 'joinery', 'masonry', 'felling', 'roofing', 'parquet', 'glazing', 'furnishing', *jobs_of([*parts_ps, *fake])]
+        out.append('\n-- New works: ' + ', '.join(jobs) + '. Every lord can them (50).')
+        out.append("alter table economy.units alter column skills set default '{" + ','.join(f'"{j}":50' for j in every) + "}';")
+        out.append("update economy.units set skills = skills || '{" + ','.join(f'"{j}":50' for j in jobs) + f"}}' where not skills ? '{jobs[0]}';")
+    recipes, terrains, rows = {}, {}, []
+    for n, s in enumerate(ps):
+        t = '{' + ','.join(s['terrain']) + '}' if s['terrain'] else None
+        tk = terrains.setdefault(t, len(terrains) + 1)
+        k = recipes.setdefault(json.dumps(s['jobs'], ensure_ascii=False, separators=(',', ':')), len(recipes) + 1)
+        rows.append(f"('{s['code']}', {n}, '{{{','.join(s['bases'])}}}', {tk}, {k})")
+    out.append('\n-- ---------- specializations ----------')
+    out.append('with r(k, jobs) as (values\n' + ',\n'.join(f"  ({k}, '{j}')" for j, k in recipes.items()) + '\n),')
+    out.append('t(tk, terrain) as (values\n' + ',\n'.join(f"  ({k}, {('$$' + v + '$$') if v else 'null'}::text[])" for v, k in terrains.items()) + '\n),')
+    out.append('v(code, n, bases, tk, k) as (values\n' + ',\n'.join('  ' + r for r in rows) + '\n)')
+    out.append("""insert into economy.building_types(code, sort, bases, store, housing, wears, terrain, labour, upkeep, jobs)
+  select v.code, (select max(sort) from economy.building_types) + 1 + v.n, v.bases::text[], 0, 0, false, t.terrain, economy.minutes(r.jobs::jsonb), 0, r.jobs::jsonb
+    from v join r using (k) join t using (tk);
+
+do $$ declare v text; begin
+  select string_agg(a, '; ') into v from economy.audit() a;
+  if v is not null then raise exception 'almanac_specialties: %', v; end if;
+end $$;""")
+    return '\n'.join(out) + '\n', ps, new, jobs
 
 
 if __name__ == '__main__' and sys.argv[1:] == ['--write']:

@@ -4,12 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DICT } from '../js/i18n.js';
-import { ALMANAC_BUILDINGS, ALMANAC_ROADS, ALMANAC_GOODS, ALMANAC_JOBS, ALMANAC_URLS, isMarket } from '../js/almanacbuildings.js';
+import { ALMANAC_BUILDINGS, ALMANAC_ROADS, ALMANAC_GOODS, ALMANAC_JOBS, ALMANAC_URLS, ALMANAC_SPECS, isMarket, isSpec } from '../js/almanacbuildings.js';
 import { besideRoad } from '../js/almanac.js';
 import { buildingFace, buildingArticle } from '../js/goods.js';
 
 const dir = new URL('../supabase/migrations/', import.meta.url);
-const files = fs.readdirSync(dir).filter((f) => /_almanac_[a-z_]+\.sql$/.test(f) && !f.endsWith('_almanac_places.sql')).sort();
+const files = fs.readdirSync(dir).filter((f) => /_almanac_[a-z_]+\.sql$/.test(f) && !/_almanac_(places|specialties)\.sql$/.test(f)).sort();
+const specSql = fs.readFileSync(new URL(fs.readdirSync(dir).find((f) => f.endsWith('_almanac_specialties.sql')), dir), 'utf8');
 const parts = files.map((f) => fs.readFileSync(new URL(f, dir), 'utf8'));
 // ('code', n, base, store, housing, needs_road, apart, kind, tk, k, carries)
 const ROW = /\('([a-z0-9_]+)', (\d+), (null|'[a-z0-9_]+'), (\d+), (\d+), (true|false), (\d+), (null|'[a-z]+'), (\d+), (\d+), (true|false)\)/g;
@@ -64,4 +65,18 @@ test('значки, статьи, товары, работы и рынок', () 
   for (const l of ['en', 'uk', 'ru']) for (const j of ALMANAC_JOBS) assert.ok(DICT[l][`eco.job.${j}`] && DICT[l][`works.trade.${j}`], `${l} ${j}`);
   for (const c of rows.map((r) => r.code)) { assert.doesNotMatch(DICT.en[`eco.b.${c}`], /[а-яё]/i, c); assert.match(DICT.ru[`eco.b.${c}`], /[а-яё]/i, c); }
   assert.ok(isMarket('market') && isMarket('market3') && !isMarket('square') && !isMarket(null));
+});
+
+test('специализации: ремесло на постройках, которые есть в игре; названия, значки, статьи', () => {
+  const known = new Set([...OLD, ...rows.map((r) => r.code)]);
+  const specs = [...specSql.matchAll(/^ {2}\('([a-z_]+_sp)', \d+, '\{([^}]*)\}', \d+, \d+\)/gm)].map((m) => [m[1], m[2].split(',')]);
+  assert.equal(specs.length, ALMANAC_SPECS.length);
+  for (const [code, bases] of specs) {
+    assert.ok(isSpec(code) && bases.length && bases.every((b) => known.has(b)), `${code}: ${bases.filter((b) => !known.has(b))}`);
+    for (const l of ['en', 'uk', 'ru']) assert.ok(DICT[l][`eco.b.${code}`], `${l} ${code}`);
+    const [, c, u] = ALMANAC_SPECS.find(([k]) => k === code);
+    assert.ok(fs.existsSync(`enc-img/icon/${c}.webp`) && buildingFace(code).includes(`${c}.webp`) && buildingArticle(code) === `/encyclopedia/buildings/${u}`, code);
+  }
+  for (const l of ['en', 'uk', 'ru']) assert.ok(DICT[l]['spec.do'] && DICT[l]['spec.has'].includes('{name}'));
+  assert.ok(!isSpec('hut1') && !isSpec('workshop_s1'));
 });

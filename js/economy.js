@@ -100,13 +100,13 @@ export async function loadHex(api, x, y, first = api.hex(x, y)) {
   return stamp(await api.hex(x, y));
 }
 
-/** Что стоит на гексе: { type, site, was, op, ends, done } или null. site — номер стройки, type — что строится, was — что здесь было
+/** Что стоит на гексе: { type, site, spec, was, op, ends, done } или null; spec — специализация (ремесло) постройки. site — номер стройки, type — что строится, was — что здесь было
  * и пока служит; ends и done (доля 0–1) известны только лорду поселения. */
 export function placeAt(cat, eco, x, y) {
   const p = eco?.places?.find((q) => q[0] === x && q[1] === y);
   if (!p) return null;
   const site = p[3] == null ? null : eco.sites?.find((s) => s.id === p[3]);
-  return { type: site?.type ?? p[2], site: p[3], was: site?.was ?? null, op: site?.op ?? null, ends: site?.ends ?? null, off: !!site?.jobs?.length && !site.crew?.length, done: siteDone(site) };
+  return { type: site?.type ?? p[2], site: p[3], spec: p[4] ?? null, was: site?.was ?? null, op: site?.op ?? null, ends: site?.ends ?? null, off: !!site?.jobs?.length && !site.crew?.length, done: siteDone(site) };
 }
 
 /** Рыночные площади не в центре (в центре — сама площадь, перестроенная): [[x, y], …]. */

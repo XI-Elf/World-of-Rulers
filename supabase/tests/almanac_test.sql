@@ -10,7 +10,7 @@ insert into public.settlements(character_id, founder_id, name, x, y, land, runs)
 insert into public.domain_cells(x, y, settlement_id) select gx, gy, (select id from public.settlements where name = 'Home') from generate_series(80, 120) gx, generate_series(80, 120) gy;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000071', true);
 create function pg_temp.id() returns bigint language sql as $$ select id from public.settlements where name = 'Home' $$;
-create function pg_temp.fits(p_x int, p_y int) returns text language sql as $$ select coalesce(string_agg(v, ',' order by o), '') from jsonb_array_elements_text(public.economy_hex(p_x, p_y)->'fits') with ordinality f(v, o) where v not like 'street\_%' and v !~ '_s\d+$' and v !~ '^(square|market)\d' $$; -- streets: streets_test.sql; the almanac: almanac_a_v_test.sql
+create function pg_temp.fits(p_x int, p_y int) returns text language sql as $$ select coalesce(string_agg(v, ',' order by o), '') from jsonb_array_elements_text(public.economy_hex(p_x, p_y)->'fits') with ordinality f(v, o) where v not like 'street\_%' and v !~ '_s\d+$' and v !~ '^(square|market)\d' and v !~ '_sp$' $$; -- streets: streets_test.sql; the almanac: almanac_a_v_test.sql
 create function pg_temp.why(p_x int, p_y int, p text) returns text language sql as $$ select public.economy_hex(p_x, p_y)->'why'->>p $$;
 create function pg_temp.build(p text, p_x int, p_y int) returns text language plpgsql as $$
 begin

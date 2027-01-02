@@ -74,7 +74,7 @@ def stage_jobs(text, missing):
             if opt:
                 extra += [g[0] for g in got if g[0] not in extra]; continue
             got.sort(key=lambda g: MADE.index(g[0]) if g[0] in MADE else 99)
-            (code, q), rest = got[0], [g for g in got[1:] if g[1] == got[0][1]]  # замена — тем же числом тысячных
+            (code, q), rest = got[0], [g for g in got[1:] if g[1] == got[0][1] and g[0] != 'wax']  # замена — тем же числом тысячных; воска в игре нет
             j['need'][code] = j['need'].get(code, 0) + q
             if rest: alt[code] = [g[0] for g in rest]
         if 'timber' in j['need'] and 'timber' not in alt: alt['timber'] = ['birch_timber', 'pine_timber']  # любая древесина: и берёзовая, и сосновая
