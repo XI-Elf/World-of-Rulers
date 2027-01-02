@@ -121,7 +121,7 @@ const pawnText = (p, at) => {
 };
 function renderBar() {
   const p = selMine(), { pawns, mine: own } = pawnsState();
-  const walkers = own.filter((q) => q.walk).map((q) => ({ id: q.id, slot: q.slot, where: () => whereIs(q) }));
+  const walkers = own.filter((q) => q.walk).map((q) => ({ id: q.id, slot: q.slot, pawn: q, where: () => whereIs(q) }));
   if (shown) view.setPawns(pawns, walkers, p ? p.id : null, p ? plan : null, plan?.cells); else view.setPawns([]);
   bar.hidden = !p;
   if (!p) return;
@@ -173,9 +173,8 @@ async function planTo(p, f) {
   if (road.path) my.cells = readRoad({ x: p.x, y: p.y, path: road.path }).cells;
   renderBar();
 }
-view.onPick = (f, pt) => {
-  const hit = pt ? view.pawnAt(pt[0], pt[1]) : null;
-  if (hit) { selectPawn(selectedPawn() === hit ? null : hit); return; }
+// Портрет персонажа на карте не ловит касаний (автор, 02.01.2027): персонажа выбирают на гексе или в меню лорда.
+view.onPick = (f) => {
   const p = selMine();
   // с выбранной пешкой касание только намечает цель: карта остаётся на месте (автор, 25.12.2026), отправить —
   // кнопкой на панели снизу или со страницы клетки

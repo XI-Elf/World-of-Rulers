@@ -14,6 +14,8 @@ const names = (prefix, keys, values) => Object.fromEntries(keys.map((k, i) => [`
 const STRINGS = {
   en: {
     'um.title': 'Your lord', 'um.open': 'Menu: {name}', 'um.out': 'Sign out',
+    'um.pick': 'Select {name} for moving', 'um.rename': 'Change the name', 'um.name.label': 'New name (Latin letters)', 'um.name.save': 'Save', 'um.name.cancel': 'Cancel', 'um.name.fail': 'The name could not be saved. Please try again.',
+    'um.town': 'Settlement {name}', 'um.town.rename': 'Rename the settlement', 'um.town.show': 'Show the settlement on the map',
     'unit.house': 'House {house}', 'unit.manage': 'Unit management', 'unit.lord': 'Lord', 'unit.lady': 'Lady', 'unit.find': 'Find and select', 'unit.find1': 'Lord {name}',
     'unit.loading': 'Loading…', 'unit.error': 'The lord could not be loaded. Check the internet and reload the page.', 'unit.none': 'You have no lord yet.',
     'unit.born.m': 'Born {date}', 'unit.born.f': 'Born {date}', 'unit.where': 'Place', 'unit.speed': 'Moves to a neighbouring cell in {s} seconds. Mountains, marsh and dry riverbeds take twice as long, rivers and lakes four times.',
@@ -32,6 +34,8 @@ const STRINGS = {
   },
   uk: {
     'um.title': 'Ваш лорд', 'um.open': 'Меню: {name}', 'um.out': 'Вийти',
+    'um.pick': 'Обрати {name} для переміщення', 'um.rename': 'Змінити ім’я', 'um.name.label': 'Нове ім’я (латинськими літерами)', 'um.name.save': 'Зберегти', 'um.name.cancel': 'Скасувати', 'um.name.fail': 'Не вдалося зберегти ім’я. Спробуйте ще раз.',
+    'um.town': 'Поселення {name}', 'um.town.rename': 'Перейменувати поселення', 'um.town.show': 'Показати поселення на мапі',
     'unit.house': 'Дім {house}', 'unit.manage': 'Керування юнітом', 'unit.lord': 'Лорд', 'unit.lady': 'Леді', 'unit.find': 'Знайти й вибрати', 'unit.find1': 'Лорд {name}',
     'unit.loading': 'Завантаження…', 'unit.error': 'Не вдалося завантажити лорда. Перевірте інтернет і оновіть сторінку.', 'unit.none': 'У вас ще немає лорда.',
     'unit.born.m': 'Народився {date}', 'unit.born.f': 'Народилася {date}', 'unit.where': 'Місце', 'unit.speed': 'Переходить на сусідню клітинку за {s} секунди. Гори, болото й сухе русло — удвічі довше, річки та озера — вчетверо.',
@@ -50,6 +54,8 @@ const STRINGS = {
   },
   ru: {
     'um.title': 'Ваш лорд', 'um.open': 'Меню: {name}', 'um.out': 'Выйти',
+    'um.pick': 'Выбрать {name} для перемещения', 'um.rename': 'Изменить имя', 'um.name.label': 'Новое имя (латинскими буквами)', 'um.name.save': 'Сохранить', 'um.name.cancel': 'Отмена', 'um.name.fail': 'Не удалось сохранить имя. Попробуйте ещё раз.',
+    'um.town': 'Поселение {name}', 'um.town.rename': 'Переименовать поселение', 'um.town.show': 'Показать поселение на карте',
     'unit.house': 'Дом {house}', 'unit.manage': 'Управление юнитом', 'unit.lord': 'Лорд', 'unit.lady': 'Леди', 'unit.find': 'Найти и выбрать', 'unit.find1': 'Лорд {name}',
     'unit.loading': 'Загрузка…', 'unit.error': 'Не удалось загрузить лорда. Проверьте интернет и обновите страницу.', 'unit.none': 'У вас ещё нет лорда.',
     'unit.born.m': 'Родился {date}', 'unit.born.f': 'Родилась {date}', 'unit.where': 'Место', 'unit.speed': 'Переходит на соседнюю клетку за {s} секунды. Горы, болото и сухое русло — вдвое дольше, реки и озёра — вчетверо.',

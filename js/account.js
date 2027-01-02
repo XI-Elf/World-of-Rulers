@@ -197,6 +197,8 @@ export function createAccount({ url = SERVER_URL, key = SERVER_KEY, fetch: fetch
     async myCharacters() { return (await rpc('my_characters', {}, { auth: true })) ?? []; },
     /** Новое имя и/или дом лорда, если старые не подходят под правило имён (null — оставить); миграция 0007. */
     async renameLord({ name = null, house = null }) { await rpc('lord_rename', { p_name: name, p_house: house }, { auth: true }); },
+    /** Новое имя лорда в любое время (карандаш в меню лорда; миграция lord_set_name). Дом не меняется. */
+    async setLordName(name) { await rpc('lord_set_name', { p_name: name }, { auth: true }); },
     async nameFree(name) { return !!(await rpc('player_name_free', { p_name: name })); },
     /** Сколько игроков в игре и сколько в сети (за последние 5 минут). */
     async stats() { const rows = await rpc('world_stats'); const r = rows?.[0] ?? {}; return { players: Number(r.players) || 0, online: Number(r.online) || 0 }; },

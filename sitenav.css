@@ -57,6 +57,20 @@
 
 /* меню лорда: имя и дом слева, роза ветров справа (к лорду на карте) */
 .um-head { display:flex; align-items:center; gap:6px; margin-bottom:4px; border-bottom:1px solid var(--edge); }
+/* строки меню лорда по образцу автора (02.01.2027): имя или поселение, справа квадрат выбора, карандаш и место на карте */
+.um-row { display:flex; align-items:center; gap:2px; border-bottom:1px solid var(--edge); }
+.um .um-pop .um-row > a:first-child { flex:1; min-width:0; }
+.um .um-pop .um-ico { flex:none; display:flex; align-items:center; justify-content:center; width:36px; height:36px; padding:0; border-radius:50%; color:#cfc8b8; }
+.um .um-pop .um-ico svg { width:22px; height:22px; }
+.um .um-pop .um-ico[aria-pressed="true"] { color:#6fb0ff; }
+.um-town { color:#e8e2d4; }
+.um-edit { display:flex; flex-direction:column; gap:6px; padding:8px 10px; border-bottom:1px solid var(--edge); }
+.um-edit label { color:#b9b2a3; font-size:13px; }
+.um-edit input { padding:7px 8px; border:1px solid var(--edge); border-radius:3px; background:#1e1b17; color:#f3eee2; font:inherit; }
+.um-edit-btns { display:flex; gap:6px; } .um .um-pop .um-edit-btns button { flex:1; text-align:center; background:rgba(255,255,255,.1); }
+.um-err { margin:0; color:#ff9b8a; font-size:13px; }
+.um-tok { display:flex; align-items:center; gap:8px; padding:10px; background:rgba(201,165,92,.22); color:#f3eee2; border-bottom:1px solid var(--edge); }
+.um-coin { width:16px; height:16px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #f3e7bf, #a99a6c 70%); box-shadow:0 0 0 1px rgba(0,0,0,.35); }
 .um .um-head .um-lord { margin-bottom:0; border-bottom:0 !important; }
 .um-head .um-lord { flex:1; min-width:0; }
 .um .um-pop a.um-go { flex:none; display:flex; align-items:center; justify-content:center; width:40px; height:40px; padding:0; border-radius:50%; color:#f3eee2; }

@@ -213,6 +213,15 @@ body.tile-page { display:block; height:auto; min-height:100%; color:#e8e2d4; fon
 canvas.terrain { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; background:var(--sea); }
 canvas.over-terrain { position:relative; background:transparent; }
 canvas.pawn-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; background:transparent; }
+/* персонажи на карте: круглый портрет одного размера на любом приближении, касания проходят к карте */
+.map-pawns { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.map-pawn { position:absolute; left:0; top:0; width:42px; height:42px; margin:-21px 0 0 -21px; border-radius:50%; overflow:hidden;
+  background:rgba(255,255,255,.55); box-shadow:0 0 0 2px rgba(255,255,255,.75), 0 1px 4px rgba(0,0,0,.35); will-change:transform; }
+.map-pawn[hidden] { display:none; }
+.map-pawn .mp-face { display:block; width:150%; margin:-6% 0 0 -25%; line-height:0; filter:grayscale(1); opacity:.72; }
+.map-pawn .mp-face svg { width:100%; height:auto; }
+.map-pawn.sel { box-shadow:0 0 0 3px #3d8bff, 0 0 10px rgba(61,139,255,.8); }
+.map-pawn.sel .mp-face { filter:none; opacity:1; }
 
 /* ---------- телефон: упрощённый вид ---------- */
 .topbar, .hud, .tabs, .tab-hint { display:none; }

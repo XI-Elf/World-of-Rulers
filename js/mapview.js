@@ -31,6 +31,7 @@ function treeShadow() {
 import { RESOURCE_NAMES } from './surface.js';
 import { visibleDeposits, oreOf } from './hidden.js';
 import { mapOffset, MAP_PAWN_R, PAWN_SLOTS } from './pawns.js';
+import { portraitOf } from './lordface.js';
 const PAWN_ORDER = PAWN_SLOTS.map((s) => s.i);
 
 const SEA = '#2f6585';
@@ -329,7 +330,36 @@ export class MapView {
     c.setAttribute('aria-hidden', 'true');
     this.canvas.after(c);
     this.pawnCanvas = c;
+    // персонажи — круглые портреты одного размера на любом приближении (образец автора, 02.01.2027);
+    // поверх холста, но касания пропускают: персонаж выбирается с гекса или из меню, а карта открывается как обычно
+    const m = document.createElement('div');
+    m.className = 'map-pawns';
+    m.setAttribute('aria-hidden', 'true');
+    c.after(m);
+    this.pawnFaces = m; this.faceEls = new Map();
     this.#sizePawnLayer();
+  }
+  /** Портреты персонажей: [{ key, pawn, sx, sy, sel }] — каждый кадр только сдвигаются; ушедшие с экрана прячутся. */
+  #placeFaces(list) {
+    const box = this.pawnFaces;
+    if (!box) return;
+    const seen = new Set();
+    for (const f of list) {
+      if (f.sx < -40 || f.sy < -40 || f.sx > this.W + 40 || f.sy > this.H + 40) continue;
+      let el = this.faceEls.get(f.key);
+      const look = `${f.pawn.look}|${f.pawn.sex}`;
+      if (!el || el.dataset.look !== look) {
+        if (!el) { el = document.createElement('div'); el.className = 'map-pawn'; box.append(el); this.faceEls.set(f.key, el); }
+        el.dataset.look = look;
+        el.innerHTML = `<span class="mp-face">${portraitOf(f.pawn)}</span>`;
+      }
+      el.classList.toggle('sel', !!f.sel);
+      el.style.transform = `translate(${f.sx.toFixed(1)}px, ${f.sy.toFixed(1)}px)`;
+      el.hidden = false;
+      if (f.sel) box.append(el); // выбранный — поверх соседних
+      seen.add(f.key);
+    }
+    for (const [k, el] of this.faceEls) if (!seen.has(k)) el.hidden = true;
   }
   #sizePawnLayer() {
     const c = this.pawnCanvas;
@@ -383,7 +413,7 @@ export class MapView {
       path(); ctx.stroke();
       ctx.restore();
     };
-    const dot = (sx, sy, on) => { // персонаж — маленькая белая точка; выбранная — с синим кольцом
+    const dot = (sx, sy, on) => { // конец дороги — маленькая белая точка
       if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) return;
       if (on) { ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 2 * Math.PI); ctx.fillStyle = 'rgba(61,139,255,.35)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3d8bff'; ctx.stroke(); }
       ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 2 * Math.PI);
@@ -399,16 +429,19 @@ export class MapView {
       hex(t.sx, t.sy, tr); ctx.fillStyle = 'rgba(61,139,255,.4)'; ctx.fill();
       ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = '#3d8bff'; ctx.stroke();
     }
+    const faces = [];
     for (const p of [...this.pawns].sort((a, b) => (a.id === this.pawnSel) - (b.id === this.pawnSel))) {
       if (p.x == null) continue;
       const { sx, sy } = this.pawnScreen(p);
-      dot(sx, sy, p.mine && p.id === this.pawnSel);
+      faces.push({ key: `p${p.id}`, pawn: p, sx, sy, sel: p.mine && p.id === this.pawnSel });
     }
-    for (const w of this.pawnWalkers || []) { // свои в пути: дорога и точка на ней (другие игроки их не видят)
+    for (const w of this.pawnWalkers || []) { // свои в пути: дорога и портрет на ней (другие игроки их не видят)
       const at = w.where(), [x, y] = this.#walkerScreen(at), end = this.#slotScreen(at.to.x, at.to.y, w.slot);
       garland([[x, y], ...at.road.cells.slice(at.done + 1, -1).map(cell), [end.sx, end.sy]]);
-      dot(end.sx, end.sy, false); dot(x, y, w.id === this.pawnSel);
+      dot(end.sx, end.sy, false);
+      faces.push({ key: `w${w.id}`, pawn: w.pawn || {}, sx: x, sy: y, sel: w.id === this.pawnSel });
     }
+    this.#placeFaces(faces);
   }
 
   /**
